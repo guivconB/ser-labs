@@ -4,6 +4,9 @@ Bem-vindo ao repositório do **SERLabs**, um sistema projetado para resolver pro
 
 Este repositório é estruturado como um **Monorepo** contendo os projetos de Frontend e Backend.
 
+> **👋 Novo no time?**
+> Antes de escrever sua primeira linha de código, é **obrigatório** ler o nosso [Guia de Onboarding e Desenvolvimento](./ONBOARDING.md). Ele explica de forma simples como as nossas tecnologias, ferramentas e arquitetura funcionam na prática!
+
 ## 🎯 Escopo (MVP)
 O objetivo principal é gerenciar a ocupação de laboratórios através de um sistema eficiente.
 
