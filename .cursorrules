@@ -1,0 +1,9 @@
+# Regras Gerais para IAs (Cursor, Cline, Copilot, etc.) no SERLabs
+
+1. **Verificação Obrigatória:**
+   Sempre que você criar, modificar ou refatorar arquivos de código, você deve rodar o script de verificação local antes de considerar a tarefa finalizada.
+   Comando: `npm run verify` (na raiz do repositório)
+   Se o comando falhar, corrija os erros apontados pelo linter, testes ou varredura de segredos e rode o comando novamente até passar.
+
+2. **Arquitetura (FSD):**
+   O frontend usa Feature-Sliced Design. Respeite as camadas: `app` > `pages` > `widgets` > `features` > `entities` > `shared`. Uma camada inferior NUNCA pode importar uma camada superior. Use os imports com alias `@/` (ex: `@/shared/ui/Button`).
