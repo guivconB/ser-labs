@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import eslintConfigPrettier from 'eslint-config-prettier'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'coverage']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -17,6 +17,20 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
+  {
+    // Arquivos de teste: libera describe/it/expect/jest
+    files: ['**/*.test.{js,jsx}', 'jest.setup.js', 'test/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.jest },
+    },
+  },
+  {
+    // Arquivos de configuração rodam no Node
+    files: ['*.config.{js,cjs}', '*.cjs'],
+    languageOptions: {
+      globals: globals.node,
     },
   },
   eslintConfigPrettier,

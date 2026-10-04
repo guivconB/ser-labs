@@ -4,8 +4,8 @@
   "description": "Bem-vindo ao repositório do **SERLabs**, um sistema projetado para resolver problemas graves de overbooking e melhorar a comunicação na reserva de laboratórios físicos (Saúde e TI) em ambientes acadêmicos.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "prepare": "husky"
+    "prepare": "husky",
+    "verify": "node scripts/verify.mjs"
   },
   "repository": {
     "type": "git",

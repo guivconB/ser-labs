@@ -13,7 +13,8 @@ Este guia foi feito para explicar de forma simples como as nossas tecnologias fu
 Nós usamos três ferramentas principais para garantir que o código de todo mundo fique padronizado, bonito e sem erros bobos. Você não precisa ter medo delas, elas são suas amigas:
 
 - **Prettier:** É o nosso "formatador oficial". Ele garante que a indentação (os espaços), o uso de aspas e as quebras de linha fiquem sempre iguais para todo mundo.
-  - *Como afeta você:* Você não precisa se preocupar em alinhar o código perfeitamente. Como temos um arquivo na pasta `.vscode`, **toda vez que você salvar o arquivo (Ctrl + S), o Prettier vai organizar o seu código automaticamente.**
+  - *Como afeta você:* Você não precisa se preocupar em alinhar o código perfeitamente. Como temos um arquivo na pasta `.vscode` (na raiz do repositório), **toda vez que você salvar o arquivo (Ctrl + S), o Prettier vai organizar o seu código automaticamente.**
+    - *Importante:* abra a **pasta raiz** do projeto (`ser-labs`) no VS Code e instale as extensões recomendadas (**Prettier** e **ESLint**) quando o editor sugerir.
 - **ESLint:** É o nosso "revisor automático". Ele lê o seu código JavaScript/React e avisa se você escreveu uma variável e esqueceu de usar, ou se quebrou alguma regra do React. Ele vai grifar o erro de vermelho no seu editor.
 - **Husky & Lint-Staged:** O Husky é o "guarda de trânsito" do Git. Quando você tentar salvar o seu trabalho usando o comando `git commit`, o Husky vai parar tudo por um segundo. Ele vai olhar apenas os arquivos que você alterou e vai tentar consertá-los automaticamente. **Se o terminal gritar vermelho no commit, respire, leia o erro, conserte e tente de novo!**
 
@@ -112,7 +113,30 @@ Se você vai fazer uma funcionalidade nova, siga este passo a passo:
    git add .
    git commit -m "feat: cria botão primário da aplicação"
    ```
-6. **Pull Request:** Mande o código pro GitHub e abra um PR para revisão.
+6. **Verifique tudo antes de subir:** Na raiz do repositório, rode:
+   ```bash
+   npm run verify
+   ```
+7. **Pull Request:** Mande o código pro GitHub e abra um PR para revisão.
+
+---
+
+## 🛡️ 5. Verificação Local (`npm run verify`)
+
+O script [`scripts/verify.mjs`](./scripts/verify.mjs) roda todas as checagens de segurança e qualidade de uma vez:
+
+| Etapa | O que verifica |
+| :--- | :--- |
+| Varredura de segredos | Senhas, tokens, chaves de API e arquivos `.env` que iriam para o Git |
+| `lint` | Regras do ESLint |
+| `format:check` | Se o código está formatado pelo Prettier |
+| `test` | Testes automatizados com **Jest** (`*.test.jsx`) |
+| `build` | Se o projeto compila |
+| `npm audit` | Dependências com vulnerabilidades conhecidas (nível alto ou crítico) |
+
+- O backend entra automaticamente na verificação assim que tiver um `package.json` com esses scripts.
+- Falso positivo na varredura de segredos? Adicione o comentário `verify-ignore-secret` na linha.
+- **Agente de IA (Antigravity):** o hook em [`.agents/hooks.json`](./.agents/hooks.json) roda essa mesma verificação sempre que o agente termina uma tarefa que alterou arquivos. Se algo falhar, o agente é obrigado a corrigir antes de entregar.
 
 ---
 
