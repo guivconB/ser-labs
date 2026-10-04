@@ -136,7 +136,7 @@ O script [`scripts/verify.mjs`](./scripts/verify.mjs) roda todas as checagens de
 
 - O backend entra automaticamente na verificação assim que tiver um `package.json` com esses scripts.
 - Falso positivo na varredura de segredos? Adicione o comentário `verify-ignore-secret` na linha.
-- **Agente de IA (Antigravity):** o hook em [`.agents/hooks.json`](./.agents/hooks.json) roda essa mesma verificação sempre que o agente termina uma tarefa que alterou arquivos. Se algo falhar, o agente é obrigado a corrigir antes de entregar.
+- **Assistentes de IA (Cursor, Copilot, Cline, etc.):** Instrua ou configure sua IA para sempre rodar `npm run verify` no terminal após fazer alterações no código. Isso evita enviar código quebrado para o repositório.
 
 ---
 

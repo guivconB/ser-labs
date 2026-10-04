@@ -3,7 +3,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "node ../scripts/agent-verify-hook.mjs",
+        "command": "node verify-hook.mjs",
         "timeout": 600
       }
     ]

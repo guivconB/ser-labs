@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Hook "Stop" do Antigravity (configurado em .agents/hooks.json).
+ * USO PESSOAL: a pasta .agents/ é ignorada via .git/info/exclude e não vai para o repositório.
  *
  * Sempre que o agente tenta encerrar uma tarefa neste repositório:
  *   - Se nenhum arquivo mudou desde a última verificação aprovada → deixa encerrar.
- *   - Caso contrário roda `scripts/verify.mjs`.
+ *   - Caso contrário roda `scripts/verify.mjs` (o mesmo `npm run verify` do time).
  *       ✔ passou  → deixa encerrar.
  *       ✖ falhou  → devolve { decision: "continue" } com o erro, obrigando o agente
  *                   a corrigir antes de entregar. Após MAX_ATTEMPTS falhas seguidas
@@ -15,7 +16,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 

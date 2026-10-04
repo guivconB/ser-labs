@@ -21,7 +21,7 @@ export default defineConfig([
   },
   {
     // Arquivos de teste: libera describe/it/expect/jest
-    files: ['**/*.test.{js,jsx}', 'jest.setup.js', 'test/**/*.js'],
+    files: ['**/*.test.{js,jsx}', 'jest.setup.js'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.jest },
     },
