@@ -20,16 +20,13 @@ const pool = mysql.createPool({
 });
 
 export async function query(sql, values) {
-  let connection;
   try {
-    connection = await pool.getConnection();
-    const [results] = await connection.execute(sql, values);
+    // pool.execute pega e libera a conexão automaticamente
+    const [results] = await pool.execute(sql, values);
     return results;
   } catch (error) {
     console.error('Erro na query:', error);
     throw error;
-  } finally {
-    connection?.release();
   }
 }
 
