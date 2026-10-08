@@ -1,0 +1,146 @@
+-- SERLabs - schema MySQL 8
+-- Banco: serlabs_db
+
+CREATE TABLE areas (
+  id TINYINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  codigo ENUM('SAUDE','TI') NOT NULL UNIQUE,
+  nome VARCHAR(60) NOT NULL,
+  antecedencia_min_horas SMALLINT UNSIGNED NOT NULL DEFAULT 72,
+  antecedencia_max_dias SMALLINT UNSIGNED NULL,          -- Saúde = 15; TI = NULL
+  lotacao_padrao SMALLINT UNSIGNED NULL,                 -- Saúde = 35
+  duracao_bloco_min SMALLINT UNSIGNED NULL,              -- Saúde = 50
+  buffer_min SMALLINT UNSIGNED NOT NULL DEFAULT 5,
+  max_datas_por_reserva SMALLINT UNSIGNED NOT NULL DEFAULT 10  -- trava de bloqueio em massa
+);
+
+INSERT INTO areas (codigo, nome, antecedencia_max_dias, lotacao_padrao, duracao_bloco_min) VALUES
+  ('SAUDE', 'Saúde', 15, 35, 50),
+  ('TI', 'Tecnologia da Informação', NULL, NULL, NULL);
+
+CREATE TABLE usuarios (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  nome VARCHAR(120) NOT NULL,
+  email VARCHAR(160) NOT NULL UNIQUE,
+  senha_hash VARCHAR(255) NOT NULL,
+  matricula VARCHAR(30) NULL UNIQUE,
+  perfil ENUM('DOCENTE','TECNICO','COORDENACAO') NOT NULL,
+  curso_vinculado VARCHAR(120) NULL,                     -- Docente
+  setor VARCHAR(80) NULL,                                -- Coordenação
+  turno ENUM('MANHA','TARDE','NOITE') NULL,              -- Técnico
+  area_id TINYINT UNSIGNED NULL,                         -- área de atuação (técnico/coordenação)
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (area_id) REFERENCES areas(id)
+);
+
+CREATE TABLE laboratorios (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  area_id TINYINT UNSIGNED NOT NULL,
+  nome VARCHAR(100) NOT NULL,
+  localizacao VARCHAR(120) NULL,
+  capacidade SMALLINT UNSIGNED NOT NULL,
+  descricao TEXT NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  UNIQUE (area_id, nome),
+  FOREIGN KEY (area_id) REFERENCES areas(id)
+);
+
+CREATE TABLE bancadas (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  laboratorio_id INT UNSIGNED NOT NULL,
+  codigo VARCHAR(30) NOT NULL,
+  qr_token CHAR(36) NOT NULL UNIQUE,                     -- UUID impresso no QR Code
+  UNIQUE (laboratorio_id, codigo),
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
+);
+
+CREATE TABLE equipamentos (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  laboratorio_id INT UNSIGNED NOT NULL,
+  bancada_id INT UNSIGNED NULL,
+  nome VARCHAR(120) NOT NULL,
+  descricao TEXT NULL,
+  patrimonio VARCHAR(40) NULL UNIQUE,
+  quantidade SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  estado ENUM('OPERACIONAL','EM_MANUTENCAO','INATIVO') NOT NULL DEFAULT 'OPERACIONAL',
+  atualizado_por INT UNSIGNED NULL,
+  atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id),
+  FOREIGN KEY (bancada_id) REFERENCES bancadas(id),
+  FOREIGN KEY (atualizado_por) REFERENCES usuarios(id)
+);
+
+-- Reserva do docente: um laboratório, várias datas (ver reserva_blocos)
+CREATE TABLE reservas (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  docente_id INT UNSIGNED NOT NULL,
+  laboratorio_id INT UNSIGNED NOT NULL,
+  status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
+  -- Saúde (texto livre; obrigatórios via aplicação quando área = SAUDE)
+  curso VARCHAR(120) NULL,
+  disciplina VARCHAR(120) NULL,
+  qtd_alunos SMALLINT UNSIGNED NULL,
+  observacao TEXT NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_status (status, criado_em),
+  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
+);
+
+-- Documento associado à reserva (LabPap); texto livre, 0..1 por reserva
+CREATE TABLE paps (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  reserva_id INT UNSIGNED NOT NULL UNIQUE,
+  codigo VARCHAR(30) NOT NULL,
+  descricao TEXT NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
+);
+
+-- Cada linha = uma data/horário reservado. Turmas > 35 (Saúde) geram vários grupos na mesma data.
+CREATE TABLE reserva_blocos (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  reserva_id INT UNSIGNED NOT NULL,
+  laboratorio_id INT UNSIGNED NOT NULL,                  -- denormalizado p/ checar conflito
+  data DATE NOT NULL,
+  hora_inicio TIME NOT NULL,
+  hora_fim TIME NOT NULL,
+  grupo TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  qtd_alunos SMALLINT UNSIGNED NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,                   -- FALSE se rejeitada/cancelada
+  CHECK (hora_fim > hora_inicio),
+  UNIQUE (reserva_id, data, grupo),
+  INDEX idx_conflito (laboratorio_id, data, hora_inicio, hora_fim),
+  FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE,
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
+);
+
+-- Aprovador: usuário com perfil TECNICO ou COORDENACAO (validado na aplicação)
+CREATE TABLE aprovacoes (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  reserva_id INT UNSIGNED NOT NULL,
+  avaliador_id INT UNSIGNED NOT NULL,
+  decisao ENUM('APROVADA','REJEITADA') NOT NULL,
+  justificativa TEXT NULL,
+  decidido_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (reserva_id) REFERENCES reservas(id),
+  FOREIGN KEY (avaliador_id) REFERENCES usuarios(id)
+);
+
+CREATE TABLE ocorrencias (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  bancada_id INT UNSIGNED NOT NULL,
+  equipamento_id INT UNSIGNED NULL,
+  descricao TEXT NOT NULL,
+  registrado_por INT UNSIGNED NULL,                      -- usuário logado; NULL se veio do QR Code
+  reportado_por_nome VARCHAR(120) NULL,                  -- aluno, sem login
+  reportado_por_matricula VARCHAR(30) NULL,
+  status ENUM('ABERTA','EM_ANALISE','RESOLVIDA') NOT NULL DEFAULT 'ABERTA',
+  tratado_por INT UNSIGNED NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  resolvido_em DATETIME NULL,
+  FOREIGN KEY (bancada_id) REFERENCES bancadas(id),
+  FOREIGN KEY (equipamento_id) REFERENCES equipamentos(id),
+  FOREIGN KEY (registrado_por) REFERENCES usuarios(id),
+  FOREIGN KEY (tratado_por) REFERENCES usuarios(id)
+);
