@@ -109,7 +109,7 @@ CREATE TABLE reserva_blocos (
   qtd_alunos SMALLINT UNSIGNED NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,                   -- FALSE se rejeitada/cancelada
   CHECK (hora_fim > hora_inicio),
-  UNIQUE (reserva_id, data, grupo),
+  UNIQUE (reserva_id, data, grupo, hora_inicio),
   INDEX idx_conflito (laboratorio_id, data, hora_inicio, hora_fim),
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE,
   FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)

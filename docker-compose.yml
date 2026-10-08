@@ -6,10 +6,10 @@ services:
     container_name: serlabs-mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
       MYSQL_DATABASE: serlabs_db
-      MYSQL_USER: serlabs_user
-      MYSQL_PASSWORD: serlabs_password
+      MYSQL_USER: ${DB_USER:-serlabs_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-serlabs_password}
     ports:
       - "${DB_PORT:-3306}:3306"
     volumes:
