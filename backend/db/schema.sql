@@ -49,7 +49,7 @@ CREATE TABLE bancadas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   laboratorio_id INT UNSIGNED NOT NULL,
   codigo VARCHAR(30) NOT NULL,
-  qr_token CHAR(36) NOT NULL UNIQUE,                     -- UUID impresso no QR Code
+  qr_token CHAR(36) NOT NULL UNIQUE,                     -- UUID impresso no QR Code (identifica a bancada ao registrar ocorrência)
   UNIQUE (laboratorio_id, codigo),
   FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
 );
@@ -132,9 +132,7 @@ CREATE TABLE ocorrencias (
   bancada_id INT UNSIGNED NOT NULL,
   equipamento_id INT UNSIGNED NULL,
   descricao TEXT NOT NULL,
-  registrado_por INT UNSIGNED NULL,                      -- usuário logado; NULL se veio do QR Code
-  reportado_por_nome VARCHAR(120) NULL,                  -- aluno, sem login
-  reportado_por_matricula VARCHAR(30) NULL,
+  registrado_por INT UNSIGNED NOT NULL,                  -- Docente, Técnico ou Coordenação (aluno não reporta)
   status ENUM('ABERTA','EM_ANALISE','RESOLVIDA') NOT NULL DEFAULT 'ABERTA',
   tratado_por INT UNSIGNED NULL,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
