@@ -73,7 +73,7 @@ export async function findById(id) {
   return results.length > 0 ? results[0] : null;
 }
 
-export async function findByRole(role) {
+export async function findByRole(perfil) {
   const sql = `
     SELECT
       id,
@@ -87,16 +87,16 @@ export async function findByRole(role) {
       criado_em,
       ativo
     FROM usuarios
-    WHERE role = ?
+    WHERE perfil = ?
     ORDER BY id
   `;
 
-  return await query(sql, [role]);
+  return await query(sql, [perfil]);
 }
 
 export async function updateRoleById(id, perfil) {
   const sql = `
-    UPDATE users
+    UPDATE usuarios
     SET
       perfil = ?,
       data_atualizacao = CURRENT_TIMESTAMP
