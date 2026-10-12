@@ -1,18 +1,24 @@
 import { query } from '../config/db.js';
 
-export async function create({ nome, email, senha, firstLogin }) {
+export async function create({ nome, email, senha, matricula, perfil, curso_vinculado, setor, turno, area_id, criado_em, ativo}) {
   const sql = `
-    INSERT INTO users
-      (nome, email, senha, firstLogin, ativo)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO usuarios
+      (nome, email, senha, matricula, perfil, curso_vinculado, setor, turno, area_id, criado_em, ativo)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   const result = await query(sql, [
     nome,
     email,
     senha,
-    firstLogin ? 1 : 0,
-    'sim'
+    matricula,
+    perfil,
+    curso_vinculado,
+    setor,
+    turno,
+    area_id,
+    criado_em,
+    ativo
   ]);
 
   return await findById(result.insertId);
@@ -24,13 +30,14 @@ export async function findAll() {
       id,
       nome,
       email,
-      role,
-      firstLogin,
-      aniversario,
-      data_criacao,
-      data_atualizacao,
+      perfil,
+      curso_vinculado,
+      setor,
+      turno,
+      area_id,
+      criado_em,
       ativo
-    FROM users
+    FROM usuarios
     ORDER BY id
   `;
 
@@ -38,7 +45,7 @@ export async function findAll() {
 }
 
 export async function findByEmail(email) {
-  const sql = 'SELECT * FROM users WHERE email = ?';
+  const sql = 'SELECT * FROM usuarios WHERE email = ?';
   const results = await query(sql, [email]);
 
   return results.length > 0 ? results[0] : null;
@@ -47,16 +54,17 @@ export async function findByEmail(email) {
 export async function findById(id) {
   const sql = `
     SELECT
-      id,
+     id,
       nome,
       email,
-      role,
-      firstLogin,
-      aniversario,
-      data_criacao,
-      data_atualizacao,
+      perfil,
+      curso_vinculado,
+      setor,
+      turno,
+      area_id,
+      criado_em,
       ativo
-    FROM users
+    FROM usuarios
     WHERE id = ?
   `;
 
@@ -71,13 +79,14 @@ export async function findByRole(role) {
       id,
       nome,
       email,
-      role,
-      firstLogin,
-      aniversario,
-      data_criacao,
-      data_atualizacao,
+      perfil,
+      curso_vinculado,
+      setor,
+      turno,
+      area_id,
+      criado_em,
       ativo
-    FROM users
+    FROM usuarios
     WHERE role = ?
     ORDER BY id
   `;
@@ -85,23 +94,23 @@ export async function findByRole(role) {
   return await query(sql, [role]);
 }
 
-export async function updateRoleById(id, role) {
+export async function updateRoleById(id, perfil) {
   const sql = `
     UPDATE users
     SET
-      role = ?,
+      perfil = ?,
       data_atualizacao = CURRENT_TIMESTAMP
     WHERE id = ?
   `;
 
-  await query(sql, [role, id]);
+  await query(sql, [perfil, id]);
 
   return await findById(id);
 }
 
 export async function updateById(id, { nome, email }) {
   const sql = `
-    UPDATE users
+    UPDATE usuarios
     SET
       nome = ?,
       email = ?,
@@ -116,7 +125,7 @@ export async function updateById(id, { nome, email }) {
 
 export async function deleteById(id) {
   const sql = `
-    DELETE FROM users
+    DELETE FROM usuarios
     WHERE id = ?
   `;
 
