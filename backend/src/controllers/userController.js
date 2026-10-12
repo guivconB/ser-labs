@@ -1,4 +1,4 @@
-import * as userService from '../services.js/userServices.js';
+import * as userService from '../services/userServices.js';
 
 function isValidUserId(id) {
   return Number.isSafeInteger(id) && id > 0;

@@ -1,4 +1,4 @@
-/// import * as userModel from "../models/userModel.js";
+import * as userModel from "../models/userModel.js";
 import * as userService from "./userService.js";
 
 export async function createAdm(data) {
