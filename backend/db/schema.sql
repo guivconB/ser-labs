@@ -142,3 +142,8 @@ CREATE TABLE ocorrencias (
   FOREIGN KEY (registrado_por) REFERENCES usuarios(id),
   FOREIGN KEY (tratado_por) REFERENCES usuarios(id)
 );
+
+-- Usuário inicial da Coordenação para permitir o primeiro login e cadastro dos demais
+-- Senha de teste: coordenacao123 (gerada com bcrypt hash)
+INSERT INTO usuarios (nome, email, senha_hash, perfil, setor) VALUES
+  ('Coordenação Geral', 'coordenacao@serlabs.edu.br', '$2b$10$OxCoMmGcobY1EYQEH5HROudVIhKzqBM4boWlDe4tlOBHqN37CPBOi', 'COORDENACAO', 'Administração Geral');
