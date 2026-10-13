@@ -3,6 +3,7 @@ import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs/swaggerConfig.js';
 import helloRoute from './routes/hello.routes.js';
+import userRoutes from './routes/userRoutes.js';
 
 const app = express();
 
@@ -14,5 +15,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 // Base route for testing
 app.use('/api/hello', helloRoute);
+
+app.use('/api/users', userRoutes);
 
 export default app;
