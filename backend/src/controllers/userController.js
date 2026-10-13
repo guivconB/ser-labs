@@ -11,17 +11,44 @@ function respondWithInternalError(res, message, error) {
 
 export async function createUser(req, res) {
   try {
-    const { nome, email } = req.body ?? {};
+    const {
+      nome,
+      email,
+      perfil,
+      matricula,
+      curso_vinculado,
+      setor,
+      turno,
+      area_id,
+    } = req.body ?? {};
 
-    if (!nome || !email) {
+    if (!nome || !email || !perfil) {
       return res.status(400).json({
-        error: 'nome e email são obrigatórios'
+        error: 'nome, email e perfil são obrigatórios',
+      });
+    }
+
+    if (!userService.PERFIS.includes(perfil)) {
+      return res.status(400).json({
+        error: `perfil inválido. Valores aceitos: ${userService.PERFIS.join(', ')}`,
+      });
+    }
+
+    if (turno != null && !userService.TURNOS.includes(turno)) {
+      return res.status(400).json({
+        error: `turno inválido. Valores aceitos: ${userService.TURNOS.join(', ')}`,
       });
     }
 
     const result = await userService.createUser({
       nome,
-      email
+      email,
+      perfil,
+      matricula,
+      curso_vinculado,
+      setor,
+      turno,
+      area_id,
     });
 
     return res.status(201).json({
@@ -30,17 +57,24 @@ export async function createUser(req, res) {
         id: result.user.id,
         nome: result.user.nome,
         email: result.user.email,
-        role: result.user.role
+        perfil: result.user.perfil,
       },
-      tempPassword: result.tempPassword
+      tempPassword: result.tempPassword,
     });
-
   } catch (error) {
-    return respondWithInternalError(
-      res,
-      'Não foi possível criar a conta',
-      error
-    );
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({
+        error: 'Já existe um usuário com este email ou matrícula',
+      });
+    }
+
+    if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+      return res.status(400).json({
+        error: 'area_id não corresponde a nenhuma área cadastrada',
+      });
+    }
+
+    return respondWithInternalError(res, 'Não foi possível criar a conta', error);
   }
 }
 
@@ -50,31 +84,26 @@ export async function loginUser(req, res) {
 
     if (!email || !senha) {
       return res.status(400).json({
-        error: 'email e senha são obrigatórios'
+        error: 'email e senha são obrigatórios',
       });
     }
 
     const result = await userService.loginUser({
       email,
-      senha
+      senha,
     });
 
     return res.status(200).json({
       message: 'Login realizado com sucesso',
       token: result.token,
-      user: result.user
+      user: result.user,
     });
-
   } catch (error) {
     if (error.message === 'Email ou senha inválidos') {
       return res.status(401).json({ error: error.message });
     }
 
-    return respondWithInternalError(
-      res,
-      'Não foi possível realizar o login',
-      error
-    );
+    return respondWithInternalError(res, 'Não foi possível realizar o login', error);
   }
 }
 
@@ -84,15 +113,10 @@ export async function listUsers(req, res) {
 
     return res.status(200).json({
       message: 'Lista de usuários retornada com sucesso',
-      data: users
+      data: users,
     });
-
   } catch (error) {
-    return respondWithInternalError(
-      res,
-      'Não foi possível listar os usuários',
-      error
-    );
+    return respondWithInternalError(res, 'Não foi possível listar os usuários', error);
   }
 }
 
@@ -102,7 +126,7 @@ export async function getUser(req, res) {
 
     if (!isValidUserId(userId)) {
       return res.status(400).json({
-        error: 'ID do usuário inválido'
+        error: 'ID do usuário inválido',
       });
     }
 
@@ -110,21 +134,16 @@ export async function getUser(req, res) {
 
     if (!user) {
       return res.status(404).json({
-        error: 'Usuário não encontrado'
+        error: 'Usuário não encontrado',
       });
     }
 
     return res.status(200).json({
       message: 'Usuário encontrado com sucesso',
-      data: user
+      data: user,
     });
-
   } catch (error) {
-    return respondWithInternalError(
-      res,
-      'Não foi possível buscar o usuário',
-      error
-    );
+    return respondWithInternalError(res, 'Não foi possível buscar o usuário', error);
   }
 }
 
@@ -134,7 +153,7 @@ export async function updateUser(req, res) {
 
     if (!isValidUserId(userId)) {
       return res.status(400).json({
-        error: 'ID do usuário inválido'
+        error: 'ID do usuário inválido',
       });
     }
 
@@ -142,7 +161,7 @@ export async function updateUser(req, res) {
 
     if (!nome || !email) {
       return res.status(400).json({
-        error: 'nome e email são obrigatórios'
+        error: 'nome e email são obrigatórios',
       });
     }
 
@@ -150,82 +169,59 @@ export async function updateUser(req, res) {
 
     if (!existingUser) {
       return res.status(404).json({
-        error: 'Usuário não encontrado'
+        error: 'Usuário não encontrado',
       });
     }
 
     const user = await userService.updateUser(userId, {
       nome,
-      email
+      email,
     });
 
     return res.status(200).json({
       message: 'Usuário atualizado com sucesso',
-      data: user
+      data: user,
     });
-
   } catch (error) {
-    return respondWithInternalError(
-      res,
-      'Não foi possível atualizar o usuário',
-      error
-    );
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({
+        error: 'Já existe um usuário com este email',
+      });
+    }
+
+    return respondWithInternalError(res, 'Não foi possível atualizar o usuário', error);
   }
 }
 
+// Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
 export async function deleteUser(req, res) {
   try {
     const userId = Number(req.params.id);
 
     if (!isValidUserId(userId)) {
       return res.status(400).json({
-        error: 'ID do usuário inválido'
-      });
-    }
-
-    if (!req.user) {
-      return res.status(401).json({
-        error: 'Usuário não autenticado'
-      });
-    }
-
-    if (req.user.role !== 'ADM') {
-      return res.status(403).json({
-        error: 'Somente ADM pode excluir usuários'
+        error: 'ID do usuário inválido',
       });
     }
 
     if (Number(req.user.id) === userId) {
       return res.status(403).json({
-        error: 'ADM não pode excluir a própria conta'
+        error: 'Você não pode desativar a própria conta',
       });
     }
 
-    const existingUser = await userService.getUserById(userId);
+    const deactivated = await userService.deactivateUser(userId);
 
-    if (!existingUser) {
+    if (!deactivated) {
       return res.status(404).json({
-        error: 'Usuário não encontrado'
-      });
-    }
-
-    const deleted = await userService.deleteUser(userId);
-
-    if (!deleted) {
-      return res.status(404).json({
-        error: 'Usuário não encontrado'
+        error: 'Usuário não encontrado ou já desativado',
       });
     }
 
     return res.status(200).json({
-      message: 'Usuário excluído com sucesso'
+      message: 'Usuário desativado com sucesso',
     });
-
   } catch (error) {
-    return respondWithInternalError(
-      res,
-      'Não foi possível excluir o usuário',
-      error
-    );
+    return respondWithInternalError(res, 'Não foi possível desativar o usuário', error);
   }
 }

@@ -1,49 +1,59 @@
 import { query } from '../config/db.js';
 
-export async function create({ nome, email, senha, matricula, perfil, curso_vinculado, setor, turno, area_id, criado_em, ativo}) {
+// Colunas públicas (nunca retorna senha_hash)
+const PUBLIC_COLUMNS = `
+  id,
+  nome,
+  email,
+  matricula,
+  perfil,
+  curso_vinculado,
+  setor,
+  turno,
+  area_id,
+  ativo,
+  criado_em
+`;
+
+export async function create({
+  nome,
+  email,
+  senha_hash,
+  matricula = null,
+  perfil,
+  curso_vinculado = null,
+  setor = null,
+  turno = null,
+  area_id = null,
+}) {
   const sql = `
     INSERT INTO usuarios
-      (nome, email, senha, matricula, perfil, curso_vinculado, setor, turno, area_id, criado_em, ativo)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (nome, email, senha_hash, matricula, perfil, curso_vinculado, setor, turno, area_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
 
   const result = await query(sql, [
     nome,
     email,
-    senha,
+    senha_hash,
     matricula,
     perfil,
     curso_vinculado,
     setor,
     turno,
     area_id,
-    criado_em,
-    ativo
   ]);
 
   return await findById(result.insertId);
 }
 
 export async function findAll() {
-  const sql = `
-    SELECT
-      id,
-      nome,
-      email,
-      perfil,
-      curso_vinculado,
-      setor,
-      turno,
-      area_id,
-      criado_em,
-      ativo
-    FROM usuarios
-    ORDER BY id
-  `;
+  const sql = `SELECT ${PUBLIC_COLUMNS} FROM usuarios ORDER BY id`;
 
   return await query(sql);
 }
 
+// Usado só no login: é a única consulta que traz senha_hash
 export async function findByEmail(email) {
   const sql = 'SELECT * FROM usuarios WHERE email = ?';
   const results = await query(sql, [email]);
@@ -52,60 +62,16 @@ export async function findByEmail(email) {
 }
 
 export async function findById(id) {
-  const sql = `
-    SELECT
-     id,
-      nome,
-      email,
-      perfil,
-      curso_vinculado,
-      setor,
-      turno,
-      area_id,
-      criado_em,
-      ativo
-    FROM usuarios
-    WHERE id = ?
-  `;
-
+  const sql = `SELECT ${PUBLIC_COLUMNS} FROM usuarios WHERE id = ?`;
   const results = await query(sql, [id]);
 
   return results.length > 0 ? results[0] : null;
 }
 
-export async function findByRole(perfil) {
-  const sql = `
-    SELECT
-      id,
-      nome,
-      email,
-      perfil,
-      curso_vinculado,
-      setor,
-      turno,
-      area_id,
-      criado_em,
-      ativo
-    FROM usuarios
-    WHERE perfil = ?
-    ORDER BY id
-  `;
+export async function findByPerfil(perfil) {
+  const sql = `SELECT ${PUBLIC_COLUMNS} FROM usuarios WHERE perfil = ? ORDER BY id`;
 
   return await query(sql, [perfil]);
-}
-
-export async function updateRoleById(id, perfil) {
-  const sql = `
-    UPDATE usuarios
-    SET
-      perfil = ?,
-      data_atualizacao = CURRENT_TIMESTAMP
-    WHERE id = ?
-  `;
-
-  await query(sql, [perfil, id]);
-
-  return await findById(id);
 }
 
 export async function updateById(id, { nome, email }) {
@@ -113,8 +79,7 @@ export async function updateById(id, { nome, email }) {
     UPDATE usuarios
     SET
       nome = ?,
-      email = ?,
-      data_atualizacao = CURRENT_TIMESTAMP
+      email = ?
     WHERE id = ?
   `;
 
@@ -123,10 +88,12 @@ export async function updateById(id, { nome, email }) {
   return await findById(id);
 }
 
-export async function deleteById(id) {
+// Desativa em vez de apagar: reservas, aprovações e ocorrências referenciam usuarios(id)
+export async function deactivateById(id) {
   const sql = `
-    DELETE FROM usuarios
-    WHERE id = ?
+    UPDATE usuarios
+    SET ativo = FALSE
+    WHERE id = ? AND ativo = TRUE
   `;
 
   const result = await query(sql, [id]);

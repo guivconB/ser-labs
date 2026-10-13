@@ -21,7 +21,7 @@ export function authMiddleware(req, res, next) {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    if (!decoded || typeof decoded !== 'object' || !decoded.id || !decoded.role) {
+    if (!decoded || typeof decoded !== 'object' || !decoded.id || !decoded.perfil) {
       return res.status(401).json({ error: 'Token inválido' });
     }
 
