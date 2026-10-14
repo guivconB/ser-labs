@@ -48,7 +48,27 @@ Copy-Item backend/.env.example backend/.env
 
 ## ⚡ 4. Passo a Passo: Rodando Tudo Simultaneamente
 
-Para rodar todo o ecossistema, o fluxo recomendado é: **Banco de Dados ➔ Backend ➔ Frontend**.
+Para rodar todo o ecossistema, o fluxo recomendado é: **Instalação das dependências (1ª vez) ➔ Banco de Dados ➔ Backend ➔ Frontend**.
+
+### 📦 Passo 0: Instalar as Dependências (Apenas na 1ª vez que clonar)
+Se você acabou de clonar o repositório, instale as dependências de cada camada para evitar erros de `nodemon` ou `vite` não encontrados:
+
+```powershell
+# 1. Na raiz (ativa o Husky e scripts de verificação)
+npm install
+
+# 2. No backend (instala Express, MySQL2, JWT, Bcrypt, etc.)
+cd backend
+npm install
+cd ..
+
+# 3. No frontend (instala React 19, Vite, React Router DOM, Jest, etc.)
+cd frontend
+npm install
+cd ..
+```
+
+---
 
 ### 🐳 Passo 1: Iniciar o Banco de Dados (Docker)
 Na raiz do repositório (`ser-labs`), abra um terminal e rode:
@@ -83,6 +103,13 @@ npm run dev
 - **Teste no Navegador:**
   - Documentação Swagger: [http://localhost:3000/api-docs](http://localhost:3000/api-docs)
   - Endpoint de teste: [http://localhost:3000/api/hello](http://localhost:3000/api/hello)
+
+> **👤 Usuário de Teste Padrão (Seed da Coordenação):**  
+> O banco de dados já inicializa com uma conta de Coordenação pré-cadastrada no `schema.sql` para testar autenticação e rotas com token JWT:
+> - **E-mail:** `coordenacao@serlabs.edu.br`
+> - **Senha:** `coordenacao123`
+> - **Perfil:** `COORDENACAO`  
+> *(💡 Dica: No Swagger, envie um `POST /api/users/login` com esse e-mail e senha para gerar o token e testar as rotas protegidas!).*
 
 ---
 
