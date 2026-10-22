@@ -1,0 +1,142 @@
+import { jest } from '@jest/globals';
+import { buildUser, buildUserRow } from '../../helpers/factories.js';
+
+// Aqui só a função `query` é falsa. O objetivo é checar o que o model envia ao banco
+// (parâmetros, colunas expostas) e como ele trata o retorno. Se o SQL funciona de verdade
+// no MySQL é responsabilidade dos testes de integração.
+jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  query: jest.fn(),
+  default: {},
+}));
+
+const { query } = await import('../../../src/config/db.js');
+const userModel = await import('../../../src/models/userModel.js');
+
+const sqlDaChamada = (n = 0) => query.mock.calls[n][0];
+const paramsDaChamada = (n = 0) => query.mock.calls[n][1];
+
+describe('userModel', () => {
+  describe('create', () => {
+    it('insere com os campos opcionais como NULL e devolve o usuário recém-criado', async () => {
+      const created = buildUser({ id: 42 });
+      query.mockResolvedValueOnce({ insertId: 42 }).mockResolvedValueOnce([created]);
+
+      const result = await userModel.create({
+        nome: 'Maria',
+        email: 'maria@x.com',
+        senha_hash: 'hash',
+        perfil: 'DOCENTE',
+      });
+
+      expect(sqlDaChamada(0)).toMatch(/INSERT INTO usuarios/);
+      expect(paramsDaChamada(0)).toEqual([
+        'Maria',
+        'maria@x.com',
+        'hash',
+        null,
+        'DOCENTE',
+        null,
+        null,
+        null,
+        null,
+      ]);
+      expect(paramsDaChamada(1)).toEqual([42]);
+      expect(result).toBe(created);
+    });
+
+    it('envia os campos opcionais na ordem das colunas do INSERT', async () => {
+      query.mockResolvedValueOnce({ insertId: 1 }).mockResolvedValueOnce([buildUser()]);
+
+      await userModel.create({
+        nome: 'N',
+        email: 'e',
+        senha_hash: 'h',
+        matricula: 'MAT-1',
+        perfil: 'TECNICO',
+        curso_vinculado: 'C',
+        setor: 'S',
+        turno: 'NOITE',
+        area_id: 2,
+      });
+
+      expect(paramsDaChamada(0)).toEqual(['N', 'e', 'h', 'MAT-1', 'TECNICO', 'C', 'S', 'NOITE', 2]);
+    });
+  });
+
+  describe('consultas públicas nunca expõem senha_hash', () => {
+    it.each([
+      ['findAll', []],
+      ['findById', [1]],
+      ['findByPerfil', ['DOCENTE']],
+    ])('%s', async (fn, args) => {
+      query.mockResolvedValue([]);
+
+      await userModel[fn](...args);
+
+      expect(sqlDaChamada()).not.toMatch(/senha_hash|\*/);
+    });
+  });
+
+  it('findAll devolve todas as linhas', async () => {
+    const rows = [buildUser({ id: 1 }), buildUser({ id: 2 })];
+    query.mockResolvedValue(rows);
+
+    await expect(userModel.findAll()).resolves.toBe(rows);
+  });
+
+  it('findByPerfil filtra pelo perfil informado', async () => {
+    query.mockResolvedValue([]);
+
+    await userModel.findByPerfil('TECNICO');
+
+    expect(paramsDaChamada()).toEqual(['TECNICO']);
+  });
+
+  describe.each(['findById', 'findByEmail'])('%s', (fn) => {
+    it('devolve a primeira linha encontrada', async () => {
+      const row = buildUserRow();
+      query.mockResolvedValue([row]);
+
+      await expect(userModel[fn]('valor')).resolves.toBe(row);
+      expect(paramsDaChamada()).toEqual(['valor']);
+    });
+
+    it('devolve null quando não encontra', async () => {
+      query.mockResolvedValue([]);
+
+      await expect(userModel[fn]('valor')).resolves.toBeNull();
+    });
+  });
+
+  it('updateById atualiza nome e email e devolve o usuário atualizado', async () => {
+    const updated = buildUser({ id: 3, nome: 'Novo' });
+    query.mockResolvedValueOnce({ affectedRows: 1 }).mockResolvedValueOnce([updated]);
+
+    const result = await userModel.updateById(3, { nome: 'Novo', email: 'novo@x.com' });
+
+    expect(paramsDaChamada(0)).toEqual(['Novo', 'novo@x.com', 3]);
+    expect(result).toBe(updated);
+  });
+
+  describe('deactivateById', () => {
+    it('só desativa quem ainda está ativo (não apaga o registro)', async () => {
+      query.mockResolvedValue({ affectedRows: 1 });
+
+      await userModel.deactivateById(3);
+
+      expect(sqlDaChamada()).toMatch(/UPDATE usuarios/);
+      expect(sqlDaChamada()).not.toMatch(/DELETE/i);
+      expect(sqlDaChamada()).toMatch(/ativo = TRUE/);
+      expect(paramsDaChamada()).toEqual([3]);
+    });
+
+    it.each([
+      [1, true],
+      [0, false],
+    ])('com affectedRows = %i devolve %s', async (affectedRows, esperado) => {
+      query.mockResolvedValue({ affectedRows });
+
+      await expect(userModel.deactivateById(3)).resolves.toBe(esperado);
+    });
+  });
+});

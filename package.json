@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "prepare": "husky",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "test:integration": "npm --prefix backend run db:test:up && npm --prefix backend run test:integration",
     "verify": "node scripts/verify.mjs"
   },
   "repository": {
