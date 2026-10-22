@@ -41,7 +41,7 @@ Copy-Item backend/.env.example backend/.env
 
 ## 📋 3. Pré-requisitos na sua Máquina
 
-1. **Node.js** (versão 18 ou superior instalada).
+1. **Node.js** versão **20.19 ou superior** (recomendado: 22 LTS, definida no `.nvmrc`). Vite 8, Babel 8 e ESLint 10 não funcionam na Node 18.
 2. **Docker Desktop** instalado e **iniciado** (o ícone do Docker precisa estar com o status *Running* no Windows).
 
 ---
