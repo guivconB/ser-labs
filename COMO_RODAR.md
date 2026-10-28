@@ -161,7 +161,8 @@ npm run dev
 
 ### 3. Porta 3306 já está em uso (`port is already allocated`)
 - **Causa:** Você já tem um MySQL instalado diretamente no Windows rodando como serviço de fundo.
-- **Solução:** Abra o gerenciador de serviços do Windows (`services.msc`), procure pelo serviço `MySQL` e clique em **Parar**, ou mude a porta mapeada no `docker-compose.yml` e no seu `.env` para `3307`.
+- **Solução:** Abra o gerenciador de serviços do Windows (`services.msc`), procure pelo serviço `MySQL` e clique em **Parar**, ou troque a porta do banco de desenvolvimento para `3308` definindo `DB_PORT=3308` no `.env` da raiz (lido pelo Docker Compose) e no `backend/.env` (lido pelo backend). Não precisa editar o `docker-compose.yml`.
+- **Atenção:** não use `3307`. Essa porta já é do banco de testes (`db-test`), e os dois bancos colidiriam ao rodar os testes de integração. Se precisar mudar a porta do banco de testes, use `TEST_DB_PORT` (veja o [`TESTES.md`](TESTES.md)).
 
 ### 4. As tabelas do banco não foram criadas
 - **Causa:** O Docker só executa scripts de inicialização (`schema.sql`) quando o volume `mysql_data` é criado pela primeiríssima vez. Se o container já tinha sido iniciado antes do schema existir, ele pula a inicialização.
