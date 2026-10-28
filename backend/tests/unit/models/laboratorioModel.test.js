@@ -1,0 +1,122 @@
+import { jest } from '@jest/globals';
+import { buildLaboratorio } from '../../helpers/factories.js';
+
+// Só a função `query` é falsa: o teste confere o SQL e os parâmetros enviados ao banco.
+jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  query: jest.fn(),
+  default: {},
+}));
+
+const { query } = await import('../../../src/config/db.js');
+const laboratorioModel = await import('../../../src/models/laboratorioModel.js');
+const areaModel = await import('../../../src/models/areaModel.js');
+
+const sqlDaChamada = (n = 0) => query.mock.calls[n][0];
+const paramsDaChamada = (n = 0) => query.mock.calls[n][1];
+
+describe('laboratorioModel', () => {
+  describe('create', () => {
+    it('insere com os opcionais como NULL e devolve o laboratório recém-criado', async () => {
+      const created = buildLaboratorio({ id: 7 });
+      query.mockResolvedValueOnce({ insertId: 7 }).mockResolvedValueOnce([created]);
+
+      const result = await laboratorioModel.create({
+        area_id: 2,
+        nome: 'Lab TI 1',
+        capacidade: 40,
+      });
+
+      expect(sqlDaChamada(0)).toMatch(/INSERT INTO laboratorios/);
+      expect(paramsDaChamada(0)).toEqual([2, 'Lab TI 1', null, 40, null]);
+      expect(paramsDaChamada(1)).toEqual([7]);
+      expect(result).toBe(created);
+    });
+  });
+
+  describe('findAll', () => {
+    it('sem filtros não monta WHERE', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await laboratorioModel.findAll();
+
+      expect(sqlDaChamada()).not.toMatch(/WHERE/);
+      expect(paramsDaChamada()).toEqual([]);
+    });
+
+    it('combina area_id e ativo com AND, na ordem dos parâmetros', async () => {
+      const rows = [buildLaboratorio()];
+      query.mockResolvedValueOnce(rows);
+
+      const result = await laboratorioModel.findAll({ area_id: 1, ativo: false });
+
+      expect(sqlDaChamada()).toMatch(/WHERE area_id = \? AND ativo = \?/);
+      expect(paramsDaChamada()).toEqual([1, false]);
+      expect(result).toBe(rows);
+    });
+
+    it('aceita só o filtro de ativo', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await laboratorioModel.findAll({ ativo: true });
+
+      expect(sqlDaChamada()).toMatch(/WHERE ativo = \?/);
+      expect(paramsDaChamada()).toEqual([true]);
+    });
+  });
+
+  describe('findById', () => {
+    it('devolve a linha encontrada', async () => {
+      const lab = buildLaboratorio();
+      query.mockResolvedValueOnce([lab]);
+
+      await expect(laboratorioModel.findById(5)).resolves.toBe(lab);
+      expect(paramsDaChamada()).toEqual([5]);
+    });
+
+    it('devolve null quando não existe', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(laboratorioModel.findById(999)).resolves.toBeNull();
+    });
+  });
+
+  describe('updateById', () => {
+    it('atualiza todos os campos editáveis e devolve o laboratório atualizado', async () => {
+      const updated = buildLaboratorio({ nome: 'Novo nome' });
+      query.mockResolvedValueOnce({ affectedRows: 1 }).mockResolvedValueOnce([updated]);
+
+      const result = await laboratorioModel.updateById(5, {
+        area_id: 1,
+        nome: 'Novo nome',
+        capacidade: 30,
+      });
+
+      expect(sqlDaChamada(0)).toMatch(/UPDATE laboratorios/);
+      expect(paramsDaChamada(0)).toEqual([1, 'Novo nome', null, 30, null, 5]);
+      expect(result).toBe(updated);
+    });
+  });
+
+  describe('deactivateById', () => {
+    it.each([
+      [1, true],
+      [0, false],
+    ])('com affectedRows = %i devolve %s', async (affectedRows, esperado) => {
+      query.mockResolvedValueOnce({ affectedRows });
+
+      await expect(laboratorioModel.deactivateById(5)).resolves.toBe(esperado);
+      expect(sqlDaChamada()).toMatch(/SET ativo = FALSE/);
+      expect(paramsDaChamada()).toEqual([5]);
+    });
+  });
+});
+
+describe('areaModel', () => {
+  it('findAll lista as áreas ordenadas por id', async () => {
+    const rows = [{ id: 1, codigo: 'SAUDE' }];
+    query.mockResolvedValueOnce(rows);
+
+    await expect(areaModel.findAll()).resolves.toBe(rows);
+    expect(sqlDaChamada()).toMatch(/FROM areas ORDER BY id/);
+  });
+});
