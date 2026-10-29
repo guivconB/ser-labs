@@ -1,0 +1,18 @@
+.ui-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  font-size: clamp(32px, 3.4vw, 64px);
+  color: #1d1d1f;
+}
+
+.ui-logo svg {
+  height: 1.1em;
+  fill: currentColor;
+}
+
+.ui-logo__text {
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  line-height: 1;
+}
