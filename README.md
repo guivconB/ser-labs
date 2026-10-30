@@ -7,7 +7,8 @@ Este repositório é estruturado como um **Monorepo** contendo os projetos de Fr
 > **👋 Novo no time?**
 > Antes de escrever sua primeira linha de código, é **obrigatório** ler o nosso [Guia de Onboarding e Desenvolvimento](./ONBOARDING.md).  
 > Para subir e rodar a aplicação localmente (Banco + Backend + Frontend), siga o [Guia de Execução Local](./COMO_RODAR.md).  
-> Para rodar e escrever testes, veja o [Guia de Testes](./TESTES.md).
+> Para rodar e escrever testes, veja o [Guia de Testes](./TESTES.md).  
+> Para entender o banco MySQL no Docker, conectar com Workbench/DBeaver e resolver problemas de porta, veja o [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md).
 
 ## 🎯 Escopo (MVP)
 O objetivo principal é gerenciar a ocupação de laboratórios através de um sistema eficiente.
