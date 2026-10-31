@@ -67,7 +67,9 @@ TEST_DB_PORT=3309 npm run db:test:up
 TEST_DB_PORT=3309 npm run test:integration
 ```
 
-> O banco de desenvolvimento (`DB_PORT`, padrão `3306`) e o de testes (`TEST_DB_PORT`, padrão `3307`) precisam estar em portas diferentes.
+> O banco de desenvolvimento (`DB_PORT`, padrão `3306`) e o de testes (`TEST_DB_PORT`, padrão `3307`) precisam estar em portas diferentes. Se você tem MySQL instalado no Windows ocupando a `3306`, use `DB_PORT=3308` para o desenvolvimento, **nunca `3307`**.
+>
+> Comparação completa entre os dois bancos, mapeamento de portas e diagnóstico: [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-3-os-dois-bancos-do-projeto).
 
 ---
 
