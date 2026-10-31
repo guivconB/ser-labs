@@ -13,4 +13,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  server: {
+    // Encaminha as chamadas "/api" para o backend (porta padrão 3000)
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
+  },
 })
