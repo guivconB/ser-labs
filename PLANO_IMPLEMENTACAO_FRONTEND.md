@@ -76,7 +76,8 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 
 | Item | Situação no backend | Decisão / próximo passo |
 |------|---------------------|-------------------------|
-| **Auto-registro** (A4–A6) | Só a Coordenação cria contas (`POST /api/users`, protegida) | Front pronto e mockado. Falta decidir: criar `POST /api/auth/register` com código de convite ou tirar o registro do MVP |
+| **Auto-registro** (A4–A6) | Só a Coordenação cria contas (`POST /api/users`, protegida) | Front pronto e mockado. O contrato combinado é `POST /api/users/register` (com código da instituição); falta o backend implementar. O auto-cadastro só oferece **Docente e Técnico**: Coordenação nunca se cadastra sozinha (escalação de privilégio) |
+| **Esqueci a senha** | Não há redefinição de senha | Página `/esqueci-senha` orienta a procurar a Coordenação |
 | Botão **Técnico** na intro | Login único; o perfil vem no JWT | Um login só; o redirecionamento é feito pelo perfil (já implementado) |
 | Curso/Matéria/Período/Turma + detalhes da turma | `reservas` guarda texto livre; não há tabela de turmas | Texto livre no MVP ou modelar `turmas` |
 | **PAP** (obrigatório em Saúde) | Existe a tabela `paps` | O wizard do Figma não tem campo PAP: incluir no passo 1 quando a área for Saúde |
@@ -93,8 +94,8 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 
 | Branch | Conteúdo | Situação |
 |--------|----------|----------|
-| `feat/dashboard-base` | **Bloco A do dashboard** (seção 5): `develop` + merge da `feat/-telas-de-cadastro` + sessão, permissões, mocks e rotas por perfil | Em andamento, sem PR |
-| `feat/-telas-de-cadastro` | Login (A3), Registro em 3 passos (A4–A6), `AuthLayout`, UI kit (`Button`, `Card`, `TextField`, `SelectField`, `Logo`), proxy `/api` no Vite e fonte Inter | Sem PR; já mergeada dentro de `feat/dashboard-base` |
+| `feat/dashboard-base` | **Bloco A do dashboard** (seção 5): sessão, permissões, mocks e rotas por perfil, sobre a `develop` atualizada | Em andamento, sem PR |
+| `feat/-telas-de-cadastro` | Login (A3), Registro em 3 passos (A4–A6), Esqueci a senha, `AuthLayout`, UI kit (`Button`, `Card`, `TextField`, `SelectField`, `Logo`), sessão em `shared/lib/session.js`, token automático no `http.js`, proxy `/api` e fonte Inter | ✅ Mergeada na `develop` (PR #7); a branch remota foi apagada |
 | `feat/laboratorios` (backend) | `GET/POST/PUT/DELETE /api/laboratorios` e `GET /api/areas`, com testes | Sem PR. Base para trocar o mock de laboratórios pelo backend real |
 | `feature/prototype-dashboard` (só local) | Protótipo antigo de calendário e gráficos (`recharts`, `lucide-react`) | Só referência para o dashboard T2 |
 
@@ -126,8 +127,8 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Todas as subtas
 ### Bloco A: base ✅ feito em `feat/dashboard-base`
 | # | Subtask | Status | O que foi entregue |
 |---|---------|:---:|--------------------|
-| A1 | Merge da `feat/-telas-de-cadastro` | ✅ | Login, registro e UI kit disponíveis na branch |
-| A2 | Sessão | ✅ | `SessionProvider` + `useSession()` (`entities/user`): guarda token e usuário no `localStorage` (`serlabs.session`), lê `perfil`/`exp` do JWT, mantém a sessão ao recarregar e sai sozinho quando o token expira |
+| A1 | Base de login e cadastro | ✅ | Vem da `develop` (PR #7) |
+| A2 | Sessão | ✅ | `SessionProvider` + `useSession()` (`entities/user`): lê `perfil`/`exp` do JWT, mantém a sessão ao recarregar e sai sozinho quando o token expira. O armazenamento é o de `shared/lib/session.js` (chaves `serlabs.token` e `serlabs.user`), o mesmo que o `http.js` usa para mandar o token. Ninguém deve gravar no `localStorage` direto: use `signIn`/`signOut` |
 | A3 | Permissões e rotas protegidas | ✅ | `hasPermission()`, `usePermission()`, `<Can permissao>` e `ProtectedRoute` / `PublicOnlyRoute` (`app/routes`). Coordenação herda do Técnico |
 | A4 | Dados mockados | ✅ | `VITE_USE_MOCKS` (ligado por padrão), login mock com uma conta por perfil, `getMinhasReservas()`, `getHistorico()`, `getReservasPendentes()` (`entities/reserva`) e `getLaboratorios()`, `getStatusAoVivo()` (`entities/laboratorio`) |
 | A5 | Rotas por perfil | ✅ | `/painel` redireciona: Docente → `/painel/docente`; Técnico e Coordenação → `/painel/tecnico`. Login leva ao painel; quem já está logado e abre `/login` vai direto para o painel. As páginas do painel ainda são provisórias (`widgets/painel-placeholder`) |

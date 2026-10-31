@@ -1,3 +1,4 @@
+import { getToken, getUser, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import {
   clearStoredSession,
@@ -48,9 +49,17 @@ describe('sessão', () => {
       perfil: 'DOCENTE',
       exp: Math.floor(Date.now() / 1000) - 60,
     });
-    window.localStorage.setItem('serlabs.session', JSON.stringify({ token: expired, user }));
+    saveSession({ token: expired, user });
 
     expect(readStoredSession()).toBeNull();
-    expect(window.localStorage.getItem('serlabs.session')).toBeNull();
+    expect(getToken()).toBeNull();
+    expect(getUser()).toBeNull();
+  });
+
+  it('grava no mesmo lugar que o cliente HTTP lê o token', () => {
+    const token = makeToken({ id: 2, perfil: 'DOCENTE' });
+    storeSession(createSession(token, user));
+    expect(getToken()).toBe(token);
+    expect(getUser()).toEqual(user);
   });
 });

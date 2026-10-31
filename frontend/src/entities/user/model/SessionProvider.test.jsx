@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { getToken } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { SessionProvider } from './SessionProvider.jsx';
 import { useSession } from './useSession.js';
@@ -37,11 +38,11 @@ describe('SessionProvider', () => {
 
     act(() => screen.getByText('entrar').click());
     expect(screen.getByText('logado: Carla (TECNICO)')).toBeInTheDocument();
-    expect(window.localStorage.getItem('serlabs.session')).not.toBeNull();
+    expect(getToken()).not.toBeNull();
 
     act(() => screen.getByText('sair').click());
     expect(screen.getByText('deslogado')).toBeInTheDocument();
-    expect(window.localStorage.getItem('serlabs.session')).toBeNull();
+    expect(getToken()).toBeNull();
   });
 
   it('sai sozinho quando o token expira', () => {

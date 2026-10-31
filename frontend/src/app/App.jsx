@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { PERMISSOES, SessionProvider } from '@/entities/user';
+import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { LoginPage } from '@/pages/login';
 import { PainelDocentePage } from '@/pages/painel-docente';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
@@ -25,6 +26,7 @@ function App() {
 
           <Route element={<PublicOnlyRoute />}>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
             <Route path="/registrar" element={<RegisterPage />} />
           </Route>
 

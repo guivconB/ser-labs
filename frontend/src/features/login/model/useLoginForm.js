@@ -52,7 +52,8 @@ export function useLoginForm({ onSuccess }) {
 
     try {
       const { token, user } = await loginUser(values);
-      // Quem usa o formulário decide o que fazer (a página inicia a sessão e navega)
+      // Quem usa o formulário decide o que fazer: a LoginPage inicia a sessão (signIn, que
+      // grava via saveSession de shared/lib) e navega para o painel do perfil
       await onSuccess?.({ token, user });
     } catch (error) {
       setSubmitError(error.message);

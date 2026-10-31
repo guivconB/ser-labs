@@ -1,20 +1,22 @@
+import { clearSession, getToken, getUser, saveSession } from '@/shared/lib';
 import { decodeJwtPayload } from '@/shared/lib/jwt.js';
 
-const STORAGE_KEY = 'serlabs.session';
+// Regras da sessão (perfil e expiração). Onde ela fica guardada é com shared/lib/session.js,
+// o mesmo armazenamento que o cliente HTTP usa para mandar o token no Authorization.
 
 // Monta a sessão a partir da resposta do login ({ token, user }).
 // Retorna null se o token não tiver data de expiração (exp) ou perfil.
-export function createSession(token, user = {}) {
+export function createSession(token, user) {
   const payload = decodeJwtPayload(token);
   if (!payload?.exp) return null;
 
-  const perfil = payload.perfil ?? user.perfil;
+  const perfil = payload.perfil ?? user?.perfil;
   if (!perfil) return null;
 
   return {
     token,
     expiresAt: payload.exp * 1000,
-    user: { ...user, id: user.id ?? payload.id, perfil },
+    user: { ...user, id: user?.id ?? payload.id, perfil },
   };
 }
 
@@ -22,42 +24,25 @@ export function isSessionExpired(session, now = Date.now()) {
   return !session || session.expiresAt <= now;
 }
 
-// O armazenamento pode estar bloqueado (janela anônima, por exemplo); nesse caso a sessão
-// vale só até recarregar a página.
+// Lê a sessão guardada; descarta se estiver inválida ou expirada
 export function readStoredSession() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
+  const token = getToken();
+  if (!token) return null;
 
-    const stored = JSON.parse(raw);
-    const session = createSession(stored.token, stored.user);
+  const session = createSession(token, getUser());
 
-    if (isSessionExpired(session)) {
-      window.localStorage.removeItem(STORAGE_KEY);
-      return null;
-    }
-
-    return session;
-  } catch {
+  if (isSessionExpired(session)) {
+    clearSession();
     return null;
   }
+
+  return session;
 }
 
 export function storeSession(session) {
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ token: session.token, user: session.user }),
-    );
-  } catch {
-    // sem armazenamento disponível
-  }
+  saveSession({ token: session.token, user: session.user });
 }
 
 export function clearStoredSession() {
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // sem armazenamento disponível
-  }
+  clearSession();
 }

@@ -2,9 +2,9 @@ import { mockResponse, post } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
 
 // ATENÇÃO: o backend ainda não tem cadastro público. Hoje só existe POST /api/users
-// (restrito à Coordenação, sem senha e sem código da instituição). Alinhar este endpoint
-// e o corpo da requisição com o time de backend.
-export const REGISTER_ENDPOINT = '/api/auth/register';
+// (restrito à Coordenação, sem senha e sem código da instituição). O contrato combinado é
+// POST /api/users/register; falta o time de backend implementá-lo.
+export const REGISTER_ENDPOINT = '/api/users/register';
 
 export function registerUser({ nome, cargo, email, senha, codigoInstituicao }) {
   // No modo mock o cadastro só finge que deu certo (a conta não passa a existir no login mock)

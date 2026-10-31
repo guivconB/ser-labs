@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { getToken, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { loginUser } from '@/features/login/api/loginUser.js';
 import App from './App.jsx';
@@ -13,10 +14,7 @@ const USERS = {
 
 function loginAs(perfil) {
   const user = USERS[perfil];
-  window.localStorage.setItem(
-    'serlabs.session',
-    JSON.stringify({ token: makeToken({ id: user.id, perfil }), user }),
-  );
+  saveSession({ token: makeToken({ id: user.id, perfil }), user });
 }
 
 function renderAt(path) {
@@ -43,6 +41,11 @@ describe('App (rotas)', () => {
   it('renderiza a página de login em "/login"', () => {
     renderAt('/login');
     expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+  });
+
+  it('renderiza a página de senha esquecida em "/esqueci-senha"', () => {
+    renderAt('/esqueci-senha');
+    expect(screen.getByRole('heading', { name: 'Esqueci a senha' })).toBeInTheDocument();
   });
 
   it('renderiza a página 404 em rotas inexistentes', () => {
@@ -106,7 +109,7 @@ describe('App (rotas)', () => {
       renderAt('/painel/docente');
       fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
       expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
-      expect(window.localStorage.getItem('serlabs.session')).toBeNull();
+      expect(getToken()).toBeNull();
     });
 
     it('depois do login, vai para o painel do perfil', async () => {
