@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { loginUser } from '../api/loginUser.js';
-import { saveToken } from './session.js';
+import { saveSession } from '@/shared/lib';
 import { validateField, validateLogin } from './validation.js';
 
 const INITIAL_VALUES = { email: '', senha: '' };
@@ -53,7 +53,7 @@ export function useLoginForm({ onSuccess }) {
 
     try {
       const { token, user } = await loginUser(values);
-      saveToken(token);
+      saveSession({ token, user });
       onSuccess?.(user);
     } catch (error) {
       setSubmitError(error.message);

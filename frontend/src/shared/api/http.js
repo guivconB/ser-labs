@@ -1,3 +1,5 @@
+import { getToken } from '@/shared/lib';
+
 export class ApiError extends Error {
   constructor(message, status) {
     super(message);
@@ -7,13 +9,18 @@ export class ApiError extends Error {
 }
 
 // Em desenvolvimento, o Vite encaminha "/api" para o backend (veja vite.config.js).
+// Quando há sessão salva, o token vai automaticamente no cabeçalho Authorization.
 export async function post(path, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   let response;
 
   try {
     response = await fetch(path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
     });
   } catch {
