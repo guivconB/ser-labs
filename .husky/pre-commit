@@ -1,1 +1,3 @@
 cd frontend && npx lint-staged
+# Testes rápidos (sem banco) do backend e do frontend. Bloqueiam o commit se algum falhar.
+cd .. && npm test --silent

@@ -1,0 +1,169 @@
+# 🚀 Guia de Execução Local: SERLabs (Frontend, Backend & Banco)
+
+Este documento é o guia definitivo para qualquer desenvolvedor rodar o ambiente completo do **SERLabs** localmente do zero (Banco de Dados MySQL via Docker, API Backend em Node.js e Frontend em React/Vite).
+
+---
+
+## 🧭 1. Visão Geral: O que já temos implementado?
+
+Com base nos merges mais recentes da branch `develop` (incluindo o PR #3 de Modelagem de Banco), o repositório conta com:
+
+| Camada | Tecnologia | O que já está pronto |
+| :--- | :--- | :--- |
+| **Banco de Dados** | MySQL 8.0 (Docker) | `backend/db/schema.sql` com 10 tabelas completas (`areas`, `usuarios`, `laboratorios`, `bancadas` com UUID para QR Code, `equipamentos`, `reservas`, `paps`, `reserva_blocos`, `aprovacoes`, `ocorrencias`) e carga automática via Docker Compose. |
+| **Backend** | Node.js + Express (ES Modules) | Arquitetura MVC inicial, pool de conexões MySQL (`backend/src/config/db.js`), rota de teste `/api/hello`, Swagger interativo em `/api-docs` e validações de qualidade. |
+| **Frontend** | React 19 + Vite 8 | Arquitetura FSD (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), rotas com `react-router-dom`, ambiente de testes unitários com Jest/Testing Library e auto-formatação. |
+| **Qualidade & CI** | Husky + ESLint + Prettier | Trava de commit via `lint-staged` e scripts de varredura contra segredos (`scripts/verify.mjs`). |
+
+---
+
+## 🔑 2. A Questão do `.env` (Configuração Obrigatória)
+
+Por questões de segurança, **arquivos `.env` reais nunca são versionados no Git**.  
+O seu colega que modelou o banco de dados já deixou templates prontos: `.env.example` (na raiz) e `backend/.env.example` (no backend).
+
+O backend possui uma trava no arquivo `backend/src/config/db.js` que **derruba a aplicação se o `.env` não existir** ou não possuir `DB_USER` e `DB_PASSWORD`.
+
+### Como criar os seus arquivos `.env`:
+Abra o terminal na raiz do projeto (`ser-labs`) e execute:
+
+```powershell
+# 1. Cria o .env da raiz (usado pelo Docker Compose)
+Copy-Item .env.example .env
+
+# 2. Cria o .env do backend (usado pelo Node.js)
+Copy-Item backend/.env.example backend/.env
+```
+
+> **Nota:** Os valores padrões dentro do `.env.example` já coincidem perfeitamente com os do Docker Compose (`DB_USER=serlabs_user`, `DB_PASSWORD=serlabs_password`, `DB_PORT=3306`, `DB_NAME=serlabs_db`). Não é necessário alterar nada para rodar localmente.
+
+---
+
+## 📋 3. Pré-requisitos na sua Máquina
+
+1. **Node.js** versão **20.19 ou superior** (recomendado: 22 LTS, definida no `.nvmrc`). Vite 8, Babel 8 e ESLint 10 não funcionam na Node 18.
+2. **Docker Desktop** instalado e **iniciado** (o ícone do Docker precisa estar com o status *Running* no Windows).
+
+---
+
+## ⚡ 4. Passo a Passo: Rodando Tudo Simultaneamente
+
+Para rodar todo o ecossistema, o fluxo recomendado é: **Instalação das dependências (1ª vez) ➔ Banco de Dados ➔ Backend ➔ Frontend**.
+
+### 📦 Passo 0: Instalar as Dependências (Apenas na 1ª vez que clonar)
+Se você acabou de clonar o repositório, instale as dependências de cada camada para evitar erros de `nodemon` ou `vite` não encontrados:
+
+```powershell
+# 1. Na raiz (ativa o Husky e scripts de verificação)
+npm install
+
+# 2. No backend (instala Express, MySQL2, JWT, Bcrypt, etc.)
+cd backend
+npm install
+cd ..
+
+# 3. No frontend (instala React 19, Vite, React Router DOM, Jest, etc.)
+cd frontend
+npm install
+cd ..
+```
+
+---
+
+### 🐳 Passo 1: Iniciar o Banco de Dados (Docker)
+Na raiz do repositório (`ser-labs`), abra um terminal e rode:
+
+```powershell
+docker compose up -d
+```
+*(Se estiver em versões mais antigas do Docker CLI, use `docker-compose up -d`)*
+
+- O Docker vai baixar a imagem do MySQL 8.0, criar o container `serlabs-mysql` e executar automaticamente o `backend/db/schema.sql` na inicialização.
+- Para verificar se o banco está saudável e rodando:
+  ```powershell
+  docker compose ps
+  ```
+
+---
+
+### 🟢 Passo 2: Iniciar o Servidor Backend (Node.js)
+Abra um **segundo terminal** (ou uma nova aba no VS Code) e execute:
+
+```powershell
+cd backend
+npm run dev
+```
+
+- O `nodemon` iniciará o servidor com *hot-reload* na porta `3000`.
+- Você verá no terminal:
+  ```text
+  Server running on port 3000
+  Swagger docs available at http://localhost:3000/api-docs
+  ```
+- **Teste no Navegador:**
+  - Documentação Swagger: [http://localhost:3000/api-docs](http://localhost:3000/api-docs)
+  - Endpoint de teste: [http://localhost:3000/api/hello](http://localhost:3000/api/hello)
+
+> **👤 Usuário de Teste Padrão (Seed da Coordenação):**  
+> O banco de dados já inicializa com uma conta de Coordenação pré-cadastrada no `schema.sql` para testar autenticação e rotas com token JWT:
+> - **E-mail:** `coordenacao@serlabs.edu.br`
+> - **Senha:** `coordenacao123`
+> - **Perfil:** `COORDENACAO`  
+> *(💡 Dica: No Swagger, envie um `POST /api/users/login` com esse e-mail e senha para gerar o token e testar as rotas protegidas!).*
+
+---
+
+### ⚛️ Passo 3: Iniciar o Frontend (React / Vite)
+Abra um **terceiro terminal** e execute:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+- O Vite subirá a aplicação em milissegundos.
+- **Teste no Navegador:**
+  - Aplicação React: [http://localhost:5173](http://localhost:5173)
+
+---
+
+## 📌 5. Mapa de Portas e Serviços Locais
+
+| Serviço | Endereço Local | Descrição |
+| :--- | :--- | :--- |
+| **Frontend (React)** | `http://localhost:5173` | Interface gráfica do SERLabs |
+| **Backend (API)** | `http://localhost:3000` | Servidor Node.js / Express |
+| **Swagger UI** | `http://localhost:3000/api-docs` | Documentação interativa das rotas da API |
+| **MySQL (Database)** | `localhost:3306` | Banco de dados relacional (`serlabs_db`) |
+
+---
+
+## 🛑 6. Como Parar os Serviços
+
+- **Frontend / Backend:** No terminal correspondente, pressione `Ctrl + C` e confirme com `S` (ou `Y`).
+- **Banco de Dados (Docker):** Na raiz do projeto, execute:
+  ```powershell
+  docker compose down
+  ```
+  *(Se você quiser resetar o banco de dados do zero apagando os dados salvos para reexecutar o `schema.sql`, use `docker compose down -v`)*
+
+---
+
+## 🛠️ 7. Resolução de Problemas Comuns (Troubleshooting)
+
+### 1. `docker : O termo 'docker' não é reconhecido...`
+- **Causa:** O Docker Desktop não está instalado ou não foi aberto antes de rodar o comando.
+- **Solução:** Abra o programa Docker Desktop no Windows e aguarde a mensagem de que o engine está ativo antes de rodar o comando no terminal.
+
+### 2. `Error: Defina DB_USER e DB_PASSWORD no backend/.env`
+- **Causa:** Você tentou rodar o backend sem ter criado o arquivo `backend/.env`.
+- **Solução:** Execute `Copy-Item backend/.env.example backend/.env` e inicie o backend novamente.
+
+### 3. Porta 3306 já está em uso (`port is already allocated`)
+- **Causa:** Você já tem um MySQL instalado diretamente no Windows rodando como serviço de fundo.
+- **Solução:** Abra o gerenciador de serviços do Windows (`services.msc`), procure pelo serviço `MySQL` e clique em **Parar**, ou troque a porta do banco de desenvolvimento para `3308` definindo `DB_PORT=3308` no `.env` da raiz (lido pelo Docker Compose) e no `backend/.env` (lido pelo backend). Não precisa editar o `docker-compose.yml`.
+- **Atenção:** não use `3307`. Essa porta já é do banco de testes (`db-test`), e os dois bancos colidiriam ao rodar os testes de integração. Se precisar mudar a porta do banco de testes, use `TEST_DB_PORT` (veja o [`TESTES.md`](TESTES.md)).
+
+### 4. As tabelas do banco não foram criadas
+- **Causa:** O Docker só executa scripts de inicialização (`schema.sql`) quando o volume `mysql_data` é criado pela primeiríssima vez. Se o container já tinha sido iniciado antes do schema existir, ele pula a inicialização.
+- **Solução:** Rode `docker compose down -v` (o `-v` apaga o volume antigo) e em seguida suba novamente com `docker compose up -d`.

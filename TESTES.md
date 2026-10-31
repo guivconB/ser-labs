@@ -1,0 +1,123 @@
+# 🧪 Guia de Testes do SERLabs
+
+Este guia explica **como rodar** os testes, **como eles estão organizados** e **como escrever novos**.
+
+> Pré-requisito: Node.js **20.19+** (recomendado 22, veja `.nvmrc`). Na Node 18 o Jest até roda, mas ESLint, Vite e Babel não.
+
+---
+
+## ⚡ Comandos
+
+| Onde | Comando | O que faz | Precisa de banco? |
+| :--- | :--- | :--- | :--- |
+| raiz | `npm test` | Testes rápidos do backend **e** do frontend (é o que o pre-commit roda) | Não |
+| raiz | `npm run test:integration` | Sobe o MySQL de testes e roda a integração do backend | Docker |
+| `backend/` | `npm test` | Testes unitários e de API | Não |
+| `backend/` | `npm run test:watch` | O mesmo, reexecutando a cada alteração | Não |
+| `backend/` | `npm run test:coverage` | O mesmo, com relatório de cobertura (falha se ficar abaixo do mínimo) | Não |
+| `backend/` | `npm run db:test:up` / `db:test:down` | Liga / remove o MySQL de testes | Docker |
+| `backend/` | `npm run test:integration` | Testes contra o MySQL real | Docker |
+| `backend/` | `npm run test:all` | Tudo junto | Docker |
+| `frontend/` | `npm test` / `test:watch` / `test:coverage` | Testes de componentes React | Não |
+
+O relatório de cobertura fica em `backend/coverage/` e `frontend/coverage/` (abra o `lcov-report/index.html`).
+
+---
+
+## 🧱 Como o backend é testado
+
+Três camadas, da mais rápida para a mais realista:
+
+```
+backend/tests/
+├── unit/          Uma peça isolada; as dependências são falsas.
+│   ├── middlewares/   auth (JWT) e perfis
+│   ├── services/      regras: senha temporária, login, token
+│   ├── models/        o que é enviado ao banco (parâmetros, colunas expostas)
+│   └── config/        pool do MySQL e validação do .env
+├── api/           Requisições HTTP reais (supertest) contra o app Express.
+│                  Rotas, middlewares, controllers, service, bcrypt e JWT rodam de verdade;
+│                  só o userModel é falso.
+├── integration/   Tudo de verdade, inclusive o MySQL. Nada é mockado.
+├── helpers/       tokenFor()/bearer() para autenticar; buildUser() e mysqlError() para montar dados.
+└── setup/         Variáveis de ambiente dos testes e configuração do banco de testes.
+```
+
+**Por que três camadas?** Cada uma pega um tipo de erro diferente:
+
+- **unit**: lógica errada numa função (ex.: login aceitando usuário desativado).
+- **api**: peças certas ligadas errado (ex.: rota sem `roleMiddleware`, status HTTP trocado).
+- **integration**: o que mock nenhum consegue garantir: SQL que não roda no schema atual, código de erro do MySQL diferente do esperado, seed com senha errada.
+
+### O banco de testes
+
+O `docker-compose.yml` tem um serviço `db-test` separado do banco de desenvolvimento:
+
+- só sobe com `--profile test`, então `docker compose up -d` continua igual;
+- porta **3307** e banco **`serlabs_test`**: o banco `serlabs_db` nunca é tocado;
+- dados em memória (`tmpfs`): todo restart recria o banco a partir do `schema.sql`;
+- trava de segurança: os testes se recusam a rodar em banco cujo nome não termina com `_test`.
+
+Para usar outra porta ou outro servidor, defina `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASSWORD` ou `TEST_DB_NAME`.
+
+O `TEST_DB_PORT` vale para os dois lados: o `docker-compose.yml` usa essa variável para publicar o `db-test` e os testes usam a mesma variável para se conectar. Exemplo, se a `3307` estiver ocupada:
+
+```bash
+TEST_DB_PORT=3309 npm run db:test:up
+TEST_DB_PORT=3309 npm run test:integration
+```
+
+> O banco de desenvolvimento (`DB_PORT`, padrão `3306`) e o de testes (`TEST_DB_PORT`, padrão `3307`) precisam estar em portas diferentes.
+
+---
+
+## ✍️ Escrevendo testes no backend
+
+O backend usa **ES Modules nativo** (sem Babel). A única diferença prática em relação aos exemplos comuns de Jest é **como fazer mock de um módulo**:
+
+```js
+import { jest } from '@jest/globals'; // em ESM, `jest` precisa ser importado
+
+// 1. Registre o mock ANTES de importar o código que o usa...
+jest.unstable_mockModule('../../src/models/userModel.js', () => ({
+  findById: jest.fn(),
+  // ...todas as funções exportadas que o código usa
+}));
+
+// 2. ...e só depois importe, com `await import`.
+const userModel = await import('../../src/models/userModel.js');
+const { default: app } = await import('../../src/app.js');
+```
+
+> `jest.mock()` + `import` no topo **não funciona** em ESM: o import roda antes do mock.
+> O nome "unstable" é do Jest; é a API oficial e documentada para mock em ESM.
+
+Regras da casa:
+
+- **Mocks são zerados antes de cada teste** (`resetMocks`). Prepare o retorno dentro do próprio teste.
+- **Faça mock na fronteira, não no meio.** Nos testes de API o mock é o `userModel`; o service e o bcrypt rodam de verdade.
+- **Autenticação:** use `bearer({ id, perfil })` de `tests/helpers/auth.js`. Não escreva tokens à mão.
+- **Erros do MySQL:** use `mysqlError('ER_DUP_ENTRY')` de `tests/helpers/factories.js`.
+- **Integração:** crie usuários com email terminando em `@teste-integracao.serlabs`; a limpeza apaga só esses.
+- **Teste o caso que passaria por engano.** Ex.: para provar que usuário desativado não loga, use a senha **correta**; com a errada o teste passaria mesmo sem a regra.
+
+Nova rota? O mínimo esperado em `tests/api/`: o caminho feliz, 401 sem token, 403 para cada perfil sem permissão, 400 para cada validação, 404 e 500.
+
+---
+
+## ⚛️ Escrevendo testes no frontend
+
+- Arquivo `*.test.jsx` **ao lado** do componente (padrão FSD).
+- Babel + jsdom + Testing Library; `jest.mock()` funciona normalmente aqui.
+- Imports com `@/` e arquivos `.css` já são resolvidos pela configuração do Jest.
+- Busque elementos como o usuário enxerga: `getByRole`, `getByLabelText`. Evite seletores de CSS.
+
+---
+
+## 🔒 Onde os testes rodam automaticamente
+
+| Momento | O que roda |
+| :--- | :--- |
+| `git commit` (Husky) | lint-staged do frontend + `npm test` da raiz (sem banco, ~3 s) |
+| `npm run verify` | lint, format, test e build de cada projeto |
+| Pull Request / push em `develop` e `main` (GitHub Actions) | lint, testes com cobertura mínima e integração com MySQL real |

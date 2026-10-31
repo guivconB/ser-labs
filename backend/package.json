@@ -7,10 +7,17 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "jest --passWithNoTests",
-    "test:watch": "jest --watchAll",
-    "lint": "eslint src/**/*.js",
-    "format": "prettier --write \"src/**/*.js\""
+    "jest": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js",
+    "test": "npm run jest --silent -- --selectProjects unit",
+    "test:watch": "npm run jest --silent -- --selectProjects unit --watch",
+    "test:coverage": "npm run jest --silent -- --selectProjects unit --coverage",
+    "test:integration": "npm run jest --silent -- --selectProjects integration --runInBand",
+    "test:all": "npm run jest --silent -- --runInBand",
+    "db:test:up": "docker compose --profile test up -d --wait db-test",
+    "db:test:down": "docker compose --profile test rm --stop --force db-test",
+    "lint": "eslint src tests",
+    "format": "prettier --write \"{src,tests}/**/*.js\"",
+    "format:check": "prettier --check \"{src,tests}/**/*.js\""
   },
   "keywords": [],
   "author": "",
@@ -25,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@jest/globals": "^30.5.2",
     "eslint": "^10.12.0",
     "globals": "^17.13.0",
     "jest": "^30.5.2",
