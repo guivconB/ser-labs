@@ -39,14 +39,11 @@ export async function findById(id) {
   return results.length > 0 ? results[0] : null;
 }
 
-export async function updateById(
-  id,
-  { area_id, nome, localizacao = null, capacidade, descricao = null },
-) {
+// area_id não é atualizado: a área de um laboratório é fixa (ver validateTrocaDeArea)
+export async function updateById(id, { nome, localizacao = null, capacidade, descricao = null }) {
   const sql = `
     UPDATE laboratorios
     SET
-      area_id = ?,
       nome = ?,
       localizacao = ?,
       capacidade = ?,
@@ -54,7 +51,7 @@ export async function updateById(
     WHERE id = ?
   `;
 
-  await query(sql, [area_id, nome, localizacao, capacidade, descricao, id]);
+  await query(sql, [nome, localizacao, capacidade, descricao, id]);
 
   return await findById(id);
 }

@@ -83,18 +83,30 @@ describe('Integração: laboratórios com MySQL real', () => {
     expect(busca.status).toBe(200);
     expect(busca.body.data.nome).toBe(nome('Anatomia'));
 
-    // 3. Edita (troca de área e capacidade)
-    const edicao = await autenticado(request(app).put(`/api/laboratorios/${id}`)).send({
-      area_id: TI,
-      nome: nome('Anatomia'),
-      capacidade: 20,
-    });
-    expect(edicao.status).toBe(200);
-    expect(edicao.body.data).toMatchObject({ area_id: TI, capacidade: 20, localizacao: null });
+    // 3. Edita a capacidade (mesma área)
+    const editar = (dados) =>
+      autenticado(request(app).put(`/api/laboratorios/${id}`)).send({
+        area_id: SAUDE,
+        nome: nome('Anatomia'),
+        capacidade: 20,
+        ...dados,
+      });
 
-    // 4. Aparece no filtro da nova área
-    const daArea = await listar({ area_id: TI });
+    const edicao = await editar({});
+    expect(edicao.status).toBe(200);
+    expect(edicao.body.data).toMatchObject({ area_id: SAUDE, capacidade: 20, localizacao: null });
+
+    // 3b. Trocar a área é recusado e o laboratório continua na área original
+    const trocaDeArea = await editar({ area_id: TI });
+    expect(trocaDeArea.status).toBe(400);
+    expect(trocaDeArea.body).toEqual({ error: 'A área de um laboratório não pode ser alterada' });
+
+    // 4. Continua no filtro da área original, e não aparece na outra
+    const daArea = await listar({ area_id: SAUDE });
     expect(daArea.body.data.map((lab) => lab.id)).toContain(id);
+
+    const daOutraArea = await listar({ area_id: TI });
+    expect(daOutraArea.body.data.map((lab) => lab.id)).not.toContain(id);
 
     // 5. Desativa: some da lista padrão, aparece em ativo=false
     const desativacao = await autenticado(request(app).delete(`/api/laboratorios/${id}`));

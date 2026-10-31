@@ -4,6 +4,9 @@ import * as laboratorioModel from '../models/laboratorioModel.js';
 const MAX_NOME = 100;
 const MAX_LOCALIZACAO = 120;
 const MAX_CAPACIDADE = 65535; // SMALLINT UNSIGNED
+// descricao é TEXT (até 65.535 bytes); o limite fica bem abaixo para um texto longo
+// virar 400 aqui, e não ER_DATA_TOO_LONG (500) no banco.
+const MAX_DESCRICAO = 2000;
 
 export function isValidId(id) {
   return Number.isSafeInteger(id) && id > 0;
@@ -43,15 +46,36 @@ export function validateLaboratorio(body) {
     return { error: `localizacao deve ter no máximo ${MAX_LOCALIZACAO} caracteres` };
   }
 
+  const descricaoLimpa = textoOpcional(descricao);
+
+  if (descricaoLimpa && descricaoLimpa.length > MAX_DESCRICAO) {
+    return { error: `descricao deve ter no máximo ${MAX_DESCRICAO} caracteres` };
+  }
+
   return {
     data: {
       area_id,
       nome: nomeLimpo,
       localizacao: localizacaoLimpa,
       capacidade,
-      descricao: textoOpcional(descricao),
+      descricao: descricaoLimpa,
     },
   };
+}
+
+// A área define as regras de reserva (PAP, antecedência, fracionamento, blocos).
+// Trocar a área mudaria as regras de reservas já feitas: para mudar, desativa e cria outro.
+export function validateTrocaDeArea(existente, area_id) {
+  if (Number(existente.area_id) !== area_id) {
+    return { error: 'A área de um laboratório não pode ser alterada' };
+  }
+
+  return {};
+}
+
+// Laboratórios inativos só interessam a quem administra (Técnico e Coordenação).
+export function podeVerInativos(perfil) {
+  return perfil === 'TECNICO' || perfil === 'COORDENACAO';
 }
 
 // Converte a query string da listagem (?area_id=1&ativo=false) em filtros do model.

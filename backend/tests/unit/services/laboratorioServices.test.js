@@ -64,10 +64,42 @@ describe('laboratorioServices', () => {
       ['capacidade texto', { capacidade: '35' }, /capacidade deve ser/],
       ['capacidade acima do SMALLINT', { capacidade: 65536 }, /capacidade deve ser/],
       ['localizacao longa', { localizacao: 'x'.repeat(121) }, /localizacao deve ter no máximo/],
+      ['descricao longa', { descricao: 'x'.repeat(2001) }, /descricao deve ter no máximo 2000/],
+      // Acima do TEXT do MySQL: precisa virar 400 aqui, não ER_DATA_TOO_LONG no banco
+      ['descricao acima do TEXT', { descricao: 'x'.repeat(70000) }, /descricao deve ter no máximo/],
     ])('rejeita %s', (_caso, override, mensagem) => {
       const { error } = service.validateLaboratorio({ ...VALIDO, ...override });
 
       expect(error).toMatch(mensagem);
+    });
+
+    it('aceita descricao no limite de 2000 caracteres', () => {
+      const { data } = service.validateLaboratorio({ ...VALIDO, descricao: 'x'.repeat(2000) });
+
+      expect(data.descricao).toHaveLength(2000);
+    });
+  });
+
+  describe('validateTrocaDeArea', () => {
+    it('aceita a mesma área do laboratório', () => {
+      expect(service.validateTrocaDeArea({ area_id: 1 }, 1)).toEqual({});
+    });
+
+    it('rejeita outra área', () => {
+      expect(service.validateTrocaDeArea({ area_id: 1 }, 2)).toEqual({
+        error: 'A área de um laboratório não pode ser alterada',
+      });
+    });
+  });
+
+  describe('podeVerInativos', () => {
+    it.each([
+      ['TECNICO', true],
+      ['COORDENACAO', true],
+      ['DOCENTE', false],
+      [undefined, false],
+    ])('%s → %s', (perfil, esperado) => {
+      expect(service.podeVerInativos(perfil)).toBe(esperado);
     });
   });
 

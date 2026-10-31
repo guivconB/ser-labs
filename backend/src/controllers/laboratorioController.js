@@ -59,6 +59,12 @@ export async function listLaboratorios(req, res) {
       return res.status(400).json({ error });
     }
 
+    if (filtros.ativo !== true && !laboratorioService.podeVerInativos(req.user.perfil)) {
+      return res.status(403).json({
+        error: 'Somente Técnico e Coordenação podem listar laboratórios inativos',
+      });
+    }
+
     const laboratorios = await laboratorioService.getLaboratorios(filtros);
 
     return res.status(200).json({
@@ -105,6 +111,12 @@ export async function updateLaboratorio(req, res) {
 
     if (!existing) {
       return res.status(404).json({ error: 'Laboratório não encontrado' });
+    }
+
+    const trocaDeArea = laboratorioService.validateTrocaDeArea(existing, data.area_id);
+
+    if (trocaDeArea.error) {
+      return res.status(400).json({ error: trocaDeArea.error });
     }
 
     const laboratorio = await laboratorioService.updateLaboratorio(id, data);

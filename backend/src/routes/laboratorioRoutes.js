@@ -47,6 +47,7 @@ const router = express.Router();
  *       properties:
  *         area_id:
  *           type: integer
+ *           description: Definida no cadastro. Na edição precisa ser a área atual (não pode ser alterada).
  *           example: 1
  *         nome:
  *           type: string
@@ -63,6 +64,7 @@ const router = express.Router();
  *           example: 35
  *         descricao:
  *           type: string
+ *           maxLength: 2000
  */
 
 /**
@@ -93,7 +95,7 @@ const router = express.Router();
  *         description: Já existe um laboratório com este nome nesta área
  *   get:
  *     summary: Listar laboratórios
- *     description: Sem o parâmetro `ativo`, lista só os laboratórios ativos.
+ *     description: Sem o parâmetro `ativo`, lista só os laboratórios ativos. `ativo=false` e `ativo=todos` são só para Técnico e Coordenação.
  *     tags:
  *       - Laboratórios
  *     security:
@@ -125,6 +127,8 @@ const router = express.Router();
  *         description: Filtro inválido
  *       '401':
  *         description: Não autenticado
+ *       '403':
+ *         description: Docente tentando listar laboratórios inativos
  */
 router.post('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), createLaboratorio);
 router.get('/', authMiddleware, listLaboratorios);
@@ -162,6 +166,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *         description: Laboratório não encontrado
  *   put:
  *     summary: Atualizar laboratório (Técnico ou Coordenação)
+ *     description: A área não pode ser alterada, porque ela define as regras de reserva. Para mudar de área, desative o laboratório e cadastre outro.
  *     tags:
  *       - Laboratórios
  *     security:
@@ -176,7 +181,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *       '200':
  *         description: Laboratório atualizado
  *       '400':
- *         description: Dados inválidos ou área inexistente
+ *         description: Dados inválidos ou tentativa de alterar a área
  *       '401':
  *         description: Não autenticado
  *       '403':

@@ -145,9 +145,32 @@ describe('API /api/laboratorios', () => {
     it('repassa os filtros de área e situação', async () => {
       laboratorioModel.findAll.mockResolvedValue([]);
 
-      await listar({ area_id: '2', ativo: 'todos' }).expect(200);
+      await listar({ area_id: '2', ativo: 'todos' }, TECNICO).expect(200);
 
       expect(laboratorioModel.findAll).toHaveBeenCalledWith({ area_id: 2 });
+    });
+
+    it('Coordenação lista os inativos', async () => {
+      laboratorioModel.findAll.mockResolvedValue([]);
+
+      await listar({ ativo: 'false' }, COORDENACAO).expect(200);
+
+      expect(laboratorioModel.findAll).toHaveBeenCalledWith({ ativo: false });
+    });
+
+    it.each(['false', 'todos'])('Docente não pode listar com ativo=%s', async (ativo) => {
+      const res = await listar({ ativo }).expect(403);
+
+      expect(res.body).toEqual({
+        error: 'Somente Técnico e Coordenação podem listar laboratórios inativos',
+      });
+      expect(laboratorioModel.findAll).not.toHaveBeenCalled();
+    });
+
+    it('Docente pode pedir ativo=true explicitamente', async () => {
+      laboratorioModel.findAll.mockResolvedValue([]);
+
+      await listar({ ativo: 'true' }).expect(200);
     });
 
     it('responde 400 com filtro inválido', async () => {
@@ -238,6 +261,23 @@ describe('API /api/laboratorios', () => {
       laboratorioModel.findById.mockResolvedValue(null);
 
       await atualizar(999, NOVO).expect(404);
+      expect(laboratorioModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 400 ao tentar trocar a área, sem chegar no update', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio({ area_id: 1 }));
+
+      const res = await atualizar(5, { ...NOVO, area_id: 2 }).expect(400);
+
+      expect(res.body).toEqual({ error: 'A área de um laboratório não pode ser alterada' });
+      expect(laboratorioModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 400 com descricao longa demais, sem chegar no banco', async () => {
+      const res = await atualizar(5, { ...NOVO, descricao: 'x'.repeat(70000) }).expect(400);
+
+      expect(res.body).toEqual({ error: 'descricao deve ter no máximo 2000 caracteres' });
+      expect(laboratorioModel.findById).not.toHaveBeenCalled();
       expect(laboratorioModel.updateById).not.toHaveBeenCalled();
     });
 

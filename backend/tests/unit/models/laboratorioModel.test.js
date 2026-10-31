@@ -81,7 +81,7 @@ describe('laboratorioModel', () => {
   });
 
   describe('updateById', () => {
-    it('atualiza todos os campos editáveis e devolve o laboratório atualizado', async () => {
+    it('atualiza os campos editáveis (sem a área) e devolve o laboratório atualizado', async () => {
       const updated = buildLaboratorio({ nome: 'Novo nome' });
       query.mockResolvedValueOnce({ affectedRows: 1 }).mockResolvedValueOnce([updated]);
 
@@ -92,7 +92,8 @@ describe('laboratorioModel', () => {
       });
 
       expect(sqlDaChamada(0)).toMatch(/UPDATE laboratorios/);
-      expect(paramsDaChamada(0)).toEqual([1, 'Novo nome', null, 30, null, 5]);
+      expect(sqlDaChamada(0)).not.toMatch(/area_id/);
+      expect(paramsDaChamada(0)).toEqual(['Novo nome', null, 30, null, 5]);
       expect(result).toBe(updated);
     });
   });
