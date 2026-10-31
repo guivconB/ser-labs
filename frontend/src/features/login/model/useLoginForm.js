@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { loginUser } from '../api/loginUser.js';
-import { saveToken } from './session.js';
 import { validateField, validateLogin } from './validation.js';
 
 const INITIAL_VALUES = { email: '', senha: '' };
@@ -53,8 +52,8 @@ export function useLoginForm({ onSuccess }) {
 
     try {
       const { token, user } = await loginUser(values);
-      saveToken(token);
-      onSuccess?.(user);
+      // Quem usa o formulário decide o que fazer (a página inicia a sessão e navega)
+      await onSuccess?.({ token, user });
     } catch (error) {
       setSubmitError(error.message);
     } finally {

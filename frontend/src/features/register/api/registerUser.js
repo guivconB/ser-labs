@@ -1,4 +1,5 @@
-import { post } from '@/shared/api';
+import { mockResponse, post } from '@/shared/api';
+import { env } from '@/shared/config/env.js';
 
 // ATENÇÃO: o backend ainda não tem cadastro público. Hoje só existe POST /api/users
 // (restrito à Coordenação, sem senha e sem código da instituição). Alinhar este endpoint
@@ -6,6 +7,9 @@ import { post } from '@/shared/api';
 export const REGISTER_ENDPOINT = '/api/auth/register';
 
 export function registerUser({ nome, cargo, email, senha, codigoInstituicao }) {
+  // No modo mock o cadastro só finge que deu certo (a conta não passa a existir no login mock)
+  if (env.useMocks) return mockResponse({ message: 'Conta criada com sucesso' });
+
   return post(REGISTER_ENDPOINT, {
     nome: nome.trim(),
     perfil: cargo,

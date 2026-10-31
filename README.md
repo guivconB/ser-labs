@@ -17,9 +17,12 @@ O objetivo principal é gerenciar a ocupação de laboratórios através de um s
   - Formulários dinâmicos de reserva com lógicas condicionais.
   - Fluxo de aprovação (Coordenadores e Técnicos).
   - Inventário manual e descritivo das salas.
-  - Sistema de reporte de avarias via leitura de QR Code nas bancadas.
+  - Painel ao vivo para Técnicos e Coordenação acompanharem todos os laboratórios (em aula ou livres).
+  - *(Backlog, a confirmar com a equipe de inventário)* Reporte de avarias, sem QR Code.
 
 - **Fora do Escopo:**
+  - Acesso de alunos (o aluno não usa o sistema).
+  - Leitura de QR Code.
   - Varredura automática de rede (ex: GLPI).
   - Aplicativo mobile nativo.
   - Clínicas externas de atendimento ao público.
@@ -48,10 +51,13 @@ O objetivo principal é gerenciar a ocupação de laboratórios através de um s
 - **ESLint + Prettier + Husky + lint-staged:** Padronização rigorosa e bloqueio de commits fora do padrão.
 
 ## 👥 Atores e Permissões
-1. **Docente:** Visualiza o calendário e solicita reservas. Não possui permissão de aprovação.
-2. **Técnico de Laboratório:** Avalia e aprova/rejeita reservas baseado no setup. Alimenta manualmente inventários.
-3. **Coordenação:** Avalia reservas e extrai relatórios gerenciais de ocupação.
-4. **Aluno:** Estritamente bloqueado de agendar laboratórios. Interage apenas via leitura de QR Code para reportar equipamentos quebrados.
+Todos os perfis têm configurações, mensagens internas e notificações.
+
+1. **Docente:** Solicita agendamentos de laboratório e vê o próprio histórico. Não possui permissão de aprovação.
+2. **Técnico de Laboratório:** Acompanha todos os laboratórios no painel ao vivo, avalia e aprova/rejeita reservas baseado no setup e alimenta manualmente os inventários.
+3. **Coordenação:** Tem **todos os privilégios do Técnico** e, além disso, extrai relatórios gerenciais de ocupação e gerencia usuários.
+
+> O **aluno não participa do sistema**: não tem cadastro nem acesso. Detalhes das decisões de produto e do frontend: [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
 
 ## 🚨 Regras de Negócio Críticas
 - **Antecedência de Reserva:**

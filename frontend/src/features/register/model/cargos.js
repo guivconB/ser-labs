@@ -1,6 +1,7 @@
-// "value" segue os mesmos valores do ENUM usuarios.perfil do banco (e de PERFIS no backend).
-export const CARGOS = [
-  { value: 'DOCENTE', label: 'Docente' },
-  { value: 'TECNICO', label: 'Técnico' },
-  { value: 'COORDENACAO', label: 'Coordenação' },
-];
+import { PERFIL_LABEL, PERFIS } from '@/entities/user';
+
+// Opções do select "Cargo": os mesmos perfis do sistema (fonte única em entities/user).
+export const CARGOS = Object.values(PERFIS).map((perfil) => ({
+  value: perfil,
+  label: PERFIL_LABEL[perfil],
+}));
