@@ -4,6 +4,8 @@ import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs/swaggerConfig.js';
 import helloRoute from './routes/hello.routes.js';
 import userRoutes from './routes/userRoutes.js';
+import areaRoutes from './routes/areaRoutes.js';
+import laboratorioRoutes from './routes/laboratorioRoutes.js';
 
 const app = express();
 
@@ -17,6 +19,8 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/api/hello', helloRoute);
 
 app.use('/api/users', userRoutes);
+app.use('/api/areas', areaRoutes);
+app.use('/api/laboratorios', laboratorioRoutes);
 
 // Rota inexistente: responde em JSON, no mesmo formato de erro do resto da API.
 app.use((req, res) => {

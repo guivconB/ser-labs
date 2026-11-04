@@ -23,6 +23,21 @@ export function buildUserRow(overrides = {}) {
   return { ...buildUser(), senha_hash: '$2b$04$hash-falso', ...overrides };
 }
 
+// Laboratório como o model devolve (com o código da área e ativo já em boolean).
+export function buildLaboratorio(overrides = {}) {
+  return {
+    id: 5,
+    area_id: 1,
+    area_codigo: 'SAUDE',
+    nome: 'Laboratório de Anatomia',
+    localizacao: 'Bloco B, sala 204',
+    capacidade: 35,
+    descricao: null,
+    ativo: true,
+    ...overrides,
+  };
+}
+
 // Erro no formato que o mysql2 lança (usado para simular violações de constraint).
 export function mysqlError(code) {
   const error = new Error(`Erro simulado do MySQL: ${code}`);

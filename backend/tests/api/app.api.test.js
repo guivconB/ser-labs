@@ -35,6 +35,19 @@ describe('API: rotas gerais', () => {
     );
   });
 
+  it('a documentação Swagger lista as rotas de áreas e laboratórios', () => {
+    expect(swaggerSpec.paths['/areas']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/laboratorios']).toHaveProperty('post');
+    expect(swaggerSpec.paths['/laboratorios']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/laboratorios/{id}']).toEqual(
+      expect.objectContaining({
+        get: expect.any(Object),
+        put: expect.any(Object),
+        delete: expect.any(Object),
+      }),
+    );
+  });
+
   it('rota inexistente responde 404 em JSON', async () => {
     const res = await request(app).get('/api/nao-existe').expect(404);
 

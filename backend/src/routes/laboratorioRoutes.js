@@ -1,0 +1,223 @@
+import express from 'express';
+
+import {
+  createLaboratorio,
+  listLaboratorios,
+  getLaboratorio,
+  updateLaboratorio,
+  deleteLaboratorio,
+} from '../controllers/laboratorioController.js';
+
+import { authMiddleware } from '../middlewares/authMiddleware.js';
+import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+
+const router = express.Router();
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     Laboratorio:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: integer
+ *           example: 1
+ *         area_id:
+ *           type: integer
+ *           example: 1
+ *         area_codigo:
+ *           type: string
+ *           enum: [SAUDE, TI]
+ *           example: SAUDE
+ *         nome:
+ *           type: string
+ *           example: Laboratório de Anatomia
+ *         localizacao:
+ *           type: string
+ *           nullable: true
+ *           example: Bloco B, sala 204
+ *         capacidade:
+ *           type: integer
+ *           example: 35
+ *         descricao:
+ *           type: string
+ *           nullable: true
+ *         ativo:
+ *           type: boolean
+ *     LaboratorioInput:
+ *       type: object
+ *       required: [area_id, nome, capacidade]
+ *       properties:
+ *         area_id:
+ *           type: integer
+ *           description: Definida no cadastro. Na edição precisa ser a área atual (não pode ser alterada).
+ *           minimum: 1
+ *           maximum: 255
+ *           example: 1
+ *         nome:
+ *           type: string
+ *           maxLength: 100
+ *           example: Laboratório de Anatomia
+ *         localizacao:
+ *           type: string
+ *           maxLength: 120
+ *           example: Bloco B, sala 204
+ *         capacidade:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 65535
+ *           example: 35
+ *         descricao:
+ *           type: string
+ *           maxLength: 2000
+ */
+
+/**
+ * @openapi
+ * /laboratorios:
+ *   post:
+ *     summary: Cadastrar laboratório (Técnico ou Coordenação)
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/LaboratorioInput'
+ *     responses:
+ *       '201':
+ *         description: Laboratório criado
+ *       '400':
+ *         description: Dados inválidos ou área inexistente
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '409':
+ *         description: Já existe um laboratório com este nome nesta área
+ *   get:
+ *     summary: Listar laboratórios
+ *     description: Sem o parâmetro `ativo`, lista só os laboratórios ativos. `ativo=false` e `ativo=todos` são só para Técnico e Coordenação.
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: area_id
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: ativo
+ *         schema:
+ *           type: string
+ *           enum: ['true', 'false', todos]
+ *           default: 'true'
+ *     responses:
+ *       '200':
+ *         description: Lista de laboratórios
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Laboratorio'
+ *       '400':
+ *         description: Filtro inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Docente tentando listar laboratórios inativos
+ */
+router.post('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), createLaboratorio);
+router.get('/', authMiddleware, listLaboratorios);
+
+/**
+ * @openapi
+ * /laboratorios/{id}:
+ *   parameters:
+ *     - in: path
+ *       name: id
+ *       required: true
+ *       schema:
+ *         type: integer
+ *   get:
+ *     summary: Buscar laboratório por ID
+ *     description: Para o Docente, um laboratório inativo responde 404.
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Laboratório encontrado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   $ref: '#/components/schemas/Laboratorio'
+ *       '400':
+ *         description: ID inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '404':
+ *         description: Laboratório não encontrado
+ *   put:
+ *     summary: Atualizar laboratório (Técnico ou Coordenação)
+ *     description: A área não pode ser alterada, porque ela define as regras de reserva. Para mudar de área, desative o laboratório e cadastre outro.
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/LaboratorioInput'
+ *     responses:
+ *       '200':
+ *         description: Laboratório atualizado
+ *       '400':
+ *         description: Dados inválidos ou tentativa de alterar a área
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Laboratório não encontrado
+ *       '409':
+ *         description: Já existe um laboratório com este nome nesta área
+ *   delete:
+ *     summary: Desativar laboratório (somente Coordenação)
+ *     description: Não apaga o registro; marca como inativo para preservar o histórico de reservas.
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Laboratório desativado
+ *       '400':
+ *         description: ID inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Laboratório não encontrado ou já desativado
+ */
+router.get('/:id', authMiddleware, getLaboratorio);
+router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
+router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
+
+export default router;
