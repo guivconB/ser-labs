@@ -50,7 +50,7 @@ describe('LoginForm', () => {
     fill('Senha', 'segredo123');
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    await waitFor(() => expect(onLoggedIn).toHaveBeenCalledWith({ id: 1 }));
+    await waitFor(() => expect(onLoggedIn).toHaveBeenCalledWith({ token: 'abc', user: { id: 1 } }));
     expect(loginUser).toHaveBeenCalledWith({ email: 'ana@escola.edu', senha: 'segredo123' });
   });
 

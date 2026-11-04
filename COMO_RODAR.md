@@ -128,6 +128,14 @@ npm run dev
 - O Vite subirá a aplicação em milissegundos.
 - **Teste no Navegador:**
   - Aplicação React: [http://localhost:5173](http://localhost:5173)
+  - Login: [http://localhost:5173/login](http://localhost:5173/login) → depois de entrar, você vai para o painel do seu perfil (`/painel`).
+
+> **🧪 Modo mock (padrão):** por enquanto o frontend usa **dados mockados** e **não precisa do backend** para logar. Contas de teste:
+> - Coordenação: `coordenacao@serlabs.edu.br` / `coordenacao123`
+> - Docente: `docente@serlabs.edu.br` / `docente123`
+> - Técnico: `tecnico@serlabs.edu.br` / `tecnico123`
+>
+> Para logar no backend real, crie `frontend/.env.local` com `VITE_USE_MOCKS=false` e reinicie o `npm run dev` (veja `frontend/.env.example`). Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
 
 ---
 

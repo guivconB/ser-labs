@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { loginUser } from '../api/loginUser.js';
-import { saveSession } from '@/shared/lib';
 import { validateField, validateLogin } from './validation.js';
 
 const INITIAL_VALUES = { email: '', senha: '' };
@@ -53,8 +52,9 @@ export function useLoginForm({ onSuccess }) {
 
     try {
       const { token, user } = await loginUser(values);
-      saveSession({ token, user });
-      onSuccess?.(user);
+      // Quem usa o formulário decide o que fazer: a LoginPage inicia a sessão (signIn, que
+      // grava via saveSession de shared/lib) e navega para o painel do perfil
+      await onSuccess?.({ token, user });
     } catch (error) {
       setSubmitError(error.message);
     } finally {
