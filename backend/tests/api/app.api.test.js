@@ -34,4 +34,15 @@ describe('API: rotas gerais', () => {
       }),
     );
   });
+
+  it('a documentação Swagger lista as rotas de reservas', () => {
+    expect(swaggerSpec.paths['/reservations']).toHaveProperty('post');
+    expect(swaggerSpec.paths['/reservations']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/reservations/{id}']).toEqual(
+      expect.objectContaining({
+        get: expect.any(Object),
+        delete: expect.any(Object),
+      }),
+    );
+  });
 });
