@@ -6,6 +6,7 @@ import {
   getLaboratorio,
   updateLaboratorio,
   deleteLaboratorio,
+  reactivateLaboratorio,
 } from '../controllers/laboratorioController.js';
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
@@ -46,12 +47,19 @@ const router = express.Router();
  *         ativo:
  *           type: boolean
  *     LaboratorioInput:
+ *       allOf:
+ *         - $ref: '#/components/schemas/LaboratorioCampos'
+ *         - required: [area_id, nome, capacidade]
+ *     LaboratorioUpdateInput:
+ *       allOf:
+ *         - $ref: '#/components/schemas/LaboratorioCampos'
+ *         - required: [nome, capacidade]
+ *     LaboratorioCampos:
  *       type: object
- *       required: [area_id, nome, capacidade]
  *       properties:
  *         area_id:
  *           type: integer
- *           description: Definida no cadastro. Na edição precisa ser a área atual (não pode ser alterada).
+ *           description: Obrigatória no cadastro. Na edição é opcional; se vier, precisa ser a área atual (não pode ser alterada).
  *           minimum: 1
  *           maximum: 255
  *           example: 1
@@ -173,7 +181,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *         description: Laboratório não encontrado
  *   put:
  *     summary: Atualizar laboratório (Técnico ou Coordenação)
- *     description: A área não pode ser alterada, porque ela define as regras de reserva. Para mudar de área, desative o laboratório e cadastre outro.
+ *     description: A área não pode ser alterada, porque ela define as regras de reserva. O area_id pode ser omitido; se vier diferente da área atual, responde 400. Para mudar de área, desative o laboratório e cadastre outro.
  *     tags:
  *       - Laboratórios
  *     security:
@@ -183,7 +191,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/LaboratorioInput'
+ *             $ref: '#/components/schemas/LaboratorioUpdateInput'
  *     responses:
  *       '200':
  *         description: Laboratório atualizado
@@ -219,5 +227,42 @@ router.get('/', authMiddleware, listLaboratorios);
 router.get('/:id', authMiddleware, getLaboratorio);
 router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
 router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
+
+/**
+ * @openapi
+ * /laboratorios/{id}/reativar:
+ *   patch:
+ *     summary: Reativar laboratório desativado (somente Coordenação)
+ *     description: Desfaz a desativação. Como o nome é único dentro da área, este é o caminho para voltar a usar um laboratório desativado.
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       '200':
+ *         description: Laboratório reativado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   $ref: '#/components/schemas/Laboratorio'
+ *       '400':
+ *         description: ID inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Laboratório não encontrado ou já ativo
+ */
+router.patch('/:id/reativar', authMiddleware, roleMiddleware('COORDENACAO'), reactivateLaboratorio);
 
 export default router;

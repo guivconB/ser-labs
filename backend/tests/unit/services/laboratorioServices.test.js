@@ -6,6 +6,7 @@ jest.unstable_mockModule('../../../src/models/laboratorioModel.js', () => ({
   findById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  reactivateById: jest.fn(),
 }));
 
 const laboratorioModel = await import('../../../src/models/laboratorioModel.js');
@@ -31,6 +32,27 @@ describe('laboratorioServices', () => {
           capacidade: 35,
           descricao: 'Bancadas novas',
         },
+      });
+    });
+
+    it('na edição (exigeArea: false) aceita o corpo sem area_id', () => {
+      const semArea = { nome: VALIDO.nome, capacidade: VALIDO.capacidade };
+
+      const result = service.validateLaboratorio(semArea, { exigeArea: false });
+
+      expect(result.error).toBeUndefined();
+      expect(result.data.area_id).toBeUndefined();
+    });
+
+    it('na edição continua exigindo nome e capacidade', () => {
+      expect(service.validateLaboratorio({ nome: 'Lab' }, { exigeArea: false })).toEqual({
+        error: 'nome e capacidade são obrigatórios',
+      });
+    });
+
+    it('na edição ainda valida o area_id quando ele vem', () => {
+      expect(service.validateLaboratorio({ ...VALIDO, area_id: 0 }, { exigeArea: false })).toEqual({
+        error: 'area_id inválido',
       });
     });
 
@@ -91,6 +113,10 @@ describe('laboratorioServices', () => {
   describe('validateTrocaDeArea', () => {
     it('aceita a mesma área do laboratório', () => {
       expect(service.validateTrocaDeArea({ area_id: 1 }, 1)).toEqual({});
+    });
+
+    it('aceita quando a área não foi enviada', () => {
+      expect(service.validateTrocaDeArea({ area_id: 1 }, undefined)).toEqual({});
     });
 
     it('rejeita outra área', () => {
@@ -164,6 +190,12 @@ describe('laboratorioServices', () => {
       laboratorioModel.deactivateById.mockResolvedValue(true);
       await expect(service.deactivateLaboratorio(3)).resolves.toBe(true);
       expect(laboratorioModel.deactivateById).toHaveBeenCalledWith(3);
+    });
+
+    it('reactivateLaboratorio', async () => {
+      laboratorioModel.reactivateById.mockResolvedValue(true);
+      await expect(service.reactivateLaboratorio(3)).resolves.toBe(true);
+      expect(laboratorioModel.reactivateById).toHaveBeenCalledWith(3);
     });
   });
 });

@@ -28,6 +28,8 @@ app.use((req, res) => {
 });
 
 // Tratamento central de erros. Precisa dos 4 parâmetros para o Express reconhecê-lo.
+// Chega aqui todo erro inesperado: o Express 5 encaminha sozinho as promises rejeitadas dos
+// controllers async, e quem trata erros esperados (ex.: duplicidade) chama next(error) no resto.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   // Corpo da requisição com JSON inválido (lançado pelo express.json()).

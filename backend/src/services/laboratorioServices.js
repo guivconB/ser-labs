@@ -20,20 +20,25 @@ function textoOpcional(valor) {
 }
 
 // Valida o corpo de criação/edição. Devolve { error } ou { data } com os campos já normalizados.
-export function validateLaboratorio(body) {
+// Na edição (exigeArea: false) o area_id pode faltar, porque a área não muda.
+export function validateLaboratorio(body, { exigeArea = true } = {}) {
   const { area_id, nome, localizacao, capacidade, descricao } = body ?? {};
 
   const nomeLimpo = typeof nome === 'string' ? nome.trim() : '';
 
-  if (!nomeLimpo || area_id == null || capacidade == null) {
-    return { error: 'nome, area_id e capacidade são obrigatórios' };
+  if (!nomeLimpo || capacidade == null || (exigeArea && area_id == null)) {
+    return {
+      error: exigeArea
+        ? 'nome, area_id e capacidade são obrigatórios'
+        : 'nome e capacidade são obrigatórios',
+    };
   }
 
   if (nomeLimpo.length > MAX_NOME) {
     return { error: `nome deve ter no máximo ${MAX_NOME} caracteres` };
   }
 
-  if (!isValidId(area_id) || area_id > MAX_AREA_ID) {
+  if (area_id != null && (!isValidId(area_id) || area_id > MAX_AREA_ID)) {
     return { error: 'area_id inválido' };
   }
 
@@ -55,7 +60,7 @@ export function validateLaboratorio(body) {
 
   return {
     data: {
-      area_id,
+      area_id: area_id ?? undefined,
       nome: nomeLimpo,
       localizacao: localizacaoLimpa,
       capacidade,
@@ -67,7 +72,7 @@ export function validateLaboratorio(body) {
 // A área define as regras de reserva (PAP, antecedência, fracionamento, blocos).
 // Trocar a área mudaria as regras de reservas já feitas: para mudar, desativa e cria outro.
 export function validateTrocaDeArea(existente, area_id) {
-  if (Number(existente.area_id) !== area_id) {
+  if (area_id !== undefined && Number(existente.area_id) !== area_id) {
     return { error: 'A área de um laboratório não pode ser alterada' };
   }
 
@@ -119,4 +124,8 @@ export async function updateLaboratorio(id, data) {
 
 export async function deactivateLaboratorio(id) {
   return await laboratorioModel.deactivateById(id);
+}
+
+export async function reactivateLaboratorio(id) {
+  return await laboratorioModel.reactivateById(id);
 }
