@@ -60,6 +60,17 @@ O `docker-compose.yml` tem um serviço `db-test` separado do banco de desenvolvi
 
 Para usar outra porta ou outro servidor, defina `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASSWORD` ou `TEST_DB_NAME`.
 
+O `TEST_DB_PORT` vale para os dois lados: o `docker-compose.yml` usa essa variável para publicar o `db-test` e os testes usam a mesma variável para se conectar. Exemplo, se a `3307` estiver ocupada:
+
+```bash
+TEST_DB_PORT=3309 npm run db:test:up
+TEST_DB_PORT=3309 npm run test:integration
+```
+
+> O banco de desenvolvimento (`DB_PORT`, padrão `3306`) e o de testes (`TEST_DB_PORT`, padrão `3307`) precisam estar em portas diferentes. Se você tem MySQL instalado no Windows ocupando a `3306`, use `DB_PORT=3308` para o desenvolvimento, **nunca `3307`**.
+>
+> Comparação completa entre os dois bancos, mapeamento de portas e diagnóstico: [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-3-os-dois-bancos-do-projeto).
+
 ---
 
 ## ✍️ Escrevendo testes no backend

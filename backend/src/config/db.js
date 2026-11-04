@@ -4,9 +4,7 @@ import mysql from 'mysql2/promise';
 const { DB_USER, DB_PASSWORD } = process.env;
 
 if (!DB_USER || !DB_PASSWORD) {
-  throw new Error(
-    'Defina DB_USER e DB_PASSWORD no backend/.env (veja backend/.env.example).',
-  );
+  throw new Error('Defina DB_USER e DB_PASSWORD no backend/.env (veja backend/.env.example).');
 }
 
 const pool = mysql.createPool({

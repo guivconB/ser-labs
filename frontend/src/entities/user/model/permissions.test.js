@@ -1,0 +1,51 @@
+import { PERFIS } from './perfis.js';
+import { PERMISSOES, getHomePath, getPermissions, hasPermission } from './permissions.js';
+
+const { DOCENTE, TECNICO, COORDENACAO } = PERFIS;
+const P = PERMISSOES;
+
+describe('permissões por perfil', () => {
+  it('todos os perfis têm configurações, mensagens e notificações', () => {
+    for (const perfil of [DOCENTE, TECNICO, COORDENACAO]) {
+      expect(hasPermission(perfil, P.VER_CONFIGURACOES)).toBe(true);
+      expect(hasPermission(perfil, P.VER_MENSAGENS)).toBe(true);
+      expect(hasPermission(perfil, P.VER_NOTIFICACOES)).toBe(true);
+    }
+  });
+
+  it('o docente só agenda e vê o próprio histórico', () => {
+    expect(hasPermission(DOCENTE, P.SOLICITAR_AGENDAMENTO)).toBe(true);
+    expect(hasPermission(DOCENTE, P.VER_PROPRIO_HISTORICO)).toBe(true);
+    expect(hasPermission(DOCENTE, P.VER_PAINEL_AO_VIVO)).toBe(false);
+    expect(hasPermission(DOCENTE, P.APROVAR_AGENDAMENTOS)).toBe(false);
+    expect(hasPermission(DOCENTE, P.VER_RELATORIOS)).toBe(false);
+  });
+
+  it('o técnico vê o painel ao vivo e aprova, mas não tem as áreas da coordenação', () => {
+    expect(hasPermission(TECNICO, P.VER_PAINEL_AO_VIVO)).toBe(true);
+    expect(hasPermission(TECNICO, P.APROVAR_AGENDAMENTOS)).toBe(true);
+    expect(hasPermission(TECNICO, P.SOLICITAR_AGENDAMENTO)).toBe(false);
+    expect(hasPermission(TECNICO, P.VER_RELATORIOS)).toBe(false);
+    expect(hasPermission(TECNICO, P.GERENCIAR_USUARIOS)).toBe(false);
+  });
+
+  it('a coordenação herda tudo do técnico e tem relatórios e usuários', () => {
+    for (const permissao of getPermissions(TECNICO)) {
+      expect(hasPermission(COORDENACAO, permissao)).toBe(true);
+    }
+    expect(hasPermission(COORDENACAO, P.VER_RELATORIOS)).toBe(true);
+    expect(hasPermission(COORDENACAO, P.GERENCIAR_USUARIOS)).toBe(true);
+  });
+
+  it('perfil desconhecido ou ausente não tem nenhuma permissão', () => {
+    expect(hasPermission('ALUNO', P.VER_CONFIGURACOES)).toBe(false);
+    expect(hasPermission(undefined, P.VER_CONFIGURACOES)).toBe(false);
+    expect(getPermissions('ALUNO')).toEqual([]);
+  });
+
+  it('cada perfil tem o seu painel inicial', () => {
+    expect(getHomePath(DOCENTE)).toBe('/painel/docente');
+    expect(getHomePath(TECNICO)).toBe('/painel/tecnico');
+    expect(getHomePath(COORDENACAO)).toBe('/painel/tecnico');
+  });
+});

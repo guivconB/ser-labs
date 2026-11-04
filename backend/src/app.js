@@ -22,4 +22,22 @@ app.use('/api/users', userRoutes);
 app.use('/api/areas', areaRoutes);
 app.use('/api/laboratorios', laboratorioRoutes);
 
+// Rota inexistente: responde em JSON, no mesmo formato de erro do resto da API.
+app.use((req, res) => {
+  res.status(404).json({ error: 'Rota não encontrada.' });
+});
+
+// Tratamento central de erros. Precisa dos 4 parâmetros para o Express reconhecê-lo.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  // Corpo da requisição com JSON inválido (lançado pelo express.json()).
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'JSON malformado no corpo da requisição.' });
+  }
+
+  // Nunca expõe a stack trace ou a mensagem interna para o cliente.
+  if (process.env.NODE_ENV !== 'test') console.error(err);
+  return res.status(err.status || 500).json({ error: 'Erro interno no servidor.' });
+});
+
 export default app;
