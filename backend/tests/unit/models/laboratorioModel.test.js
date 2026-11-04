@@ -11,14 +11,16 @@ const { query } = await import('../../../src/config/db.js');
 const laboratorioModel = await import('../../../src/models/laboratorioModel.js');
 const areaModel = await import('../../../src/models/areaModel.js');
 
+// Linha como o MySQL devolve: BOOLEAN vem como 0/1.
+const linhaDoBanco = (overrides = {}) => ({ ...buildLaboratorio(), ativo: 1, ...overrides });
+
 const sqlDaChamada = (n = 0) => query.mock.calls[n][0];
 const paramsDaChamada = (n = 0) => query.mock.calls[n][1];
 
 describe('laboratorioModel', () => {
   describe('create', () => {
     it('insere com os opcionais como NULL e devolve o laboratório recém-criado', async () => {
-      const created = buildLaboratorio({ id: 7 });
-      query.mockResolvedValueOnce({ insertId: 7 }).mockResolvedValueOnce([created]);
+      query.mockResolvedValueOnce({ insertId: 7 }).mockResolvedValueOnce([linhaDoBanco({ id: 7 })]);
 
       const result = await laboratorioModel.create({
         area_id: 2,
@@ -29,7 +31,7 @@ describe('laboratorioModel', () => {
       expect(sqlDaChamada(0)).toMatch(/INSERT INTO laboratorios/);
       expect(paramsDaChamada(0)).toEqual([2, 'Lab TI 1', null, 40, null]);
       expect(paramsDaChamada(1)).toEqual([7]);
-      expect(result).toBe(created);
+      expect(result).toEqual(buildLaboratorio({ id: 7 }));
     });
   });
 
@@ -44,14 +46,22 @@ describe('laboratorioModel', () => {
     });
 
     it('combina area_id e ativo com AND, na ordem dos parâmetros', async () => {
-      const rows = [buildLaboratorio()];
-      query.mockResolvedValueOnce(rows);
+      query.mockResolvedValueOnce([linhaDoBanco({ ativo: 0 })]);
 
       const result = await laboratorioModel.findAll({ area_id: 1, ativo: false });
 
-      expect(sqlDaChamada()).toMatch(/WHERE area_id = \? AND ativo = \?/);
+      expect(sqlDaChamada()).toMatch(/WHERE l\.area_id = \? AND l\.ativo = \?/);
       expect(paramsDaChamada()).toEqual([1, false]);
-      expect(result).toBe(rows);
+      expect(result).toEqual([buildLaboratorio({ ativo: false })]);
+    });
+
+    it('traz o código da área junto com o laboratório', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await laboratorioModel.findAll();
+
+      expect(sqlDaChamada()).toMatch(/a\.codigo AS area_codigo/);
+      expect(sqlDaChamada()).toMatch(/JOIN areas a ON a\.id = l\.area_id/);
     });
 
     it('aceita só o filtro de ativo', async () => {
@@ -59,17 +69,17 @@ describe('laboratorioModel', () => {
 
       await laboratorioModel.findAll({ ativo: true });
 
-      expect(sqlDaChamada()).toMatch(/WHERE ativo = \?/);
+      expect(sqlDaChamada()).toMatch(/WHERE l\.ativo = \?/);
       expect(paramsDaChamada()).toEqual([true]);
     });
   });
 
   describe('findById', () => {
-    it('devolve a linha encontrada', async () => {
-      const lab = buildLaboratorio();
-      query.mockResolvedValueOnce([lab]);
+    it('devolve o laboratório encontrado, com ativo em boolean', async () => {
+      query.mockResolvedValueOnce([linhaDoBanco()]);
 
-      await expect(laboratorioModel.findById(5)).resolves.toBe(lab);
+      await expect(laboratorioModel.findById(5)).resolves.toEqual(buildLaboratorio());
+      expect(sqlDaChamada()).toMatch(/WHERE l\.id = \?/);
       expect(paramsDaChamada()).toEqual([5]);
     });
 
@@ -82,8 +92,9 @@ describe('laboratorioModel', () => {
 
   describe('updateById', () => {
     it('atualiza os campos editáveis (sem a área) e devolve o laboratório atualizado', async () => {
-      const updated = buildLaboratorio({ nome: 'Novo nome' });
-      query.mockResolvedValueOnce({ affectedRows: 1 }).mockResolvedValueOnce([updated]);
+      query
+        .mockResolvedValueOnce({ affectedRows: 1 })
+        .mockResolvedValueOnce([linhaDoBanco({ nome: 'Novo nome' })]);
 
       const result = await laboratorioModel.updateById(5, {
         area_id: 1,
@@ -94,7 +105,7 @@ describe('laboratorioModel', () => {
       expect(sqlDaChamada(0)).toMatch(/UPDATE laboratorios/);
       expect(sqlDaChamada(0)).not.toMatch(/area_id/);
       expect(paramsDaChamada(0)).toEqual(['Novo nome', null, 30, null, 5]);
-      expect(result).toBe(updated);
+      expect(result).toEqual(buildLaboratorio({ nome: 'Novo nome' }));
     });
   });
 

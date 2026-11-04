@@ -23,16 +23,17 @@ export function buildUserRow(overrides = {}) {
   return { ...buildUser(), senha_hash: '$2b$04$hash-falso', ...overrides };
 }
 
-// Laboratório como o model devolve (linha completa da tabela laboratorios).
+// Laboratório como o model devolve (com o código da área e ativo já em boolean).
 export function buildLaboratorio(overrides = {}) {
   return {
     id: 5,
     area_id: 1,
+    area_codigo: 'SAUDE',
     nome: 'Laboratório de Anatomia',
     localizacao: 'Bloco B, sala 204',
     capacidade: 35,
     descricao: null,
-    ativo: 1,
+    ativo: true,
     ...overrides,
   };
 }

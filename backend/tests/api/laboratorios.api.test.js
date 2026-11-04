@@ -216,6 +216,29 @@ describe('API /api/laboratorios', () => {
       await buscar(999).expect(404);
     });
 
+    it('Docente recebe 404 para laboratório inativo', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio({ ativo: false }));
+
+      const res = await buscar(5).expect(404);
+
+      expect(res.body).toEqual({ error: 'Laboratório não encontrado' });
+    });
+
+    it.each([
+      ['Técnico', TECNICO],
+      ['Coordenação', COORDENACAO],
+    ])('%s vê o laboratório inativo', async (_perfil, usuario) => {
+      const lab = buildLaboratorio({ ativo: false });
+      laboratorioModel.findById.mockResolvedValue(lab);
+
+      const res = await request(app)
+        .get('/api/laboratorios/5')
+        .set('Authorization', bearer(usuario))
+        .expect(200);
+
+      expect(res.body.data).toEqual(lab);
+    });
+
     it('responde 500 quando o banco falha', async () => {
       silenciarLogDeErro();
       laboratorioModel.findById.mockRejectedValue(new Error('falha'));

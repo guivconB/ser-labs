@@ -72,10 +72,11 @@ describe('Integração: laboratórios com MySQL real', () => {
     const { id } = cadastro.body.data;
     expect(cadastro.body.data).toMatchObject({
       area_id: SAUDE,
+      area_codigo: 'SAUDE',
       capacidade: 35,
       localizacao: 'Bloco B',
       descricao: null,
-      ativo: 1,
+      ativo: true,
     });
 
     // 2. Busca por id
@@ -117,6 +118,11 @@ describe('Integração: laboratórios com MySQL real', () => {
 
     const inativos = await listar({ ativo: 'false' });
     expect(inativos.body.data.map((lab) => lab.id)).toContain(id);
+
+    // A Coordenação continua vendo o inativo pelo id, já com ativo em boolean
+    const inativoPorId = await autenticado(request(app).get(`/api/laboratorios/${id}`));
+    expect(inativoPorId.status).toBe(200);
+    expect(inativoPorId.body.data.ativo).toBe(false);
 
     // 6. Desativar de novo responde 404
     const deNovo = await autenticado(request(app).delete(`/api/laboratorios/${id}`));

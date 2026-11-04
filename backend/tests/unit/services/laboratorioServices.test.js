@@ -58,6 +58,8 @@ describe('laboratorioServices', () => {
       ['nome com mais de 100 caracteres', { nome: 'a'.repeat(101) }, /nome deve ter no máximo 100/],
       ['area_id texto', { area_id: '1' }, /area_id inválido/],
       ['area_id zero', { area_id: 0 }, /area_id inválido/],
+      // Coluna TINYINT UNSIGNED: acima de 255 o MySQL daria erro de faixa (500)
+      ['area_id acima do TINYINT', { area_id: 256 }, /area_id inválido/],
       ['capacidade zero', { capacidade: 0 }, /capacidade deve ser/],
       ['capacidade negativa', { capacidade: -5 }, /capacidade deve ser/],
       ['capacidade decimal', { capacidade: 10.5 }, /capacidade deve ser/],
@@ -71,6 +73,12 @@ describe('laboratorioServices', () => {
       const { error } = service.validateLaboratorio({ ...VALIDO, ...override });
 
       expect(error).toMatch(mensagem);
+    });
+
+    it('aceita area_id no limite de 255', () => {
+      const { data } = service.validateLaboratorio({ ...VALIDO, area_id: 255 });
+
+      expect(data.area_id).toBe(255);
     });
 
     it('aceita descricao no limite de 2000 caracteres', () => {

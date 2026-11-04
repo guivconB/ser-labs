@@ -1,5 +1,25 @@
 import { query } from '../config/db.js';
 
+// Junta o código da área (SAUDE/TI), que o frontend usa para separar os laboratórios.
+const SELECT_LABORATORIO = `
+  SELECT
+    l.id,
+    l.area_id,
+    a.codigo AS area_codigo,
+    l.nome,
+    l.localizacao,
+    l.capacidade,
+    l.descricao,
+    l.ativo
+  FROM laboratorios l
+  JOIN areas a ON a.id = l.area_id
+`;
+
+// O MySQL devolve BOOLEAN como 0/1; a API responde true/false.
+function toLaboratorio(row) {
+  return { ...row, ativo: Boolean(row.ativo) };
+}
+
 export async function create({ area_id, nome, localizacao = null, capacidade, descricao = null }) {
   const sql = `
     INSERT INTO laboratorios (area_id, nome, localizacao, capacidade, descricao)
@@ -17,26 +37,27 @@ export async function findAll({ area_id, ativo } = {}) {
   const params = [];
 
   if (area_id !== undefined) {
-    conditions.push('area_id = ?');
+    conditions.push('l.area_id = ?');
     params.push(area_id);
   }
 
   if (ativo !== undefined) {
-    conditions.push('ativo = ?');
+    conditions.push('l.ativo = ?');
     params.push(ativo);
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const sql = `SELECT * FROM laboratorios ${where} ORDER BY area_id, nome`;
+  const sql = `${SELECT_LABORATORIO} ${where} ORDER BY l.area_id, l.nome`;
+  const rows = await query(sql, params);
 
-  return await query(sql, params);
+  return rows.map(toLaboratorio);
 }
 
 export async function findById(id) {
-  const sql = 'SELECT * FROM laboratorios WHERE id = ?';
+  const sql = `${SELECT_LABORATORIO} WHERE l.id = ?`;
   const results = await query(sql, [id]);
 
-  return results.length > 0 ? results[0] : null;
+  return results.length > 0 ? toLaboratorio(results[0]) : null;
 }
 
 // area_id não é atualizado: a área de um laboratório é fixa (ver validateTrocaDeArea)

@@ -1,6 +1,7 @@
 import * as laboratorioModel from '../models/laboratorioModel.js';
 
 // Limites das colunas em laboratorios (schema.sql)
+const MAX_AREA_ID = 255; // TINYINT UNSIGNED: acima disso o MySQL dá erro de faixa (500)
 const MAX_NOME = 100;
 const MAX_LOCALIZACAO = 120;
 const MAX_CAPACIDADE = 65535; // SMALLINT UNSIGNED
@@ -32,7 +33,7 @@ export function validateLaboratorio(body) {
     return { error: `nome deve ter no máximo ${MAX_NOME} caracteres` };
   }
 
-  if (!isValidId(area_id)) {
+  if (!isValidId(area_id) || area_id > MAX_AREA_ID) {
     return { error: 'area_id inválido' };
   }
 

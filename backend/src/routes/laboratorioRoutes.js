@@ -26,6 +26,10 @@ const router = express.Router();
  *         area_id:
  *           type: integer
  *           example: 1
+ *         area_codigo:
+ *           type: string
+ *           enum: [SAUDE, TI]
+ *           example: SAUDE
  *         nome:
  *           type: string
  *           example: Laboratório de Anatomia
@@ -48,6 +52,8 @@ const router = express.Router();
  *         area_id:
  *           type: integer
  *           description: Definida no cadastro. Na edição precisa ser a área atual (não pode ser alterada).
+ *           minimum: 1
+ *           maximum: 255
  *           example: 1
  *         nome:
  *           type: string
@@ -144,6 +150,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *         type: integer
  *   get:
  *     summary: Buscar laboratório por ID
+ *     description: Para o Docente, um laboratório inativo responde 404.
  *     tags:
  *       - Laboratórios
  *     security:

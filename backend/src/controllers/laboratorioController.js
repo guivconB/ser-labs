@@ -83,7 +83,11 @@ export async function getLaboratorio(req, res) {
 
     const laboratorio = await laboratorioService.getLaboratorioById(id);
 
-    if (!laboratorio) {
+    // Mesma regra da listagem: para o Docente, um laboratório inativo não existe.
+    const oculto =
+      laboratorio && !laboratorio.ativo && !laboratorioService.podeVerInativos(req.user.perfil);
+
+    if (!laboratorio || oculto) {
       return res.status(404).json({ error: 'Laboratório não encontrado' });
     }
 
