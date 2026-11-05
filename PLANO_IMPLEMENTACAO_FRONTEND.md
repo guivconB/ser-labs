@@ -133,21 +133,21 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Todas as subtas
 | A4 | Dados mockados | ✅ | `VITE_USE_MOCKS` (ligado por padrão), login mock com uma conta por perfil, `getMinhasReservas()`, `getHistorico()`, `getReservasPendentes()` (`entities/reserva`) e `getLaboratorios()`, `getStatusAoVivo()` (`entities/laboratorio`) |
 | A5 | Rotas por perfil | ✅ | `/painel` redireciona: Docente → `/painel/docente`; Técnico e Coordenação → `/painel/tecnico`. Login leva ao painel; quem já está logado e abre `/login` vai direto para o painel. As páginas do painel ainda são provisórias (`widgets/painel-placeholder`) |
 
-### Bloco B: shell comum (todos os perfis)
-| # | Subtask | Entrega | Tam. | Depende de |
-|---|---------|---------|:---:|:---:|
-| B1 | `AppShell`: header com logo e área de conteúdo | Layout com fundo em degradê, usado por todos os painéis; substitui o `PainelPlaceholder` | M | A |
-| B2 | Abas do header por perfil | Docente: Meus Labs / Histórico. Técnico: Painel ao vivo / Laboratórios / Aprovações. Coordenação: as do Técnico + Relatórios / Usuários. Tudo vem de uma config filtrada por permissão | P | B1 |
-| B3 | Ícones do header: info, mensagens, notificações e menu do perfil (Configurações, Sair) | Dropdowns com conteúdo placeholder; Sair chama `signOut()` | M | B1 |
+### Bloco B: shell comum (todos os perfis) ✅ feito em `feat/dashboard-painel`
+| # | Subtask | Status | Entrega | Tam. | Depende de |
+|---|---------|:---:|---------|:---:|:---:|
+| B1 | `AppShell`: header com logo e área de conteúdo | ✅ | Layout com fundo em degradê, usado por todos os painéis; substitui o `PainelPlaceholder` (`widgets/app-shell`) | M | A |
+| B2 | Abas do header por perfil | ✅ | Docente: Meus Labs / Histórico. Técnico: Painel ao vivo / Laboratórios / Aprovações. Coordenação: as do Técnico + Relatórios / Usuários. Tudo vem de `tabsConfig.js` filtrado por permissão | P | B1 |
+| B3 | Ícones do header: info, mensagens, notificações e menu do perfil (Configurações, Sair) | ✅ | Dropdowns acessíveis com conteúdo placeholder (`HeaderActions.jsx`); Sair chama `signOut()` | M | B1 |
 
-### Bloco C: painel do Docente
-| # | Subtask | Entrega | Tam. | Depende de |
-|---|---------|---------|:---:|:---:|
-| C1 | `ReservaCard` (ticket) em `entities/reserva` | Área, laboratório, data relativa, hora, disciplina, turma, PAPS, curso, código com botão de copiar e badge de status; variantes `proxima` e `historico` | M | A |
-| C2 | `shared/ui/Carousel` | Rolagem horizontal com setas e teclado | P | — |
-| C3 | Seção "Meus Laboratórios" | Card "+ Agendar Lab" (abre o wizard, por enquanto um placeholder) e carrossel de `getMinhasReservas()` | P | C1, C2 |
-| C4 | Seção "Histórico" | Carrossel de `getHistorico()`, busca por texto e "Ver detalhes" | M | C1, C2 |
-| C5 | Estados de tela | Carregando (skeleton), vazio e erro com "tentar de novo" | P | C3, C4 |
+### Bloco C: painel do Docente ✅ feito em `feat/dashboard-painel`
+| # | Subtask | Status | Entrega | Tam. | Depende de |
+|---|---------|:---:|---------|:---:|:---:|
+| C1 | `ReservaCard` (ticket) em `entities/reserva` | ✅ | Área, laboratório, data relativa, hora, disciplina, turma, PAPS, curso, código com botão de copiar e badge de status; variantes `proxima` e `historico` | M | A |
+| C2 | `shared/ui/Carousel` | ✅ | Rolagem horizontal com setas e teclado | P | — |
+| C3 | Seção "Meus Laboratórios" | ✅ | Card "+ Agendar Lab" (abre o modal placeholder do wizard) e carrossel de `getMinhasReservas()` | P | C1, C2 |
+| C4 | Seção "Histórico" | ✅ | Carrossel de `getHistorico()`, busca por texto e modal "Ver detalhes" | M | C1, C2 |
+| C5 | Estados de tela | ✅ | Carregando (skeleton), vazio e erro com "tentar de novo" | P | C3, C4 |
 
 ### Bloco D: painel do Técnico (a Coordenação herda)
 | # | Subtask | Entrega | Tam. | Depende de |
