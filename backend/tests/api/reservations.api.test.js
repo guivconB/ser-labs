@@ -1,12 +1,16 @@
 import { jest } from '@jest/globals';
 import request from 'supertest';
+import { bearer } from '../helpers/auth.js';
 import { mysqlError } from '../helpers/factories.js';
 
 jest.unstable_mockModule('../../src/models/reservationModel.js', () => ({
+  approveById: jest.fn(),
+  cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
-  deleteById: jest.fn(),
+  getLaboratoryRules: jest.fn(),
+  rejectById: jest.fn(),
 }));
 
 const reservationModel = await import('../../src/models/reservationModel.js');
@@ -16,12 +20,27 @@ const reserva = {
   id: 21,
   docente_id: 3,
   laboratorio_id: 7,
+  area: 'SAUDE',
   status: 'PENDENTE',
   curso: 'Enfermagem',
   disciplina: 'Anatomia',
   qtd_alunos: 25,
   observacao: null,
 };
+const rules = {
+  id: 7,
+  ativo: 1,
+  area_id: 1,
+  codigo: 'SAUDE',
+  antecedencia_min_horas: 72,
+  antecedencia_max_dias: 15,
+  lotacao_padrao: 35,
+  buffer_min: 5,
+  max_datas_por_reserva: 10,
+};
+const docente = { id: 3, perfil: 'DOCENTE' };
+const tecnico = { id: 4, perfil: 'TECNICO' };
+const coordenacao = { id: 5, perfil: 'COORDENACAO' };
 
 function blocoComAntecedencia(horas) {
   const inicio = new Date(Date.now() + horas * 60 * 60 * 1000);
@@ -43,45 +62,61 @@ function silenciarLogDeErro() {
 }
 
 describe('API /api/reservations', () => {
+  beforeEach(() => {
+    reservationModel.getLaboratoryRules.mockResolvedValue(rules);
+  });
+
   describe('POST /', () => {
-    const criar = (body) => request(app).post('/api/reservations').send(body);
+    const criar = (body, claims = docente) =>
+      request(app).post('/api/reservations').set('Authorization', bearer(claims)).send(body);
     const dadosValidos = {
-      docente_id: 3,
+      docente_id: 999,
       laboratorio_id: 7,
       curso: 'Enfermagem',
       disciplina: 'Anatomia',
       qtd_alunos: 25,
+      pap: { codigo: 'PAP-1' },
       horarios: [blocoComAntecedencia(96)],
     };
 
-    it('cria uma reserva e retorna o registro', async () => {
+    it('cria uma reserva usando o ID autenticado e ignora status/criado_em do body', async () => {
       reservationModel.create.mockResolvedValue(reserva);
+      const body = {
+        ...dadosValidos,
+        status: 'CANCELADA',
+        criado_em: '2000-01-01 00:00:00',
+      };
 
-      const response = await criar(dadosValidos).expect(201);
+      const response = await criar(body).expect(201);
 
-      expect(response.body).toEqual({
-        message: 'Reserva criada com sucesso',
-        data: reserva,
-      });
+      expect(response.body.data).toEqual(reserva);
+      expect(response.body.data.area).toBe('SAUDE');
       expect(reservationModel.create).toHaveBeenCalledWith(
-        expect.objectContaining(dadosValidos),
+        expect.objectContaining({
+          docente_id: docente.id,
+          laboratorio_id: 7,
+          qtd_alunos: 25,
+          pap: { codigo: 'PAP-1', descricao: null },
+        }),
       );
+      const createArguments = reservationModel.create.mock.calls[0][0];
+      expect(createArguments).not.toHaveProperty('status');
+      expect(createArguments).not.toHaveProperty('criado_em');
+      expect(createArguments.docente_id).not.toBe(body.docente_id);
     });
 
-    it('mantém a rota antiga POST /api/reservation/reservation', async () => {
-      reservationModel.create.mockResolvedValue(reserva);
-
-      await request(app).post('/api/reservation/reservation').send(dadosValidos).expect(201);
+    it('exige autenticação para criar reserva', async () => {
+      await request(app).post('/api/reservations').send(dadosValidos).expect(401);
+      expect(reservationModel.create).not.toHaveBeenCalled();
     });
 
     it.each([
-      ['sem corpo', undefined],
-      ['sem docente', { ...dadosValidos, docente_id: undefined }],
-      ['com docente inválido', { ...dadosValidos, docente_id: 'x' }],
       ['sem laboratório', { ...dadosValidos, laboratorio_id: undefined }],
-      ['sem curso', { ...dadosValidos, curso: '' }],
-      ['sem disciplina', { ...dadosValidos, disciplina: '' }],
+      ['sem curso em Saúde', { ...dadosValidos, curso: '' }],
+      ['sem disciplina em Saúde', { ...dadosValidos, disciplina: '' }],
+      ['sem PAP em Saúde', { ...dadosValidos, pap: undefined }],
       ['com quantidade inválida', { ...dadosValidos, qtd_alunos: 0 }],
+      ['com quantidade booleana', { ...dadosValidos, qtd_alunos: true }],
       ['sem horários', { ...dadosValidos, horarios: undefined }],
       ['sem antecedência mínima', { ...dadosValidos, horarios: [blocoComAntecedencia(71)] }],
     ])('responde 400 para requisição %s', async (_cenario, body) => {
@@ -90,20 +125,24 @@ describe('API /api/reservations', () => {
       expect(reservationModel.create).not.toHaveBeenCalled();
     });
 
-    it('responde 400 quando docente ou laboratório não existe', async () => {
+    it('responde 400 quando uma referência não existe', async () => {
       reservationModel.create.mockRejectedValue(mysqlError('ER_NO_REFERENCED_ROW_2'));
 
       await criar(dadosValidos).expect(400);
     });
 
-    it('responde 409 quando o laboratório já está reservado em horário sobreposto', async () => {
-      const error = new Error('O laboratório já possui uma reserva neste horário');
-      error.code = 'RESERVATION_TIME_CONFLICT';
-      reservationModel.create.mockRejectedValue(error);
+    it('responde 404 quando o laboratório não existe', async () => {
+      reservationModel.getLaboratoryRules.mockResolvedValue(null);
 
-      const response = await criar(dadosValidos).expect(409);
+      await criar(dadosValidos).expect(404);
+      expect(reservationModel.create).not.toHaveBeenCalled();
+    });
 
-      expect(response.body).toEqual({ error: error.message });
+    it('responde 409 quando o laboratório está inativo', async () => {
+      reservationModel.getLaboratoryRules.mockResolvedValue({ ...rules, ativo: 0 });
+
+      await criar(dadosValidos).expect(409);
+      expect(reservationModel.create).not.toHaveBeenCalled();
     });
 
     it('responde 500 quando a persistência falha', async () => {
@@ -115,36 +154,41 @@ describe('API /api/reservations', () => {
   });
 
   describe('GET /', () => {
-    it('retorna a lista de reservas', async () => {
+    it('restringe listagem a Técnico e Coordenação', async () => {
+      await request(app).get('/api/reservations').set('Authorization', bearer(docente)).expect(403);
+
       reservationModel.findAll.mockResolvedValue([reserva]);
-
-      const response = await request(app).get('/api/reservations').expect(200);
-
+      const response = await request(app)
+        .get('/api/reservations')
+        .set('Authorization', bearer(coordenacao))
+        .expect(200);
       expect(response.body.data).toEqual([reserva]);
-    });
-
-    it('responde 500 quando o banco falha', async () => {
-      silenciarLogDeErro();
-      reservationModel.findAll.mockRejectedValue(new Error('boom'));
-
-      await request(app).get('/api/reservations').expect(500);
+      expect(response.body.data[0].area).toBe('SAUDE');
     });
   });
 
   describe('GET /:id', () => {
-    it('busca uma reserva por id', async () => {
+    it('exige autenticação e busca reserva por id', async () => {
+      await request(app).get('/api/reservations/21').expect(401);
       reservationModel.findById.mockResolvedValue(reserva);
 
-      const response = await request(app).get('/api/reservations/21').expect(200);
+      const response = await request(app)
+        .get('/api/reservations/21')
+        .set('Authorization', bearer(docente))
+        .expect(200);
 
       expect(response.body.data).toEqual(reserva);
+      expect(response.body.data.area).toBe('SAUDE');
       expect(reservationModel.findById).toHaveBeenCalledWith(21);
     });
 
     it.each(['abc', '0', '-1', '1.5', '9007199254740993'])(
       'responde 400 para o id "%s"',
       async (id) => {
-        await request(app).get(`/api/reservations/${id}`).expect(400);
+        await request(app)
+          .get(`/api/reservations/${id}`)
+          .set('Authorization', bearer(docente))
+          .expect(400);
 
         expect(reservationModel.findById).not.toHaveBeenCalled();
       },
@@ -153,36 +197,188 @@ describe('API /api/reservations', () => {
     it('responde 404 quando a reserva não existe', async () => {
       reservationModel.findById.mockResolvedValue(null);
 
-      await request(app).get('/api/reservations/999').expect(404);
+      await request(app)
+        .get('/api/reservations/999')
+        .set('Authorization', bearer(docente))
+        .expect(404);
     });
   });
 
-  describe('DELETE /:id', () => {
-    it('exclui a reserva', async () => {
-      reservationModel.deleteById.mockResolvedValue(true);
+  describe('PATCH /:id/cancel', () => {
+    it('permite ao dono cancelar e solicita cancelamento persistente', async () => {
+      reservationModel.cancelById.mockResolvedValue(true);
 
-      const response = await request(app).delete('/api/reservations/21').expect(200);
+      const response = await request(app)
+        .patch('/api/reservations/21/cancel')
+        .set('Authorization', bearer(docente))
+        .expect(200);
 
-      expect(response.body).toEqual({ message: 'Reserva excluída com sucesso' });
-      expect(reservationModel.deleteById).toHaveBeenCalledWith(21);
+      expect(response.body).toEqual({ message: 'Reserva cancelada com sucesso' });
+      expect(reservationModel.cancelById).toHaveBeenCalledWith(21, {
+        usuarioId: docente.id,
+        perfil: docente.perfil,
+      });
     });
 
-    it('responde 400 para id inválido', async () => {
-      await request(app).delete('/api/reservations/abc').expect(400);
+    it('permite cancelamento por Técnico e Coordenação', async () => {
+      reservationModel.cancelById.mockResolvedValue(true);
 
-      expect(reservationModel.deleteById).not.toHaveBeenCalled();
+      await request(app)
+        .patch('/api/reservations/21/cancel')
+        .set('Authorization', bearer(tecnico))
+        .expect(200);
+      await request(app)
+        .patch('/api/reservations/21/cancel')
+        .set('Authorization', bearer(coordenacao))
+        .expect(200);
+    });
+
+    it('responde 403 se o usuário não for dono', async () => {
+      reservationModel.cancelById.mockRejectedValue(
+        Object.assign(new Error('Você não pode cancelar esta reserva'), {
+          code: 'RESERVATION_FORBIDDEN',
+        }),
+      );
+
+      await request(app)
+        .patch('/api/reservations/21/cancel')
+        .set('Authorization', bearer({ id: 99, perfil: 'DOCENTE' }))
+        .expect(403);
     });
 
     it('responde 404 quando a reserva não existe', async () => {
-      reservationModel.deleteById.mockResolvedValue(false);
+      reservationModel.cancelById.mockResolvedValue(false);
 
-      await request(app).delete('/api/reservations/999').expect(404);
+      await request(app)
+        .patch('/api/reservations/999/cancel')
+        .set('Authorization', bearer(docente))
+        .expect(404);
     });
 
-    it('responde 409 quando existem registros vinculados', async () => {
-      reservationModel.deleteById.mockRejectedValue(mysqlError('ER_ROW_IS_REFERENCED_2'));
+    it('responde 400 para id inválido', async () => {
+      await request(app)
+        .patch('/api/reservations/abc/cancel')
+        .set('Authorization', bearer(docente))
+        .expect(400);
 
-      await request(app).delete('/api/reservations/21').expect(409);
+      expect(reservationModel.cancelById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('PATCH /:id/approve', () => {
+    it('permite Técnico/Coordenação e envia o avaliador e a justificativa', async () => {
+      reservationModel.approveById.mockResolvedValue(true);
+
+      const response = await request(app)
+        .patch('/api/reservations/21/approve')
+        .set('Authorization', bearer(tecnico))
+        .send({ justificativa: 'Documentação conferida' })
+        .expect(200);
+
+      expect(response.body).toEqual({ message: 'Reserva aprovada com sucesso' });
+      expect(reservationModel.approveById).toHaveBeenCalledWith(
+        21,
+        tecnico.id,
+        'Documentação conferida',
+      );
+    });
+
+    it('nega a aprovação para Docente e exige autenticação', async () => {
+      await request(app).patch('/api/reservations/21/approve').expect(401);
+      await request(app)
+        .patch('/api/reservations/21/approve')
+        .set('Authorization', bearer(docente))
+        .expect(403);
+      expect(reservationModel.approveById).not.toHaveBeenCalled();
+    });
+
+    it('responde 409 quando aprovação conflita com reserva confirmada', async () => {
+      reservationModel.approveById.mockRejectedValue(
+        Object.assign(new Error('Horário conflita com reserva aprovada'), {
+          code: 'RESERVATION_TIME_CONFLICT',
+        }),
+      );
+
+      await request(app)
+        .patch('/api/reservations/21/approve')
+        .set('Authorization', bearer(coordenacao))
+        .expect(409);
+    });
+
+    it('responde 409 se a reserva não está pendente', async () => {
+      reservationModel.approveById.mockRejectedValue(
+        Object.assign(new Error('A reserva já foi decidida'), {
+          code: 'RESERVATION_NOT_PENDING',
+        }),
+      );
+
+      await request(app)
+        .patch('/api/reservations/21/approve')
+        .set('Authorization', bearer(coordenacao))
+        .expect(409);
+    });
+
+    it('valida justificativa e ID, e responde 404 para reserva inexistente', async () => {
+      await request(app)
+        .patch('/api/reservations/abc/approve')
+        .set('Authorization', bearer(tecnico))
+        .expect(400);
+      await request(app)
+        .patch('/api/reservations/21/approve')
+        .set('Authorization', bearer(tecnico))
+        .send({ justificativa: 42 })
+        .expect(400);
+
+      reservationModel.approveById.mockResolvedValue(false);
+      await request(app)
+        .patch('/api/reservations/21/approve')
+        .set('Authorization', bearer(tecnico))
+        .expect(404);
+    });
+  });
+
+  describe('PATCH /:id/reject', () => {
+    it('rejeita solicitação pendente e registra justificativa', async () => {
+      reservationModel.rejectById.mockResolvedValue(true);
+
+      const response = await request(app)
+        .patch('/api/reservations/21/reject')
+        .set('Authorization', bearer(coordenacao))
+        .send({ justificativa: 'Falta autorização' })
+        .expect(200);
+
+      expect(response.body).toEqual({ message: 'Reserva rejeitada com sucesso' });
+      expect(reservationModel.rejectById).toHaveBeenCalledWith(
+        21,
+        coordenacao.id,
+        'Falta autorização',
+      );
+    });
+
+    it('nega a rejeição para Docente e trata reserva inexistente', async () => {
+      await request(app)
+        .patch('/api/reservations/21/reject')
+        .set('Authorization', bearer(docente))
+        .expect(403);
+
+      reservationModel.rejectById.mockResolvedValue(false);
+      await request(app)
+        .patch('/api/reservations/21/reject')
+        .set('Authorization', bearer(tecnico))
+        .expect(404);
+    });
+
+    it('responde 409 se a reserva já foi decidida', async () => {
+      reservationModel.rejectById.mockRejectedValue(
+        Object.assign(new Error('A reserva já foi decidida'), {
+          code: 'RESERVATION_NOT_PENDING',
+        }),
+      );
+
+      await request(app)
+        .patch('/api/reservations/21/reject')
+        .set('Authorization', bearer(tecnico))
+        .expect(409);
     });
   });
 });

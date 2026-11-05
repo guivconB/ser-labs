@@ -38,11 +38,18 @@ describe('API: rotas gerais', () => {
   it('a documentação Swagger lista as rotas de reservas', () => {
     expect(swaggerSpec.paths['/reservations']).toHaveProperty('post');
     expect(swaggerSpec.paths['/reservations']).toHaveProperty('get');
-    expect(swaggerSpec.paths['/reservations/{id}']).toEqual(
-      expect.objectContaining({
-        get: expect.any(Object),
-        delete: expect.any(Object),
-      }),
-    );
+    expect(swaggerSpec.paths['/reservations/{id}']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/reservations/{id}/approve']).toHaveProperty('patch');
+    expect(swaggerSpec.paths['/reservations/{id}/reject']).toHaveProperty('patch');
+    expect(swaggerSpec.paths['/reservations/{id}/cancel']).toHaveProperty('patch');
+    expect(swaggerSpec.paths['/reservations/{id}']).not.toHaveProperty('delete');
+    expect(swaggerSpec.paths).not.toHaveProperty('/reservation');
+    expect(swaggerSpec.paths).not.toHaveProperty('/reservation/{id}');
+  });
+
+  it('não registra mais as rotas antigas de reserva', async () => {
+    await request(app).post('/api/reservation').expect(404);
+    await request(app).post('/api/reservations/reservation').expect(404);
+    await request(app).get('/reservation').expect(404);
   });
 });

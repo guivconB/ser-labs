@@ -2,43 +2,67 @@ import { jest } from '@jest/globals';
 import { DateTime } from 'luxon';
 
 jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
+  cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
-  deleteById: jest.fn(),
+  getLaboratoryRules: jest.fn(),
 }));
 
 const reservationModel = await import('../../../src/models/reservationModel.js');
 const reservationService = await import('../../../src/services/reservationServices.js');
 
-function localDateTime(date) {
+const HEALTH_RULES = {
+  ativo: 1,
+  codigo: 'SAUDE',
+  antecedencia_min_horas: 72,
+  antecedencia_max_dias: 15,
+  lotacao_padrao: 35,
+  max_datas_por_reserva: 10,
+};
+const TI_RULES = {
+  ...HEALTH_RULES,
+  codigo: 'TI',
+  antecedencia_max_dias: null,
+};
+
+function blockAt(date, start = date.toFormat('HH:mm'), end = null) {
+  const endTime = end ?? date.plus({ hours: 1 }).toFormat('HH:mm');
   return {
     data: date.toFormat('yyyy-MM-dd'),
-    time: date.toFormat('HH:mm:ss'),
+    hora_inicio: start,
+    hora_fim: endTime,
   };
 }
 
-function createBlock(now, offsetMilliseconds) {
-  const start = DateTime.fromJSDate(now).plus({ milliseconds: offsetMilliseconds });
-  const end = start.plus({ hours: 1 });
-  const startDateTime = localDateTime(start);
-  const endDateTime = localDateTime(end);
-
+function createData(overrides = {}) {
   return {
-    data: startDateTime.data,
-    hora_inicio: startDateTime.time,
-    hora_fim: endDateTime.time,
+    docente_id: 3,
+    laboratorio_id: 7,
+    curso: 'Enfermagem',
+    disciplina: 'Anatomia',
+    qtd_alunos: 25,
+    pap: { codigo: 'PAP-1', descricao: 'Prática' },
+    horarios: [blockAt(DateTime.now().plus({ days: 5 }))],
+    ...overrides,
   };
 }
 
 describe('reservationServices', () => {
+  beforeEach(() => {
+    reservationModel.getLaboratoryRules.mockResolvedValue(HEALTH_RULES);
+    reservationModel.create.mockResolvedValue({ id: 8 });
+  });
+
   describe('validateReservationTimes', () => {
     const now = new Date(2026, 0, 1, 10, 0, 0);
+    const today = DateTime.fromJSDate(now);
 
     it('permite horário exatamente 72 horas à frente', () => {
       expect(() =>
         reservationService.validateReservationTimes(
-          [createBlock(now, 72 * 60 * 60 * 1000)],
+          [blockAt(today.plus({ hours: 72 }))],
+          HEALTH_RULES,
           now,
         ),
       ).not.toThrow();
@@ -47,62 +71,162 @@ describe('reservationServices', () => {
     it('rejeita horário com menos de 72 horas de antecedência', () => {
       expect(() =>
         reservationService.validateReservationTimes(
-          [createBlock(now, 72 * 60 * 60 * 1000 - 1000)],
+          [blockAt(today.plus({ hours: 71 }))],
+          HEALTH_RULES,
           now,
         ),
       ).toThrow('pelo menos 72 horas');
     });
 
+    it('aceita a data limite de 15 dias para Saúde e rejeita o dia seguinte', () => {
+      expect(() =>
+        reservationService.validateReservationTimes(
+          [blockAt(today.plus({ days: 15 }))],
+          HEALTH_RULES,
+          now,
+        ),
+      ).not.toThrow();
+      expect(() =>
+        reservationService.validateReservationTimes(
+          [blockAt(today.plus({ days: 16 }))],
+          HEALTH_RULES,
+          now,
+        ),
+      ).toThrow('no máximo 15 dias');
+    });
+
+    it('permite até 10 datas distintas e rejeita 11', () => {
+      const tenDates = Array.from({ length: 10 }, (_, index) =>
+        blockAt(today.plus({ days: index + 4 })),
+      );
+      const elevenDates = [...tenDates, blockAt(today.plus({ days: 14 }))];
+
+      expect(() =>
+        reservationService.validateReservationTimes(tenDates, HEALTH_RULES, now),
+      ).not.toThrow();
+      expect(() =>
+        reservationService.validateReservationTimes(elevenDates, HEALTH_RULES, now),
+      ).toThrow('no máximo 10 datas');
+    });
+
+    it('rejeita sobreposição entre horários do payload, mas aceita horários adjacentes', () => {
+      const date = today.plus({ days: 5 });
+      expect(() =>
+        reservationService.validateReservationTimes(
+          [blockAt(date, '09:00', '10:00'), blockAt(date, '09:30', '10:30')],
+          HEALTH_RULES,
+          now,
+        ),
+      ).toThrow('não podem se sobrepor');
+      expect(() =>
+        reservationService.validateReservationTimes(
+          [blockAt(date, '09:00', '10:00'), blockAt(date, '10:00', '11:00')],
+          HEALTH_RULES,
+          now,
+        ),
+      ).not.toThrow();
+    });
+
     it.each([
       ['lista ausente', undefined],
       ['lista vazia', []],
-      [
-        'data inválida',
-        [{ data: '2026-02-30', hora_inicio: '10:00', hora_fim: '11:00' }],
-      ],
-      [
-        'hora final anterior ao início',
-        [{ data: '2026-01-05', hora_inicio: '11:00', hora_fim: '10:00' }],
-      ],
+      ['data inválida', [{ data: '2026-02-30', hora_inicio: '10:00', hora_fim: '11:00' }]],
+      ['hora final anterior ao início', [blockAt(today.plus({ days: 5 }), '11:00', '10:00')]],
     ])('rejeita %s', (_scenario, horarios) => {
-      expect(() => reservationService.validateReservationTimes(horarios, now)).toThrow();
+      expect(() =>
+        reservationService.validateReservationTimes(horarios, HEALTH_RULES, now),
+      ).toThrow();
     });
   });
 
-  it('valida os horários antes de persistir e envia ao model', async () => {
-    const now = new Date();
-    const horarios = [createBlock(now, 96 * 60 * 60 * 1000)];
-    reservationModel.create.mockResolvedValue({ id: 8, horarios });
-    const data = {
-      docente_id: 3,
-      laboratorio_id: 7,
-      curso: 'Enfermagem',
-      disciplina: 'Anatomia',
-      qtd_alunos: 25,
-      horarios,
-    };
+  it('busca regras do laboratório e divide Saúde em grupos acima de 35 alunos', async () => {
+    const data = createData({ qtd_alunos: 36 });
 
-    await expect(reservationService.createReservation(data)).resolves.toEqual({
-      id: 8,
-      horarios,
-    });
-    expect(reservationModel.create).toHaveBeenCalledWith(data);
-  });
+    await reservationService.createReservation(data);
 
-  it('não persiste reserva quando um dos horários está antes das 72 horas', async () => {
-    const now = new Date();
-
-    await expect(
-      reservationService.createReservation({
-        docente_id: 3,
-        laboratorio_id: 7,
+    expect(reservationModel.getLaboratoryRules).toHaveBeenCalledWith(7);
+    expect(reservationModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pap: data.pap,
         horarios: [
-          createBlock(now, 96 * 60 * 60 * 1000),
-          createBlock(now, 71 * 60 * 60 * 1000),
+          expect.objectContaining({ grupo: 1, qtd_alunos: 35 }),
+          expect.objectContaining({ grupo: 2, qtd_alunos: 1 }),
         ],
       }),
-    ).rejects.toThrow('pelo menos 72 horas');
+    );
+  });
 
+  it('exige curso, disciplina e PAP para Saúde', async () => {
+    for (const data of [
+      createData({ curso: undefined }),
+      createData({ disciplina: undefined }),
+      createData({ pap: undefined }),
+      createData({ pap: { descricao: 'sem código' } }),
+    ]) {
+      await expect(reservationService.createReservation(data)).rejects.toMatchObject({
+        code: 'INVALID_RESERVATION',
+      });
+    }
+
+    expect(reservationModel.create).not.toHaveBeenCalled();
+  });
+
+  it('exige curso e quantidade em TI, mas mantém disciplina e PAP opcionais', async () => {
+    reservationModel.getLaboratoryRules.mockResolvedValue(TI_RULES);
+    const data = createData({
+      disciplina: undefined,
+      pap: undefined,
+    });
+
+    await reservationService.createReservation(data);
+
+    expect(reservationModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        curso: 'Enfermagem',
+        disciplina: null,
+        pap: null,
+        qtd_alunos: 25,
+      }),
+    );
+    await expect(
+      reservationService.createReservation({ ...data, curso: undefined }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESERVATION' });
+    await expect(
+      reservationService.createReservation({ ...data, qtd_alunos: undefined }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESERVATION' });
+  });
+
+  it('aplica a mesma divisão de grupos de 35 alunos aos laboratórios de TI', async () => {
+    reservationModel.getLaboratoryRules.mockResolvedValue(TI_RULES);
+
+    await reservationService.createReservation(
+      createData({
+        qtd_alunos: 40,
+        disciplina: undefined,
+        pap: undefined,
+      }),
+    );
+
+    expect(reservationModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        horarios: [
+          expect.objectContaining({ grupo: 1, qtd_alunos: 35 }),
+          expect.objectContaining({ grupo: 2, qtd_alunos: 5 }),
+        ],
+      }),
+    );
+  });
+
+  it('rejeita laboratório inexistente ou inativo sem persistir', async () => {
+    reservationModel.getLaboratoryRules.mockResolvedValue(null);
+    await expect(reservationService.createReservation(createData())).rejects.toMatchObject({
+      code: 'LABORATORY_NOT_FOUND',
+    });
+
+    reservationModel.getLaboratoryRules.mockResolvedValue({ ...HEALTH_RULES, ativo: 0 });
+    await expect(reservationService.createReservation(createData())).rejects.toMatchObject({
+      code: 'LABORATORY_INACTIVE',
+    });
     expect(reservationModel.create).not.toHaveBeenCalled();
   });
 });

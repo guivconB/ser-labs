@@ -9,21 +9,30 @@ function respondWithInternalError(res, message, error) {
   return res.status(500).json({ error: message });
 }
 
+function getJustification(req, res) {
+  const { justificativa } = req.body ?? {};
+
+  if (
+    justificativa != null &&
+    (typeof justificativa !== 'string' || justificativa.trim().length > 2_000)
+  ) {
+    res.status(400).json({ error: 'justificativa deve ser um texto de até 2000 caracteres' });
+    return undefined;
+  }
+
+  return justificativa?.trim() || null;
+}
+
 export async function createReservation(req, res) {
   try {
-    const {
-      docente_id,
-      laboratorio_id,
-      curso,
-      disciplina,
-      qtd_alunos,
-      observacao,
-      criado_em,
-      horarios,
-    } = req.body ?? {};
-    const docenteId = Number(docente_id);
+    const { laboratorio_id, curso, disciplina, qtd_alunos, observacao, pap, horarios } =
+      req.body ?? {};
+    const docenteId = Number(req.user.id);
     const laboratorioId = Number(laboratorio_id);
-    const quantidadeAlunos = Number(qtd_alunos);
+    const quantidadeAlunos =
+      typeof qtd_alunos === 'number' || (typeof qtd_alunos === 'string' && qtd_alunos.trim() !== '')
+        ? Number(qtd_alunos)
+        : NaN;
 
     if (!isValidReservationId(docenteId)) {
       return res.status(400).json({ error: 'docente_id inválido ou não informado' });
@@ -33,30 +42,14 @@ export async function createReservation(req, res) {
       return res.status(400).json({ error: 'laboratorio_id inválido ou não informado' });
     }
 
-    if (
-      typeof curso !== 'string' ||
-      !curso.trim() ||
-      curso.trim().length > 120 ||
-      typeof disciplina !== 'string' ||
-      !disciplina.trim() ||
-      disciplina.trim().length > 120 ||
-      !Number.isSafeInteger(quantidadeAlunos) ||
-      quantidadeAlunos <= 0 ||
-      quantidadeAlunos > 65_535
-    ) {
-      return res.status(400).json({
-        error: 'curso, disciplina e qtd_alunos válidos são obrigatórios',
-      });
-    }
-
     const reservation = await reservationService.createReservation({
       docente_id: docenteId,
       laboratorio_id: laboratorioId,
-      curso: curso.trim(),
-      disciplina: disciplina.trim(),
+      curso,
+      disciplina,
       qtd_alunos: quantidadeAlunos,
       observacao,
-      criado_em,
+      pap,
       horarios,
     });
 
@@ -65,18 +58,22 @@ export async function createReservation(req, res) {
       data: reservation,
     });
   } catch (error) {
-    if (error.code === 'INVALID_RESERVATION_TIMES') {
+    if (error.code === 'INVALID_RESERVATION') {
       return res.status(400).json({ error: error.message });
+    }
+
+    if (error.code === 'LABORATORY_NOT_FOUND') {
+      return res.status(404).json({ error: error.message });
+    }
+
+    if (error.code === 'LABORATORY_INACTIVE') {
+      return res.status(409).json({ error: error.message });
     }
 
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({
         error: 'Já existe uma reserva deste laboratório ou horário.',
       });
-    }
-
-    if (error.code === 'RESERVATION_TIME_CONFLICT') {
-      return res.status(409).json({ error: error.message });
     }
 
     if (error.code === 'ER_NO_REFERENCED_ROW_2') {
@@ -125,7 +122,71 @@ export async function getReservation(req, res) {
   }
 }
 
-export async function deleteReservation(req, res) {
+export async function approveReservation(req, res) {
+  try {
+    const reservationId = Number(req.params.id);
+    if (!isValidReservationId(reservationId)) {
+      return res.status(400).json({ error: 'ID da reserva inválido' });
+    }
+
+    const justification = getJustification(req, res);
+    if (justification === undefined) return res;
+
+    const approved = await reservationService.approveReservation(
+      reservationId,
+      req.user,
+      justification,
+    );
+    if (!approved) {
+      return res.status(404).json({ error: 'Reserva não encontrada' });
+    }
+
+    return res.status(200).json({ message: 'Reserva aprovada com sucesso' });
+  } catch (error) {
+    if (error.code === 'RESERVATION_NOT_PENDING') {
+      return res.status(409).json({ error: error.message });
+    }
+    if (error.code === 'LABORATORY_INACTIVE') {
+      return res.status(409).json({ error: error.message });
+    }
+    if (error.code === 'RESERVATION_TIME_CONFLICT') {
+      return res.status(409).json({ error: error.message });
+    }
+
+    return respondWithInternalError(res, 'Não foi possível aprovar a reserva', error);
+  }
+}
+
+export async function rejectReservation(req, res) {
+  try {
+    const reservationId = Number(req.params.id);
+    if (!isValidReservationId(reservationId)) {
+      return res.status(400).json({ error: 'ID da reserva inválido' });
+    }
+
+    const justification = getJustification(req, res);
+    if (justification === undefined) return res;
+
+    const rejected = await reservationService.rejectReservation(
+      reservationId,
+      req.user,
+      justification,
+    );
+    if (!rejected) {
+      return res.status(404).json({ error: 'Reserva não encontrada' });
+    }
+
+    return res.status(200).json({ message: 'Reserva rejeitada com sucesso' });
+  } catch (error) {
+    if (error.code === 'RESERVATION_NOT_PENDING') {
+      return res.status(409).json({ error: error.message });
+    }
+
+    return respondWithInternalError(res, 'Não foi possível rejeitar a reserva', error);
+  }
+}
+
+export async function cancelReservation(req, res) {
   try {
     const reservationId = Number(req.params.id);
 
@@ -133,20 +194,21 @@ export async function deleteReservation(req, res) {
       return res.status(400).json({ error: 'ID da reserva inválido' });
     }
 
-    const deleted = await reservationService.deleteReservation(reservationId);
+    const cancelled = await reservationService.cancelReservation(reservationId, req.user);
 
-    if (!deleted) {
+    if (!cancelled) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
 
-    return res.status(200).json({ message: 'Reserva excluída com sucesso' });
+    return res.status(200).json({ message: 'Reserva cancelada com sucesso' });
   } catch (error) {
-    if (error.code === 'ER_ROW_IS_REFERENCED_2' || error.code === 'ER_ROW_IS_REFERENCED') {
-      return res.status(409).json({
-        error: 'Não é possível excluir a reserva porque existem registros vinculados a ela',
-      });
+    if (error.code === 'RESERVATION_FORBIDDEN') {
+      return res.status(403).json({ error: error.message });
+    }
+    if (error.code === 'RESERVATION_NOT_CANCELLABLE') {
+      return res.status(409).json({ error: error.message });
     }
 
-    return respondWithInternalError(res, 'Não foi possível excluir a reserva', error);
+    return respondWithInternalError(res, 'Não foi possível cancelar a reserva', error);
   }
 }

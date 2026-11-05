@@ -19,6 +19,5 @@ app.use('/api/hello', helloRoute);
 
 app.use('/api/users', userRoutes);
 app.use('/api/reservations', reservationRoutes);
-app.use('/api/reservation', reservationRoutes);
 
 export default app;

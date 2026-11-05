@@ -1,10 +1,14 @@
 import express from 'express';
 import {
+  approveReservation,
+  cancelReservation,
   createReservation,
-  deleteReservation,
   getReservation,
   listReservations,
+  rejectReservation,
 } from '../controllers/reservationController.js';
+import { authMiddleware } from '../middlewares/authMiddleware.js';
+import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
 
@@ -21,6 +25,10 @@ const router = express.Router();
  *           type: integer
  *         laboratorio_id:
  *           type: integer
+ *         area:
+ *           type: string
+ *           enum: [SAUDE, TI]
+ *           description: Código da área associada ao laboratório da reserva
  *         status:
  *           type: string
  *           enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA]
@@ -32,7 +40,6 @@ const router = express.Router();
  *           nullable: true
  *         qtd_alunos:
  *           type: integer
- *           nullable: true
  *         observacao:
  *           type: string
  *           nullable: true
@@ -46,6 +53,7 @@ const router = express.Router();
  * /reservations:
  *   post:
  *     summary: Criar reserva
+ *     description: Cria a solicitação com status PENDENTE e blocos inativos. Horário só fica reservado depois da aprovação. Curso e quantidade são obrigatórios para todas as áreas; disciplina e PAP são obrigatórios para Saúde.
  *     tags:
  *       - Reservas
  *     requestBody:
@@ -54,10 +62,8 @@ const router = express.Router();
  *         application/json:
  *           schema:
  *             type: object
- *             required: [docente_id, laboratorio_id, curso, disciplina, qtd_alunos, horarios]
+ *             required: [laboratorio_id, curso, qtd_alunos, horarios]
  *             properties:
- *               docente_id:
- *                 type: integer
  *               laboratorio_id:
  *                 type: integer
  *               curso:
@@ -68,9 +74,15 @@ const router = express.Router();
  *                 type: integer
  *               observacao:
  *                 type: string
- *               criado_em:
- *                 type: string
- *                 format: date-time
+ *               pap:
+ *                 type: object
+ *                 required: [codigo]
+ *                 properties:
+ *                   codigo:
+ *                     type: string
+ *                     maxLength: 30
+ *                   descricao:
+ *                     type: string
  *               horarios:
  *                 type: array
  *                 minItems: 1
@@ -87,20 +99,21 @@ const router = express.Router();
  *                     hora_fim:
  *                       type: string
  *                       example: '10:00'
- *                     grupo:
- *                       type: integer
- *                       default: 1
- *                     qtd_alunos:
- *                       type: integer
  *     responses:
  *       '201':
- *         description: Reserva criada
+ *         description: Solicitação criada com status PENDENTE; ainda não ocupa o horário
+ *       '401':
+ *         description: Usuário não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
  *       '400':
- *         description: Dados inválidos, docente/laboratório inexistente, ou horário com menos de 72h de antecedência
+ *         description: Dados inválidos ou horário fora dos limites permitidos
+ *       '404':
+ *         description: Laboratório não encontrado
  *       '409':
- *         description: Conflito com outra reserva
+ *         description: Laboratório inativo
  *   get:
- *     summary: Listar reservas
+ *     summary: Listar reservas (Técnico ou Coordenação)
  *     tags:
  *       - Reservas
  *     responses:
@@ -116,8 +129,13 @@ const router = express.Router();
  *                   items:
  *                     $ref: '#/components/schemas/Reserva'
  */
-router.post('/', createReservation);
-router.get('/', listReservations);
+router.post(
+  '/',
+  authMiddleware,
+  roleMiddleware('DOCENTE', 'TECNICO', 'COORDENACAO'),
+  createReservation,
+);
+router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listReservations);
 
 /**
  * @openapi
@@ -135,27 +153,136 @@ router.get('/', listReservations);
  *     responses:
  *       '200':
  *         description: Reserva encontrada
+ *       '401':
+ *         description: Usuário não autenticado
  *       '400':
  *         description: ID inválido
  *       '404':
  *         description: Reserva não encontrada
- *   delete:
- *     summary: Excluir reserva
+ */
+router.get('/:id', authMiddleware, getReservation);
+
+/**
+ * @openapi
+ * /reservations/{id}/approve:
+ *   patch:
+ *     summary: Aprovar uma solicitação de reserva
+ *     description: Somente Técnico ou Coordenação. Revalida conflitos e buffer; se aprovada, ativa os blocos para ocupar o horário.
  *     tags:
  *       - Reservas
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               justificativa:
+ *                 type: string
+ *                 maxLength: 2000
  *     responses:
  *       '200':
- *         description: Reserva excluída
+ *         description: Reserva aprovada; os blocos passam a ocupar o horário
  *       '400':
- *         description: ID inválido
+ *         description: ID ou justificativa inválidos
+ *       '401':
+ *         description: Usuário não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
  *       '404':
  *         description: Reserva não encontrada
  *       '409':
- *         description: A reserva possui registros vinculados e não pode ser excluída
+ *         description: Reserva não está pendente, laboratório inativo ou horário conflita com reserva aprovada
  */
-router.get('/:id', getReservation);
-router.delete('/:id', deleteReservation);
+router.patch(
+  '/:id/approve',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  approveReservation,
+);
 
-router.post('/reservation', createReservation);
+/**
+ * @openapi
+ * /reservations/{id}/reject:
+ *   patch:
+ *     summary: Rejeitar uma solicitação de reserva
+ *     description: Somente Técnico ou Coordenação. A reserva permanece registrada sem ocupar o horário; decisão e justificativa são auditadas.
+ *     tags:
+ *       - Reservas
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               justificativa:
+ *                 type: string
+ *                 maxLength: 2000
+ *     responses:
+ *       '200':
+ *         description: Reserva rejeitada e decisão registrada
+ *       '400':
+ *         description: ID ou justificativa inválidos
+ *       '401':
+ *         description: Usuário não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Reserva não encontrada
+ *       '409':
+ *         description: Reserva não está pendente
+ */
+router.patch(
+  '/:id/reject',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  rejectReservation,
+);
+
+/**
+ * @openapi
+ * /reservations/{id}/cancel:
+ *   patch:
+ *     summary: Cancelar reserva
+ *     description: O dono da reserva, um Técnico ou a Coordenação podem cancelar. A reserva permanece registrada e seus blocos são desativados.
+ *     tags:
+ *       - Reservas
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       '200':
+ *         description: Reserva cancelada
+ *       '400':
+ *         description: ID inválido
+ *       '403':
+ *         description: Usuário não é dono da reserva nem possui perfil autorizado
+ *       '404':
+ *         description: Reserva não encontrada
+ *       '409':
+ *         description: Reserva já cancelada ou rejeitada
+ */
+router.patch(
+  '/:id/cancel',
+  authMiddleware,
+  roleMiddleware('DOCENTE', 'TECNICO', 'COORDENACAO'),
+  cancelReservation,
+);
 
 export default router;
