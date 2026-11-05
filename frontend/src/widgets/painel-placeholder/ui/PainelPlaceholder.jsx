@@ -1,22 +1,16 @@
 import { PERFIL_LABEL, PERMISSAO_LABEL, getPermissions, useSession } from '@/entities/user';
-import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
-import { Logo } from '@/shared/ui/Logo';
+import { AppShell } from '@/widgets/app-shell';
 import './PainelPlaceholder.css';
 
-// Tela provisória: confirma login, perfil e permissões até o dashboard (blocos B, C e D) existir.
+// Tela de transição usando o novo AppShell (Bloco B) para perfis cujos blocos específicos (D e E) ainda estão em construção.
 export function PainelPlaceholder({ titulo, children }) {
-  const { user, signOut } = useSession();
+  const { user } = useSession();
 
   return (
-    <main className="painel-placeholder">
-      <header className="painel-placeholder__header">
-        <Logo className="painel-placeholder__logo" />
-        <Button onClick={signOut}>Sair</Button>
-      </header>
-
+    <AppShell titulo={titulo}>
       <Card className="painel-placeholder__card">
-        <h1 className="painel-placeholder__title">{titulo}</h1>
+        <p className="painel-placeholder__title">{titulo}</p>
         <p className="painel-placeholder__user">
           Olá, <strong>{user.nome}</strong> · {PERFIL_LABEL[user.perfil] ?? user.perfil}
         </p>
@@ -30,6 +24,6 @@ export function PainelPlaceholder({ titulo, children }) {
 
         {children}
       </Card>
-    </main>
+    </AppShell>
   );
 }

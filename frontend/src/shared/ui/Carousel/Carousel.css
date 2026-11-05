@@ -1,0 +1,61 @@
+.ui-carousel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ui-carousel__track {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 4px 16px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+}
+
+.ui-carousel__track::-webkit-scrollbar {
+  height: 6px;
+}
+
+.ui-carousel__track::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.ui-carousel__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.ui-carousel__nav:hover {
+  background: var(--color-brand-deep);
+  border-color: var(--color-brand-deep);
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .ui-carousel__nav {
+    display: none;
+  }
+}
