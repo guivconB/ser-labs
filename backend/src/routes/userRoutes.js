@@ -1,0 +1,258 @@
+import express from 'express';
+
+import {
+  createUser,
+  loginUser,
+  listUsers,
+  getUser,
+  updateUser,
+  deleteUser,
+} from '../controllers/userController.js';
+
+import { authMiddleware } from '../middlewares/authMiddleware.js';
+import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+
+const router = express.Router();
+
+/**
+ * @openapi
+ * components:
+ *   securitySchemes:
+ *     bearerAuth:
+ *       type: http
+ *       scheme: bearer
+ *       bearerFormat: JWT
+ *   schemas:
+ *     Usuario:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: integer
+ *           example: 1
+ *         nome:
+ *           type: string
+ *           example: Maria Souza
+ *         email:
+ *           type: string
+ *           example: maria@faculdade.edu.br
+ *         matricula:
+ *           type: string
+ *           nullable: true
+ *         perfil:
+ *           type: string
+ *           enum: [DOCENTE, TECNICO, COORDENACAO]
+ *         curso_vinculado:
+ *           type: string
+ *           nullable: true
+ *         setor:
+ *           type: string
+ *           nullable: true
+ *         turno:
+ *           type: string
+ *           enum: [MANHA, TARDE, NOITE]
+ *           nullable: true
+ *         area_id:
+ *           type: integer
+ *           nullable: true
+ *         ativo:
+ *           type: boolean
+ *         criado_em:
+ *           type: string
+ *           format: date-time
+ *     Erro:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: string
+ */
+
+/**
+ * @openapi
+ * /users/login:
+ *   post:
+ *     summary: Login de usuário
+ *     tags:
+ *       - Usuários
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email, senha]
+ *             properties:
+ *               email:
+ *                 type: string
+ *               senha:
+ *                 type: string
+ *     responses:
+ *       '200':
+ *         description: Login realizado; retorna o token JWT
+ *       '400':
+ *         description: email e senha são obrigatórios
+ *       '401':
+ *         description: Email ou senha inválidos
+ */
+router.post('/login', loginUser);
+
+/**
+ * @openapi
+ * /users:
+ *   post:
+ *     summary: Cadastrar usuário (somente Coordenação)
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [nome, email, perfil]
+ *             properties:
+ *               nome:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               perfil:
+ *                 type: string
+ *                 enum: [DOCENTE, TECNICO, COORDENACAO]
+ *               matricula:
+ *                 type: string
+ *               curso_vinculado:
+ *                 type: string
+ *                 description: Docente
+ *               setor:
+ *                 type: string
+ *                 description: Coordenação
+ *               turno:
+ *                 type: string
+ *                 enum: [MANHA, TARDE, NOITE]
+ *                 description: Técnico
+ *               area_id:
+ *                 type: integer
+ *     responses:
+ *       '201':
+ *         description: Conta criada; retorna a senha temporária
+ *       '400':
+ *         description: Dados inválidos
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '409':
+ *         description: Email ou matrícula já cadastrados
+ *   get:
+ *     summary: Listar usuários (Técnico ou Coordenação)
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Lista de usuários
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Usuario'
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ */
+router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUser);
+router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUsers);
+
+/**
+ * @openapi
+ * /users/{id}:
+ *   parameters:
+ *     - in: path
+ *       name: id
+ *       required: true
+ *       schema:
+ *         type: integer
+ *   get:
+ *     summary: Buscar usuário por id
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Usuário encontrado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   $ref: '#/components/schemas/Usuario'
+ *       '400':
+ *         description: ID inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '404':
+ *         description: Usuário não encontrado
+ *   put:
+ *     summary: Editar nome e email (somente Coordenação)
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [nome, email]
+ *             properties:
+ *               nome:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *     responses:
+ *       '200':
+ *         description: Usuário atualizado
+ *       '400':
+ *         description: Dados inválidos
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Usuário não encontrado
+ *       '409':
+ *         description: Email já cadastrado
+ *   delete:
+ *     summary: Desativar usuário (somente Coordenação)
+ *     description: Marca ativo = FALSE. O registro é mantido porque reservas, aprovações e ocorrências apontam para ele.
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Usuário desativado
+ *       '400':
+ *         description: ID inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão ou tentativa de desativar a própria conta
+ *       '404':
+ *         description: Usuário não encontrado ou já desativado
+ */
+router.get('/:id', authMiddleware, getUser);
+router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO'), updateUser);
+router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteUser);
+
+export default router;

@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from 'react';
+import { PERFIL_LABEL, PERMISSOES, hasPermission, useSession } from '@/entities/user';
+
+function getInitials(nome = '') {
+  const parts = String(nome).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function HeaderActions() {
+  const { user, signOut } = useSession();
+  const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
+  const [configNotice, setConfigNotice] = useState(false);
+  const containerRef = useRef(null);
+
+  const toggleMenu = (menuName) => {
+    setConfigNotice(false);
+    setOpenMenu((prev) => (prev === menuName ? null : menuName));
+  };
+
+  useEffect(() => {
+    if (!openMenu) return undefined;
+
+    function handleClickOutside(event) {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setOpenMenu(null);
+        setConfigNotice(false);
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setOpenMenu(null);
+        setConfigNotice(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenu]);
+
+  if (!user) return null;
+
+  const canVerMensagens = hasPermission(user.perfil, PERMISSOES.VER_MENSAGENS);
+  const canVerNotificacoes = hasPermission(user.perfil, PERMISSOES.VER_NOTIFICACOES);
+  const canVerConfiguracoes = hasPermission(user.perfil, PERMISSOES.VER_CONFIGURACOES);
+  const perfilLabel = PERFIL_LABEL[user.perfil] ?? user.perfil;
+
+  return (
+    <div className="app-shell__actions" ref={containerRef}>
+      {/* Ícone de Informações */}
+      <div className="app-shell__action-wrapper">
+        <button
+          type="button"
+          className="app-shell__icon-btn"
+          aria-label="Informações"
+          aria-expanded={openMenu === 'info'}
+          onClick={() => toggleMenu('info')}
+          title="Informações do sistema"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="16" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12.01" y2="8" />
+          </svg>
+        </button>
+
+        {openMenu === 'info' && (
+          <div className="app-shell__dropdown" role="dialog" aria-label="Informações do SERLabs">
+            <h3 className="app-shell__dropdown-title">Sobre os Agendamentos</h3>
+            <p className="app-shell__dropdown-text">
+              As solicitações de laboratório devem respeitar antecedência mínima de{' '}
+              <strong>72 horas</strong> e máxima de <strong>15 dias</strong>.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Ícone de Mensagens Internas */}
+      {canVerMensagens && (
+        <div className="app-shell__action-wrapper">
+          <button
+            type="button"
+            className="app-shell__icon-btn"
+            aria-label="Mensagens"
+            aria-expanded={openMenu === 'mensagens'}
+            onClick={() => toggleMenu('mensagens')}
+            title="Mensagens internas"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </button>
+
+          {openMenu === 'mensagens' && (
+            <div className="app-shell__dropdown" role="dialog" aria-label="Mensagens internas">
+              <h3 className="app-shell__dropdown-title">Mensagens internas</h3>
+              <p className="app-shell__dropdown-text">
+                Nenhuma mensagem no momento. Em breve você poderá conversar diretamente com a equipe
+                técnica por aqui.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Ícone de Notificações */}
+      {canVerNotificacoes && (
+        <div className="app-shell__action-wrapper">
+          <button
+            type="button"
+            className="app-shell__icon-btn"
+            aria-label="Notificações"
+            aria-expanded={openMenu === 'notificacoes'}
+            onClick={() => toggleMenu('notificacoes')}
+            title="Notificações"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+          </button>
+
+          {openMenu === 'notificacoes' && (
+            <div className="app-shell__dropdown" role="dialog" aria-label="Notificações">
+              <h3 className="app-shell__dropdown-title">Notificações</h3>
+              <p className="app-shell__dropdown-text">
+                Você está em dia! Avisos sobre aprovação de reservas e lembretes de aula aparecerão
+                aqui.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Menu do Perfil */}
+      <div className="app-shell__action-wrapper">
+        <button
+          type="button"
+          className="app-shell__profile-btn"
+          aria-label="Menu do perfil"
+          aria-expanded={openMenu === 'perfil'}
+          onClick={() => toggleMenu('perfil')}
+        >
+          <span className="app-shell__avatar" aria-hidden="true">
+            {getInitials(user.nome)}
+          </span>
+          <span className="app-shell__profile-info">
+            <span className="app-shell__profile-name">{user.nome}</span>
+            <span className="app-shell__profile-role">{perfilLabel}</span>
+          </span>
+        </button>
+
+        {openMenu === 'perfil' && (
+          <div
+            className="app-shell__dropdown app-shell__dropdown--profile"
+            role="menu"
+            aria-label="Opções do perfil"
+          >
+            <div className="app-shell__dropdown-header">
+              <strong>{user.nome}</strong>
+              <span>{perfilLabel}</span>
+            </div>
+
+            {canVerConfiguracoes && (
+              <button
+                type="button"
+                role="menuitem"
+                className="app-shell__menu-item"
+                onClick={() => setConfigNotice((prev) => !prev)}
+              >
+                Configurações
+              </button>
+            )}
+
+            {configNotice && (
+              <p className="app-shell__dropdown-notice" role="status">
+                Painel de configurações da conta disponível em breve.
+              </p>
+            )}
+
+            <button
+              type="button"
+              role="menuitem"
+              className="app-shell__menu-item app-shell__menu-item--danger"
+              onClick={signOut}
+            >
+              Sair da conta
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Botão rápido de Sair para acessibilidade direta */}
+      <button type="button" className="app-shell__logout-btn" onClick={signOut}>
+        Sair
+      </button>
+    </div>
+  );
+}

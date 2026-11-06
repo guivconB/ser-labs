@@ -1,0 +1,135 @@
+import { jest } from '@jest/globals';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import { buildUser, buildUserRow } from '../../helpers/factories.js';
+
+// Em ESM, o mock precisa ser registrado ANTES do import do módulo testado,
+// por isso o service é carregado com `await import` depois do unstable_mockModule.
+jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
+  create: jest.fn(),
+  findAll: jest.fn(),
+  findByEmail: jest.fn(),
+  findById: jest.fn(),
+  updateById: jest.fn(),
+  deactivateById: jest.fn(),
+}));
+
+const userModel = await import('../../../src/models/userModel.js');
+const userService = await import('../../../src/services/userServices.js');
+
+const SENHA = 'senha-correta-123';
+let senhaHash;
+
+beforeAll(async () => {
+  // Custo baixo só para o teste ficar rápido; bcrypt.compare funciona com qualquer custo.
+  senhaHash = await bcrypt.hash(SENHA, 4);
+});
+
+describe('userServices', () => {
+  describe('createUser', () => {
+    const input = { nome: 'Ana', email: 'ana@faculdade.edu.br', perfil: 'TECNICO', turno: 'NOITE' };
+
+    it('gera uma senha temporária e grava apenas o hash bcrypt dela', async () => {
+      const created = buildUser({ id: 3, perfil: 'TECNICO' });
+      userModel.create.mockResolvedValue(created);
+
+      const result = await userService.createUser(input);
+
+      expect(result.user).toBe(created);
+      expect(result.tempPassword).toEqual(expect.any(String));
+      expect(result.tempPassword.length).toBeGreaterThanOrEqual(12);
+
+      const [dadosGravados] = userModel.create.mock.calls[0];
+      expect(dadosGravados).toMatchObject(input);
+      expect(dadosGravados.senha_hash).not.toBe(result.tempPassword);
+      await expect(bcrypt.compare(result.tempPassword, dadosGravados.senha_hash)).resolves.toBe(
+        true,
+      );
+    });
+
+    it('gera uma senha diferente a cada cadastro', async () => {
+      userModel.create.mockResolvedValue(buildUser());
+
+      const a = await userService.createUser(input);
+      const b = await userService.createUser(input);
+
+      expect(a.tempPassword).not.toBe(b.tempPassword);
+    });
+  });
+
+  describe('loginUser', () => {
+    it('devolve um token JWT de 8h com id e perfil, e os dados públicos do usuário', async () => {
+      userModel.findByEmail.mockResolvedValue(
+        buildUserRow({ id: 5, perfil: 'COORDENACAO', senha_hash: senhaHash }),
+      );
+
+      const result = await userService.loginUser({ email: 'x@y.com', senha: SENHA });
+
+      const payload = jwt.verify(result.token, process.env.JWT_SECRET);
+      expect(payload).toMatchObject({ id: 5, perfil: 'COORDENACAO' });
+      expect(payload.exp - payload.iat).toBe(8 * 60 * 60);
+      expect(result.user).toEqual({
+        id: 5,
+        nome: 'Maria Souza',
+        email: 'maria@faculdade.edu.br',
+        perfil: 'COORDENACAO',
+      });
+    });
+
+    it('não coloca senha_hash nem no token nem na resposta', async () => {
+      userModel.findByEmail.mockResolvedValue(buildUserRow({ senha_hash: senhaHash }));
+
+      const result = await userService.loginUser({ email: 'x@y.com', senha: SENHA });
+
+      expect(JSON.stringify(result)).not.toContain(senhaHash);
+      expect(jwt.decode(result.token)).not.toHaveProperty('senha_hash');
+    });
+
+    // A mesma mensagem nos três casos evita que alguém descubra quais emails existem.
+    // O desativado usa a senha CORRETA: assim o teste prova que é o `ativo` que barra o acesso.
+    it.each([
+      ['o email não existe', () => null, SENHA],
+      ['o usuário está desativado', () => buildUserRow({ ativo: 0, senha_hash: senhaHash }), SENHA],
+      ['a senha está errada', () => buildUserRow({ senha_hash: senhaHash }), 'senha-errada'],
+    ])('falha com mensagem genérica quando %s', async (_caso, row, senha) => {
+      userModel.findByEmail.mockResolvedValue(row());
+
+      await expect(userService.loginUser({ email: 'x@y.com', senha })).rejects.toThrow(
+        'Email ou senha inválidos',
+      );
+    });
+
+    it('falha quando JWT_SECRET não está configurado', async () => {
+      userModel.findByEmail.mockResolvedValue(buildUserRow({ senha_hash: senhaHash }));
+      const secret = process.env.JWT_SECRET;
+      delete process.env.JWT_SECRET;
+
+      try {
+        await expect(userService.loginUser({ email: 'x@y.com', senha: SENHA })).rejects.toThrow(
+          'JWT_SECRET não configurado',
+        );
+      } finally {
+        process.env.JWT_SECRET = secret;
+      }
+    });
+  });
+
+  describe('funções que delegam ao model', () => {
+    it.each([
+      ['getUsers', 'findAll', []],
+      ['getUserById', 'findById', [4]],
+      ['updateUser', 'updateById', [4, { nome: 'N', email: 'e@e.com' }]],
+      ['deactivateUser', 'deactivateById', [4]],
+    ])('%s repassa para userModel.%s', async (serviceFn, modelFn, args) => {
+      userModel[modelFn].mockResolvedValue('resultado');
+
+      await expect(userService[serviceFn](...args)).resolves.toBe('resultado');
+      expect(userModel[modelFn]).toHaveBeenCalledWith(...args);
+    });
+  });
+
+  it('expõe os mesmos valores dos ENUMs do schema.sql', () => {
+    expect(userService.PERFIS).toEqual(['DOCENTE', 'TECNICO', 'COORDENACAO']);
+    expect(userService.TURNOS).toEqual(['MANHA', 'TARDE', 'NOITE']);
+  });
+});

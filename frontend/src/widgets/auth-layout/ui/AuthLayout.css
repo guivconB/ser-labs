@@ -1,0 +1,27 @@
+.auth-layout {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 16px 120px;
+  background: linear-gradient(110deg, var(--color-bg-from) 0%, var(--color-bg-to) 100%);
+}
+
+.auth-layout__logo {
+  position: absolute;
+  left: 56px;
+  bottom: 44px;
+}
+
+@media (max-width: 720px) {
+  .auth-layout {
+    flex-direction: column;
+    gap: 32px;
+    padding-bottom: 32px;
+  }
+
+  .auth-layout__logo {
+    position: static;
+  }
+}
