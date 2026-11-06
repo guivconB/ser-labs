@@ -114,6 +114,21 @@ describe('reservaModel.create', () => {
     expect(connection.rollback).toHaveBeenCalledTimes(1);
     expect(connection.commit).not.toHaveBeenCalled();
   });
+
+  it('aborta e libera o lock quando o laboratório não existe ou está inativo', async () => {
+    pool.getConnection.mockResolvedValue(connection);
+    connection.beginTransaction.mockResolvedValue(undefined);
+    connection.execute.mockResolvedValueOnce([[], []]);
+
+    await expect(reservaModel.create(reserva)).rejects.toMatchObject({
+      code: 'LABORATORIO_INDISPONIVEL',
+    });
+
+    expect(connection.execute).toHaveBeenCalledTimes(1);
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('reservaModel.findForTeacher', () => {
@@ -130,5 +145,128 @@ describe('reservaModel.findForTeacher', () => {
     await reservaModel.findLive();
     expect(query.mock.calls.at(-1)[0]).toMatch(/WHEN l\.ativo = 0 THEN 'DESATIVADO'/);
     expect(query.mock.calls.at(-1)[0]).not.toMatch(/EM_MANUTENCAO/);
+  });
+
+  it('busca somente solicitações pendentes ordenadas por data e horário', async () => {
+    const rows = [{ id: 4, status: 'PENDENTE' }];
+    query.mockResolvedValue(rows);
+
+    await expect(reservaModel.findPending()).resolves.toBe(rows);
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("WHERE r.status = 'PENDENTE' ORDER BY b.data, b.hora_inicio"),
+    );
+  });
+});
+
+describe('reservaModel.decide', () => {
+  function setupTransaction(rows) {
+    pool.getConnection.mockResolvedValue(connection);
+    connection.beginTransaction.mockResolvedValue(undefined);
+    connection.commit.mockResolvedValue(undefined);
+    connection.rollback.mockResolvedValue(undefined);
+    connection.release.mockImplementation(() => {});
+    connection.execute.mockResolvedValueOnce([rows, []]);
+  }
+
+  it('aprova uma reserva pendente e registra o parecer na mesma transação', async () => {
+    setupTransaction([{ id: 44, status: 'PENDENTE' }]);
+    connection.execute
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+    await expect(reservaModel.decide(44, 7, 'APROVADA', 'Conforme regras')).resolves.toBe(true);
+
+    expect(connection.execute).toHaveBeenCalledTimes(3);
+    expect(connection.execute.mock.calls[1]).toEqual([
+      'UPDATE reservas SET status = ? WHERE id = ?',
+      ['APROVADA', 44],
+    ]);
+    expect(connection.execute.mock.calls[2][0]).toMatch(/INSERT INTO aprovacoes/);
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+    expect(connection.rollback).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejeita reserva e desativa seus blocos antes de registrar o parecer', async () => {
+    setupTransaction([{ id: 45, status: 'PENDENTE' }]);
+    connection.execute
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []]);
+
+    await expect(reservaModel.decide(45, 8, 'REJEITADA', 'Horário incompatível')).resolves.toBe(
+      true,
+    );
+
+    expect(connection.execute.mock.calls[2]).toEqual([
+      'UPDATE reserva_blocos SET ativo = 0 WHERE reserva_id = ?',
+      [45],
+    ]);
+    expect(connection.execute.mock.calls[3][0]).toMatch(/INSERT INTO aprovacoes/);
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+    expect(connection.rollback).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['inexistente', []],
+    ['já analisada', [{ id: 44, status: 'APROVADA' }]],
+  ])('retorna false e faz rollback para solicitação %s', async (_case, rows) => {
+    setupTransaction(rows);
+
+    await expect(reservaModel.decide(44, 7, 'APROVADA', 'Conforme regras')).resolves.toBe(false);
+
+    expect(connection.execute).toHaveBeenCalledTimes(1);
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('desfaz a transação e libera a conexão se o registro da decisão falhar', async () => {
+    setupTransaction([{ id: 46, status: 'PENDENTE' }]);
+    connection.execute
+      .mockResolvedValueOnce([{ affectedRows: 1 }, []])
+      .mockRejectedValueOnce(new Error('falha ao inserir aprovação'));
+
+    await expect(reservaModel.decide(46, 7, 'APROVADA', 'Conforme regras')).rejects.toThrow(
+      'falha ao inserir aprovação',
+    );
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('consultas de relatórios e ocorrências', () => {
+  it('consulta totais de reservas por laboratório e situação', async () => {
+    const rows = [{ laboratorio_id: 3, reservas_aprovadas: 2 }];
+    query.mockResolvedValue(rows);
+
+    await expect(reservaModel.findOccupancyReport()).resolves.toBe(rows);
+
+    const sql = query.mock.calls.at(-1)[0];
+    expect(sql).toMatch(/FROM laboratorios l JOIN areas a/);
+    expect(sql).toMatch(/r\.status = 'APROVADA'/);
+    expect(sql).toMatch(/r\.status = 'PENDENTE'/);
+    expect(sql).toMatch(/r\.status = 'REJEITADA'/);
+    expect(sql).toMatch(/r\.status = 'CANCELADA'/);
+    expect(sql).toMatch(/GROUP BY a\.codigo, l\.id, l\.nome/);
+  });
+
+  it('consulta ocorrências com laboratório, equipamento e pessoas relacionadas', async () => {
+    const rows = [{ id: 12, status: 'ABERTA', laboratorio_nome: 'Lab TI' }];
+    query.mockResolvedValue(rows);
+
+    await expect(reservaModel.findOccurrences()).resolves.toBe(rows);
+
+    const sql = query.mock.calls.at(-1)[0];
+    expect(sql).toMatch(/FROM ocorrencias o JOIN bancadas b/);
+    expect(sql).toMatch(/JOIN laboratorios l ON l\.id = b\.laboratorio_id/);
+    expect(sql).toMatch(/LEFT JOIN equipamentos e/);
+    expect(sql).toMatch(/JOIN usuarios autor/);
+    expect(sql).toMatch(/LEFT JOIN usuarios tratador/);
+    expect(sql).toMatch(/ORDER BY FIELD\(o\.status/);
   });
 });
