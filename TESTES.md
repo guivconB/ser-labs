@@ -56,11 +56,16 @@ O `docker-compose.yml` tem um serviço `db-test` separado do banco de desenvolvi
 - só sobe com `--profile test`, então `docker compose up -d` continua igual;
 - porta **3307** e banco **`serlabs_test`**: o banco `serlabs_db` nunca é tocado;
 - dados em memória (`tmpfs`): todo restart recria o banco a partir do `schema.sql`;
-- trava de segurança: os testes se recusam a rodar em banco cujo nome não termina com `_test`.
+- trava de segurança: os testes exigem o banco chamado exatamente `serlabs_test` e aceitam somente
+  hosts locais (`127.0.0.1`, `localhost` ou `::1`) ou o hostname `db-test` na rede Docker;
+  para `db-test`, a porta interna deve ser `3306`.
 
-Para usar outra porta ou outro servidor, defina `TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_USER`, `TEST_DB_PASSWORD` ou `TEST_DB_NAME`.
+Em um MySQL local dedicado a testes, `TEST_DB_PORT`, `TEST_DB_USER` e `TEST_DB_PASSWORD` podem ser
+configurados para essa instância. O nome do banco permanece `serlabs_test`; hosts remotos e outros
+nomes de banco são recusados, mesmo que terminem em `_test`.
 
-O `TEST_DB_PORT` vale para os dois lados: o `docker-compose.yml` usa essa variável para publicar o `db-test` e os testes usam a mesma variável para se conectar. Exemplo, se a `3307` estiver ocupada:
+Para o serviço Docker, `TEST_DB_PORT` vale para os dois lados: o Compose publica a porta escolhida no
+PC e os testes se conectam a `127.0.0.1` nessa porta. Exemplo, se a `3307` estiver ocupada:
 
 ```bash
 TEST_DB_PORT=3309 npm run db:test:up

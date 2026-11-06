@@ -10,6 +10,7 @@ import {
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+import { liveStatus } from '../controllers/reservaController.js';
 
 const router = express.Router();
 
@@ -138,6 +139,18 @@ const router = express.Router();
  */
 router.post('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), createLaboratorio);
 router.get('/', authMiddleware, listLaboratorios);
+/**
+ * @openapi
+ * /laboratorios/status-ao-vivo:
+ *   get:
+ *     summary: Consultar a situação atual dos laboratórios (Técnico ou Coordenação)
+ *     tags: [Laboratórios]
+ *     security: [{ bearerAuth: [] }]
+ *     responses:
+ *       '200': { description: Situação derivada de reservas aprovadas e laboratórios ativos }
+ *       '403': { description: Perfil sem permissão }
+ */
+router.get('/status-ao-vivo', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), liveStatus);
 
 /**
  * @openapi

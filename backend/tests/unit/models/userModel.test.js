@@ -75,6 +75,15 @@ describe('userModel', () => {
 
       expect(sqlDaChamada()).not.toMatch(/senha_hash|\*/);
     });
+
+    it('findAll expõe somente os campos necessários à tela de gerenciamento', async () => {
+      query.mockResolvedValue([]);
+      await userModel.findAll();
+      expect(sqlDaChamada()).toMatch(/SELECT id, nome, email, perfil, ativo FROM usuarios/);
+      expect(sqlDaChamada()).not.toMatch(
+        /matricula|curso_vinculado|setor|turno|area_id|criado_em/i,
+      );
+    });
   });
 
   it('findAll devolve todas as linhas', async () => {
@@ -106,6 +115,14 @@ describe('userModel', () => {
 
       await expect(userModel[fn]('valor')).resolves.toBeNull();
     });
+  });
+
+  it('findActiveById consulta apenas id, perfil e estado ativo', async () => {
+    const row = { id: 3, perfil: 'DOCENTE', ativo: 1 };
+    query.mockResolvedValue([row]);
+    await expect(userModel.findActiveById(3)).resolves.toBe(row);
+    expect(sqlDaChamada()).toMatch(/SELECT id, perfil, ativo FROM usuarios WHERE id = \? LIMIT 1/);
+    expect(paramsDaChamada()).toEqual([3]);
   });
 
   it('updateById atualiza nome e email e devolve o usuário atualizado', async () => {

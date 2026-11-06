@@ -15,6 +15,7 @@ const pool = mysql.createPool({
   database: process.env.DB_NAME || 'serlabs_db',
   waitForConnections: true,
   connectionLimit: 10,
+  dateStrings: true,
 });
 
 export async function query(sql, values) {

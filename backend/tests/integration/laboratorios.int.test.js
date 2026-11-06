@@ -22,7 +22,11 @@ async function limparLaboratoriosDeTeste() {
 let token;
 
 beforeAll(async () => {
-  assertIsTestDatabase(process.env.DB_NAME);
+  assertIsTestDatabase({
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    database: process.env.DB_NAME,
+  });
   await limparLaboratoriosDeTeste();
 
   const login = await request(app).post('/api/users/login').send(SEED);

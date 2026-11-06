@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
+import * as userModel from '../models/userModel.js';
 
-export function authMiddleware(req, res, next) {
+export async function authMiddleware(req, res, next) {
   const authorization = req.headers.authorization;
 
   if (!authorization?.startsWith('Bearer ')) {
@@ -25,7 +26,12 @@ export function authMiddleware(req, res, next) {
       return res.status(401).json({ error: 'Token inválido' });
     }
 
-    req.user = decoded;
+    const user = await userModel.findActiveById(Number(decoded.id));
+    if (!user || !user.ativo) {
+      return res.status(401).json({ error: 'Token invalido ou usuario inativo' });
+    }
+
+    req.user = { ...decoded, id: Number(user.id), perfil: user.perfil };
     return next();
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {

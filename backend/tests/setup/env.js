@@ -3,7 +3,9 @@
 // Os valores são forçados (e não lidos do backend/.env) para que os testes
 // tenham o mesmo resultado em qualquer máquina. O dotenv usado em src/config/db.js
 // não sobrescreve variáveis que já existem, então o .env local não interfere.
-import { testDb } from './testDb.js';
+import { assertIsTestDatabase, testDb } from './testDb.js';
+
+assertIsTestDatabase(testDb);
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'segredo-usado-somente-nos-testes';

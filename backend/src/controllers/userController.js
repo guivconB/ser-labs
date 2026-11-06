@@ -9,6 +9,16 @@ function respondWithInternalError(res, message, error) {
   return res.status(500).json({ error: message });
 }
 
+function userSummary(user) {
+  return {
+    id: user.id,
+    nome: user.nome,
+    email: user.email,
+    perfil: user.perfil,
+    ativo: user.ativo,
+  };
+}
+
 export async function createUser(req, res) {
   try {
     const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
@@ -122,6 +132,10 @@ export async function getUser(req, res) {
       });
     }
 
+    if (Number(req.user.id) !== userId && req.user.perfil !== 'COORDENACAO') {
+      return res.status(403).json({ error: 'Acesso nao autorizado' });
+    }
+
     const user = await userService.getUserById(userId);
 
     if (!user) {
@@ -132,7 +146,7 @@ export async function getUser(req, res) {
 
     return res.status(200).json({
       message: 'Usuário encontrado com sucesso',
-      data: user,
+      data: userSummary(user),
     });
   } catch (error) {
     return respondWithInternalError(res, 'Não foi possível buscar o usuário', error);
@@ -172,7 +186,7 @@ export async function updateUser(req, res) {
 
     return res.status(200).json({
       message: 'Usuário atualizado com sucesso',
-      data: user,
+      data: userSummary(user),
     });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {

@@ -34,7 +34,11 @@ async function tokenDe(credenciais) {
 let tokenCoordenacao;
 
 beforeAll(async () => {
-  assertIsTestDatabase(process.env.DB_NAME);
+  assertIsTestDatabase({
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    database: process.env.DB_NAME,
+  });
   await limparUsuariosDeTeste();
   tokenCoordenacao = await tokenDe(SEED);
 });

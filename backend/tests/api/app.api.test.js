@@ -15,6 +15,14 @@ describe('API: rotas gerais', () => {
     expect(res.headers['access-control-allow-origin']).toBe('*');
   });
 
+  it('monta relatórios e ocorrências somente nos caminhos pretendidos', async () => {
+    await request(app).get('/api/relatorios/ocupacao').expect(401);
+    await request(app).get('/api/ocorrencias').expect(401);
+
+    await request(app).get('/api/ocupacao').expect(404);
+    await request(app).get('/api/relatorios/ocorrencias').expect(404);
+  });
+
   it('serve a interface do Swagger em /api-docs', async () => {
     const res = await request(app).get('/api-docs/').expect(200);
 
@@ -46,6 +54,18 @@ describe('API: rotas gerais', () => {
         delete: expect.any(Object),
       }),
     );
+  });
+
+  it('a documentação Swagger lista as rotas por perfil de reservas e relatórios', () => {
+    expect(swaggerSpec.paths['/reservas']).toEqual(
+      expect.objectContaining({ post: expect.any(Object) }),
+    );
+    expect(swaggerSpec.paths['/reservas/mine']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/reservas/pendentes']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/reservas/{id}/decisao']).toHaveProperty('post');
+    expect(swaggerSpec.paths['/laboratorios/status-ao-vivo']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/relatorios/ocupacao']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/ocorrencias']).toHaveProperty('get');
   });
 
   it('rota inexistente responde 404 em JSON', async () => {

@@ -10,7 +10,7 @@ const INTERVALO_MS = 1_000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default async function globalSetup() {
-  assertIsTestDatabase(testDb.database);
+  assertIsTestDatabase(testDb);
 
   const limite = Date.now() + TIMEOUT_MS;
   let ultimoErro;
