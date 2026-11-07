@@ -1,9 +1,10 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ROUTES } from '@/shared/config/routes.js';
 import { AppShell } from '@/widgets/app-shell';
 import { DashboardLaboratorio } from '@/widgets/dashboard-laboratorio';
 import './PainelLaboratorioPage.css';
 
-const PAINEL_TECNICO_PATH = '/painel/tecnico';
+const PAINEL_TECNICO_PATH = ROUTES.PAINEL_TECNICO;
 
 // Dashboard de um laboratório (D3). Abre a partir da grade de laboratórios.
 // As abas do header levam de volta ao painel do Técnico, já na aba escolhida.
@@ -31,7 +32,8 @@ export function PainelLaboratorioPage() {
           >
             ← Voltar para Laboratórios
           </Link>
-          <DashboardLaboratorio laboratorioId={Number(id)} />
+          {/* key força remontar ao trocar de laboratório, assim nenhum dado do anterior sobra */}
+          <DashboardLaboratorio key={id} laboratorioId={Number(id)} />
         </div>
       )}
     </AppShell>

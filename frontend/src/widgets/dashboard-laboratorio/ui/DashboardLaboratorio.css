@@ -144,6 +144,16 @@
   color: var(--color-status-pending-text);
 }
 
+.dash-lab__status--rejeitada {
+  background: var(--color-status-busy-bg);
+  color: var(--color-status-busy-text);
+}
+
+.dash-lab__status--cancelada {
+  background: var(--color-status-muted-bg);
+  color: var(--color-status-muted-text);
+}
+
 .dash-lab__empty {
   font-size: 14px;
   font-weight: 400;

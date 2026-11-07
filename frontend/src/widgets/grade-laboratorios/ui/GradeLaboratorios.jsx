@@ -5,9 +5,9 @@ import {
   FILTRO_TODAS_AS_AREAS,
   LaboratorioCard,
   filtrarPorArea,
-  getDashboardLaboratorioPath,
   getLaboratorios,
 } from '@/entities/laboratorio';
+import { getDashboardLaboratorioPath } from '@/shared/config/routes.js';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';

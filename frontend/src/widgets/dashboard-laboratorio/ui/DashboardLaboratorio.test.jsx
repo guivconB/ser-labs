@@ -55,6 +55,49 @@ describe('DashboardLaboratorio', () => {
     expect(getDashboardLaboratorio).toHaveBeenLastCalledWith(1, 'MES');
   });
 
+  it('não oferece "Tentar de novo" quando o laboratório não existe (404)', async () => {
+    getDashboardLaboratorio.mockRejectedValueOnce(
+      Object.assign(new Error('Laboratório não encontrado'), { status: 404 }),
+    );
+    render(<DashboardLaboratorio laboratorioId={999} />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Laboratório não encontrado' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument();
+  });
+
+  it('aceita dois docentes com o mesmo nome sem repetir a key', async () => {
+    const erroDoReact = jest.spyOn(console, 'error').mockImplementation(() => {});
+    getDashboardLaboratorio.mockResolvedValue({
+      ...DASHBOARD,
+      professores_frequentes: [
+        { docente_id: 1, docente_nome: 'Prof. Silva', total: 5 },
+        { docente_id: 2, docente_nome: 'Prof. Silva', total: 3 },
+      ],
+    });
+    render(<DashboardLaboratorio laboratorioId={1} />);
+
+    expect(await screen.findAllByText('Prof. Silva')).toHaveLength(2);
+    expect(erroDoReact).not.toHaveBeenCalled();
+    erroDoReact.mockRestore();
+  });
+
+  it('mostra o nome de todos os status de reserva', async () => {
+    const base = DASHBOARD.agendamentos_semana[0];
+    getDashboardLaboratorio.mockResolvedValue({
+      ...DASHBOARD,
+      agendamentos_semana: ['PENDENTE', 'APROVADA', 'REJEITADA', 'CANCELADA'].map(
+        (status, indice) => ({ ...base, reserva_id: indice, status }),
+      ),
+    });
+    render(<DashboardLaboratorio laboratorioId={1} />);
+
+    for (const texto of ['Pendente', 'Aprovada', 'Rejeitada', 'Cancelada']) {
+      expect(await screen.findByText(texto)).toBeInTheDocument();
+    }
+  });
+
   it('mostra o erro e deixa tentar de novo', async () => {
     getDashboardLaboratorio.mockRejectedValueOnce(new Error('Laboratório não encontrado'));
     render(<DashboardLaboratorio laboratorioId={99} />);

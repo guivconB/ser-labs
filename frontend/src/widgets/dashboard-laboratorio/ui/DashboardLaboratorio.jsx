@@ -13,10 +13,17 @@ const PERIODOS = [
 
 const PERIODO_TEXTO = { DIA: 'hoje', SEMANA: 'nesta semana', MES: 'neste mês' };
 
-const STATUS_LABEL = { APROVADA: 'Aprovada', PENDENTE: 'Pendente' };
+// Os quatro valores de reservas.status no schema.sql
+const STATUS_LABEL = {
+  PENDENTE: 'Pendente',
+  APROVADA: 'Aprovada',
+  REJEITADA: 'Rejeitada',
+  CANCELADA: 'Cancelada',
+};
 
-// Lista ordenada com uma barra proporcional ao maior valor (sem biblioteca de gráficos)
-function Ranking({ itens, getRotulo, getTotal, vazio }) {
+// Lista ordenada com uma barra proporcional ao maior valor (sem biblioteca de gráficos).
+// getKey precisa ser único: dois docentes podem ter o mesmo nome.
+function Ranking({ itens, getKey, getRotulo, getTotal, vazio }) {
   if (itens.length === 0) return <p className="dash-lab__empty">{vazio}</p>;
 
   const maior = Math.max(...itens.map(getTotal));
@@ -24,7 +31,7 @@ function Ranking({ itens, getRotulo, getTotal, vazio }) {
   return (
     <ol className="dash-lab__ranking">
       {itens.map((item) => (
-        <li key={getRotulo(item)} className="dash-lab__ranking-item">
+        <li key={getKey(item)} className="dash-lab__ranking-item">
           <div className="dash-lab__ranking-line">
             <span>{getRotulo(item)}</span>
             <strong>{getTotal(item)}</strong>
@@ -47,6 +54,7 @@ export function DashboardLaboratorio({ laboratorioId }) {
   const [periodo, setPeriodo] = useState('SEMANA');
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState(null);
+  const [naoEncontrado, setNaoEncontrado] = useState(false);
   const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
@@ -60,6 +68,7 @@ export function DashboardLaboratorio({ laboratorioId }) {
       })
       .catch((error) => {
         if (!ativo) return;
+        setNaoEncontrado(error?.status === 404);
         setErro(error?.message || 'Não foi possível carregar o dashboard.');
       });
 
@@ -80,6 +89,15 @@ export function DashboardLaboratorio({ laboratorioId }) {
     setTentativa((atual) => atual + 1);
   }
 
+  // Laboratório que não existe: tentar de novo não resolve, então não oferece o botão
+  if (erro && naoEncontrado) {
+    return (
+      <ErrorState
+        title="Laboratório não encontrado"
+        message="Ele pode ter sido removido ou o endereço está incorreto."
+      />
+    );
+  }
   if (erro) return <ErrorState message={erro} onRetry={handleTentarDeNovo} />;
   if (!dados) return <LoadingState label="Carregando dashboard..." count={4} />;
 
@@ -120,6 +138,7 @@ export function DashboardLaboratorio({ laboratorioId }) {
           </h3>
           <Ranking
             itens={dados.professores_frequentes}
+            getKey={(item) => item.docente_id}
             getRotulo={(item) => item.docente_nome}
             getTotal={(item) => item.total}
             vazio="Nenhum agendamento neste período."
@@ -132,6 +151,7 @@ export function DashboardLaboratorio({ laboratorioId }) {
           </h3>
           <Ranking
             itens={dados.horarios_mais_solicitados}
+            getKey={(item) => item.hora_inicio}
             getRotulo={(item) => item.hora_inicio}
             getTotal={(item) => item.total}
             vazio="Nenhum agendamento neste período."
