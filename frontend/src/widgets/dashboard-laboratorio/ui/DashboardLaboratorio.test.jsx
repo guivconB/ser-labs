@@ -99,10 +99,10 @@ describe('DashboardLaboratorio', () => {
   });
 
   it('mostra o erro e deixa tentar de novo', async () => {
-    getDashboardLaboratorio.mockRejectedValueOnce(new Error('Laboratório não encontrado'));
+    getDashboardLaboratorio.mockRejectedValueOnce(new Error('Falha de rede'));
     render(<DashboardLaboratorio laboratorioId={99} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Laboratório não encontrado');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha de rede');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
