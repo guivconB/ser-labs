@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatRelativeDate } from '@/shared/lib';
-import { getAreaLabel, getStatusLabel } from '../model/labels.js';
+import { STATUS_LABEL, getAreaLabel, getStatusLabel } from '../model/labels.js';
 import './ReservaCard.css';
 
 async function copyToClipboard(text) {
@@ -13,20 +13,21 @@ async function copyToClipboard(text) {
     }
   }
 
+  // Fallback para quando a página não está em HTTPS (ex.: acesso por IP na rede)
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  textarea.style.top = '0';
+  textarea.setAttribute('readonly', '');
+  document.body.appendChild(textarea);
   try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.left = '-9999px';
-    textarea.style.top = '0';
-    textarea.setAttribute('readonly', '');
-    document.body.appendChild(textarea);
     textarea.select();
-    const success = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return Boolean(success);
+    return Boolean(document.execCommand('copy'));
   } catch {
     return false;
+  } finally {
+    textarea.remove();
   }
 }
 
@@ -36,6 +37,13 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
   const areaCodigo = reserva.laboratorio?.area_codigo;
   const areaNome = getAreaLabel(areaCodigo);
   const statusLabel = getStatusLabel(reserva.status);
+  // Só status conhecidos ganham cor; o resto (vazio ou inesperado) fica neutro
+  const statusKey = String(reserva.status ?? '')
+    .trim()
+    .toUpperCase();
+  const statusClass = STATUS_LABEL[statusKey]
+    ? `reserva-card__status--${statusKey.toLowerCase()}`
+    : 'reserva-card__status--desconhecido';
   const dataRelativa = formatRelativeDate(reserva.data);
 
   const handleCopyCodigo = async () => {
@@ -74,18 +82,7 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
           {areaNome}
         </span>
 
-        <span
-          className={[
-            'reserva-card__status',
-            reserva.status
-              ? `reserva-card__status--${reserva.status.toLowerCase()}`
-              : 'reserva-card__status--desconhecido',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          {statusLabel}
-        </span>
+        <span className={`reserva-card__status ${statusClass}`}>{statusLabel}</span>
       </header>
 
       <div className="reserva-card__lab-section">

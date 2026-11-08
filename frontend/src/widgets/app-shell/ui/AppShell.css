@@ -167,7 +167,6 @@
   color: var(--color-text-muted);
 }
 
-
 .app-shell__dropdown {
   position: absolute;
   top: calc(100% + 8px);

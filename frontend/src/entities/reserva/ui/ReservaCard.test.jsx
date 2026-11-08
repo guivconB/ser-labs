@@ -21,6 +21,28 @@ const RESERVA_EXEMPLO = {
 };
 
 describe('ReservaCard (Bloco C1)', () => {
+  // Os testes de cópia trocam navigator.clipboard e document.execCommand.
+  // Restaurar no afterEach garante que um teste que falhe não afete os outros.
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const originalExecCommand = document.execCommand;
+
+  function setClipboard(value) {
+    Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+  }
+
+  afterEach(() => {
+    if (originalClipboard) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    } else {
+      delete navigator.clipboard;
+    }
+    if (originalExecCommand === undefined) {
+      delete document.execCommand;
+    } else {
+      document.execCommand = originalExecCommand;
+    }
+  });
+
   it('renderiza todos os campos do ticket da reserva e a data relativa', () => {
     render(<ReservaCard reserva={RESERVA_EXEMPLO} variant="proxima" />);
 
@@ -60,11 +82,24 @@ describe('ReservaCard (Bloco C1)', () => {
     expect(container.querySelector('.reserva-card--area-ti')).not.toBeInTheDocument();
   });
 
+  it('status fora da lista ou só com espaços fica neutro', () => {
+    const { container, rerender } = render(
+      <ReservaCard reserva={{ ...RESERVA_EXEMPLO, status: '   ' }} />,
+    );
+    expect(container.querySelector('.reserva-card__status')).toHaveClass(
+      'reserva-card__status--desconhecido',
+    );
+    expect(screen.getByText('—', { selector: '.reserva-card__status' })).toBeInTheDocument();
+
+    rerender(<ReservaCard reserva={{ ...RESERVA_EXEMPLO, status: 'EM_ANALISE' }} />);
+    expect(container.querySelector('.reserva-card__status')).toHaveClass(
+      'reserva-card__status--desconhecido',
+    );
+  });
+
   it('copia o código do agendamento ao clicar em Copiar', async () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, {
-      clipboard: { writeText },
-    });
+    setClipboard({ writeText });
 
     render(<ReservaCard reserva={RESERVA_EXEMPLO} />);
 
@@ -80,13 +115,7 @@ describe('ReservaCard (Bloco C1)', () => {
   });
 
   it('sem navigator.clipboard e com execCommand retornando false, não aparece "Copiado!"', async () => {
-    const originalClipboard = navigator.clipboard;
-    const originalExecCommand = document.execCommand;
-
-    Object.defineProperty(navigator, 'clipboard', {
-      value: undefined,
-      configurable: true,
-    });
+    setClipboard(undefined);
     document.execCommand = jest.fn().mockReturnValue(false);
 
     render(<ReservaCard reserva={RESERVA_EXEMPLO} />);
@@ -98,16 +127,18 @@ describe('ReservaCard (Bloco C1)', () => {
       expect(screen.queryByText('Copiado!')).not.toBeInTheDocument();
       expect(screen.getByText('Copie manualmente')).toBeInTheDocument();
     });
+  });
 
-    if (originalExecCommand !== undefined) {
-      document.execCommand = originalExecCommand;
-    } else {
-      delete document.execCommand;
-    }
-
-    Object.defineProperty(navigator, 'clipboard', {
-      value: originalClipboard,
-      configurable: true,
+  it('se o execCommand lançar erro, não deixa o textarea temporário na página', async () => {
+    setClipboard(undefined);
+    document.execCommand = jest.fn(() => {
+      throw new Error('não suportado');
     });
+
+    render(<ReservaCard reserva={RESERVA_EXEMPLO} />);
+    fireEvent.click(screen.getByRole('button', { name: /Copiar código FFB172730402/i }));
+
+    expect(await screen.findByText('Copie manualmente')).toBeInTheDocument();
+    expect(document.querySelector('textarea')).toBeNull();
   });
 });
