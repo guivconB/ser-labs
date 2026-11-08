@@ -4,6 +4,7 @@ import { useSession } from '@/entities/user';
 import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Carousel } from '@/shared/ui/Carousel';
+import { Modal } from '@/shared/ui/Modal';
 import { AppShell } from '@/widgets/app-shell';
 import './PainelDocentePage.css';
 
@@ -49,23 +50,6 @@ export function PainelDocentePage() {
       active = false;
     };
   }, [userId, reloadTick]);
-
-  useEffect(() => {
-    if (!wizardOpen && !detalhesAbertos) return undefined;
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setWizardOpen(false);
-        setHistoricoListaAberto(false);
-        setReservaSelecionada(null);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [wizardOpen, detalhesAbertos]);
 
   const handleTentarDeNovo = () => {
     setLoading(true);
@@ -274,127 +258,101 @@ export function PainelDocentePage() {
           )}
 
           {/* Modal Placeholder do Wizard "+ Agendar Lab" (C3) */}
-          {wizardOpen && (
-            <div
-              className="painel-docente__modal-backdrop"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="modal-wizard-title"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setWizardOpen(false);
-              }}
-            >
-              <div className="painel-docente__modal">
-                <h3 id="modal-wizard-title" className="painel-docente__modal-title">
-                  Agendar Laboratório
-                </h3>
-                <p className="painel-docente__modal-text">
-                  O assistente (1. Turma → 2. Laboratório → 3. Data → 4. Horário → Confirmação) será
-                  habilitado na próxima etapa de implementação.
-                </p>
-                <div className="painel-docente__modal-actions">
-                  <Button onClick={() => setWizardOpen(false)}>Fechar</Button>
-                </div>
-              </div>
-            </div>
-          )}
+          <Modal
+            open={wizardOpen}
+            onClose={() => setWizardOpen(false)}
+            title="Agendar Laboratório"
+            footer={<Button onClick={() => setWizardOpen(false)}>Fechar</Button>}
+          >
+            <p className="painel-docente__modal-text">
+              O assistente (1. Turma → 2. Laboratório → 3. Data → 4. Horário → Confirmação) será
+              habilitado na próxima etapa de implementação.
+            </p>
+          </Modal>
 
           {/* Modal "Ver Detalhes" do Histórico ou de uma Reserva (C4) */}
-          {detalhesAbertos && (
-            <div
-              className="painel-docente__modal-backdrop"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="modal-detalhes-title"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) fecharDetalhes();
-              }}
-            >
-              <div className="painel-docente__modal painel-docente__modal--wide">
-                {historicoListaAberto ? (
-                  <>
-                    <h3 id="modal-detalhes-title" className="painel-docente__modal-title">
-                      Detalhes do Histórico ({historicoFiltrado.length})
-                    </h3>
-                    <div className="painel-docente__table-wrapper">
-                      <table className="painel-docente__table">
-                        <thead>
-                          <tr>
-                            <th>Código</th>
-                            <th>Laboratório</th>
-                            <th>Disciplina / Turma</th>
-                            <th>Data e Hora</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {historicoFiltrado.map((item) => (
-                            <tr key={item.id}>
-                              <td>
-                                <code>{item.codigo}</code>
-                              </td>
-                              <td>{item.laboratorio?.nome}</td>
-                              <td>
-                                {item.disciplina} ({item.periodo_turma})
-                              </td>
-                              <td>
-                                {formatRelativeDate(item.data)} · {item.hora_inicio}–{item.hora_fim}
-                              </td>
-                              <td>{getStatusLabel(item.status)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <h3 id="modal-detalhes-title" className="painel-docente__modal-title">
-                      Reserva {reservaSelecionada.codigo}
-                    </h3>
-                    <dl className="painel-docente__modal-dl">
-                      <div>
-                        <dt>Laboratório</dt>
-                        <dd>{reservaSelecionada.laboratorio?.nome}</dd>
-                      </div>
-                      <div>
-                        <dt>Data e Horário</dt>
-                        <dd>
-                          {formatRelativeDate(reservaSelecionada.data)} (
-                          {reservaSelecionada.hora_inicio} – {reservaSelecionada.hora_fim})
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Curso / Disciplina</dt>
-                        <dd>
-                          {reservaSelecionada.curso} · {reservaSelecionada.disciplina}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Turma / Qtd. Alunos</dt>
-                        <dd>
-                          {reservaSelecionada.periodo_turma} · {reservaSelecionada.qtd_alunos}{' '}
-                          alunos
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>PAPS</dt>
-                        <dd>{reservaSelecionada.pap_codigo ?? 'Não aplicável'}</dd>
-                      </div>
-                      <div>
-                        <dt>Status</dt>
-                        <dd>{getStatusLabel(reservaSelecionada.status)}</dd>
-                      </div>
-                    </dl>
-                  </>
-                )}
-
-                <div className="painel-docente__modal-actions">
-                  <Button onClick={fecharDetalhes}>Fechar</Button>
-                </div>
+          <Modal
+            open={detalhesAbertos}
+            onClose={fecharDetalhes}
+            size="lg"
+            title={
+              historicoListaAberto
+                ? `Detalhes do Histórico (${historicoFiltrado.length})`
+                : reservaSelecionada
+                  ? `Reserva ${reservaSelecionada.codigo}`
+                  : ''
+            }
+            footer={<Button onClick={fecharDetalhes}>Fechar</Button>}
+          >
+            {historicoListaAberto ? (
+              <div className="painel-docente__table-wrapper">
+                <table className="painel-docente__table">
+                  <thead>
+                    <tr>
+                      <th>Código</th>
+                      <th>Laboratório</th>
+                      <th>Disciplina / Turma</th>
+                      <th>Data e Hora</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {historicoFiltrado.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <code>{item.codigo}</code>
+                        </td>
+                        <td>{item.laboratorio?.nome}</td>
+                        <td>
+                          {item.disciplina} ({item.periodo_turma})
+                        </td>
+                        <td>
+                          {formatRelativeDate(item.data)} · {item.hora_inicio}–{item.hora_fim}
+                        </td>
+                        <td>{getStatusLabel(item.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            </div>
-          )}
+            ) : (
+              reservaSelecionada && (
+                <dl className="painel-docente__modal-dl">
+                  <div>
+                    <dt>Laboratório</dt>
+                    <dd>{reservaSelecionada.laboratorio?.nome}</dd>
+                  </div>
+                  <div>
+                    <dt>Data e Horário</dt>
+                    <dd>
+                      {formatRelativeDate(reservaSelecionada.data)} (
+                      {reservaSelecionada.hora_inicio} – {reservaSelecionada.hora_fim})
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Curso / Disciplina</dt>
+                    <dd>
+                      {reservaSelecionada.curso} · {reservaSelecionada.disciplina}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Turma / Qtd. Alunos</dt>
+                    <dd>
+                      {reservaSelecionada.periodo_turma} · {reservaSelecionada.qtd_alunos} alunos
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>PAPS</dt>
+                    <dd>{reservaSelecionada.pap_codigo ?? 'Não aplicável'}</dd>
+                  </div>
+                  <div>
+                    <dt>Status</dt>
+                    <dd>{getStatusLabel(reservaSelecionada.status)}</dd>
+                  </div>
+                </dl>
+              )
+            )}
+          </Modal>
         </div>
       )}
     </AppShell>
