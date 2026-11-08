@@ -18,12 +18,14 @@ const HEALTH_RULES = {
   antecedencia_min_horas: 72,
   antecedencia_max_dias: 15,
   lotacao_padrao: 35,
+  buffer_min: 5,
   max_datas_por_reserva: 10,
 };
 const TI_RULES = {
   ...HEALTH_RULES,
   codigo: 'TI',
   antecedencia_max_dias: null,
+  lotacao_padrao: null,
 };
 
 function blockAt(date, start = date.toFormat('HH:mm'), end = null) {
@@ -36,6 +38,7 @@ function blockAt(date, start = date.toFormat('HH:mm'), end = null) {
 }
 
 function createData(overrides = {}) {
+  const date = DateTime.now().plus({ days: 5 }).startOf('day').set({ hour: 8 });
   return {
     docente_id: 3,
     laboratorio_id: 7,
@@ -43,7 +46,7 @@ function createData(overrides = {}) {
     disciplina: 'Anatomia',
     qtd_alunos: 25,
     pap: { codigo: 'PAP-1', descricao: 'Prática' },
-    horarios: [blockAt(DateTime.now().plus({ days: 5 }))],
+    horarios: [blockAt(date)],
     ...overrides,
   };
 }
@@ -156,6 +159,54 @@ describe('reservationServices', () => {
     );
   });
 
+  it('agenda grupos sequencialmente com o buffer entre eles', async () => {
+    const date = DateTime.now().plus({ days: 5 }).startOf('day').set({ hour: 8 });
+    await reservationService.createReservation(
+      createData({
+        qtd_alunos: 80,
+        horarios: [blockAt(date, '08:00', '08:50')],
+      }),
+    );
+
+    expect(reservationModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        horarios: [
+          expect.objectContaining({
+            grupo: 1,
+            qtd_alunos: 35,
+            hora_inicio: '08:00',
+            hora_fim: '08:50',
+          }),
+          expect.objectContaining({
+            grupo: 2,
+            qtd_alunos: 35,
+            hora_inicio: '08:55',
+            hora_fim: '09:45',
+          }),
+          expect.objectContaining({
+            grupo: 3,
+            qtd_alunos: 10,
+            hora_inicio: '09:50',
+            hora_fim: '10:40',
+          }),
+        ],
+      }),
+    );
+  });
+
+  it('rejeita horários extras que colidem com o fracionamento de grupos', async () => {
+    const date = DateTime.now().plus({ days: 5 }).startOf('day').set({ hour: 8 });
+    await expect(
+      reservationService.createReservation(
+        createData({
+          qtd_alunos: 80,
+          horarios: [blockAt(date, '08:00', '08:50'), blockAt(date, '09:00', '09:50')],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'INVALID_RESERVATION' });
+    expect(reservationModel.create).not.toHaveBeenCalled();
+  });
+
   it('exige curso, disciplina e PAP para Saúde', async () => {
     for (const data of [
       createData({ curso: undefined }),
@@ -196,7 +247,7 @@ describe('reservationServices', () => {
     ).rejects.toMatchObject({ code: 'INVALID_RESERVATION' });
   });
 
-  it('aplica a mesma divisão de grupos de 35 alunos aos laboratórios de TI', async () => {
+  it('mantém TI em um grupo quando não há lotação padrão configurada', async () => {
     reservationModel.getLaboratoryRules.mockResolvedValue(TI_RULES);
 
     await reservationService.createReservation(
@@ -209,10 +260,7 @@ describe('reservationServices', () => {
 
     expect(reservationModel.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        horarios: [
-          expect.objectContaining({ grupo: 1, qtd_alunos: 35 }),
-          expect.objectContaining({ grupo: 2, qtd_alunos: 5 }),
-        ],
+        horarios: [expect.objectContaining({ grupo: 1, qtd_alunos: 40 })],
       }),
     );
   });

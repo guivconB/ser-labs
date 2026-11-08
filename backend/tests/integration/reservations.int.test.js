@@ -24,20 +24,20 @@ function futureDate(daysAhead = 6) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function payload(start, end) {
+function payload(start, end, qtdAlunos = 36) {
   return {
     laboratorio_id: laboratorioId,
     curso: 'Enfermagem',
     disciplina: 'Anatomia',
-    qtd_alunos: 36,
+    qtd_alunos: qtdAlunos,
     pap: { codigo: `PAP-${identificador}` },
     horarios: [{ data: futureDate(), hora_inicio: start, hora_fim: end }],
   };
 }
 
-async function createReservation(start, end) {
+async function createReservation(start, end, qtdAlunos) {
   const response = await asDocente(request(app).post('/api/reservations'))
-    .send(payload(start, end))
+    .send(payload(start, end, qtdAlunos))
     .expect(201);
   reservationIds.push(response.body.data.id);
   return response.body.data.id;
@@ -52,14 +52,14 @@ beforeAll(async () => {
   if (!coordenador || !area) throw new Error('Seed de Coordenação ou área de Saúde ausente');
   coordenadorId = coordenador.id;
 
-  const [docente] = await query(
+  const docente = await query(
     `INSERT INTO usuarios (nome, email, senha_hash, perfil)
      VALUES (?, ?, 'hash-de-teste', 'DOCENTE')`,
     ['Docente reserva integração', emailDocente],
   );
   docenteId = docente.insertId;
 
-  const [laboratorio] = await query(
+  const laboratorio = await query(
     'INSERT INTO laboratorios (area_id, nome, capacidade) VALUES (?, ?, 40)',
     [area.id, nomeLaboratorio],
   );
@@ -79,26 +79,45 @@ afterAll(async () => {
 
 describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
   it('só bloqueia o horário ao aprovar e registra rejeições sem ativar blocos', async () => {
-    const firstId = await createReservation('10:00', '11:00');
+    const firstId = await createReservation('08:00', '08:50', 80);
     let rows = await query('SELECT status FROM reservas WHERE id = ?', [firstId]);
     let blocks = await query(
-      'SELECT grupo, qtd_alunos, ativo FROM reserva_blocos WHERE reserva_id = ? ORDER BY grupo',
+      'SELECT grupo, qtd_alunos, hora_inicio, hora_fim, ativo FROM reserva_blocos WHERE reserva_id = ? ORDER BY grupo',
       [firstId],
     );
 
     expect(rows[0].status).toBe('PENDENTE');
     expect(blocks).toEqual([
-      expect.objectContaining({ grupo: 1, qtd_alunos: 35, ativo: 0 }),
-      expect.objectContaining({ grupo: 2, qtd_alunos: 1, ativo: 0 }),
+      expect.objectContaining({
+        grupo: 1,
+        qtd_alunos: 35,
+        hora_inicio: '08:00:00',
+        hora_fim: '08:50:00',
+        ativo: 0,
+      }),
+      expect.objectContaining({
+        grupo: 2,
+        qtd_alunos: 35,
+        hora_inicio: '08:55:00',
+        hora_fim: '09:45:00',
+        ativo: 0,
+      }),
+      expect.objectContaining({
+        grupo: 3,
+        qtd_alunos: 10,
+        hora_inicio: '09:50:00',
+        hora_fim: '10:40:00',
+        ativo: 0,
+      }),
     ]);
 
     await asCoordenador(request(app).patch(`/api/reservations/${firstId}/approve`)).expect(200);
     rows = await query('SELECT status FROM reservas WHERE id = ?', [firstId]);
     blocks = await query('SELECT ativo FROM reserva_blocos WHERE reserva_id = ?', [firstId]);
     expect(rows[0].status).toBe('APROVADA');
-    expect(blocks.map((block) => block.ativo)).toEqual([1, 1]);
+    expect(blocks.map((block) => block.ativo)).toEqual([1, 1, 1]);
 
-    const conflictingId = await createReservation('11:04', '12:00');
+    const conflictingId = await createReservation('08:54', '09:00');
     await asCoordenador(request(app).patch(`/api/reservations/${conflictingId}/approve`)).expect(
       409,
     );

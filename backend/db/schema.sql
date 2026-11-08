@@ -15,7 +15,7 @@ CREATE TABLE areas (
 
 INSERT INTO areas (codigo, nome, antecedencia_max_dias, lotacao_padrao, duracao_bloco_min) VALUES
   ('SAUDE', 'Saúde', 15, 35, 50),
-  ('TI', 'Tecnologia da Informação', NULL, 35, NULL);
+  ('TI', 'Tecnologia da Informação', NULL, NULL, NULL);
 
 CREATE TABLE usuarios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,

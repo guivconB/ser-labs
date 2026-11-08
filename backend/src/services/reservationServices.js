@@ -148,21 +148,71 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
 }
 
 function createReservationBlocks(horarios, rules, qtdAlunos) {
-  const capacity = Number(rules.lotacao_padrao);
-  if (!Number.isSafeInteger(capacity) || capacity < 1) {
+  const capacity = rules.lotacao_padrao == null ? null : Number(rules.lotacao_padrao);
+  if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1)) {
     throw invalidReservation('A lotação padrão da área está inválida');
   }
 
-  const groupCount = Math.ceil(qtdAlunos / capacity);
-  return horarios.flatMap((horario) =>
-    Array.from({ length: groupCount }, (_, index) => ({
-      data: horario.data,
-      hora_inicio: horario.hora_inicio,
-      hora_fim: horario.hora_fim,
-      grupo: index + 1,
-      qtd_alunos: Math.min(capacity, qtdAlunos - index * capacity),
-    })),
-  );
+  const bufferMinutes = Number(rules.buffer_min);
+  if (!Number.isSafeInteger(bufferMinutes) || bufferMinutes < 0) {
+    throw invalidReservation('O buffer da área está inválido');
+  }
+
+  const groupCount = capacity === null ? 1 : Math.ceil(qtdAlunos / capacity);
+  const bufferSeconds = bufferMinutes * 60;
+
+  const blocks = horarios.flatMap((horario) => {
+    const start = parseLocalDateTime(horario.data, horario.hora_inicio);
+    const end = parseLocalDateTime(horario.data, horario.hora_fim);
+    const durationSeconds = end.diff(start, 'seconds').seconds;
+    const useSeconds = horario.hora_inicio.length > 5 || horario.hora_fim.length > 5;
+
+    return Array.from({ length: groupCount }, (_, index) => {
+      const offsetSeconds = index * (durationSeconds + bufferSeconds);
+      const groupStart = start.plus({ seconds: offsetSeconds });
+      const groupEnd = groupStart.plus({ seconds: durationSeconds });
+      if (groupEnd.toISODate() !== horario.data) {
+        throw invalidReservation('A divisão em grupos ultrapassa o limite do dia');
+      }
+
+      return {
+        data: horario.data,
+        hora_inicio: groupStart.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
+        hora_fim: groupEnd.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
+        grupo: index + 1,
+        qtd_alunos:
+          capacity === null ? qtdAlunos : Math.min(capacity, qtdAlunos - index * capacity),
+      };
+    });
+  });
+
+  const blocksByDate = new Map();
+  for (const block of blocks) {
+    const dateBlocks = blocksByDate.get(block.data) ?? [];
+    dateBlocks.push(block);
+    blocksByDate.set(block.data, dateBlocks);
+  }
+
+  for (const dateBlocks of blocksByDate.values()) {
+    dateBlocks.sort((left, right) => left.hora_inicio.localeCompare(right.hora_inicio));
+    for (let index = 1; index < dateBlocks.length; index += 1) {
+      const previousEnd = parseLocalDateTime(
+        dateBlocks[index - 1].data,
+        dateBlocks[index - 1].hora_fim,
+      );
+      const currentStart = parseLocalDateTime(
+        dateBlocks[index].data,
+        dateBlocks[index].hora_inicio,
+      );
+      if (currentStart < previousEnd.plus({ seconds: bufferSeconds })) {
+        throw invalidReservation(
+          `Os horários dos grupos devem respeitar o buffer de ${bufferMinutes} minutos`,
+        );
+      }
+    }
+  }
+
+  return blocks;
 }
 
 export async function createReservation({

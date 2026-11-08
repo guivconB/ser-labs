@@ -113,6 +113,11 @@ export async function getReservation(req, res) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
 
+    const isStaff = ['TECNICO', 'COORDENACAO'].includes(req.user.perfil);
+    if (!isStaff && Number(reservation.docente_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'Você não pode visualizar esta reserva' });
+    }
+
     return res.status(200).json({
       message: 'Reserva encontrada com sucesso',
       data: reservation,

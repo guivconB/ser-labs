@@ -155,6 +155,8 @@ router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listRe
  *         description: Reserva encontrada
  *       '401':
  *         description: Usuário não autenticado
+ *       '403':
+ *         description: Somente o docente responsável, Técnico ou Coordenação pode visualizar
  *       '400':
  *         description: ID inválido
  *       '404':

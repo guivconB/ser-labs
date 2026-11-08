@@ -20,4 +20,8 @@ app.use('/api/hello', helloRoute);
 app.use('/api/users', userRoutes);
 app.use('/api/reservations', reservationRoutes);
 
+app.use((_req, res) => {
+  res.status(404).json({ error: 'Rota não encontrada' });
+});
+
 export default app;

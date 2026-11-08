@@ -52,4 +52,12 @@ describe('API: rotas gerais', () => {
     await request(app).post('/api/reservations/reservation').expect(404);
     await request(app).get('/reservation').expect(404);
   });
+
+  it('registra reservas antes do handler de 404 e responde 404 para rotas desconhecidas', async () => {
+    await request(app).get('/api/reservations').expect(401);
+    await request(app)
+      .get('/rota-inexistente')
+      .expect(404)
+      .expect({ error: 'Rota não encontrada' });
+  });
 });

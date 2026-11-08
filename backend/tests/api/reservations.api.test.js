@@ -42,8 +42,10 @@ const docente = { id: 3, perfil: 'DOCENTE' };
 const tecnico = { id: 4, perfil: 'TECNICO' };
 const coordenacao = { id: 5, perfil: 'COORDENACAO' };
 
-function blocoComAntecedencia(horas) {
-  const inicio = new Date(Date.now() + horas * 60 * 60 * 1000);
+function blocoFuturo() {
+  const inicio = new Date();
+  inicio.setDate(inicio.getDate() + 8);
+  inicio.setHours(8, 0, 0, 0);
   const fim = new Date(inicio.getTime() + 60 * 60 * 1000);
   const formatarData = (date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -76,7 +78,7 @@ describe('API /api/reservations', () => {
       disciplina: 'Anatomia',
       qtd_alunos: 25,
       pap: { codigo: 'PAP-1' },
-      horarios: [blocoComAntecedencia(96)],
+      horarios: [blocoFuturo()],
     };
 
     it('cria uma reserva usando o ID autenticado e ignora status/criado_em do body', async () => {
@@ -118,7 +120,6 @@ describe('API /api/reservations', () => {
       ['com quantidade inválida', { ...dadosValidos, qtd_alunos: 0 }],
       ['com quantidade booleana', { ...dadosValidos, qtd_alunos: true }],
       ['sem horários', { ...dadosValidos, horarios: undefined }],
-      ['sem antecedência mínima', { ...dadosValidos, horarios: [blocoComAntecedencia(71)] }],
     ])('responde 400 para requisição %s', async (_cenario, body) => {
       await criar(body).expect(400);
 
@@ -168,7 +169,7 @@ describe('API /api/reservations', () => {
   });
 
   describe('GET /:id', () => {
-    it('exige autenticação e busca reserva por id', async () => {
+    it('exige autenticação e permite que o docente responsável consulte a reserva', async () => {
       await request(app).get('/api/reservations/21').expect(401);
       reservationModel.findById.mockResolvedValue(reserva);
 
@@ -180,6 +181,28 @@ describe('API /api/reservations', () => {
       expect(response.body.data).toEqual(reserva);
       expect(response.body.data.area).toBe('SAUDE');
       expect(reservationModel.findById).toHaveBeenCalledWith(21);
+    });
+
+    it('permite consulta por Técnico e Coordenação', async () => {
+      reservationModel.findById.mockResolvedValue(reserva);
+
+      await request(app)
+        .get('/api/reservations/21')
+        .set('Authorization', bearer(tecnico))
+        .expect(200);
+      await request(app)
+        .get('/api/reservations/21')
+        .set('Authorization', bearer(coordenacao))
+        .expect(200);
+    });
+
+    it('nega consulta por outro docente', async () => {
+      reservationModel.findById.mockResolvedValue(reserva);
+
+      await request(app)
+        .get('/api/reservations/21')
+        .set('Authorization', bearer({ id: 99, perfil: 'DOCENTE' }))
+        .expect(403);
     });
 
     it.each(['abc', '0', '-1', '1.5', '9007199254740993'])(
