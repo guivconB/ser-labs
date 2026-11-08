@@ -39,6 +39,27 @@ describe('ReservaCard (Bloco C1)', () => {
     expect(screen.getByText('FFB172730402')).toBeInTheDocument();
   });
 
+  it('reserva sem status NÃO mostra "Aprovada" e mostra "—", e sem área NÃO mostra "Tecnologia" e mostra "—"', () => {
+    const reservaSemStatusEArea = {
+      ...RESERVA_EXEMPLO,
+      status: null,
+      laboratorio: {
+        id: 6,
+        nome: 'Lab Sem Área',
+      },
+    };
+
+    const { container } = render(<ReservaCard reserva={reservaSemStatusEArea} />);
+
+    expect(screen.queryByText('Aprovada')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tecnologia')).not.toBeInTheDocument();
+    expect(screen.getByText('—', { selector: '.reserva-card__status' })).toBeInTheDocument();
+    expect(screen.getByText('—', { selector: '.reserva-card__area-chip' })).toBeInTheDocument();
+    expect(container.querySelector('.reserva-card__status--desconhecido')).toBeInTheDocument();
+    expect(container.querySelector('.reserva-card--area-saude')).not.toBeInTheDocument();
+    expect(container.querySelector('.reserva-card--area-ti')).not.toBeInTheDocument();
+  });
+
   it('copia o código do agendamento ao clicar em Copiar', async () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
     Object.assign(navigator, {
@@ -55,6 +76,38 @@ describe('ReservaCard (Bloco C1)', () => {
       expect(screen.getByRole('button', { name: /Copiar código FFB172730402/i })).toHaveTextContent(
         'Copiado!',
       );
+    });
+  });
+
+  it('sem navigator.clipboard e com execCommand retornando false, não aparece "Copiado!"', async () => {
+    const originalClipboard = navigator.clipboard;
+    const originalExecCommand = document.execCommand;
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    });
+    document.execCommand = jest.fn().mockReturnValue(false);
+
+    render(<ReservaCard reserva={RESERVA_EXEMPLO} />);
+
+    const copyBtn = screen.getByRole('button', { name: /Copiar código FFB172730402/i });
+    fireEvent.click(copyBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Copiado!')).not.toBeInTheDocument();
+      expect(screen.getByText('Copie manualmente')).toBeInTheDocument();
+    });
+
+    if (originalExecCommand !== undefined) {
+      document.execCommand = originalExecCommand;
+    } else {
+      delete document.execCommand;
+    }
+
+    Object.defineProperty(navigator, 'clipboard', {
+      value: originalClipboard,
+      configurable: true,
     });
   });
 });
