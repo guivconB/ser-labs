@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getHomePath, useSession } from '@/entities/user';
 import { LoginForm } from '@/features/login';
+import { ROUTES } from '@/shared/config/routes.js';
 import { AuthLayout } from '@/widgets/auth-layout';
 
 const REGISTER_PATH = '/registrar';
@@ -16,7 +17,7 @@ export function LoginPage() {
     const { user } = signIn(loginResponse);
     // Volta para a página que a pessoa tentou abrir antes do login, se houver
     const from = location.state?.from;
-    navigate(from?.startsWith('/painel') ? from : getHomePath(user.perfil), { replace: true });
+    navigate(from?.startsWith(ROUTES.PAINEL) ? from : getHomePath(user.perfil), { replace: true });
   }
 
   return (
