@@ -27,9 +27,9 @@ function App() {
           />
 
           <Route element={<PublicOnlyRoute />}>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
-            <Route path="/registrar" element={<RegisterPage />} />
+            <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+            <Route path={ROUTES.ESQUECI_SENHA} element={<ForgotPasswordPage />} />
+            <Route path={ROUTES.REGISTRAR} element={<RegisterPage />} />
           </Route>
 
           <Route element={<ProtectedRoute />}>

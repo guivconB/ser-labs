@@ -124,7 +124,8 @@ describe('App (rotas)', () => {
     it('Sair encerra a sessão e volta para o login', () => {
       loginAs('DOCENTE');
       renderAt('/painel/docente');
-      fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Sair da conta' }));
       expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
       expect(getToken()).toBeNull();
     });

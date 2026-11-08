@@ -1,8 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { RegisterForm } from '@/features/register';
+import { ROUTES } from '@/shared/config/routes.js';
 import { AuthLayout } from '@/widgets/auth-layout';
-
-const LOGIN_PATH = '/login';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -10,9 +9,9 @@ export function RegisterPage() {
   return (
     <AuthLayout>
       <RegisterForm
-        loginPath={LOGIN_PATH}
-        onBackFromFirstStep={() => navigate(LOGIN_PATH)}
-        onRegistered={() => navigate(LOGIN_PATH)}
+        loginPath={ROUTES.LOGIN}
+        onBackFromFirstStep={() => navigate(ROUTES.LOGIN)}
+        onRegistered={() => navigate(ROUTES.LOGIN)}
       />
     </AuthLayout>
   );

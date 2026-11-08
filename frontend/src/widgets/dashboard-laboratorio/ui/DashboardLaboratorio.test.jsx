@@ -99,13 +99,25 @@ describe('DashboardLaboratorio', () => {
   });
 
   it('mostra o erro e deixa tentar de novo', async () => {
-    getDashboardLaboratorio.mockRejectedValueOnce(new Error('Laboratório não encontrado'));
+    getDashboardLaboratorio.mockRejectedValueOnce(new Error('Falha de rede'));
     render(<DashboardLaboratorio laboratorioId={99} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Laboratório não encontrado');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha de rede');
 
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
 
     expect(await screen.findByRole('heading', { name: 'Informática LAB 01' })).toBeInTheDocument();
+  });
+
+  it('reserva sem status mostra "—" com estilo neutro, sem quebrar a tela', async () => {
+    getDashboardLaboratorio.mockResolvedValueOnce({
+      ...DASHBOARD,
+      agendamentos_semana: [{ ...DASHBOARD.agendamentos_semana[0], status: null }],
+    });
+    render(<DashboardLaboratorio laboratorioId={1} />);
+
+    const status = await screen.findByText('—', { selector: '.dash-lab__status' });
+    expect(status).toHaveClass('dash-lab__status--desconhecido');
+    expect(screen.getByText('Banco de Dados')).toBeInTheDocument();
   });
 });

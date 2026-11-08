@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AREA_LABEL, getDashboardLaboratorio } from '@/entities/laboratorio';
+import { getStatusLabel, getStatusModifier } from '@/entities/reserva';
 import { formatRelativeDate } from '@/shared/lib';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { ErrorState, LoadingState } from '@/shared/ui/State';
@@ -12,14 +13,6 @@ const PERIODOS = [
 ];
 
 const PERIODO_TEXTO = { DIA: 'hoje', SEMANA: 'nesta semana', MES: 'neste mês' };
-
-// Os quatro valores de reservas.status no schema.sql
-const STATUS_LABEL = {
-  PENDENTE: 'Pendente',
-  APROVADA: 'Aprovada',
-  REJEITADA: 'Rejeitada',
-  CANCELADA: 'Cancelada',
-};
 
 // Lista ordenada com uma barra proporcional ao maior valor (sem biblioteca de gráficos).
 // getKey precisa ser único: dois docentes podem ter o mesmo nome.
@@ -174,9 +167,9 @@ export function DashboardLaboratorio({ laboratorioId }) {
                     <strong>{item.disciplina}</strong> · {item.docente_nome}
                   </span>
                   <span
-                    className={`dash-lab__status dash-lab__status--${item.status.toLowerCase()}`}
+                    className={`dash-lab__status dash-lab__status--${getStatusModifier(item.status)}`}
                   >
-                    {STATUS_LABEL[item.status] ?? item.status}
+                    {getStatusLabel(item.status)}
                   </span>
                 </li>
               ))}
