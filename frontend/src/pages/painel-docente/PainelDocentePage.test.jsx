@@ -55,7 +55,7 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
     fireEvent.click(btnAgendar);
 
     expect(screen.getByRole('dialog', { name: /Agendar Laboratório/i })).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
   });
 
@@ -95,7 +95,7 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ver Detalhes' }));
     expect(screen.getByRole('dialog', { name: /Detalhes do Histórico/i })).toBeInTheDocument();
     expect(screen.getAllByText('Rejeitada').length).toBeGreaterThanOrEqual(1);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Fechar' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
 
     fireEvent.change(inputBusca, { target: { value: 'termo-inexistente-xyz' } });
     expect(screen.getByText(/Nenhum agendamento encontrado no histórico/i)).toBeInTheDocument();

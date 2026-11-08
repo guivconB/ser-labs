@@ -23,7 +23,7 @@ export function Modal({
   const descriptionId = useId();
   const panelRef = useRef(null);
   const previouslyFocusedElementRef = useRef(null);
-  const mouseDownInsideRef = useRef(false);
+  const mouseDownOnBackdropRef = useRef(null);
 
   // Trava o scroll do body enquanto aberto e restaura ao fechar
   useEffect(() => {
@@ -32,6 +32,23 @@ export function Modal({
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  // Se o mouseup for disparado dentro do painel (ex: mousedown fora e arrastou para dentro),
+  // invalida o fechamento pelo fundo
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handleWindowMouseUp = (event) => {
+      if (panelRef.current && panelRef.current.contains(event.target)) {
+        mouseDownOnBackdropRef.current = false;
+      }
+    };
+
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return () => {
+      window.removeEventListener('mouseup', handleWindowMouseUp);
     };
   }, [open]);
 
@@ -113,20 +130,24 @@ export function Modal({
 
   if (!open) return null;
 
-  // Garante que só fecha se mousedown e click/mouseup acontecerem fora do painel
+  // Garante que só fecha se mousedown e mouseup/click acontecerem no fundo
   const handleMouseDown = (event) => {
-    mouseDownInsideRef.current = Boolean(
-      panelRef.current && panelRef.current.contains(event.target),
-    );
+    const isOutside = Boolean(panelRef.current && !panelRef.current.contains(event.target));
+    mouseDownOnBackdropRef.current = isOutside;
   };
 
   const handleClick = (event) => {
-    const wasMouseDownInside = mouseDownInsideRef.current;
-    mouseDownInsideRef.current = false;
+    const wasMouseDownOnBackdrop = mouseDownOnBackdropRef.current;
+    mouseDownOnBackdropRef.current = null;
 
     if (!closeOnBackdrop) return;
-    const isInside = Boolean(panelRef.current && panelRef.current.contains(event.target));
-    if (isInside || wasMouseDownInside) {
+    const isTargetOutside = Boolean(panelRef.current && !panelRef.current.contains(event.target));
+    if (!isTargetOutside) {
+      return;
+    }
+
+    // Se houve mousedown e não foi no fundo, ou se o mouseup foi no painel, não fecha
+    if (wasMouseDownOnBackdrop === false) {
       return;
     }
 
@@ -160,7 +181,12 @@ export function Modal({
               </p>
             )}
           </div>
-          <button type="button" className="ui-modal__close" aria-label="Fechar" onClick={onClose}>
+          <button
+            type="button"
+            className="ui-modal__close"
+            aria-label="Fechar janela"
+            onClick={onClose}
+          >
             ×
           </button>
         </div>

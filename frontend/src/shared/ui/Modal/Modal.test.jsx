@@ -60,7 +60,7 @@ describe('Modal (shared/ui)', () => {
       </Modal>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar janela' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -112,6 +112,24 @@ describe('Modal (shared/ui)', () => {
     // Mousedown dentro do painel, depois click no backdrop
     fireEvent.mouseDown(text);
     fireEvent.click(backdrop);
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('não fecha se o mousedown foi no fundo mas o mouseup foi solto dentro do painel', () => {
+    const onClose = jest.fn();
+    render(
+      <Modal open onClose={onClose} title="Título" closeOnBackdrop>
+        <p>Conteúdo</p>
+      </Modal>,
+    );
+
+    const backdrop = document.querySelector('.ui-modal__backdrop');
+    const dialog = screen.getByRole('dialog');
+
+    fireEvent.mouseDown(backdrop);
+    fireEvent.mouseUp(dialog);
+    fireEvent.click(document.querySelector('.ui-modal'));
 
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -176,11 +194,11 @@ describe('Modal (shared/ui)', () => {
       </Modal>,
     );
 
-    const closeBtn = screen.getByRole('button', { name: 'Fechar' });
+    const closeBtn = screen.getByRole('button', { name: 'Fechar janela' });
     const primeiroBtn = screen.getByRole('button', { name: 'Primeiro' });
     const salvarBtn = screen.getByRole('button', { name: 'Salvar' });
 
-    // Foco inicial vai para o primeiro elemento focável (botão Fechar)
+    // Foco inicial vai para o primeiro elemento focável (botão Fechar janela)
     expect(document.activeElement).toBe(closeBtn);
 
     // Ao estar no último elemento (salvarBtn) e pressionar Tab, volta para o primeiro (closeBtn)
