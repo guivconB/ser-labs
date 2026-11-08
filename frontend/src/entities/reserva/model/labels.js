@@ -20,6 +20,12 @@ export function getStatusLabel(status) {
   return STATUS_LABEL[key] ?? status;
 }
 
+// Sufixo da classe CSS do status. Só os status conhecidos ganham cor; o resto fica neutro.
+export function getStatusModifier(status) {
+  const key = getStatusKey(status);
+  return STATUS_LABEL[key] ? key.toLowerCase() : 'desconhecido';
+}
+
 export function getAreaLabel(codigo) {
   const key = String(codigo ?? '')
     .trim()

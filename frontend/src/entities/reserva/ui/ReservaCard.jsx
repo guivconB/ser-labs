@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatRelativeDate } from '@/shared/lib';
-import { STATUS_LABEL, getAreaLabel, getStatusKey, getStatusLabel } from '../model/labels.js';
+import { getAreaLabel, getStatusLabel, getStatusModifier } from '../model/labels.js';
 import './ReservaCard.css';
 
 async function copyToClipboard(text) {
@@ -33,27 +33,23 @@ async function copyToClipboard(text) {
 
 export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
   const [copyFeedback, setCopyFeedback] = useState('idle');
+  // Um timer por vez: um clique novo reinicia a contagem, e o unmount cancela
+  const feedbackTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(feedbackTimerRef.current), []);
 
   const areaCodigo = reserva.laboratorio?.area_codigo;
   const areaNome = getAreaLabel(areaCodigo);
   const statusLabel = getStatusLabel(reserva.status);
-  // Só status conhecidos ganham cor; o resto (vazio ou inesperado) fica neutro
-  const statusKey = getStatusKey(reserva.status);
-  const statusClass = STATUS_LABEL[statusKey]
-    ? `reserva-card__status--${statusKey.toLowerCase()}`
-    : 'reserva-card__status--desconhecido';
+  const statusClass = `reserva-card__status--${getStatusModifier(reserva.status)}`;
   const dataRelativa = formatRelativeDate(reserva.data);
 
   const handleCopyCodigo = async () => {
     if (!reserva.codigo) return;
     const ok = await copyToClipboard(reserva.codigo);
-    if (ok) {
-      setCopyFeedback('copied');
-      setTimeout(() => setCopyFeedback('idle'), 2000);
-    } else {
-      setCopyFeedback('manual');
-      setTimeout(() => setCopyFeedback('idle'), 2000);
-    }
+    clearTimeout(feedbackTimerRef.current);
+    setCopyFeedback(ok ? 'copied' : 'manual');
+    feedbackTimerRef.current = setTimeout(() => setCopyFeedback('idle'), 2000);
   };
 
   return (

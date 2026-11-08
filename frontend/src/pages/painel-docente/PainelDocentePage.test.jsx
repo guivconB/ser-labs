@@ -119,4 +119,19 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
     });
     expect(spy).toHaveBeenCalledTimes(2);
   });
+
+  it('o botão Detalhes de um card abre o modal daquela reserva, e Escape fecha', async () => {
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Detalhes' })[0]);
+    const modal = screen.getByRole('dialog', { name: /^Reserva / });
+    expect(modal).toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: /Detalhes do Histórico/i }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });

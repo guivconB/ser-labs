@@ -4,10 +4,6 @@ import { LoginForm } from '@/features/login';
 import { ROUTES } from '@/shared/config/routes.js';
 import { AuthLayout } from '@/widgets/auth-layout';
 
-const REGISTER_PATH = '/registrar';
-// Ainda não existe a tela de recuperação de senha
-const FORGOT_PASSWORD_PATH = '/esqueci-senha';
-
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,8 +19,8 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <LoginForm
-        registerPath={REGISTER_PATH}
-        forgotPasswordPath={FORGOT_PASSWORD_PATH}
+        registerPath={ROUTES.REGISTRAR}
+        forgotPasswordPath={ROUTES.ESQUECI_SENHA}
         onLoggedIn={handleLoggedIn}
       />
     </AuthLayout>

@@ -17,7 +17,15 @@ export function PainelDocentePage() {
   const [reloadTick, setReloadTick] = useState(0);
   const [buscaHistorico, setBuscaHistorico] = useState('');
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [detalhesAbertos, setDetalhesAbertos] = useState(null); // null | 'lista' | objeto reserva
+  // O modal de detalhes mostra a lista do histórico ou uma reserva (nunca os dois)
+  const [historicoListaAberto, setHistoricoListaAberto] = useState(false);
+  const [reservaSelecionada, setReservaSelecionada] = useState(null);
+  const detalhesAbertos = historicoListaAberto || reservaSelecionada !== null;
+
+  const fecharDetalhes = () => {
+    setHistoricoListaAberto(false);
+    setReservaSelecionada(null);
+  };
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -48,7 +56,8 @@ export function PainelDocentePage() {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setWizardOpen(false);
-        setDetalhesAbertos(null);
+        setHistoricoListaAberto(false);
+        setReservaSelecionada(null);
       }
     };
 
@@ -164,7 +173,7 @@ export function PainelDocentePage() {
                               key={reserva.id}
                               reserva={reserva}
                               variant="proxima"
-                              onVerDetalhes={(item) => setDetalhesAbertos(item)}
+                              onVerDetalhes={setReservaSelecionada}
                             />
                           ))}
                         </Carousel>
@@ -220,7 +229,7 @@ export function PainelDocentePage() {
                       <button
                         type="button"
                         className="painel-docente__ver-detalhes-btn"
-                        onClick={() => setDetalhesAbertos('lista')}
+                        onClick={() => setHistoricoListaAberto(true)}
                       >
                         Ver Detalhes
                       </button>
@@ -234,7 +243,7 @@ export function PainelDocentePage() {
                           key={reserva.id}
                           reserva={reserva}
                           variant="historico"
-                          onVerDetalhes={(item) => setDetalhesAbertos(item)}
+                          onVerDetalhes={setReservaSelecionada}
                         />
                       ))}
                     </Carousel>
@@ -298,11 +307,11 @@ export function PainelDocentePage() {
               aria-modal="true"
               aria-labelledby="modal-detalhes-title"
               onClick={(e) => {
-                if (e.target === e.currentTarget) setDetalhesAbertos(null);
+                if (e.target === e.currentTarget) fecharDetalhes();
               }}
             >
               <div className="painel-docente__modal painel-docente__modal--wide">
-                {detalhesAbertos === 'lista' ? (
+                {historicoListaAberto ? (
                   <>
                     <h3 id="modal-detalhes-title" className="painel-docente__modal-title">
                       Detalhes do Histórico ({historicoFiltrado.length})
@@ -341,46 +350,47 @@ export function PainelDocentePage() {
                 ) : (
                   <>
                     <h3 id="modal-detalhes-title" className="painel-docente__modal-title">
-                      Reserva {detalhesAbertos.codigo}
+                      Reserva {reservaSelecionada.codigo}
                     </h3>
                     <dl className="painel-docente__modal-dl">
                       <div>
                         <dt>Laboratório</dt>
-                        <dd>{detalhesAbertos.laboratorio?.nome}</dd>
+                        <dd>{reservaSelecionada.laboratorio?.nome}</dd>
                       </div>
                       <div>
                         <dt>Data e Horário</dt>
                         <dd>
-                          {formatRelativeDate(detalhesAbertos.data)} ({detalhesAbertos.hora_inicio}{' '}
-                          – {detalhesAbertos.hora_fim})
+                          {formatRelativeDate(reservaSelecionada.data)} (
+                          {reservaSelecionada.hora_inicio} – {reservaSelecionada.hora_fim})
                         </dd>
                       </div>
                       <div>
                         <dt>Curso / Disciplina</dt>
                         <dd>
-                          {detalhesAbertos.curso} · {detalhesAbertos.disciplina}
+                          {reservaSelecionada.curso} · {reservaSelecionada.disciplina}
                         </dd>
                       </div>
                       <div>
                         <dt>Turma / Qtd. Alunos</dt>
                         <dd>
-                          {detalhesAbertos.periodo_turma} · {detalhesAbertos.qtd_alunos} alunos
+                          {reservaSelecionada.periodo_turma} · {reservaSelecionada.qtd_alunos}{' '}
+                          alunos
                         </dd>
                       </div>
                       <div>
                         <dt>PAPS</dt>
-                        <dd>{detalhesAbertos.pap_codigo ?? 'Não aplicável'}</dd>
+                        <dd>{reservaSelecionada.pap_codigo ?? 'Não aplicável'}</dd>
                       </div>
                       <div>
                         <dt>Status</dt>
-                        <dd>{getStatusLabel(detalhesAbertos.status)}</dd>
+                        <dd>{getStatusLabel(reservaSelecionada.status)}</dd>
                       </div>
                     </dl>
                   </>
                 )}
 
                 <div className="painel-docente__modal-actions">
-                  <Button onClick={() => setDetalhesAbertos(null)}>Fechar</Button>
+                  <Button onClick={fecharDetalhes}>Fechar</Button>
                 </div>
               </div>
             </div>

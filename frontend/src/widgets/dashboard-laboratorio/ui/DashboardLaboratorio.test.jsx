@@ -108,4 +108,16 @@ describe('DashboardLaboratorio', () => {
 
     expect(await screen.findByRole('heading', { name: 'Informática LAB 01' })).toBeInTheDocument();
   });
+
+  it('reserva sem status mostra "—" com estilo neutro, sem quebrar a tela', async () => {
+    getDashboardLaboratorio.mockResolvedValueOnce({
+      ...DASHBOARD,
+      agendamentos_semana: [{ ...DASHBOARD.agendamentos_semana[0], status: null }],
+    });
+    render(<DashboardLaboratorio laboratorioId={1} />);
+
+    const status = await screen.findByText('—', { selector: '.dash-lab__status' });
+    expect(status).toHaveClass('dash-lab__status--desconhecido');
+    expect(screen.getByText('Banco de Dados')).toBeInTheDocument();
+  });
 });

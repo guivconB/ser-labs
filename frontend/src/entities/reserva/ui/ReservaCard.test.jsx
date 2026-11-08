@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { isoDateFromToday } from '@/shared/lib';
 import { ReservaCard } from './ReservaCard.jsx';
 
@@ -140,5 +140,61 @@ describe('ReservaCard (Bloco C1)', () => {
 
     expect(await screen.findByText('Copie manualmente')).toBeInTheDocument();
     expect(document.querySelector('textarea')).toBeNull();
+  });
+
+  describe('feedback de cópia (timer)', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+      setClipboard({ writeText: jest.fn().mockResolvedValue(undefined) });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    async function clicarCopiar() {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Copiar código FFB172730402/i }));
+      });
+    }
+
+    it('um segundo clique reinicia os 2 segundos do "Copiado!"', async () => {
+      render(<ReservaCard reserva={RESERVA_EXEMPLO} />);
+
+      await clicarCopiar();
+      act(() => jest.advanceTimersByTime(1500));
+      await clicarCopiar();
+
+      // 2,1 s depois do 1º clique: o timer antigo foi cancelado, então ainda mostra
+      act(() => jest.advanceTimersByTime(600));
+      expect(screen.getByText('Copiado!')).toBeInTheDocument();
+
+      // 2 s depois do 2º clique: volta para "Copiar"
+      act(() => jest.advanceTimersByTime(1400));
+      expect(screen.queryByText('Copiado!')).not.toBeInTheDocument();
+    });
+
+    it('ao desmontar o card, o timer do feedback é cancelado', async () => {
+      const setTimeoutSpy = jest.spyOn(window, 'setTimeout');
+      const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');
+      const { unmount } = render(<ReservaCard reserva={RESERVA_EXEMPLO} />);
+
+      await clicarCopiar();
+      await clicarCopiar();
+
+      // Só os timers de 2 s são do feedback (o React agenda outros por conta própria)
+      const idsDoFeedback = setTimeoutSpy.mock.calls
+        .map((call, i) => (call[1] === 2000 ? setTimeoutSpy.mock.results[i].value : null))
+        .filter((id) => id !== null);
+      expect(idsDoFeedback).toHaveLength(2);
+      // O 2º clique cancelou o timer do 1º
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(idsDoFeedback[0]);
+
+      unmount();
+      expect(clearTimeoutSpy).toHaveBeenLastCalledWith(idsDoFeedback[1]);
+
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+    });
   });
 });

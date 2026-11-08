@@ -149,7 +149,8 @@
   color: var(--color-status-busy-text);
 }
 
-.dash-lab__status--cancelada {
+.dash-lab__status--cancelada,
+.dash-lab__status--desconhecido {
   background: var(--color-status-muted-bg);
   color: var(--color-status-muted-text);
 }

@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom';
+import { ROUTES } from '@/shared/config/routes.js';
 import { Card } from '@/shared/ui/Card';
 import { AuthLayout } from '@/widgets/auth-layout';
 import './ForgotPasswordPage.css';
-
-const LOGIN_PATH = '/login';
 
 // Na versão atual a redefinição de senha é feita pela Coordenação.
 export function ForgotPasswordPage() {
@@ -14,7 +13,7 @@ export function ForgotPasswordPage() {
         <p className="forgot__text">
           Para redefinir sua senha, procure a Coordenação do seu laboratório.
         </p>
-        <Link to={LOGIN_PATH} className="forgot__back">
+        <Link to={ROUTES.LOGIN} className="forgot__back">
           Voltar para o login
         </Link>
       </Card>
