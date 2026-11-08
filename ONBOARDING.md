@@ -121,7 +121,34 @@ Se você vai fazer uma funcionalidade nova, siga este passo a passo:
 
 ---
 
-## 🛡️ 5. Verificação Local (`npm run verify`)
+## 🎨 5. Como ver o Figma
+
+Todas as telas estão no arquivo **SERLabs** do Figma:
+https://www.figma.com/design/hkyr3BQVO4FBNuNOPr52YV/SERLabs
+
+Para abrir, você precisa estar logado numa conta do Figma que **recebeu o convite** do arquivo. Se aparecer erro de permissão, peça o convite para o líder do time.
+
+**Indo direto para uma tela:** cada tela (frame) tem um *node-id*, como `358:763`. Troque o `:` por `-` e coloque no fim do link:
+
+```
+https://www.figma.com/design/hkyr3BQVO4FBNuNOPr52YV/SERLabs?node-id=358-763
+```
+
+A lista de telas com os node-ids está na seção 1 do [`PLANO_IMPLEMENTACAO_FRONTEND.md`](./PLANO_IMPLEMENTACAO_FRONTEND.md) e no inventário do [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md).
+
+**Pegando medidas, cores e fontes:** clique no elemento e olhe o painel da direita (aba **Dev Mode** ou **Inspect**).
+- ✅ Use os **valores** (tamanho, cor, fonte, espaçamento), de preferência pelas variáveis que já existem no `global.css`.
+- ❌ **Não copie o código que o Figma gera.** Ele usa `position: absolute` em tudo e quebra em outras telas. Monte com flexbox/grid, como o resto do projeto.
+
+**Conector do Figma para assistentes de IA (opcional):** com ele, o Claude lê as telas, medidas e cores direto do arquivo.
+- Claude Code (terminal): `claude mcp add --transport http figma https://mcp.figma.com/mcp` e depois `/mcp` para fazer login.
+- App do Claude (desktop): Configurações → Conectores → **Figma**.
+
+Use a mesma conta do Figma que tem acesso ao arquivo.
+
+---
+
+## 🛡️ 6. Verificação Local (`npm run verify`)
 
 O script [`scripts/verify.mjs`](./scripts/verify.mjs) roda todas as checagens de segurança e qualidade de uma vez:
 
