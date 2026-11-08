@@ -1,7 +1,6 @@
-export const AREA_LABEL = Object.freeze({
-  SAUDE: 'Saúde',
-  TI: 'Tecnologia',
-});
+import { AREA_LABEL } from '@/shared/config/areas.js';
+
+export { AREA_LABEL };
 
 export const FILTRO_TODAS_AS_AREAS = 'TODAS';
 

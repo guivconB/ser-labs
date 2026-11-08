@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatRelativeDate } from '@/shared/lib';
-import { STATUS_LABEL, getAreaLabel, getStatusLabel } from '../model/labels.js';
+import { STATUS_LABEL, getAreaLabel, getStatusKey, getStatusLabel } from '../model/labels.js';
 import './ReservaCard.css';
 
 async function copyToClipboard(text) {
@@ -38,9 +38,7 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
   const areaNome = getAreaLabel(areaCodigo);
   const statusLabel = getStatusLabel(reserva.status);
   // Só status conhecidos ganham cor; o resto (vazio ou inesperado) fica neutro
-  const statusKey = String(reserva.status ?? '')
-    .trim()
-    .toUpperCase();
+  const statusKey = getStatusKey(reserva.status);
   const statusClass = STATUS_LABEL[statusKey]
     ? `reserva-card__status--${statusKey.toLowerCase()}`
     : 'reserva-card__status--desconhecido';

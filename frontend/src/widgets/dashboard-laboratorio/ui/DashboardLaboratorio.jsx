@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AREA_LABEL, getDashboardLaboratorio } from '@/entities/laboratorio';
-import { STATUS_LABEL } from '@/entities/reserva';
+import { getStatusLabel } from '@/entities/reserva';
 import { formatRelativeDate } from '@/shared/lib';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { ErrorState, LoadingState } from '@/shared/ui/State';
@@ -169,7 +169,7 @@ export function DashboardLaboratorio({ laboratorioId }) {
                   <span
                     className={`dash-lab__status dash-lab__status--${item.status.toLowerCase()}`}
                   >
-                    {STATUS_LABEL[item.status] ?? item.status}
+                    {getStatusLabel(item.status)}
                   </span>
                 </li>
               ))}

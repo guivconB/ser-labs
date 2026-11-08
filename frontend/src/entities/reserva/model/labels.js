@@ -1,7 +1,4 @@
-export const AREA_LABEL = Object.freeze({
-  SAUDE: 'Saúde',
-  TI: 'Tecnologia',
-});
+import { AREA_LABEL } from '@/shared/config/areas.js';
 
 export const STATUS_LABEL = Object.freeze({
   APROVADA: 'Aprovada',
@@ -10,14 +7,23 @@ export const STATUS_LABEL = Object.freeze({
   CANCELADA: 'Cancelada',
 });
 
+// Chave normalizada ('  aprovada ' → 'APROVADA'); vazio vira ''
+export function getStatusKey(status) {
+  return String(status ?? '')
+    .trim()
+    .toUpperCase();
+}
+
 export function getStatusLabel(status) {
-  if (!status || !String(status).trim()) return '—';
-  const key = String(status).toUpperCase();
+  const key = getStatusKey(status);
+  if (!key) return '—';
   return STATUS_LABEL[key] ?? status;
 }
 
 export function getAreaLabel(codigo) {
-  if (!codigo || !String(codigo).trim()) return '—';
-  const key = String(codigo).toUpperCase();
+  const key = String(codigo ?? '')
+    .trim()
+    .toUpperCase();
+  if (!key) return '—';
   return AREA_LABEL[key] ?? codigo;
 }
