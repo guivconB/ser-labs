@@ -35,7 +35,9 @@ describe('TextArea', () => {
     const textarea = screen.getByLabelText('Descrição');
     expect(screen.getByText('0/200')).toBeInTheDocument();
 
-    fireEvent.change(textarea, { target: { value: 'Ambiente com computadores' } });
+    fireEvent.change(textarea, {
+      target: { value: 'Ambiente com computadores' },
+    });
     expect(screen.getByText('25/200')).toBeInTheDocument();
 
     const counter = screen.getByText('25/200');
@@ -71,14 +73,44 @@ describe('TextArea', () => {
     expect(screen.getByText('13/50')).toBeInTheDocument();
   });
 
-  it('associa aria-describedby tanto ao erro quanto ao contador', () => {
-    render(<TextArea label="Mensagem" error="Campo obrigatório" maxLength={150} showCount />);
+  it('atualiza o contador no modo não controlado mesmo quando onChange externo é passado', () => {
+    const handleExternalChange = jest.fn();
+    render(
+      <TextArea
+        label="Comentário"
+        maxLength={100}
+        showCount
+        defaultValue="Oi"
+        onChange={handleExternalChange}
+      />,
+    );
+
+    const textarea = screen.getByLabelText('Comentário');
+    expect(screen.getByText('2/100')).toBeInTheDocument();
+
+    fireEvent.change(textarea, { target: { value: 'Oi mundo' } });
+
+    expect(handleExternalChange).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('8/100')).toBeInTheDocument();
+  });
+
+  it('associa aria-describedby tanto ao erro quanto ao contador e preserva aria-describedby externo', () => {
+    render(
+      <TextArea
+        label="Mensagem"
+        error="Campo obrigatório"
+        maxLength={150}
+        showCount
+        aria-describedby="dica-externa"
+      />,
+    );
 
     const textarea = screen.getByLabelText('Mensagem');
     const alert = screen.getByRole('alert');
     const counter = screen.getByText('0/150');
 
     const describedBy = textarea.getAttribute('aria-describedby');
+    expect(describedBy).toContain('dica-externa');
     expect(describedBy).toContain(alert.getAttribute('id'));
     expect(describedBy).toContain(counter.getAttribute('id'));
   });

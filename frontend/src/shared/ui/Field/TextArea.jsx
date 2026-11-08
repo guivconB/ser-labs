@@ -25,6 +25,8 @@ export function TextArea({
   value,
   defaultValue,
   className,
+  onChange,
+  'aria-describedby': ariaDescribedBy,
   ...props
 }) {
   const autoId = useId();
@@ -45,12 +47,11 @@ export function TextArea({
     if (value === undefined) {
       setInternalCount(event.target.value.length);
     }
-    props.onChange?.(event);
+    onChange?.(event);
   };
 
-  const customDescribedBy = props['aria-describedby'];
   const describedBy =
-    [customDescribedBy, error ? errorId : null, hasCounter ? counterId : null]
+    [ariaDescribedBy, error ? errorId : null, hasCounter ? counterId : null]
       .filter(Boolean)
       .join(' ') || undefined;
 
@@ -65,6 +66,7 @@ export function TextArea({
       </label>
 
       <textarea
+        {...props}
         id={fieldId}
         className={controlClasses}
         rows={rows}
@@ -74,7 +76,6 @@ export function TextArea({
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
         onChange={handleChange}
-        {...props}
       />
 
       {(error || hasCounter) && (

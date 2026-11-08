@@ -15,6 +15,8 @@ export function Button({
   to,
   className,
   disabled = false,
+  onClick,
+  tabIndex,
   ...props
 }) {
   const classes = ['ui-button', `ui-button--${variant}`, `ui-button--${size}`, className]
@@ -34,19 +36,19 @@ export function Button({
 
     return (
       <Link
+        {...props}
         to={to}
         className={classes}
         aria-busy={loading ? 'true' : undefined}
         aria-disabled={isLinkDisabled ? 'true' : undefined}
-        tabIndex={isLinkDisabled ? -1 : undefined}
+        tabIndex={isLinkDisabled ? -1 : tabIndex}
         onClick={
           isLinkDisabled
             ? (event) => {
                 event.preventDefault();
               }
-            : props.onClick
+            : onClick
         }
-        {...props}
       >
         {iconOrSpinner}
         {children}
@@ -56,11 +58,13 @@ export function Button({
 
   return (
     <button
+      {...props}
       type={type}
       disabled={disabled || loading}
       aria-busy={loading ? 'true' : undefined}
       className={classes}
-      {...props}
+      tabIndex={tabIndex}
+      onClick={onClick}
     >
       {iconOrSpinner}
       {children}

@@ -120,4 +120,41 @@ describe('Button', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Carregando' }));
     expect(handleLoadingClick).not.toHaveBeenCalled();
   });
+
+  it('impede navegação e clique em link com to quando desabilitado mesmo com onClick e tabIndex', () => {
+    const handleClick = jest.fn();
+    render(
+      <MemoryRouter>
+        <Button to="/painel" disabled tabIndex={0} onClick={handleClick}>
+          Link Bloqueado
+        </Button>
+      </MemoryRouter>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Link Bloqueado' });
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    expect(link).toHaveAttribute('tabIndex', '-1');
+
+    fireEvent.click(link);
+    expect(handleClick).not.toHaveBeenCalled();
+  });
+
+  it('impede navegação e clique em link com to quando em loading', () => {
+    const handleClick = jest.fn();
+    render(
+      <MemoryRouter>
+        <Button to="/painel" loading onClick={handleClick}>
+          Link Carregando
+        </Button>
+      </MemoryRouter>,
+    );
+
+    const link = screen.getByRole('link', { name: 'Link Carregando' });
+    expect(link).toHaveAttribute('aria-busy', 'true');
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    expect(link).toHaveAttribute('tabIndex', '-1');
+
+    fireEvent.click(link);
+    expect(handleClick).not.toHaveBeenCalled();
+  });
 });
