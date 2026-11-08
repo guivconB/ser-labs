@@ -36,11 +36,11 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 
 | Tela | Frame(s) e node-id(s) | Perfis | Figma | Front hoje | Backend hoje | Status |
 |---|---|---|:---:|---|---|---|
-| Intro | `Pag_Intro Button` 92:273 | Público | ✅ | Página provisória em `/` | — | Planejada no guia `TAREFA_TELA_INTRO.md` (**só na branch `docs/guia-tela-intro`**) |
+| Intro | `Pag_Intro Button` 92:273 | Público | ✅ | Página provisória em `/` | — | Planejada no guia `TAREFA_TELA_INTRO.md` (na `develop` (PR #13)) |
 | Login / Registro / Esqueci a senha | 92:289, 110:133, 113:135, 113:160 | Público | ✅ | Pronto (PR #7) | Login pronto; `/register` não existe | Feito (bloco A) |
 | **Loading** | `Pag_Loading` 98:358 | Todos | 🟡 sem keyframes | Não existe (`Logo.jsx` tem as 7 esferas em `<circle>`) | — | Seção 3.1 |
 | Painel do Docente | `Pag_Principal` 98:378, 263:863, 300:1583, 263:1499 | Docente | ✅ | Placeholder | Não há rota de reservas | Planejado (blocos B, C) |
-| **Wizard Agendar Lab** (4 passos + confirmação) | 195:212, 201:723, 201:923, 217:337, 235:160, 314:588, 306:1835, 457:1578, `Frame 88` 455:226, peças 339:442, 339:553, 201:554, 314:118 | Docente | 🟡 sem PAP, sem confirmação, sem multi-datas | Não existe | `feat/reservation`: 4 arquivos **vazios**; `GET /api/areas` e `/api/laboratorios` na `feat/laboratorios` (sem PR) | Seção 3.2 |
+| **Wizard Agendar Lab** (4 passos + confirmação) | 195:212, 201:723, 201:923, 217:337, 235:160, 314:588, 306:1835, 457:1578, `Frame 88` 455:226, peças 339:442, 339:553, 201:554, 314:118 | Docente | 🟡 sem PAP, sem confirmação, sem multi-datas | Não existe | `feat/reservation`: controller, model, rotas, serviço e testes prontos, **ainda sem merge**; `GET /api/areas` e `/api/laboratorios` na `develop` (PR #10) | Seção 3.2 |
 | **Começar / Finalizar aula** | 263:235 (Começar), 263:1175 (Finalizar), 263:1499 (Começar em verde) | Docente | ✅ | Não existe | Não existe | Seção 3.3 |
 | **Modal de feedback** | 300:202, 300:907, chips `Frame 247` 358:190 | Docente | ✅ | Não existe | Sem tabela | Seção 3.3 |
 | **Ver detalhes da reserva** | Só o botão (`Frame 241` 358:127). Ticket compacto antigo: `Group 4–9` 166:192…166:297 | Docente (e Técnico na fila) | ❌ | Não existe | Não existe | Seção 3.4 |
@@ -50,7 +50,7 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 | **Fila de aprovação** | — | Técnico, Coordenação | ❌ | Mock `getReservasPendentes()` pronto | Tabela `aprovacoes`, sem rota | Seção 3.7 |
 | **Relatórios** | — | Coordenação | ❌ | Não existe | Não existe | Seção 3.8 |
 | **Gestão de usuários** | — | Coordenação (Técnico só lista) | ❌ | Não existe | **Pronto** na `develop`: `GET/POST/PUT/DELETE /api/users` (DELETE desativa) | Seção 3.8 |
-| **Inventário: laboratórios** | — (a grade 343:572 é referência visual) | Técnico, Coordenação | ❌ | Mock `getLaboratorios()` | **Pronto** na `feat/laboratorios` (sem PR) | Seção 3.9 |
+| **Inventário: laboratórios** | — (a grade 343:572 é referência visual) | Técnico, Coordenação | ❌ | Mock `getLaboratorios()` | **Pronto** na `develop` (PR #10) | Seção 3.9 |
 | **Inventário: equipamentos** | — (lista aparece no painel do wizard 217:337) | Técnico, Coordenação | ❌ | Não existe | Tabela `equipamentos`, sem rota | Seção 3.9 |
 | **Configurações, mensagens, notificações** | Só os ícones do header (98:378) e o botão info (`Frame 102` 314:118) | Todos | ❌ | Não existe (B3 prevê dropdowns placeholder) | Só `GET/PUT /api/users/:id` | Seção 3.10 |
 | Visão de calendário das minhas reservas | Toggle de ícones sob "Meus Laboratórios" (98:378, 263:235); ícones no DS (332:392, 332:393) | Docente | ❌ (só o toggle) | — | — | Seção 3.11 (pergunta) |
@@ -115,7 +115,7 @@ Em todos: respeitar `prefers-reduced-motion` (mostrar o símbolo parado com text
 
 **Dados mockados:** nenhum. **Endpoint:** nenhum.
 
-**Imagens:** `logo-simbolo.svg`, `bolhas-esquerda.svg`, `bolhas-direita.svg` (já baixadas, mas **só existem na branch `docs/guia-tela-intro`**; ver Q-G1).
+**Imagens:** `logo-simbolo.svg`, `bolhas-esquerda.svg`, `bolhas-direita.svg` (já baixadas, já estão em `frontend/src/shared/assets/brand/`).
 
 | # | Subtask | Entrega | Tam. | Depende de |
 |---|---|---|:---:|:---:|
@@ -169,7 +169,7 @@ Peças: stepper `Frame 95` (201:554), botão info `Frame 102` (314:118).
 **Dados mockados** (novos arquivos em `entities/*/api`; nomes de campo do `schema.sql`, extras marcados com ⚠️)
 
 ```js
-// entities/area/api/areaApi.js           GET /api/areas  (existe na feat/laboratorios)
+// entities/area/api/areaApi.js           GET /api/areas  (na `develop` (PR #10))
 getAreas() → [{ id, codigo: 'SAUDE'|'TI', nome, antecedencia_min_horas, antecedencia_max_dias,
                 lotacao_padrao, duracao_bloco_min, buffer_min, max_datas_por_reserva }]
 
@@ -433,7 +433,7 @@ desativarUsuario(id)                       DELETE /api/users/:id
 
 **Figma:** **não existe.** Referências: a grade 343:572 e o painel do laboratório no wizard (217:337), que mostra descrição, local, capacidade e lista de equipamentos.
 
-**Regras (backend da `feat/laboratorios`, sem PR):**
+**Regras (backend na `develop` (PR #10)):**
 - Laboratório: `area_id`, `nome` (único por área), `localizacao`, `capacidade`, `descricao` (até 2000 caracteres), `ativo`.
 - **A área não pode mudar** depois de criada (`PUT` responde 400).
 - Criar e editar: Técnico e Coordenação. **Excluir: só Coordenação.** A permissão `GERENCIAR_LABORATORIOS` cobre os dois perfis, então o botão de excluir precisa de outra checagem (Q-I1).
@@ -442,7 +442,7 @@ desativarUsuario(id)                       DELETE /api/users/:id
 - As **bancadas** existem só para o QR Code (`bancadas.qr_token`). Sem QR Code, ficam no inventário? Q-I2.
 
 ```js
-getLaboratorios({ area_codigo, ativo })   GET /api/laboratorios          (existe na feat/laboratorios)
+getLaboratorios({ area_codigo, ativo })   GET /api/laboratorios          (na `develop` (PR #10))
 criarLaboratorio(dados)                   POST /api/laboratorios          (existe)
 atualizarLaboratorio(id, dados)           PUT /api/laboratorios/:id       (existe; sem area_id)
 excluirLaboratorio(id)                    DELETE /api/laboratorios/:id    (existe; só Coordenação)
@@ -460,7 +460,7 @@ criarEquipamento / atualizarEquipamento / excluirEquipamento     /api/equipament
 | I1 | Lista de laboratórios por área (`SegmentedControl` + `DataTable`), com busca e filtro ativo/inativo | Tela `/painel/tecnico/laboratorios` | M | B2, U6, U14 |
 | I2 | Modal criar/editar laboratório (área travada na edição, contador de 2000 caracteres, `Switch` ativo) e excluir (só Coordenação) | Form validado | M | I1, U3, U4, U10, U16 |
 | I3 | Equipamentos de um laboratório: lista, criar/editar/excluir, badge de estado | Seção dentro do detalhe do laboratório | M | I2, U7 |
-| I4 | Mocks de laboratórios (CRUD em memória) e equipamentos + testes; trocar laboratórios pelo backend real quando a `feat/laboratorios` for mergeada | Funções acima | M | — |
+| I4 | Mocks de laboratórios (CRUD em memória) e equipamentos + testes; a `feat/laboratorios` já foi mergeada (PR #10): dá para trocar o mock de laboratórios pelo backend real | Funções acima | M | — |
 
 ---
 
@@ -588,8 +588,8 @@ Evitar para iniciante: W5 (regras com datas), W7 (timeline), U3 (foco preso no m
 Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 
 **Gerais**
-- **Q-G1.** O `TAREFA_TELA_INTRO.md` e as imagens `shared/assets/brand/*.svg` estão **só na branch `docs/guia-tela-intro`** (sem PR). A seção 6 do plano aponta para o guia como se ele estivesse na `develop`. Vai abrir o PR?
-- **Q-G2.** A seção 3 do plano diz que o `feat/dashboard-base` está "em andamento, sem PR", mas ele já foi mergeado (PR #12). Atualizar.
+- **Q-G1.** ✅ **Resolvida (PR #13).** ~~O `TAREFA_TELA_INTRO.md` e as imagens `shared/assets/brand/*.svg` estão **só na branch `docs/guia-tela-intro`** (sem PR). A seção 6 do plano aponta para o guia como se ele estivesse na `develop`. Vai abrir o PR?~~
+- **Q-G2.** ✅ **Resolvida (PR #12).** ~~A seção 3 do plano diz que o `feat/dashboard-base` está "em andamento, sem PR", mas ele já foi mergeado (PR #12). Atualizar.~~
 - **Q-G3.** Código do agendamento (`FFB172730402`, `TEC172730402`): continua em aberto como gerar (plano, seção 2).
 - **Q-G4.** Biblioteca de gráficos para P4 e R1: usar `recharts` (como no protótipo antigo) ou fazer em SVG/CSS?
 
@@ -663,5 +663,5 @@ Não editei o plano. Sugestões de linhas:
 1. No topo, logo abaixo da linha "Fonte do design":
    > Subtasks das demais telas (wizard, aula, aprovação, técnico, coordenação, inventário, header e loading): [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md).
 2. Na seção 1.5: o design system de verdade está no frame **`A4 - 1` (332:139)**, não só no 314:126, e o arquivo **não tem variáveis**.
-3. Na seção 3: marcar `feat/dashboard-base` como ✅ mergeada (PR #12) e acrescentar `docs/guia-tela-intro` (guia da Intro + imagens, sem PR) e `feat/reservation` (backend, arquivos ainda vazios).
+3. Na seção 3: marcar `feat/dashboard-base` como ✅ mergeada (PR #12) e acrescentar `docs/guia-tela-intro` (guia da Intro + imagens, ✅ mergeada no PR #13) e `feat/reservation` (backend pronto, sem merge).
 4. Nas linhas do bloco D (seção 5): "detalhado em `PLANO_SUBTASKS_TELAS.md`, seção 3.6".
