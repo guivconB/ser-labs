@@ -1,0 +1,208 @@
+.ui-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  user-select: none;
+}
+
+.ui-calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.ui-calendar__month-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+  text-transform: capitalize;
+}
+
+.ui-calendar__nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-calendar__nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-brand-deep);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.ui-calendar__nav-btn:hover {
+  background: var(--color-chip);
+}
+
+.ui-calendar__nav-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ui-calendar__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.ui-calendar__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.ui-calendar__weekday {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.ui-calendar__weekday abbr {
+  text-decoration: none;
+  cursor: default;
+}
+
+.ui-calendar__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ui-calendar__row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.ui-calendar__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.ui-calendar__day-number {
+  line-height: 1.2;
+}
+
+.ui-calendar__day-custom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 2px;
+  min-height: 8px;
+}
+
+/* Hover em dias válidos e não selecionados */
+.ui-calendar__day:hover:not(.ui-calendar__day--disabled):not(.ui-calendar__day--other-month):not(
+    .ui-calendar__day--selected
+  ) {
+  background: var(--color-surface-subtle);
+}
+
+/* Foco acessível no dia ativo do roving tabindex */
+.ui-calendar__day:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+/* Dia selecionado */
+.ui-calendar__day--selected {
+  background: var(--color-brand-deep);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.ui-calendar__day--selected:hover {
+  background: var(--color-brand-deep-hover);
+}
+
+/* Dia de hoje (quando não selecionado) */
+.ui-calendar__day--today:not(.ui-calendar__day--selected) {
+  border-color: var(--color-brand-deep);
+  font-weight: 700;
+}
+
+/* Dias de outros meses */
+.ui-calendar__day--other-month {
+  opacity: 0.35;
+  color: var(--color-text-muted);
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Dias desabilitados */
+.ui-calendar__day--disabled {
+  opacity: 0.35;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Responsividade até 320px */
+@media (max-width: 360px) {
+  .ui-calendar {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .ui-calendar__month-title {
+    font-size: 16px;
+  }
+
+  .ui-calendar__nav-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .ui-calendar__day {
+    min-height: 38px;
+    font-size: 13px;
+    padding: 2px 1px;
+  }
+}
