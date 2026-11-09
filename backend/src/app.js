@@ -42,8 +42,4 @@ app.use((err, req, res, next) => {
   return res.status(err.status || 500).json({ error: 'Erro interno no servidor.' });
 });
 
-app.use((_req, res) => {
-  res.status(404).json({ error: 'Rota não encontrada' });
-});
-
 export default app;
