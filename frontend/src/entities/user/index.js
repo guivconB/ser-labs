@@ -1,3 +1,11 @@
+export {
+  USERS_ENDPOINT,
+  createUser,
+  deactivateUser,
+  getUser,
+  listUsers,
+  updateUser,
+} from './api/userApi.js';
 export { PERFIS, PERFIL_LABEL } from './model/perfis.js';
 export {
   PERMISSAO_LABEL,
