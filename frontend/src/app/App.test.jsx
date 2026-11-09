@@ -28,9 +28,9 @@ describe('App (rotas)', () => {
     jest.resetAllMocks();
   });
 
-  it('renderiza a página inicial em "/"', () => {
+  it('renderiza a Intro em "/"', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { name: /SERLabs - Frontend/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
   });
 
   it('renderiza a página de cadastro em "/registrar"', () => {
@@ -112,6 +112,12 @@ describe('App (rotas)', () => {
       loginAs('DOCENTE');
       renderAt('/painel/tecnico/laboratorios/1');
 
+      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
+    });
+
+    it('quem já está logado e abre "/" vai para o painel', () => {
+      loginAs('DOCENTE');
+      renderAt('/');
       expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
     });
 

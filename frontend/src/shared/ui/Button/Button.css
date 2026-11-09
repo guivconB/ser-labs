@@ -78,6 +78,18 @@
   background: var(--color-danger-active);
 }
 
+/* Fundo branco, para usar sobre fundos coloridos (ex.: Intro) */
+.ui-button--light {
+  background: var(--color-surface);
+  border-color: transparent;
+  color: var(--color-text);
+}
+
+.ui-button--light:hover:not(:disabled):not([aria-disabled='true']),
+.ui-button--light:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--color-chip);
+}
+
 /* Tamanhos (o padrão md segue os valores definidos na classe base .ui-button) */
 .ui-button--sm {
   min-width: 0;

@@ -27,6 +27,10 @@ describe('Button', () => {
     button = screen.getByRole('button', { name: 'Ação' });
     expect(button).toHaveClass('ui-button--danger');
 
+    rerender(<Button variant="light">Ação</Button>);
+    button = screen.getByRole('button', { name: 'Ação' });
+    expect(button).toHaveClass('ui-button--light');
+
     rerender(<Button variant="primary">Ação</Button>);
     button = screen.getByRole('button', { name: 'Ação' });
     expect(button).toHaveClass('ui-button--primary');

@@ -1,5 +1,6 @@
 // Endereços das telas do app, num lugar só. Quem precisar de um caminho importa daqui.
 export const ROUTES = Object.freeze({
+  INTRO: '/',
   LOGIN: '/login',
   ESQUECI_SENHA: '/esqueci-senha',
   REGISTRAR: '/registrar',

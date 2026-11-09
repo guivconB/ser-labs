@@ -34,6 +34,9 @@
   --color-danger-hover: #a93226;
   --color-danger-active: #8e2a1f;
   --color-focus: #2f7fc7;
+  --color-brand-gradient-from: #8dc6f4;
+  --color-brand-gradient-to: #f1f9b3;
+  --color-text-strong: #1e1e1e;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius-sm: 8px;
   --radius-md: 16px;
