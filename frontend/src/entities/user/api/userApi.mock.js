@@ -1,8 +1,42 @@
 import { mockError, mockResponse } from '@/shared/api';
+import { getUser as getSessionUser } from '@/shared/lib';
 import { PERFIS } from '../model/perfis.js';
 
 export const TURNOS = ['MANHA', 'TARDE', 'NOITE'];
-const DEFAULT_DELAY = 0;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+let mockDelay;
+
+export function setMockDelay(ms) {
+  mockDelay = ms;
+}
+
+function getDelayConfig(overrideDelay) {
+  const effective = overrideDelay !== undefined ? overrideDelay : mockDelay;
+  return effective !== undefined ? { delay: effective } : undefined;
+}
+
+function generateTempPassword() {
+  const bytes = new Uint8Array(9);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const binString = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+  const base64 = btoa(binString);
+  return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+}
+
+export function normalizeUser(user) {
+  if (!user) return user;
+  return {
+    ...user,
+    ativo: Boolean(Number(user.ativo)),
+  };
+}
 
 export const INITIAL_MOCK_USERS = [
   {
@@ -65,59 +99,72 @@ export function resetMockUsers(customUsers = null) {
   inMemoryUsers = JSON.parse(JSON.stringify(customUsers ?? INITIAL_MOCK_USERS));
 }
 
-export function mockListUsers() {
+export function mockListUsers({ delay } = {}) {
   return mockResponse(
     {
       message: 'Lista de usuários retornada com sucesso',
-      data: inMemoryUsers.map((u) => ({ ...u })),
+      data: inMemoryUsers.map((u) => normalizeUser({ ...u })),
     },
-    { delay: DEFAULT_DELAY },
+    getDelayConfig(delay),
   );
 }
 
-export function mockGetUser(id) {
+export function mockGetUser(id, { delay } = {}) {
   const numericId = Number(id);
   const found = inMemoryUsers.find((u) => u.id === numericId);
 
   if (!found) {
-    return mockError('Usuário não encontrado', 404, { delay: DEFAULT_DELAY });
+    return mockError('Usuário não encontrado', 404, getDelayConfig(delay));
   }
 
   return mockResponse(
     {
       message: 'Usuário encontrado com sucesso',
-      data: { ...found },
+      data: normalizeUser({ ...found }),
     },
-    { delay: DEFAULT_DELAY },
+    getDelayConfig(delay),
   );
 }
 
-export function mockCreateUser({
-  nome,
-  email,
-  perfil,
-  matricula = null,
-  curso_vinculado = null,
-  setor = null,
-  turno = null,
-  area_id = null,
-}) {
+export function mockCreateUser(
+  {
+    nome,
+    email,
+    perfil,
+    matricula = null,
+    curso_vinculado = null,
+    setor = null,
+    turno = null,
+    area_id = null,
+  },
+  { delay } = {},
+) {
   if (!nome || !email || !perfil) {
-    return mockError('nome, email e perfil são obrigatórios', 400, { delay: DEFAULT_DELAY });
+    return mockError('nome, email e perfil são obrigatórios', 400, getDelayConfig(delay));
+  }
+
+  if (nome.trim().length < 3) {
+    return mockError('Informe seu nome completo.', 400, getDelayConfig(delay));
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!EMAIL_PATTERN.test(normalizedEmail)) {
+    return mockError('Informe um e-mail válido.', 400, getDelayConfig(delay));
   }
 
   const validPerfis = Object.values(PERFIS);
   if (!validPerfis.includes(perfil)) {
-    return mockError(`perfil inválido. Valores aceitos: ${validPerfis.join(', ')}`, 400, {
-      delay: DEFAULT_DELAY,
-    });
+    return mockError(
+      `perfil inválido. Valores aceitos: ${validPerfis.join(', ')}`,
+      400,
+      getDelayConfig(delay),
+    );
   }
 
-  if (turno != null && !TURNOS.includes(turno)) {
-    return mockError('turno inválido', 400, { delay: DEFAULT_DELAY });
+  if (perfil === 'TECNICO' && turno != null && !TURNOS.includes(turno)) {
+    return mockError('turno inválido', 400, getDelayConfig(delay));
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
   const normalizedMatricula = matricula ? matricula.trim() : null;
 
   const emailExists = inMemoryUsers.some((u) => u.email === normalizedEmail);
@@ -125,13 +172,15 @@ export function mockCreateUser({
     normalizedMatricula && inMemoryUsers.some((u) => u.matricula === normalizedMatricula);
 
   if (emailExists || matriculaExists) {
-    return mockError('Já existe um usuário com este email ou matrícula', 409, {
-      delay: DEFAULT_DELAY,
-    });
+    return mockError(
+      'Já existe um usuário com este email ou matrícula',
+      409,
+      getDelayConfig(delay),
+    );
   }
 
   const nextId = inMemoryUsers.length > 0 ? Math.max(...inMemoryUsers.map((u) => u.id)) + 1 : 1;
-  const tempPassword = `temp_${Math.random().toString(36).slice(2, 10)}`;
+  const tempPassword = generateTempPassword();
 
   const newUser = {
     id: nextId,
@@ -139,13 +188,23 @@ export function mockCreateUser({
     email: normalizedEmail,
     matricula: normalizedMatricula,
     perfil,
-    curso_vinculado: perfil === 'DOCENTE' ? (curso_vinculado ?? null) : null,
-    setor: perfil === 'COORDENACAO' ? (setor ?? null) : null,
-    turno: perfil === 'TECNICO' ? (turno ?? null) : null,
-    area_id: area_id ? Number(area_id) : null,
+    curso_vinculado: null,
+    setor: null,
+    turno: null,
+    area_id: null,
     ativo: true,
     criado_em: new Date().toISOString(),
   };
+
+  if (perfil === 'DOCENTE') {
+    newUser.curso_vinculado = curso_vinculado?.trim() || null;
+  } else if (perfil === 'TECNICO') {
+    newUser.turno = turno || null;
+    newUser.area_id = area_id ? Number(area_id) : null;
+  } else if (perfil === 'COORDENACAO') {
+    newUser.setor = setor?.trim() || null;
+    newUser.area_id = area_id ? Number(area_id) : null;
+  }
 
   inMemoryUsers.push(newUser);
 
@@ -160,26 +219,26 @@ export function mockCreateUser({
       },
       tempPassword,
     },
-    { delay: DEFAULT_DELAY },
+    getDelayConfig(delay),
   );
 }
 
-export function mockUpdateUser(id, { nome, email }) {
+export function mockUpdateUser(id, { nome, email }, { delay } = {}) {
   const numericId = Number(id);
 
   if (!nome || !email) {
-    return mockError('nome e email são obrigatórios', 400, { delay: DEFAULT_DELAY });
+    return mockError('nome e email são obrigatórios', 400, getDelayConfig(delay));
   }
 
   const user = inMemoryUsers.find((u) => u.id === numericId);
   if (!user) {
-    return mockError('Usuário não encontrado', 404, { delay: DEFAULT_DELAY });
+    return mockError('Usuário não encontrado', 404, getDelayConfig(delay));
   }
 
   const normalizedEmail = email.trim().toLowerCase();
   const emailInUse = inMemoryUsers.some((u) => u.id !== numericId && u.email === normalizedEmail);
   if (emailInUse) {
-    return mockError('Já existe um usuário com este email', 409, { delay: DEFAULT_DELAY });
+    return mockError('Já existe um usuário com este email', 409, getDelayConfig(delay));
   }
 
   user.nome = nome.trim();
@@ -188,18 +247,24 @@ export function mockUpdateUser(id, { nome, email }) {
   return mockResponse(
     {
       message: 'Usuário atualizado com sucesso',
-      data: { ...user },
+      data: normalizeUser({ ...user }),
     },
-    { delay: DEFAULT_DELAY },
+    getDelayConfig(delay),
   );
 }
 
-export function mockDeactivateUser(id) {
+export function mockDeactivateUser(id, { delay } = {}) {
   const numericId = Number(id);
+  const currentUser = getSessionUser();
+
+  if (currentUser && Number(currentUser.id) === numericId) {
+    return mockError('Você não pode desativar a própria conta', 403, getDelayConfig(delay));
+  }
+
   const user = inMemoryUsers.find((u) => u.id === numericId);
 
   if (!user || !user.ativo) {
-    return mockError('Usuário não encontrado ou já desativado', 404, { delay: DEFAULT_DELAY });
+    return mockError('Usuário não encontrado ou já desativado', 404, getDelayConfig(delay));
   }
 
   user.ativo = false;
@@ -208,6 +273,6 @@ export function mockDeactivateUser(id) {
     {
       message: 'Usuário desativado com sucesso',
     },
-    { delay: DEFAULT_DELAY },
+    getDelayConfig(delay),
   );
 }

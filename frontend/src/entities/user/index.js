@@ -4,8 +4,10 @@ export {
   deactivateUser,
   getUser,
   listUsers,
+  normalizeUser,
+  setMockDelay,
   updateUser,
-} from './api/userApi.js';
+} from './api/index.js';
 export { PERFIS, PERFIL_LABEL } from './model/perfis.js';
 export {
   PERMISSAO_LABEL,

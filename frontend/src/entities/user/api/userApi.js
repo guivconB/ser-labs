@@ -6,18 +6,38 @@ import {
   mockGetUser,
   mockListUsers,
   mockUpdateUser,
+  normalizeUser,
 } from './userApi.mock.js';
+
+export { normalizeUser };
 
 export const USERS_ENDPOINT = '/api/users';
 
-export function listUsers() {
+export async function listUsers() {
   if (env.useMocks) return mockListUsers();
-  return get(USERS_ENDPOINT);
+  const response = await get(USERS_ENDPOINT);
+  if (Array.isArray(response?.data)) {
+    return {
+      ...response,
+      data: response.data.map(normalizeUser),
+    };
+  }
+  if (Array.isArray(response)) {
+    return response.map(normalizeUser);
+  }
+  return response;
 }
 
-export function getUser(id) {
+export async function getUser(id) {
   if (env.useMocks) return mockGetUser(id);
-  return get(`${USERS_ENDPOINT}/${id}`);
+  const response = await get(`${USERS_ENDPOINT}/${id}`);
+  if (response?.data) {
+    return {
+      ...response,
+      data: normalizeUser(response.data),
+    };
+  }
+  return normalizeUser(response);
 }
 
 export function createUser(userData) {
@@ -28,22 +48,41 @@ export function createUser(userData) {
     email: userData.email?.trim().toLowerCase(),
     perfil: userData.perfil,
     matricula: userData.matricula ? userData.matricula.trim() : null,
-    curso_vinculado: userData.perfil === 'DOCENTE' ? (userData.curso_vinculado ?? null) : null,
-    setor: userData.perfil === 'COORDENACAO' ? (userData.setor ?? null) : null,
-    turno: userData.perfil === 'TECNICO' ? (userData.turno ?? null) : null,
-    area_id: userData.area_id ? Number(userData.area_id) : null,
+    curso_vinculado: null,
+    setor: null,
+    turno: null,
+    area_id: null,
   };
+
+  if (userData.perfil === 'DOCENTE') {
+    payload.curso_vinculado = userData.curso_vinculado?.trim() || null;
+  } else if (userData.perfil === 'TECNICO') {
+    payload.turno = userData.turno || null;
+    payload.area_id = userData.area_id ? Number(userData.area_id) : null;
+  } else if (userData.perfil === 'COORDENACAO') {
+    payload.setor = userData.setor?.trim() || null;
+    payload.area_id = userData.area_id ? Number(userData.area_id) : null;
+  }
 
   return post(USERS_ENDPOINT, payload);
 }
 
-export function updateUser(id, { nome, email }) {
+export async function updateUser(id, { nome, email }) {
   if (env.useMocks) return mockUpdateUser(id, { nome, email });
 
-  return put(`${USERS_ENDPOINT}/${id}`, {
+  const response = await put(`${USERS_ENDPOINT}/${id}`, {
     nome: nome?.trim(),
     email: email?.trim().toLowerCase(),
   });
+
+  if (response?.data) {
+    return {
+      ...response,
+      data: normalizeUser(response.data),
+    };
+  }
+
+  return response;
 }
 
 export function deactivateUser(id) {

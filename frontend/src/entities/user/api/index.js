@@ -4,6 +4,7 @@ export {
   deactivateUser,
   getUser,
   listUsers,
+  normalizeUser,
   updateUser,
 } from './userApi.js';
 export {
@@ -14,4 +15,5 @@ export {
   mockListUsers,
   mockUpdateUser,
   resetMockUsers,
+  setMockDelay,
 } from './userApi.mock.js';
