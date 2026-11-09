@@ -16,7 +16,7 @@ Guia completo, passo a passo, para construir a **primeira tela do sistema**. Ela
 | Dificuldade | Baixa |
 | Tempo estimado | Meio dia a 1 dia |
 | Branch | `feat/T<número do card>-tela-intro` (ex.: `feat/T30-tela-intro`) |
-| Depende de | PR da branch `feat/dashboard-base` **já mergeado na `develop`** (é nele que estão as imagens do logo e a `PublicOnlyRoute`) |
+| Depende de | Nada: a `PublicOnlyRoute` e as imagens de `shared/assets/brand/` já estão na `develop`. |
 | Você vai praticar | JSX, CSS (flexbox, `position: absolute`, `transform`), variáveis CSS, React Router (`<Link>`), props de componente, import de imagens no Vite, testes com Jest + Testing Library e fluxo de Git/PR |
 
 ### O que a tela faz
