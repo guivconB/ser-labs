@@ -22,19 +22,33 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
     jest.restoreAllMocks();
   });
 
-  it('carrega e exibe Meus Laboratórios (+ Agendar Lab e carrossel) e Histórico', async () => {
+  it('carrega e exibe a aba inicial Meus Laboratórios (+ Agendar Lab e carrossel)', async () => {
     renderPainelDocente();
 
     expect(screen.getByRole('status', { name: /Carregando agendamentos/i })).toBeInTheDocument();
 
     expect(await screen.findByRole('heading', { name: 'Meus Laboratórios' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Histórico' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /\+ Agendar Lab/i })).toBeInTheDocument();
     expect(screen.getByText('FFB172730402')).toBeInTheDocument();
-    expect(screen.getByText('FFB172730390')).toBeInTheDocument();
   });
 
-  it('abre e fecha o modal placeholder de "+ Agendar Lab"', async () => {
+  it('clicar na aba "Histórico" esconde o heading "Meus Laboratórios", e vice-versa', async () => {
+    renderPainelDocente();
+
+    expect(await screen.findByRole('heading', { name: 'Meus Laboratórios' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Histórico' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+    expect(screen.getByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Meus Laboratórios' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Meus Laboratórios' }));
+    expect(screen.getByRole('heading', { name: 'Meus Laboratórios' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Histórico' })).not.toBeInTheDocument();
+  });
+
+  it('abre e fecha o modal placeholder de "+ Agendar Lab" pelo botão Fechar', async () => {
     renderPainelDocente();
 
     const btnAgendar = await screen.findByRole('button', { name: /\+ Agendar Lab/i });
@@ -45,9 +59,31 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
     expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
   });
 
-  it('filtra o histórico pela busca por texto e permite limpar a busca ou ver detalhes', async () => {
+  it('abrir o modal "+ Agendar Lab", apertar Escape, modal some (e fecha no backdrop)', async () => {
     renderPainelDocente();
-    await screen.findByRole('heading', { name: 'Histórico' });
+
+    const btnAgendar = await screen.findByRole('button', { name: /\+ Agendar Lab/i });
+    fireEvent.click(btnAgendar);
+
+    const dialog = screen.getByRole('dialog', { name: /Agendar Laboratório/i });
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
+
+    // Reabre e testa clique no backdrop
+    fireEvent.click(screen.getByRole('button', { name: /\+ Agendar Lab/i }));
+    const backdrop = screen.getByRole('dialog', { name: /Agendar Laboratório/i });
+    fireEvent.click(backdrop);
+    expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
+  });
+
+  it('filtra o histórico pela busca por texto e permite limpar a busca ou ver detalhes com status rotulado', async () => {
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+    expect(await screen.findByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
 
     const inputBusca = screen.getByLabelText('Buscar no histórico');
     fireEvent.change(inputBusca, { target: { value: 'ANA172730387' } });
@@ -57,6 +93,7 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver Detalhes' }));
     expect(screen.getByRole('dialog', { name: /Detalhes do Histórico/i })).toBeInTheDocument();
+    expect(screen.getAllByText('Rejeitada').length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
 
     fireEvent.change(inputBusca, { target: { value: 'termo-inexistente-xyz' } });
@@ -81,5 +118,20 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
       expect(screen.getByRole('heading', { name: 'Meus Laboratórios' })).toBeInTheDocument();
     });
     expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('o botão Detalhes de um card abre o modal daquela reserva, e Escape fecha', async () => {
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Detalhes' })[0]);
+    const modal = screen.getByRole('dialog', { name: /^Reserva / });
+    expect(modal).toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: /Detalhes do Histórico/i }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

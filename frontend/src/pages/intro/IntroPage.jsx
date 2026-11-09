@@ -1,11 +1,9 @@
 import bolhasDireita from '@/shared/assets/brand/bolhas-direita.svg';
 import bolhasEsquerda from '@/shared/assets/brand/bolhas-esquerda.svg';
 import simbolo from '@/shared/assets/brand/logo-simbolo.svg';
+import { ROUTES } from '@/shared/config/routes.js';
 import { Button } from '@/shared/ui/Button';
 import './IntroPage.css';
-
-// O login é único: o sistema descobre o perfil (Docente, Técnico ou Coordenação) depois de entrar.
-const LOGIN_PATH = '/login';
 
 export function IntroPage() {
   return (
@@ -22,11 +20,12 @@ export function IntroPage() {
         <h1 className="intro__titulo">SERLABS</h1>
         <p className="intro__subtitulo">Sistema de Agendamento de Laboratórios</p>
 
+        {/* O login é único: o sistema descobre o perfil (Docente, Técnico ou Coordenação) depois de entrar */}
         <nav className="intro__acoes" aria-label="Acessar o sistema">
-          <Button to={LOGIN_PATH} variant="light">
+          <Button to={ROUTES.LOGIN} variant="light">
             Entrar
           </Button>
-          <Button to={LOGIN_PATH} variant="outline">
+          <Button to={ROUTES.LOGIN} variant="outline">
             Técnico
           </Button>
         </nav>

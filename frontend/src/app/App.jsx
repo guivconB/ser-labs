@@ -4,8 +4,10 @@ import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { IntroPage } from '@/pages/intro';
 import { LoginPage } from '@/pages/login';
 import { PainelDocentePage } from '@/pages/painel-docente';
+import { PainelLaboratorioPage } from '@/pages/painel-laboratorio';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
 import { RegisterPage } from '@/pages/register';
+import { ROUTES } from '@/shared/config/routes.js';
 import { PainelRedirect, ProtectedRoute, PublicOnlyRoute } from './routes/ProtectedRoute.jsx';
 
 function App() {
@@ -14,20 +16,24 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<PublicOnlyRoute />}>
-            <Route path="/" element={<IntroPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
-            <Route path="/registrar" element={<RegisterPage />} />
+            <Route path={ROUTES.INTRO} element={<IntroPage />} />
+            <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+            <Route path={ROUTES.ESQUECI_SENHA} element={<ForgotPasswordPage />} />
+            <Route path={ROUTES.REGISTRAR} element={<RegisterPage />} />
           </Route>
 
           <Route element={<ProtectedRoute />}>
-            <Route path="/painel" element={<PainelRedirect />} />
+            <Route path={ROUTES.PAINEL} element={<PainelRedirect />} />
           </Route>
           <Route element={<ProtectedRoute permissao={PERMISSOES.SOLICITAR_AGENDAMENTO} />}>
-            <Route path="/painel/docente" element={<PainelDocentePage />} />
+            <Route path={ROUTES.PAINEL_DOCENTE} element={<PainelDocentePage />} />
           </Route>
           <Route element={<ProtectedRoute permissao={PERMISSOES.VER_PAINEL_AO_VIVO} />}>
-            <Route path="/painel/tecnico" element={<PainelTecnicoPage />} />
+            <Route path={ROUTES.PAINEL_TECNICO} element={<PainelTecnicoPage />} />
+          </Route>
+          {/* Mesma permissão da aba "Laboratórios", que é quem leva até esta tela */}
+          <Route element={<ProtectedRoute permissao={PERMISSOES.GERENCIAR_LABORATORIOS} />}>
+            <Route path={ROUTES.DASHBOARD_LABORATORIO} element={<PainelLaboratorioPage />} />
           </Route>
 
           <Route

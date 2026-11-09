@@ -4,10 +4,6 @@
   gap: 48px;
 }
 
-.painel-docente--historico-first .painel-docente__section--historico {
-  order: -1;
-}
-
 .painel-docente__section {
   display: flex;
   flex-direction: column;

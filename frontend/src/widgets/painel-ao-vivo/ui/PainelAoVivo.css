@@ -1,0 +1,35 @@
+.painel-ao-vivo {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.painel-ao-vivo__resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.painel-ao-vivo__hora {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.painel-ao-vivo__aviso {
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.painel-ao-vivo__grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 24px;
+}

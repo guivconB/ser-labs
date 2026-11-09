@@ -1,3 +1,4 @@
+import { ROUTES } from '@/shared/config/routes.js';
 import { PERFIS } from './perfis.js';
 
 // Tudo que uma tela pode mostrar ou esconder conforme o perfil.
@@ -65,5 +66,5 @@ export function getPermissions(perfil) {
 
 // Para onde cada perfil vai depois de entrar
 export function getHomePath(perfil) {
-  return perfil === PERFIS.DOCENTE ? '/painel/docente' : '/painel/tecnico';
+  return perfil === PERFIS.DOCENTE ? ROUTES.PAINEL_DOCENTE : ROUTES.PAINEL_TECNICO;
 }

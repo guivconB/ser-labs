@@ -167,27 +167,6 @@
   color: var(--color-text-muted);
 }
 
-.app-shell__logout-btn {
-  height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.app-shell__logout-btn:hover {
-  background: var(--color-status-busy-bg);
-  border-color: var(--color-status-busy);
-  color: var(--color-status-busy-text);
-}
-
 .app-shell__dropdown {
   position: absolute;
   top: calc(100% + 8px);
