@@ -87,6 +87,30 @@
   margin-top: 32px;
 }
 
+/* Ajustes do Figma só para a Intro: cantos de 20px e o botão cresce no hover (194×50 → 208×60) */
+.intro__acoes .intro__botao {
+  border-radius: 20px;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.intro__acoes .intro__botao:hover {
+  transform: scale(1.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro__acoes .intro__botao {
+    transition: none;
+  }
+
+  .intro__acoes .intro__botao:hover {
+    transform: none;
+  }
+}
+
 /* Celular: o Figma só tem desktop; mantemos a mesma composição, menor */
 @media (max-width: 720px) {
   .intro__simbolo {

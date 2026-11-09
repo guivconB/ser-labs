@@ -73,7 +73,8 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
 
     // Reabre e testa clique no backdrop
     fireEvent.click(screen.getByRole('button', { name: /\+ Agendar Lab/i }));
-    const backdrop = screen.getByRole('dialog', { name: /Agendar Laboratório/i });
+    const backdrop = document.querySelector('.ui-modal__backdrop');
+    fireEvent.mouseDown(backdrop);
     fireEvent.click(backdrop);
     expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
   });

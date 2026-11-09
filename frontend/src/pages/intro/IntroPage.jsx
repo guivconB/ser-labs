@@ -22,10 +22,10 @@ export function IntroPage() {
 
         {/* O login é único: o sistema descobre o perfil (Docente, Técnico ou Coordenação) depois de entrar */}
         <nav className="intro__acoes" aria-label="Acessar o sistema">
-          <Button to={ROUTES.LOGIN} variant="light">
+          <Button to={ROUTES.LOGIN} variant="light" className="intro__botao">
             Entrar
           </Button>
-          <Button to={ROUTES.LOGIN} variant="outline">
+          <Button to={ROUTES.LOGIN} variant="outline" className="intro__botao">
             Técnico
           </Button>
         </nav>

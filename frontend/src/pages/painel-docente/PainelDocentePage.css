@@ -233,39 +233,6 @@
   min-width: 264px;
 }
 
-.painel-docente__modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(11, 25, 44, 0.45);
-  backdrop-filter: blur(4px);
-}
-
-.painel-docente__modal {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  max-width: 480px;
-  padding: 32px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-elevated);
-}
-
-.painel-docente__modal--wide {
-  max-width: 760px;
-}
-
-.painel-docente__modal-title {
-  font-size: 22px;
-  font-weight: 700;
-}
-
 .painel-docente__modal-text {
   font-size: 15px;
   line-height: 1.6;
@@ -317,12 +284,6 @@
   font-size: 12px;
   text-transform: uppercase;
   color: var(--color-text-muted);
-}
-
-.painel-docente__modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
 }
 
 @media (max-width: 900px) {

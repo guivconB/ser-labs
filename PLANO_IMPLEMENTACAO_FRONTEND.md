@@ -94,9 +94,9 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 
 | Branch | Conteúdo | Situação |
 |--------|----------|----------|
-| `feat/dashboard-base` | **Bloco A do dashboard** (seção 5): sessão, permissões, mocks e rotas por perfil, sobre a `develop` atualizada | Em andamento, sem PR |
+| `feat/dashboard-base` | **Bloco A do dashboard** (seção 5): sessão, permissões, mocks e rotas por perfil, sobre a `develop` atualizada | ✅ Mergeada na `develop` (PR #12) |
 | `feat/-telas-de-cadastro` | Login (A3), Registro em 3 passos (A4–A6), Esqueci a senha, `AuthLayout`, UI kit (`Button`, `Card`, `TextField`, `SelectField`, `Logo`), sessão em `shared/lib/session.js`, token automático no `http.js`, proxy `/api` e fonte Inter | ✅ Mergeada na `develop` (PR #7); a branch remota foi apagada |
-| `feat/laboratorios` (backend) | `GET/POST/PUT/DELETE /api/laboratorios` e `GET /api/areas`, com testes | Sem PR. Base para trocar o mock de laboratórios pelo backend real |
+| `feat/laboratorios` (backend) | `GET/POST/PUT/DELETE /api/laboratorios` e `GET /api/areas`, com testes | ✅ Mergeada na `develop` (PR #10) |
 | `feature/prototype-dashboard` (só local) | Protótipo antigo de calendário e gráficos (`recharts`, `lucide-react`) | Só referência para o dashboard T2 |
 
 ---
