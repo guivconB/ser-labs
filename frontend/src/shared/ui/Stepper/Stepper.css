@@ -1,6 +1,6 @@
 .ui-stepper {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
@@ -25,6 +25,22 @@
   border-radius: var(--radius-pill);
   background: var(--color-border);
   overflow: hidden;
+  transition:
+    height var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.ui-stepper__bar--current {
+  height: 9px;
+  box-shadow: 0 0 0 1.5px var(--color-brand-deep);
+}
+
+.ui-stepper__bar--completed {
+  height: 7px;
+}
+
+.ui-stepper__bar--upcoming {
+  height: 7px;
 }
 
 .ui-stepper__bar-fill {
@@ -68,6 +84,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ui-stepper__bar,
   .ui-stepper__bar-fill {
     transition: none;
   }
