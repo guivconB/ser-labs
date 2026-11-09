@@ -12,7 +12,10 @@
   font-size: 17px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  text-decoration: none;
+  transition:
+    background-color 150ms ease,
+    transform 150ms ease;
 }
 
 .ui-button:hover:not(:disabled) {
@@ -24,8 +27,43 @@
   cursor: not-allowed;
 }
 
+/* Variantes usadas na Intro (Figma: Pag_Intro Button) */
+.ui-button--light,
+.ui-button--outline {
+  border-radius: 20px;
+}
+
+.ui-button--light {
+  background: var(--color-surface);
+  color: #000;
+}
+
+.ui-button--outline {
+  border: 1.5px solid var(--color-brand-blue);
+  background: transparent;
+  color: var(--color-brand-blue);
+}
+
+/* No Figma o botão cresce no hover (194×50 → 208×60) */
+.ui-button--light:hover:not(:disabled),
+.ui-button--outline:hover:not(:disabled) {
+  transform: scale(1.07);
+}
+
+.ui-button--light:hover:not(:disabled) {
+  background: var(--color-surface);
+}
+
+.ui-button--outline:hover:not(:disabled) {
+  background: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-button {
     transition: none;
+  }
+
+  .ui-button:hover:not(:disabled) {
+    transform: none;
   }
 }

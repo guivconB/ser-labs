@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { PERMISSOES, SessionProvider } from '@/entities/user';
 import { ForgotPasswordPage } from '@/pages/forgot-password';
+import { IntroPage } from '@/pages/intro';
 import { LoginPage } from '@/pages/login';
 import { PainelDocentePage } from '@/pages/painel-docente';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
@@ -12,19 +13,8 @@ function App() {
     <SessionProvider>
       <BrowserRouter>
         <Routes>
-          {/* A tela de Intro (A2) vai substituir esta página inicial provisória */}
-          <Route
-            path="/"
-            element={
-              <div style={{ padding: '2rem' }}>
-                <h1>SERLabs - Frontend</h1>
-                <p>O setup base com React Router DOM está funcionando perfeitamente!</p>
-                <p>Em breve, adicionaremos aqui as páginas de Login e Calendário.</p>
-              </div>
-            }
-          />
-
           <Route element={<PublicOnlyRoute />}>
+            <Route path="/" element={<IntroPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
             <Route path="/registrar" element={<RegisterPage />} />
