@@ -1,0 +1,141 @@
+import { clearSession, saveSession } from '@/shared/lib';
+import { ApiError, del, get, post, put } from './http.js';
+
+describe('http client', () => {
+  const originalFetch = window.fetch;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    clearSession();
+    jest.clearAllMocks();
+  });
+
+  afterAll(() => {
+    window.fetch = originalFetch;
+  });
+
+  it('faz get sem body e inclui token Authorization quando autenticado', async () => {
+    saveSession({ token: 'meu-token-jwt', user: { id: 1 } });
+    const mockJson = { data: [{ id: 1, nome: 'Teste' }] };
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockJson,
+    });
+
+    const result = await get('/api/users');
+
+    expect(window.fetch).toHaveBeenCalledWith('/api/users', {
+      method: 'GET',
+      headers: {
+        Authorization: 'Bearer meu-token-jwt',
+      },
+      body: undefined,
+    });
+    expect(result).toEqual(mockJson);
+  });
+
+  it('faz post com method, headers e body corretos', async () => {
+    saveSession({ token: 'meu-token-jwt', user: { id: 1 } });
+    const payload = { nome: 'Novo', email: 'novo@serlabs.edu.br', perfil: 'DOCENTE' };
+    const mockResponse = { message: 'Criado', data: { id: 2 } };
+
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => mockResponse,
+    });
+
+    const result = await post('/api/users', payload);
+
+    expect(window.fetch).toHaveBeenCalledWith('/api/users', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer meu-token-jwt',
+      },
+      body: JSON.stringify(payload),
+    });
+    expect(result).toEqual(mockResponse);
+  });
+
+  it('faz put com method, headers e body corretos', async () => {
+    const payload = { nome: 'Nome Atualizado', email: 'atualizado@serlabs.edu.br' };
+    const mockResponse = { message: 'Atualizado', data: { id: 2 } };
+
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockResponse,
+    });
+
+    const result = await put('/api/users/2', payload);
+
+    expect(window.fetch).toHaveBeenCalledWith('/api/users/2', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    expect(result).toEqual(mockResponse);
+  });
+
+  it('faz del com method DELETE e cabeçalho Authorization', async () => {
+    saveSession({ token: 'token-del', user: { id: 1 } });
+    const mockResponse = { message: 'Desativado' };
+
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockResponse,
+    });
+
+    const result = await del('/api/users/2');
+
+    expect(window.fetch).toHaveBeenCalledWith('/api/users/2', {
+      method: 'DELETE',
+      headers: {
+        Authorization: 'Bearer token-del',
+      },
+      body: undefined,
+    });
+    expect(result).toEqual(mockResponse);
+  });
+
+  it('converte erro de resposta HTTP em ApiError com mensagem do backend', async () => {
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: 'nome e email são obrigatórios' }),
+    });
+
+    await expect(put('/api/users/1', {})).rejects.toThrow(ApiError);
+    await expect(put('/api/users/1', {})).rejects.toMatchObject({
+      message: 'nome e email são obrigatórios',
+      status: 400,
+    });
+  });
+
+  it('converte erro de resposta HTTP sem campo error para mensagem padrão', async () => {
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({}),
+    });
+
+    await expect(get('/api/users')).rejects.toMatchObject({
+      message: 'Algo deu errado do nosso lado. Tente novamente em instantes.',
+      status: 500,
+    });
+  });
+
+  it('converte falha de conexão (fetch reject) em ApiError com status 0', async () => {
+    window.fetch = jest.fn().mockRejectedValue(new Error('Network error'));
+
+    await expect(get('/api/users')).rejects.toMatchObject({
+      message: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.',
+      status: 0,
+    });
+  });
+});
