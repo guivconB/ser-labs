@@ -33,6 +33,10 @@ const WEEKDAYS = [
  * @param {number} [props.maxSelected=10] - Limite de datas no modo multiple
  * @param {string} [props.month] - Mês controlado ('YYYY-MM')
  * @param {string} [props.defaultMonth] - Mês inicial não-controlado ('YYYY-MM')
+ * @param {string} [props.minMonth] - Mês mínimo permitido ('YYYY-MM')
+ * @param {string} [props.maxMonth] - Mês máximo permitido ('YYYY-MM')
+ * @param {string} [props.today] - Data de hoje em horário local ('YYYY-MM-DD')
+ * @param {number} [props.headingLevel=2] - Nível semântico do cabeçalho do mês (2 a 6)
  * @param {(novoMes: string) => void} [props.onMonthChange] - Notifica troca de mês ('YYYY-MM')
  * @param {(iso: string) => boolean} [props.isDayDisabled] - Avalia se o dia deve ficar desabilitado
  * @param {(iso: string) => import('react').ReactNode} [props.renderDay] - Conteúdo customizado no dia
@@ -46,6 +50,10 @@ export function Calendar({
   maxSelected = 10,
   month,
   defaultMonth,
+  minMonth,
+  maxMonth,
+  today,
+  headingLevel = 2,
   onMonthChange,
   isDayDisabled,
   renderDay,
@@ -56,20 +64,38 @@ export function Calendar({
   const dayRefs = useRef({});
   const shouldFocusRef = useRef(false);
 
+  // Data atual local (por prop ou fallback local)
+  const currentToday = useMemo(() => {
+    return today || formatLocalDate(new Date());
+  }, [today]);
+
   // Calcula o mês inicial padrão de forma segura (sem toISOString)
   const initialMonth = useMemo(() => {
-    if (defaultMonth) return defaultMonth;
-    if (mode === 'single' && typeof value === 'string' && value.length >= 7) {
-      return getMonthFromISO(value);
+    let candidate;
+    if (defaultMonth) {
+      candidate = defaultMonth;
+    } else if (mode === 'single' && typeof value === 'string' && value.length >= 7) {
+      candidate = getMonthFromISO(value);
+    } else if (mode === 'multiple' && Array.isArray(value) && value.length > 0) {
+      candidate = getMonthFromISO(value[0]);
+    } else {
+      candidate = currentToday.slice(0, 7);
     }
-    if (mode === 'multiple' && Array.isArray(value) && value.length > 0) {
-      return getMonthFromISO(value[0]);
-    }
-    return formatLocalDate(new Date()).slice(0, 7);
-  }, [defaultMonth, mode, value]);
+
+    if (minMonth && candidate < minMonth) candidate = minMonth;
+    if (maxMonth && candidate > maxMonth) candidate = maxMonth;
+    return candidate;
+  }, [defaultMonth, mode, value, currentToday, minMonth, maxMonth]);
 
   const [internalMonth, setInternalMonth] = useState(initialMonth);
-  const activeMonth = month || internalMonth;
+
+  // Mês ativo com clamping opcional dentro de minMonth e maxMonth
+  const activeMonth = useMemo(() => {
+    const raw = month || internalMonth;
+    if (minMonth && raw < minMonth) return minMonth;
+    if (maxMonth && raw > maxMonth) return maxMonth;
+    return raw;
+  }, [month, internalMonth, minMonth, maxMonth]);
 
   // Decompõe ano e mês ativos
   const parsedActive = useMemo(() => {
@@ -95,8 +121,7 @@ export function Calendar({
       const match = value.find((v) => v.startsWith(activeMonth));
       if (match) return match;
     }
-    const today = formatLocalDate(new Date());
-    if (today.startsWith(activeMonth)) return today;
+    if (currentToday.startsWith(activeMonth)) return currentToday;
     return `${activeMonth}-01`;
   });
 
@@ -116,12 +141,11 @@ export function Calendar({
       const match = value.find((v) => currentMonthDays.some((d) => d.iso === v));
       if (match) return match;
     }
-    const today = formatLocalDate(new Date());
-    if (currentMonthDays.some((d) => d.iso === today)) {
-      return today;
+    if (currentMonthDays.some((d) => d.iso === currentToday)) {
+      return currentToday;
     }
     return currentMonthDays[0]?.iso || `${activeMonth}-01`;
-  }, [currentMonthDays, focusedIso, mode, value, activeMonth]);
+  }, [currentMonthDays, focusedIso, mode, value, currentToday, activeMonth]);
 
   // Gerencia o foco do DOM quando navegado pelo teclado
   useEffect(() => {
@@ -132,14 +156,22 @@ export function Calendar({
   }, [effectiveFocusedIso, activeMonth]);
 
   const changeMonth = (newMonth) => {
+    if (minMonth && newMonth < minMonth) return;
+    if (maxMonth && newMonth > maxMonth) return;
+
     if (!month) {
       setInternalMonth(newMonth);
     }
     onMonthChange?.(newMonth);
   };
 
+  const isPrevDisabled = Boolean(minMonth && activeMonth <= minMonth);
+  const isNextDisabled = Boolean(maxMonth && activeMonth >= maxMonth);
+
   const handlePrevMonth = () => {
+    if (isPrevDisabled) return;
     const prev = addMonths(activeMonth, -1);
+    if (minMonth && prev < minMonth) return;
     const parsedPrev = parseMonthYear(prev);
     const curDay = parseISODate(effectiveFocusedIso)?.day || 1;
     const clamped = clampDayToMonth(parsedPrev.year, parsedPrev.month, curDay);
@@ -148,7 +180,9 @@ export function Calendar({
   };
 
   const handleNextMonth = () => {
+    if (isNextDisabled) return;
     const next = addMonths(activeMonth, 1);
+    if (maxMonth && next > maxMonth) return;
     const parsedNext = parseMonthYear(next);
     const curDay = parseISODate(effectiveFocusedIso)?.day || 1;
     const clamped = clampDayToMonth(parsedNext.year, parsedNext.month, curDay);
@@ -182,6 +216,12 @@ export function Calendar({
       const next = addDays(day.iso, 1);
       const nextMonth = getMonthFromISO(next);
       if (nextMonth !== activeMonth) {
+        if (maxMonth && nextMonth > maxMonth) {
+          const lastDayOfActive = currentMonthDays[currentMonthDays.length - 1]?.iso || day.iso;
+          setFocusedIso(lastDayOfActive);
+          shouldFocusRef.current = true;
+          return;
+        }
         changeMonth(nextMonth);
       }
       setFocusedIso(next);
@@ -191,6 +231,12 @@ export function Calendar({
       const prev = addDays(day.iso, -1);
       const prevMonth = getMonthFromISO(prev);
       if (prevMonth !== activeMonth) {
+        if (minMonth && prevMonth < minMonth) {
+          const firstDayOfActive = currentMonthDays[0]?.iso || day.iso;
+          setFocusedIso(firstDayOfActive);
+          shouldFocusRef.current = true;
+          return;
+        }
         changeMonth(prevMonth);
       }
       setFocusedIso(prev);
@@ -200,6 +246,12 @@ export function Calendar({
       const next = addDays(day.iso, 7);
       const nextMonth = getMonthFromISO(next);
       if (nextMonth !== activeMonth) {
+        if (maxMonth && nextMonth > maxMonth) {
+          const lastDayOfActive = currentMonthDays[currentMonthDays.length - 1]?.iso || day.iso;
+          setFocusedIso(lastDayOfActive);
+          shouldFocusRef.current = true;
+          return;
+        }
         changeMonth(nextMonth);
       }
       setFocusedIso(next);
@@ -209,6 +261,12 @@ export function Calendar({
       const prev = addDays(day.iso, -7);
       const prevMonth = getMonthFromISO(prev);
       if (prevMonth !== activeMonth) {
+        if (minMonth && prevMonth < minMonth) {
+          const firstDayOfActive = currentMonthDays[0]?.iso || day.iso;
+          setFocusedIso(firstDayOfActive);
+          shouldFocusRef.current = true;
+          return;
+        }
         changeMonth(prevMonth);
       }
       setFocusedIso(prev);
@@ -216,6 +274,12 @@ export function Calendar({
     } else if (key === 'PageDown') {
       event.preventDefault();
       const nextMonth = addMonths(activeMonth, 1);
+      if (maxMonth && nextMonth > maxMonth) {
+        const lastDayOfActive = currentMonthDays[currentMonthDays.length - 1]?.iso || day.iso;
+        setFocusedIso(lastDayOfActive);
+        shouldFocusRef.current = true;
+        return;
+      }
       const parsedNext = parseMonthYear(nextMonth);
       const curDay = parseISODate(day.iso)?.day || 1;
       const clamped = clampDayToMonth(parsedNext.year, parsedNext.month, curDay);
@@ -225,6 +289,12 @@ export function Calendar({
     } else if (key === 'PageUp') {
       event.preventDefault();
       const prevMonth = addMonths(activeMonth, -1);
+      if (minMonth && prevMonth < minMonth) {
+        const firstDayOfActive = currentMonthDays[0]?.iso || day.iso;
+        setFocusedIso(firstDayOfActive);
+        shouldFocusRef.current = true;
+        return;
+      }
       const parsedPrev = parseMonthYear(prevMonth);
       const curDay = parseISODate(day.iso)?.day || 1;
       const clamped = clampDayToMonth(parsedPrev.year, parsedPrev.month, curDay);
@@ -233,7 +303,6 @@ export function Calendar({
       shouldFocusRef.current = true;
     } else if (key === 'Home') {
       event.preventDefault();
-      // Move para o início da semana atual
       const currentWeek = weeks.find((w) => w.some((d) => d.iso === day.iso));
       if (currentWeek) {
         const curMonthInWeek = currentWeek.filter((d) => d.isCurrentMonth);
@@ -243,7 +312,6 @@ export function Calendar({
       }
     } else if (key === 'End') {
       event.preventDefault();
-      // Move para o fim da semana atual
       const currentWeek = weeks.find((w) => w.some((d) => d.iso === day.iso));
       if (currentWeek) {
         const curMonthInWeek = currentWeek.filter((d) => d.isCurrentMonth);
@@ -257,21 +325,34 @@ export function Calendar({
     }
   };
 
-  const monthTitle = formatMonthYear(parsedActive.year, parsedActive.month);
-  const todayIso = formatLocalDate(new Date());
+  // Título com apenas a primeira letra maiúscula (ex: "Novembro de 2026")
+  const rawMonthTitle = formatMonthYear(parsedActive.year, parsedActive.month);
+  const monthTitle = rawMonthTitle
+    ? rawMonthTitle.charAt(0).toUpperCase() + rawMonthTitle.slice(1)
+    : '';
+
+  // Rótulo acessível da grade contendo o nome acessível e o mês atual
+  const gridAriaLabel = `${ariaLabel}, ${monthTitle}`;
+
+  // Heading dinâmico (h2 a h6)
+  const validLevel =
+    typeof headingLevel === 'number' && headingLevel >= 2 && headingLevel <= 6 ? headingLevel : 2;
+  const HeadingTag = `h${validLevel}`;
 
   return (
     <div className={`ui-calendar ${className}`.trim()}>
       <div className="ui-calendar__header">
-        <h2 className="ui-calendar__month-title" id={titleId}>
+        <HeadingTag className="ui-calendar__month-title" id={titleId}>
           {monthTitle}
-        </h2>
+        </HeadingTag>
         <div className="ui-calendar__nav">
           <button
             type="button"
             className="ui-calendar__nav-btn"
             aria-label="Mês anterior"
             onClick={handlePrevMonth}
+            disabled={isPrevDisabled}
+            aria-disabled={isPrevDisabled ? true : undefined}
           >
             <svg
               viewBox="0 0 24 24"
@@ -292,6 +373,8 @@ export function Calendar({
             className="ui-calendar__nav-btn"
             aria-label="Próximo mês"
             onClick={handleNextMonth}
+            disabled={isNextDisabled}
+            aria-disabled={isNextDisabled ? true : undefined}
           >
             <svg
               viewBox="0 0 24 24"
@@ -310,39 +393,57 @@ export function Calendar({
         </div>
       </div>
 
-      <div role="grid" aria-label={ariaLabel} className="ui-calendar__grid">
-        <div role="row" className="ui-calendar__weekdays">
-          {WEEKDAYS.map((wd) => (
-            <div
-              key={wd.full}
-              role="columnheader"
-              aria-label={wd.full}
-              className="ui-calendar__weekday"
-            >
-              <abbr title={wd.full} aria-hidden="true">
-                {wd.initial}
-              </abbr>
-            </div>
-          ))}
+      <div role="grid" aria-label={gridAriaLabel} className="ui-calendar__grid">
+        <div role="rowgroup" className="ui-calendar__head">
+          <div role="row" className="ui-calendar__weekdays">
+            {WEEKDAYS.map((wd) => (
+              <div
+                key={wd.full}
+                role="columnheader"
+                aria-label={wd.full}
+                className="ui-calendar__weekday"
+              >
+                <abbr title={wd.full} aria-hidden="true">
+                  {wd.initial}
+                </abbr>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="ui-calendar__body">
+        <div role="rowgroup" className="ui-calendar__body">
           {weeks.map((week, weekIndex) => (
             <div key={weekIndex} role="row" className="ui-calendar__row">
               {week.map((day) => {
                 const isCurrent = day.isCurrentMonth;
+
+                // Dias de outro mês não possuem nome de data acessível e não são interativos
+                if (!isCurrent) {
+                  return (
+                    <div
+                      key={day.iso}
+                      role="gridcell"
+                      aria-disabled="true"
+                      className="ui-calendar__day ui-calendar__day--other-month"
+                      data-iso={day.iso}
+                    >
+                      <span className="ui-calendar__day-number" aria-hidden="true">
+                        {day.dayNumber}
+                      </span>
+                    </div>
+                  );
+                }
+
                 const isSelected =
-                  isCurrent &&
-                  (mode === 'single'
+                  mode === 'single'
                     ? value === day.iso
-                    : Array.isArray(value) && value.includes(day.iso));
-                const isDisabled = isCurrent && Boolean(isDayDisabled?.(day.iso));
-                const isRovingTarget = isCurrent && day.iso === effectiveFocusedIso;
-                const isToday = isCurrent && day.iso === todayIso;
+                    : Array.isArray(value) && value.includes(day.iso);
+                const isDisabled = Boolean(isDayDisabled?.(day.iso));
+                const isRovingTarget = day.iso === effectiveFocusedIso;
+                const isToday = day.iso === currentToday;
                 const fullAriaLabel = formatDayAriaLabel(day.iso);
 
                 const modifierClasses = [
-                  !isCurrent ? 'ui-calendar__day--other-month' : '',
                   isSelected ? 'ui-calendar__day--selected' : '',
                   isDisabled ? 'ui-calendar__day--disabled' : '',
                   isToday ? 'ui-calendar__day--today' : '',
@@ -361,21 +462,21 @@ export function Calendar({
                     role="gridcell"
                     className={`ui-calendar__day ${modifierClasses}`.trim()}
                     aria-label={fullAriaLabel}
-                    aria-selected={isCurrent ? Boolean(isSelected) : false}
-                    aria-disabled={isDisabled || !isCurrent ? true : undefined}
+                    aria-selected={Boolean(isSelected)}
+                    aria-disabled={isDisabled ? true : undefined}
                     aria-current={isToday ? 'date' : undefined}
                     tabIndex={isRovingTarget ? 0 : -1}
                     data-iso={day.iso}
                     onClick={() => {
-                      if (isCurrent && !isDisabled) {
+                      if (!isDisabled) {
                         setFocusedIso(day.iso);
                         handleSelectDay(day.iso);
                       }
                     }}
-                    onKeyDown={(e) => isCurrent && handleKeyDown(e, day)}
+                    onKeyDown={(e) => handleKeyDown(e, day)}
                   >
                     <span className="ui-calendar__day-number">{day.dayNumber}</span>
-                    {renderDay && isCurrent && (
+                    {renderDay && (
                       <div className="ui-calendar__day-custom">{renderDay(day.iso)}</div>
                     )}
                   </button>

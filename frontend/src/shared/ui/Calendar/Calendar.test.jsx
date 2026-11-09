@@ -12,8 +12,8 @@ describe('Calendar', () => {
         screen.getByRole('heading', { level: 2, name: /outubro de 2026/i }),
       ).toBeInTheDocument();
 
-      // Grade com o role e label corretos
-      const grid = screen.getByRole('grid', { name: 'Seletor de data' });
+      // Grade com o role e label contendo o mês exibido
+      const grid = screen.getByRole('grid', { name: /Seletor de data, Outubro de 2026/i });
       expect(grid).toBeInTheDocument();
 
       // Botões de navegação
@@ -28,9 +28,40 @@ describe('Calendar', () => {
       expect(screen.getByRole('columnheader', { name: 'Sexta-feira' })).toBeInTheDocument();
       expect(screen.getByRole('columnheader', { name: 'Sábado' })).toBeInTheDocument();
 
-      // Todos os dias de 1 a 31 do mês de outubro existem na grade
+      // Todos os dias da grade existem (incluindo dias preenchidos de outros meses)
       const cells = screen.getAllByRole('gridcell');
       expect(cells.length).toBeGreaterThanOrEqual(35);
+    });
+
+    it('nome acessível da grade contém o mês exibido e atualiza ao navegar', () => {
+      render(<Calendar defaultMonth="2026-10" ariaLabel="Escolha a data" />);
+
+      expect(
+        screen.getByRole('grid', { name: 'Escolha a data, Outubro de 2026' }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+      expect(
+        screen.getByRole('grid', { name: 'Escolha a data, Novembro de 2026' }),
+      ).toBeInTheDocument();
+    });
+
+    it('renderiza o nível semântico de título conforme headingLevel (padrão h2, customizado h3)', () => {
+      const { rerender } = render(<Calendar month="2026-11" />);
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Novembro de 2026' }),
+      ).toBeInTheDocument();
+
+      rerender(<Calendar month="2026-11" headingLevel={3} />);
+      expect(
+        screen.getByRole('heading', { level: 3, name: 'Novembro de 2026' }),
+      ).toBeInTheDocument();
+    });
+
+    it('formata o título com apenas a primeira letra maiúscula ("Novembro de 2026" e não "Novembro De 2026")', () => {
+      render(<Calendar month="2026-11" />);
+      const heading = screen.getByRole('heading', { level: 2 });
+      expect(heading.textContent).toBe('Novembro de 2026');
     });
 
     it('apenas um dia possui tabIndex=0 (roving tabindex)', () => {
@@ -40,6 +71,19 @@ describe('Calendar', () => {
       const focusableCells = cells.filter((c) => c.getAttribute('tabindex') === '0');
       expect(focusableCells).toHaveLength(1);
       expect(focusableCells[0]).toHaveAttribute('data-iso', '2026-10-15');
+    });
+
+    it('marca aria-current="date" na data indicada pela prop today e define o foco inicial', () => {
+      render(<Calendar month="2026-11" today="2026-11-18" />);
+
+      const todayCell = screen.getByRole('gridcell', { name: /18 de novembro de 2026/i });
+      expect(todayCell).toHaveAttribute('aria-current', 'date');
+      expect(todayCell).toHaveClass('ui-calendar__day--today');
+      expect(todayCell).toHaveAttribute('tabindex', '0');
+
+      const otherCell = screen.getByRole('gridcell', { name: /19 de novembro de 2026/i });
+      expect(otherCell).not.toHaveAttribute('aria-current');
+      expect(otherCell).toHaveAttribute('tabindex', '-1');
     });
   });
 
@@ -156,12 +200,19 @@ describe('Calendar', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it('dias de outros meses aparecem apagados, com aria-disabled e sem clique', () => {
+    it('dias de outros meses não possuem nome de data acessível, têm aria-disabled e não respondem ao clique', () => {
       const onChange = jest.fn();
-      render(<Calendar month="2026-10" onChange={onChange} />);
+      const { container } = render(<Calendar month="2026-10" onChange={onChange} />);
 
-      // Outubro de 2026 começa na quinta (dia 1). Dias 27, 28, 29, 30 são de setembro.
-      const cellSep28 = screen.getByRole('gridcell', { name: /28 de setembro de 2026/i });
+      // Outubro de 2026 começa na quinta (dia 1). Dias 27 a 30 são de setembro.
+      // Nenhum dia de outro mês deve ser retornado por busca com seu nome de data:
+      expect(screen.queryByRole('gridcell', { name: /28 de setembro/i })).toBeNull();
+      expect(screen.queryByRole('gridcell', { name: /1 de novembro/i })).toBeNull();
+
+      // Célula física existe na grade com aria-disabled e sem interatividade
+      const cellSep28 = container.querySelector('[data-iso="2026-09-28"]');
+      expect(cellSep28).toBeInTheDocument();
+      expect(cellSep28).toHaveAttribute('role', 'gridcell');
       expect(cellSep28).toHaveAttribute('aria-disabled', 'true');
       expect(cellSep28).toHaveClass('ui-calendar__day--other-month');
 
@@ -216,7 +267,73 @@ describe('Calendar', () => {
     });
   });
 
-  describe('Navegação por setas e virada de mês', () => {
+  describe('Limites minMonth e maxMonth', () => {
+    it('desabilita os botões de navegação nos limites minMonth e maxMonth', () => {
+      render(<Calendar defaultMonth="2026-10" minMonth="2026-10" maxMonth="2026-11" />);
+
+      const prevBtn = screen.getByRole('button', { name: 'Mês anterior' });
+      const nextBtn = screen.getByRole('button', { name: 'Próximo mês' });
+
+      expect(prevBtn).toBeDisabled();
+      expect(prevBtn).toHaveAttribute('aria-disabled', 'true');
+      expect(nextBtn).not.toBeDisabled();
+
+      // Avança para novembro (maxMonth)
+      fireEvent.click(nextBtn);
+
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Novembro de 2026' }),
+      ).toBeInTheDocument();
+      expect(nextBtn).toBeDisabled();
+      expect(nextBtn).toHaveAttribute('aria-disabled', 'true');
+      expect(prevBtn).not.toBeDisabled();
+    });
+
+    it('impede ArrowRight no último dia de maxMonth de avançar o mês e mantém o foco', () => {
+      const onMonthChange = jest.fn();
+      render(<Calendar defaultMonth="2026-10" maxMonth="2026-10" onMonthChange={onMonthChange} />);
+
+      const cell31 = screen.getByRole('gridcell', { name: /31 de outubro de 2026/i });
+      cell31.focus();
+
+      fireEvent.keyDown(cell31, { key: 'ArrowRight' });
+
+      expect(onMonthChange).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Outubro de 2026' }),
+      ).toBeInTheDocument();
+      expect(cell31).toHaveAttribute('tabindex', '0');
+    });
+
+    it('atravessa a virada de ano respeitando maxMonth="2027-01" partindo de dezembro/2026', () => {
+      const onMonthChange = jest.fn();
+      render(<Calendar defaultMonth="2026-12" maxMonth="2027-01" onMonthChange={onMonthChange} />);
+
+      const nextBtn = screen.getByRole('button', { name: 'Próximo mês' });
+      expect(nextBtn).not.toBeDisabled();
+
+      // Avança para janeiro de 2027
+      fireEvent.click(nextBtn);
+      expect(onMonthChange).toHaveBeenCalledWith('2027-01');
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Janeiro de 2027' }),
+      ).toBeInTheDocument();
+      expect(nextBtn).toBeDisabled();
+
+      // ArrowRight no último dia de janeiro (31/01/2027) não pode avançar para fevereiro
+      const cell31Jan = screen.getByRole('gridcell', { name: /31 de janeiro de 2027/i });
+      cell31Jan.focus();
+      onMonthChange.mockClear();
+
+      fireEvent.keyDown(cell31Jan, { key: 'ArrowRight' });
+      expect(onMonthChange).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Janeiro de 2027' }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe('Navegação por setas e casos de borda do calendário', () => {
     it('move o foco de 1 em 1 dia com ArrowRight/ArrowLeft e atravessa a virada de mês', () => {
       const onMonthChange = jest.fn();
       render(<Calendar defaultMonth="2026-10" onMonthChange={onMonthChange} />);
@@ -243,6 +360,47 @@ describe('Calendar', () => {
       const cell31Oct = screen.getByRole('gridcell', { name: /\b31 de outubro de 2026/i });
       expect(cell31Oct).toHaveAttribute('tabindex', '0');
       expect(document.activeElement).toBe(cell31Oct);
+    });
+
+    it('renderiza e navega corretamente em agosto de 2026 (mês que se inicia em um sábado)', () => {
+      render(<Calendar month="2026-08" />);
+
+      // 01/08/2026 é um sábado
+      const cell1Aug = screen.getByRole('gridcell', { name: /\b1 de agosto de 2026/i });
+      expect(cell1Aug).toBeInTheDocument();
+      cell1Aug.focus();
+
+      // ArrowRight deve ir para domingo 2 de agosto na próxima linha
+      fireEvent.keyDown(cell1Aug, { key: 'ArrowRight' });
+      const cell2Aug = screen.getByRole('gridcell', { name: /\b2 de agosto de 2026/i });
+      expect(cell2Aug).toHaveAttribute('tabindex', '0');
+      expect(document.activeElement).toBe(cell2Aug);
+    });
+
+    it('atravessa a virada de ano pelas setas de 31/12/2026 para 01/01/2027 e vice-versa', () => {
+      const onMonthChange = jest.fn();
+      render(<Calendar defaultMonth="2026-12" onMonthChange={onMonthChange} />);
+
+      const cell31Dec = screen.getByRole('gridcell', { name: /31 de dezembro de 2026/i });
+      cell31Dec.focus();
+
+      // ArrowRight em 31/12 -> 01/01/2027
+      fireEvent.keyDown(cell31Dec, { key: 'ArrowRight' });
+      expect(onMonthChange).toHaveBeenCalledWith('2027-01');
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Janeiro de 2027' }),
+      ).toBeInTheDocument();
+
+      const cell1Jan = screen.getByRole('gridcell', { name: /\b1 de janeiro de 2027/i });
+      expect(cell1Jan).toHaveAttribute('tabindex', '0');
+      expect(document.activeElement).toBe(cell1Jan);
+
+      // ArrowLeft em 01/01/2027 -> 31/12/2026
+      fireEvent.keyDown(cell1Jan, { key: 'ArrowLeft' });
+      expect(onMonthChange).toHaveBeenCalledWith('2026-12');
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Dezembro de 2026' }),
+      ).toBeInTheDocument();
     });
 
     it('move o foco de semana em semana com ArrowDown/ArrowUp e atravessa a virada de mês', () => {
