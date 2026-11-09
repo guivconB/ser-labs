@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useSession } from '@/entities/user';
 import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
+import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import { EmptyState } from '@/shared/ui/State';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
@@ -36,13 +37,7 @@ const PAINEIS = {
       descricao="Aqui a Coordenação vai acompanhar os relatórios de ocupação dos laboratórios."
     />
   ),
-  usuarios: () => (
-    <EmConstrucao
-      id="titulo-usuarios"
-      titulo="Usuários"
-      descricao="Aqui a Coordenação vai cadastrar e gerenciar os usuários do sistema."
-    />
-  ),
+  usuarios: () => <GestaoUsuarios />,
 };
 
 export function PainelTecnicoPage() {
