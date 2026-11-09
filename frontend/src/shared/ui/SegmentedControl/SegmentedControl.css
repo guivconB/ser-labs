@@ -1,0 +1,51 @@
+.ui-segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-elevated);
+}
+
+.ui-segmented__option {
+  position: relative;
+  cursor: pointer;
+}
+
+/* O radio fica escondido, mas continua focável pelo teclado */
+.ui-segmented__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ui-segmented__label {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 18px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ui-segmented__input:checked + .ui-segmented__label {
+  background: var(--color-brand-deep);
+  color: #fff;
+}
+
+.ui-segmented__input:focus-visible + .ui-segmented__label {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-segmented__label {
+    transition: none;
+  }
+}

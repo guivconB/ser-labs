@@ -55,6 +55,8 @@
     ],
     "moduleNameMapper": {
       "\\.css$": "<rootDir>/styleMock.cjs",
+      "\\.(svg|png|jpe?g|webp)$": "<rootDir>/fileMock.cjs",
+      "^@/shared/config/env(\\.js)?$": "<rootDir>/src/shared/config/env.jest.js",
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "testMatch": [

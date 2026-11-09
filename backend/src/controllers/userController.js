@@ -11,16 +11,8 @@ function respondWithInternalError(res, message, error) {
 
 export async function createUser(req, res) {
   try {
-    const {
-      nome,
-      email,
-      perfil,
-      matricula,
-      curso_vinculado,
-      setor,
-      turno,
-      area_id,
-    } = req.body ?? {};
+    const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
+      req.body ?? {};
 
     if (!nome || !email || !perfil) {
       return res.status(400).json({

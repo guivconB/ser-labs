@@ -35,6 +35,38 @@ describe('API: rotas gerais', () => {
     );
   });
 
+  it('a documentação Swagger lista as rotas de áreas e laboratórios', () => {
+    expect(swaggerSpec.paths['/areas']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/laboratorios']).toHaveProperty('post');
+    expect(swaggerSpec.paths['/laboratorios']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/laboratorios/{id}']).toEqual(
+      expect.objectContaining({
+        get: expect.any(Object),
+        put: expect.any(Object),
+        delete: expect.any(Object),
+      }),
+    );
+  });
+
+  it('rota inexistente responde 404 em JSON', async () => {
+    const res = await request(app).get('/api/nao-existe').expect(404);
+
+    expect(res.headers['content-type']).toMatch(/application\/json/);
+    expect(res.body).toEqual({ error: 'Rota não encontrada.' });
+  });
+
+  it('JSON malformado responde 400 em JSON, sem stack trace', async () => {
+    const res = await request(app)
+      .post('/api/users/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email": "a@a.com",')
+      .expect(400);
+
+    expect(res.headers['content-type']).toMatch(/application\/json/);
+    expect(res.body).toEqual({ error: 'JSON malformado no corpo da requisição.' });
+    expect(res.text).not.toMatch(/SyntaxError|at .*\.js/);
+  });
+
   it('a documentação Swagger lista as rotas de reservas', () => {
     expect(swaggerSpec.paths['/reservations']).toHaveProperty('post');
     expect(swaggerSpec.paths['/reservations']).toHaveProperty('get');
@@ -58,6 +90,6 @@ describe('API: rotas gerais', () => {
     await request(app)
       .get('/rota-inexistente')
       .expect(404)
-      .expect({ error: 'Rota não encontrada' });
+      .expect({ error: 'Rota não encontrada.' });
   });
 });

@@ -37,6 +37,8 @@ Copy-Item backend/.env.example backend/.env
 
 > **Nota:** Os valores padrões dentro do `.env.example` já coincidem perfeitamente com os do Docker Compose (`DB_USER=serlabs_user`, `DB_PASSWORD=serlabs_password`, `DB_PORT=3306`, `DB_NAME=serlabs_db`). Não é necessário alterar nada para rodar localmente.
 
+> **⚠️ Tem MySQL instalado no Windows?** Então a porta `3306` já está ocupada por ele. Antes de subir o banco, troque para `DB_PORT=3308` **nos dois arquivos** (`.env` e `backend/.env`). Não use `3307`, que é do banco de testes. Explicação completa no [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
+
 ---
 
 ## 📋 3. Pré-requisitos na sua Máquina
@@ -83,6 +85,8 @@ docker compose up -d
   ```powershell
   docker compose ps
   ```
+  Na coluna de portas, `0.0.0.0:3308->3306/tcp` quer dizer que o banco está na porta **3308** do seu PC. É essa porta que você usa no Workbench/DBeaver.
+- Para conectar com Workbench ou DBeaver, rodar SQL de dentro do container ou entender o que o Docker está fazendo, veja o [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md).
 
 ---
 
@@ -124,6 +128,14 @@ npm run dev
 - O Vite subirá a aplicação em milissegundos.
 - **Teste no Navegador:**
   - Aplicação React: [http://localhost:5173](http://localhost:5173)
+  - Login: [http://localhost:5173/login](http://localhost:5173/login) → depois de entrar, você vai para o painel do seu perfil (`/painel`).
+
+> **🧪 Modo mock (padrão):** por enquanto o frontend usa **dados mockados** e **não precisa do backend** para logar. Contas de teste:
+> - Coordenação: `coordenacao@serlabs.edu.br` / `coordenacao123`
+> - Docente: `docente@serlabs.edu.br` / `docente123`
+> - Técnico: `tecnico@serlabs.edu.br` / `tecnico123`
+>
+> Para logar no backend real, crie `frontend/.env.local` com `VITE_USE_MOCKS=false` e reinicie o `npm run dev` (veja `frontend/.env.example`). Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
 
 ---
 
@@ -134,7 +146,8 @@ npm run dev
 | **Frontend (React)** | `http://localhost:5173` | Interface gráfica do SERLabs |
 | **Backend (API)** | `http://localhost:3000` | Servidor Node.js / Express |
 | **Swagger UI** | `http://localhost:3000/api-docs` | Documentação interativa das rotas da API |
-| **MySQL (Database)** | `localhost:3306` | Banco de dados relacional (`serlabs_db`) |
+| **MySQL (Database)** | `127.0.0.1:<DB_PORT>` (padrão `3306`; `3308` se você tem MySQL no Windows) | Banco de dados de desenvolvimento (`serlabs_db`) |
+| **MySQL de testes** | `127.0.0.1:3307` | Banco dos testes de integração (`serlabs_test`), só sobe com `npm run db:test:up` |
 
 ---
 
@@ -145,11 +158,14 @@ npm run dev
   ```powershell
   docker compose down
   ```
-  *(Se você quiser resetar o banco de dados do zero apagando os dados salvos para reexecutar o `schema.sql`, use `docker compose down -v`)*
+  O `down` remove o container, mas **mantém os dados** (eles ficam no volume `mysql_data`). Para só pausar o banco, use `docker compose stop`.
+  > **⚠️ `docker compose down -v` apaga todos os dados do banco local** (o `-v` remove o volume). Use só quando quiser recomeçar do zero e reexecutar o `schema.sql`. Veja alternativas que não apagam nada na [seção 8 do Guia do Banco](./BANCO_DE_DADOS.md#-8-o-schemasql-e-o-volume-de-dados).
 
 ---
 
 ## 🛠️ 7. Resolução de Problemas Comuns (Troubleshooting)
+
+> Problemas com o banco de dados? O [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md) tem um roteiro de diagnóstico completo, com a explicação de cada comando e de cada saída.
 
 ### 1. `docker : O termo 'docker' não é reconhecido...`
 - **Causa:** O Docker Desktop não está instalado ou não foi aberto antes de rodar o comando.
@@ -161,9 +177,23 @@ npm run dev
 - O backend procura esse arquivo pela localização do código, então também funciona se o comando for iniciado na raiz do repositório. Confira se `DB_USER` e `DB_PASSWORD` estão preenchidos no arquivo.
 
 ### 3. Porta 3306 já está em uso (`port is already allocated`)
-- **Causa:** Você já tem um MySQL instalado diretamente no Windows rodando como serviço de fundo.
-- **Solução:** Abra o gerenciador de serviços do Windows (`services.msc`), procure pelo serviço `MySQL` e clique em **Parar**, ou mude a porta mapeada no `docker-compose.yml` e no seu `.env` para `3307`.
+- **Causa:** Você já tem um MySQL instalado diretamente no Windows rodando como serviço de fundo (normalmente `MySQL80`).
+- **Solução recomendada:** troque a porta do banco de desenvolvimento para `3308` definindo `DB_PORT=3308` no `.env` da raiz (lido pelo Docker Compose) **e** no `backend/.env` (lido pelo backend). Depois rode `docker compose up -d` e reinicie o backend. Não precisa editar o `docker-compose.yml` nem parar o MySQL do Windows.
+- **Alternativa:** parar o serviço `MySQL80` no `services.msc`. Lembre que outros projetos seus podem depender dele.
+- **Atenção:** não use `3307`. Essa porta já é do banco de testes (`db-test`), e os dois bancos colidiriam ao rodar os testes de integração. Se precisar mudar a porta do banco de testes, use `TEST_DB_PORT` (veja o [`TESTES.md`](TESTES.md)).
+- Como descobrir quem está usando a porta (`netstat` + `tasklist`): [seção 5 do Guia do Banco](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
 
-### 4. As tabelas do banco não foram criadas
+### 4. O Workbench/DBeaver mostra `sakila`, `world`, `sys` (ou bancos de outros projetos) e não mostra o `serlabs_db`
+- **Causa:** Você conectou no MySQL instalado no Windows, que atende na `3306`, e não no container.
+- **Solução:** Conecte em `127.0.0.1` na porta do `DB_PORT` (ex.: `3308`). Confira a porta real com `docker ps`. No DBeaver, ajuste também `allowPublicKeyRetrieval=true` e `useSSL=false` em *Driver properties*. Passo a passo na [seção 7 do Guia do Banco](./BANCO_DE_DADOS.md#-7-conectando-com-workbench-dbeaver-e-terminal).
+
+### 5. As tabelas do banco não foram criadas
 - **Causa:** O Docker só executa scripts de inicialização (`schema.sql`) quando o volume `mysql_data` é criado pela primeiríssima vez. Se o container já tinha sido iniciado antes do schema existir, ele pula a inicialização.
-- **Solução:** Rode `docker compose down -v` (o `-v` apaga o volume antigo) e em seguida suba novamente com `docker compose up -d`.
+- **Solução sem perder dados:** se o `serlabs_db` existe mas está **vazio**, rode o script na mão:
+  ```powershell
+  docker exec serlabs-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER serlabs_db < /docker-entrypoint-initdb.d/01-schema.sql'
+  ```
+- **Solução apagando os dados:** `docker compose down -v` (o `-v` apaga o volume antigo, **e com ele todos os dados**) e em seguida `docker compose up -d`.
+
+### 6. Outros problemas com o banco
+`Access denied`, `ECONNREFUSED`, `Public Key Retrieval is not allowed`, container em `Restarting` e outros: veja o [roteiro de diagnóstico](./BANCO_DE_DADOS.md#-9-roteiro-de-diagnóstico-passo-a-passo) e a [lista de problemas comuns](./BANCO_DE_DADOS.md#-10-problemas-comuns-e-soluções) do Guia do Banco.

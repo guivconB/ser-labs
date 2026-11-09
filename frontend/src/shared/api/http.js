@@ -1,0 +1,43 @@
+import { getToken } from '@/shared/lib';
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+// Em desenvolvimento, o Vite encaminha "/api" para o backend (veja vite.config.js).
+// Quando há sessão salva, o token vai automaticamente no cabeçalho Authorization.
+export async function post(path, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response;
+
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(
+      'Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.',
+      0,
+    );
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new ApiError(
+      data?.error ?? 'Algo deu errado do nosso lado. Tente novamente em instantes.',
+      response.status,
+    );
+  }
+
+  return data;
+}

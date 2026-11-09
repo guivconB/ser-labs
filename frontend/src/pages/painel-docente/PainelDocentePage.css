@@ -1,0 +1,298 @@
+.painel-docente {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.painel-docente__section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.painel-docente__section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.painel-docente__section-title {
+  font-size: clamp(24px, 2.5vw, 32px);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.painel-docente__section-subtitle {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.painel-docente__proximas-grid {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  min-width: 0;
+}
+
+.painel-docente__carousel-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.painel-docente__agendar-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 264px;
+  min-width: 264px;
+  min-height: 312px;
+  padding: 32px 24px;
+  border: 2px dashed var(--color-brand-deep);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  color: var(--color-brand-deep);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition:
+    background-color var(--transition-fast),
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.painel-docente__agendar-card:hover {
+  background: var(--color-surface);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-elevated);
+}
+
+.painel-docente__agendar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-deep);
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.painel-docente__agendar-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.painel-docente__agendar-hint {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.painel-docente__historico-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.painel-docente__search-input {
+  width: 304px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  box-shadow: var(--shadow-soft);
+  transition: border-color var(--transition-fast);
+}
+
+.painel-docente__search-input:focus {
+  border-color: var(--color-brand-deep);
+  outline: none;
+}
+
+.painel-docente__ver-detalhes-btn {
+  height: 44px;
+  padding: 0 24px;
+  border: 1px solid var(--color-brand-deep);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-brand-deep);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.painel-docente__ver-detalhes-btn:hover {
+  background: var(--color-brand-deep);
+  color: #ffffff;
+}
+
+.painel-docente__empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 224px;
+  padding: 32px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  text-align: center;
+}
+
+.painel-docente__empty-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.painel-docente__empty-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.painel-docente__clear-search-btn {
+  margin-top: 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-brand-deep);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.painel-docente__state-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 32px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-status-busy);
+  box-shadow: var(--shadow-soft);
+}
+
+.painel-docente__state-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-status-busy-text);
+}
+
+.painel-docente__state-text {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--color-text-muted);
+}
+
+.painel-docente__skeleton-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.painel-docente__skeleton-row {
+  display: flex;
+  gap: 24px;
+  overflow: hidden;
+}
+
+.painel-docente__skeleton-card {
+  width: 328px;
+  min-width: 328px;
+  height: 312px;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid var(--color-border);
+}
+
+.painel-docente__skeleton-card--action {
+  width: 264px;
+  min-width: 264px;
+}
+
+.painel-docente__modal-text {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.painel-docente__modal-dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+.painel-docente__modal-dl dt {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.painel-docente__modal-dl dd {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.painel-docente__table-wrapper {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.painel-docente__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+
+.painel-docente__table th,
+.painel-docente__table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.painel-docente__table th {
+  background: var(--color-surface-subtle);
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 900px) {
+  .painel-docente__proximas-grid {
+    flex-direction: column;
+  }
+
+  .painel-docente__agendar-card {
+    width: 100%;
+    min-height: 184px;
+  }
+}
