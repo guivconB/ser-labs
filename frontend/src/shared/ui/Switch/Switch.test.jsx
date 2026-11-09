@@ -129,4 +129,106 @@ describe('Switch (shared/ui)', () => {
     fireEvent.click(switchControl);
     expect(switchControl).toHaveAttribute('aria-checked', 'true');
   });
+
+  // Novos testes solicitados na revisão
+  it('tem nome acessível "Turma ativa" quando configurado via aria-label sem label visual', () => {
+    render(<Switch aria-label="Turma ativa" checked={false} onChange={() => {}} />);
+
+    const switchControl = screen.getByRole('switch', { name: 'Turma ativa' });
+    expect(switchControl).toBeInTheDocument();
+    expect(switchControl).not.toHaveAttribute('aria-labelledby');
+    expect(document.querySelector('label')).not.toBeInTheDocument();
+  });
+
+  it('emite console.warn em desenvolvimento quando nenhum nome acessível é fornecido', () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Switch checked={false} onChange={() => {}} />);
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Switch: é necessário fornecer a prop "label"'),
+    );
+    warnSpy.mockRestore();
+  });
+
+  it('compõe aria-describedby do consumidor com a description resultando nos dois ids', () => {
+    render(
+      <Switch
+        label="Turma ativa"
+        description="Descrição detalhada da turma"
+        aria-describedby="erro-validacao"
+        checked={false}
+        onChange={() => {}}
+      />,
+    );
+
+    const switchControl = screen.getByRole('switch', { name: 'Turma ativa' });
+    const description = screen.getByText('Descrição detalhada da turma');
+
+    expect(switchControl).toHaveAttribute('aria-describedby', `erro-validacao ${description.id}`);
+  });
+
+  it('com name="ativa", o input hidden acompanha o valor', () => {
+    const { rerender } = render(
+      <Switch name="ativa" checked={false} onChange={() => {}} label="Turma ativa" />,
+    );
+
+    const hiddenInput = document.querySelector('input[type="hidden"][name="ativa"]');
+    expect(hiddenInput).toBeInTheDocument();
+    expect(hiddenInput).toHaveValue('false');
+
+    rerender(<Switch name="ativa" checked={true} onChange={() => {}} label="Turma ativa" />);
+    expect(hiddenInput).toHaveValue('true');
+  });
+
+  it('com name e value customizado, o input hidden usa o value quando ligado e "false" quando desligado', () => {
+    const { rerender } = render(
+      <Switch
+        name="notificacoes"
+        value="habilitadas"
+        checked={false}
+        onChange={() => {}}
+        label="Notificações"
+      />,
+    );
+
+    const hiddenInput = document.querySelector('input[type="hidden"][name="notificacoes"]');
+    expect(hiddenInput).toBeInTheDocument();
+    expect(hiddenInput).toHaveValue('false');
+
+    rerender(
+      <Switch
+        name="notificacoes"
+        value="habilitadas"
+        checked={true}
+        onChange={() => {}}
+        label="Notificações"
+      />,
+    );
+    expect(hiddenInput).toHaveValue('habilitadas');
+  });
+
+  it('garante que props espalhadas não sobrescrevem role, aria-checked nem onClick', () => {
+    const badOnClick = jest.fn();
+    const onChange = jest.fn();
+
+    render(
+      <Switch
+        label="Item protegido"
+        checked={false}
+        onChange={onChange}
+        role="checkbox"
+        aria-checked="invalid"
+        onClick={badOnClick}
+      />,
+    );
+
+    const switchControl = screen.getByRole('switch', { name: 'Item protegido' });
+    expect(switchControl).toBeInTheDocument();
+    expect(switchControl).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(switchControl);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(true, expect.anything());
+  });
 });
