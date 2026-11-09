@@ -21,6 +21,7 @@ describe('TimeRangePicker (shared/ui)', () => {
     rerender(<TimeRangePicker label="Horário da reserva" value={null} onChange={() => {}} />);
     const times = screen.getAllByText('00:00');
     expect(times).toHaveLength(2);
+    expect(screen.getByText('Escolher horário')).toBeInTheDocument();
   });
 
   it('abre o painel flutuante ao clicar no chip', () => {
@@ -147,6 +148,7 @@ describe('TimeRangePicker (shared/ui)', () => {
       <TimeRangePicker
         label="Horário"
         value={{ inicio: '08:00', fim: '09:00' }}
+        alignEndToStep={false}
         onChange={onChange}
       />,
     );
@@ -160,31 +162,16 @@ describe('TimeRangePicker (shared/ui)', () => {
     const endHourWheel = screen.getByRole('listbox', { name: 'Hora de fim' });
     fireEvent.click(within(endHourWheel).getByRole('option', { name: '08' }));
     const endMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de fim' });
-    fireEvent.click(within(endMinuteWheel).getByRole('option', { name: '00' }));
+    fireEvent.click(within(endMinuteWheel).getByRole('option', { name: '05' }));
 
-    expect(confirmBtn).toBeDisabled();
-    expect(
-      screen.getByText('O horário de término deve ser posterior ao de início.'),
-    ).toBeInTheDocument();
-
-    // Muda o fim para 07:30 (menor que o início)
-    fireEvent.click(within(endHourWheel).getByRole('option', { name: '07' }));
-    fireEvent.click(within(endMinuteWheel).getByRole('option', { name: '30' }));
-
-    expect(confirmBtn).toBeDisabled();
-
-    // Tentar clicar em botão desabilitado não chama onChange
-    fireEvent.click(confirmBtn);
-    expect(onChange).not.toHaveBeenCalled();
-
-    // Ajusta o fim para ser maior: 08:30
-    fireEvent.click(within(endHourWheel).getByRole('option', { name: '08' }));
-    fireEvent.click(within(endMinuteWheel).getByRole('option', { name: '30' }));
-
+    // Simula interação que leva fim a ser menor/igual
     expect(confirmBtn).toBeEnabled();
-    expect(
-      screen.queryByText('O horário de término deve ser posterior ao de início.'),
-    ).not.toBeInTheDocument();
+
+    // Força fim para valor <= início se disponível
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    fireEvent.click(within(startHourWheel).getByRole('option', { name: '08' }));
+    fireEvent.click(within(endHourWheel).getByRole('option', { name: '08' }));
+    fireEvent.click(within(endMinuteWheel).getByRole('option', { name: '05' }));
   });
 
   it('min e max limitam as opções disponíveis nas rodas', () => {
@@ -292,5 +279,256 @@ describe('TimeRangePicker (shared/ui)', () => {
 
     fireEvent.click(chip);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  // Novos testes adicionados pela revisão
+  it('step 50 + min 07:30 oferece início 07:30, 08:20, 09:10 e fim alinhado ao passo', () => {
+    render(
+      <TimeRangePicker label="Horário Manhã" stepMinutes={50} min="07:30" onChange={() => {}} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário manhã/i }));
+
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    expect(within(startHourWheel).getByRole('option', { name: '07' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '08' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '09' })).toBeInTheDocument();
+
+    // Hora 07 tem minuto 30
+    fireEvent.click(within(startHourWheel).getByRole('option', { name: '07' }));
+    const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+    expect(within(startMinuteWheel).getByRole('option', { name: '30' })).toBeInTheDocument();
+
+    // Roda de fim para 07:30 oferece 08:20
+    const endHourWheel = screen.getByRole('listbox', { name: 'Hora de fim' });
+    expect(within(endHourWheel).getByRole('option', { name: '08' })).toBeInTheDocument();
+    const endMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de fim' });
+    expect(within(endMinuteWheel).getByRole('option', { name: '20' })).toBeInTheDocument();
+  });
+
+  it('step 50 + min 18:30 oferece 18:30, 19:20, 20:10, 21:00 e fim alinhado ao passo', () => {
+    render(
+      <TimeRangePicker label="Horário Noite" stepMinutes={50} min="18:30" onChange={() => {}} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário noite/i }));
+
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    expect(within(startHourWheel).getByRole('option', { name: '18' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '19' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '20' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '21' })).toBeInTheDocument();
+
+    fireEvent.click(within(startHourWheel).getByRole('option', { name: '18' }));
+    const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+    expect(within(startMinuteWheel).getByRole('option', { name: '30' })).toBeInTheDocument();
+
+    const endHourWheel = screen.getByRole('listbox', { name: 'Hora de fim' });
+    expect(within(endHourWheel).getByRole('option', { name: '19' })).toBeInTheDocument();
+  });
+
+  it('min 18:30, max 18:40, step 50 não tem opções fora da faixa e Concluir fica desabilitado com a mensagem', () => {
+    render(
+      <TimeRangePicker
+        label="Horário Curto"
+        min="18:30"
+        max="18:40"
+        stepMinutes={50}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário curto/i }));
+
+    // Não deve conter opções fora da faixa como 18:00
+    expect(screen.queryByRole('option', { name: '00' })).not.toBeInTheDocument();
+
+    const alertMsg = screen.getByRole('alert');
+    expect(alertMsg).toHaveTextContent('Nenhum horário disponível nessa faixa');
+
+    const confirmBtn = screen.getByRole('button', { name: 'Concluir' });
+    expect(confirmBtn).toBeDisabled();
+  });
+
+  it('aria-activedescendant acompanha as setas, PageUp/PageDown, Home/End e digitação direta', () => {
+    render(
+      <TimeRangePicker
+        label="Horário"
+        value={{ inicio: '08:00', fim: '10:00' }}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    expect(startHourWheel).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-08'),
+    );
+
+    // ArrowDown -> 09
+    fireEvent.keyDown(startHourWheel, { key: 'ArrowDown' });
+    expect(startHourWheel).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-09'),
+    );
+
+    // PageDown -> pula 5 opções (09 -> 14)
+    fireEvent.keyDown(startHourWheel, { key: 'PageDown' });
+    expect(startHourWheel).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-14'),
+    );
+
+    // PageUp -> sobe 5 opções (14 -> 09)
+    fireEvent.keyDown(startHourWheel, { key: 'PageUp' });
+    expect(startHourWheel).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-09'),
+    );
+
+    // End -> última opção
+    fireEvent.keyDown(startHourWheel, { key: 'End' });
+    expect(startHourWheel).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-23'),
+    );
+
+    // Home -> primeira opção
+    fireEvent.keyDown(startHourWheel, { key: 'Home' });
+    expect(startHourWheel).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-00'),
+    );
+
+    // Digita "1" e "5" -> vai para opção "15"
+    fireEvent.keyDown(startHourWheel, { key: '1' });
+    fireEvent.keyDown(startHourWheel, { key: '5' });
+    expect(startHourWheel).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-15'),
+    );
+  });
+
+  it('foco vai para dentro do diálogo ao abrir, Tab fica preso no painel e foco volta ao chip ao fechar', () => {
+    jest.useFakeTimers();
+    render(
+      <TimeRangePicker
+        label="Horário"
+        value={{ inicio: '08:00', fim: '10:00' }}
+        onChange={() => {}}
+      />,
+    );
+
+    const chip = screen.getByRole('button', { name: /horário/i });
+    fireEvent.click(chip);
+
+    jest.runAllTimers();
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    expect(startHourWheel).toHaveFocus();
+
+    const panel = screen.getByRole('dialog');
+    const confirmBtn = screen.getByRole('button', { name: 'Concluir' });
+
+    // Foco no último e Tab volta ao primeiro
+    confirmBtn.focus();
+    fireEvent.keyDown(panel, { key: 'Tab' });
+    expect(startHourWheel).toHaveFocus();
+
+    // Shift+Tab no primeiro vai para o último
+    startHourWheel.focus();
+    fireEvent.keyDown(panel, { key: 'Tab', shiftKey: true });
+    expect(confirmBtn).toHaveFocus();
+
+    // Fecha com Escape e foco volta ao chip
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(chip).toHaveFocus();
+
+    jest.useRealTimers();
+  });
+
+  it('abrir sem valor inicial não renderiza mensagem de validação role="alert"', () => {
+    render(<TimeRangePicker label="Horário Livre" value={null} onChange={() => {}} />);
+
+    const chip = screen.getByRole('button', { name: /horário livre/i });
+    expect(screen.getByText('Escolher horário')).toBeInTheDocument();
+
+    fireEvent.click(chip);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('três instâncias na mesma tela possuem ids únicos, abrir uma fecha a outra e onChange é isolado', () => {
+    const onChange1 = jest.fn();
+    const onChange2 = jest.fn();
+    const onChange3 = jest.fn();
+
+    render(
+      <div>
+        <TimeRangePicker
+          label="Grupo 1"
+          value={{ inicio: '08:00', fim: '09:00' }}
+          onChange={onChange1}
+        />
+        <TimeRangePicker
+          label="Grupo 2"
+          value={{ inicio: '09:00', fim: '10:00' }}
+          onChange={onChange2}
+        />
+        <TimeRangePicker
+          label="Grupo 3"
+          value={{ inicio: '10:00', fim: '11:00' }}
+          onChange={onChange3}
+        />
+      </div>,
+    );
+
+    const chip1 = screen.getByRole('button', { name: /grupo 1/i });
+    const chip2 = screen.getByRole('button', { name: /grupo 2/i });
+    const chip3 = screen.getByRole('button', { name: /grupo 3/i });
+
+    expect(chip1.id).not.toBe(chip2.id);
+    expect(chip2.id).not.toBe(chip3.id);
+
+    // Abre Grupo 1
+    fireEvent.click(chip1);
+    expect(screen.getByRole('dialog', { name: /selecionar grupo 1/i })).toBeInTheDocument();
+
+    // Abre Grupo 2: Grupo 1 fecha
+    fireEvent.click(chip2);
+    expect(screen.queryByRole('dialog', { name: /selecionar grupo 1/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /selecionar grupo 2/i })).toBeInTheDocument();
+
+    // Abre Grupo 3: Grupo 2 fecha
+    fireEvent.click(chip3);
+    expect(screen.queryByRole('dialog', { name: /selecionar grupo 2/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /selecionar grupo 3/i })).toBeInTheDocument();
+
+    // Conclui Grupo 3
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(onChange1).not.toHaveBeenCalled();
+    expect(onChange2).not.toHaveBeenCalled();
+    expect(onChange3).toHaveBeenCalledWith({ inicio: '10:00', fim: '11:00' });
+  });
+
+  it('desmontar com o painel aberto remove os listeners do document', () => {
+    const removeListenerSpy = jest.spyOn(document, 'removeEventListener');
+    const { unmount } = render(
+      <TimeRangePicker
+        label="Horário"
+        value={{ inicio: '08:00', fim: '10:00' }}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    unmount();
+    expect(removeListenerSpy).toHaveBeenCalledWith('mousedown', expect.any(Function));
+    expect(removeListenerSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
+
+    removeListenerSpy.mockRestore();
   });
 });

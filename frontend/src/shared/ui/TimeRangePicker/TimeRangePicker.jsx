@@ -1,51 +1,71 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../Button';
 import './TimeRangePicker.css';
 
+const TIME_PICKER_OPEN_EVENT = 'serlabs:timepicker-open';
 const pad2 = (n) => String(n).padStart(2, '0');
 
 function parseTime(str, fallback = '00:00') {
-  if (!str || typeof str !== 'string' || !/^\d{1,2}:\d{1,2}$/.test(str)) {
-    return fallback.split(':').map((v) => parseInt(v, 10));
-  }
-  const [h, m] = str.split(':').map((v) => parseInt(v, 10));
-  return [pad2(h), pad2(m)];
+  const raw = str && typeof str === 'string' && /^\d{1,2}:\d{1,2}$/.test(str) ? str : fallback;
+  const [h, m] = raw.split(':').map((v) => parseInt(v, 10));
+  return [pad2(h || 0), pad2(m || 0)];
 }
 
-function getAvailableHours(minTime, maxTime) {
-  const minH = minTime ? parseInt(minTime.split(':')[0], 10) : 0;
-  const maxH = maxTime ? parseInt(maxTime.split(':')[0], 10) : 23;
-  const hours = [];
-  for (let h = minH; h <= maxH; h++) {
-    const hStr = pad2(h);
-    const latestInHour = `${hStr}:59`;
-    const earliestInHour = `${hStr}:00`;
-    if ((!minTime || latestInHour >= minTime) && (!maxTime || earliestInHour <= maxTime)) {
-      hours.push(hStr);
-    }
-  }
-  return hours.length > 0 ? hours : ['00'];
+function toMinutes(timeStr) {
+  const [h, m] = parseTime(timeStr);
+  return parseInt(h, 10) * 60 + parseInt(m, 10);
 }
 
-function getAvailableMinutes(hourStr, minTime, maxTime, stepMinutes = 5) {
+function fromMinutes(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${pad2(h)}:${pad2(m)}`;
+}
+
+function generateStartSlots(minTime, maxTime, stepMinutes) {
   const step = Math.max(1, parseInt(stepMinutes, 10) || 5);
-  const minutes = [];
-  for (let m = 0; m < 60; m += step) {
-    const mStr = pad2(m);
-    const time = `${hourStr}:${mStr}`;
-    if ((!minTime || time >= minTime) && (!maxTime || time <= maxTime)) {
-      minutes.push(mStr);
-    }
+  const startMins = minTime ? toMinutes(minTime) : 0;
+  const endMins = maxTime ? toMinutes(maxTime) : 23 * 60 + 59;
+  const slots = [];
+  for (let m = startMins; m <= endMins; m += step) {
+    slots.push(fromMinutes(m));
   }
-  return minutes.length > 0 ? minutes : ['00'];
+  return slots;
 }
 
-function TimeWheel({ label, options, value, onChange, id }) {
+function getEndSlots(startStr, minTime, maxTime, stepMinutes, alignEndToStep = true) {
+  if (!startStr) return [];
+  const step = Math.max(1, parseInt(stepMinutes, 10) || 5);
+  const startMins = toMinutes(startStr);
+  const endLimit = maxTime ? toMinutes(maxTime) : 23 * 60 + 59;
+
+  const slots = [];
+  if (alignEndToStep) {
+    for (let m = startMins + step; m <= endLimit; m += step) {
+      slots.push(fromMinutes(m));
+    }
+  } else {
+    const base = minTime ? toMinutes(minTime) : 0;
+    for (let m = base; m <= endLimit; m += step) {
+      if (m > startMins) {
+        slots.push(fromMinutes(m));
+      }
+    }
+  }
+  return slots;
+}
+
+function TimeWheel({ label, options = [], value, onChange, id }) {
+  const listboxRef = useRef(null);
   const selectedRef = useRef(null);
+  const typeaheadBufferRef = useRef('');
+  const typeaheadTimerRef = useRef(null);
+
+  const selectedOptionId = value && options.includes(value) ? `${id}-opt-${value}` : undefined;
 
   const handleKeyDown = (event) => {
+    if (options.length === 0) return;
     const currentIndex = options.indexOf(value);
-    if (currentIndex === -1) return;
 
     if (event.key === 'ArrowUp') {
       event.preventDefault();
@@ -59,14 +79,40 @@ function TimeWheel({ label, options, value, onChange, id }) {
       }
     } else if (event.key === 'Home') {
       event.preventDefault();
-      if (options.length > 0) {
-        onChange(options[0]);
-      }
+      onChange(options[0]);
     } else if (event.key === 'End') {
       event.preventDefault();
-      if (options.length > 0) {
-        onChange(options[options.length - 1]);
+      onChange(options[options.length - 1]);
+    } else if (event.key === 'PageUp') {
+      event.preventDefault();
+      const target = Math.max(0, currentIndex - 5);
+      onChange(options[target]);
+    } else if (event.key === 'PageDown') {
+      event.preventDefault();
+      const target = Math.min(options.length - 1, currentIndex + 5);
+      onChange(options[target]);
+    } else if (/^\d$/.test(event.key)) {
+      event.preventDefault();
+      if (typeaheadTimerRef.current) {
+        clearTimeout(typeaheadTimerRef.current);
       }
+      typeaheadBufferRef.current += event.key;
+      const buffer = typeaheadBufferRef.current;
+
+      const match = options.find((opt) => opt.startsWith(buffer));
+      if (match) {
+        onChange(match);
+      } else {
+        const singleMatch = options.find((opt) => opt.startsWith(event.key));
+        if (singleMatch) {
+          typeaheadBufferRef.current = event.key;
+          onChange(singleMatch);
+        }
+      }
+
+      typeaheadTimerRef.current = setTimeout(() => {
+        typeaheadBufferRef.current = '';
+      }, 700);
     }
   };
 
@@ -78,8 +124,10 @@ function TimeWheel({ label, options, value, onChange, id }) {
 
   return (
     <div
+      ref={listboxRef}
       role="listbox"
       aria-label={label}
+      aria-activedescendant={selectedOptionId}
       tabIndex={0}
       className="ui-time-wheel"
       onKeyDown={handleKeyDown}
@@ -115,6 +163,7 @@ function TimeWheel({ label, options, value, onChange, id }) {
  * - stepMinutes: intervalo de minutos (padrão 5)
  * - min: horário mínimo 'HH:MM' (opcional)
  * - max: horário máximo 'HH:MM' (opcional)
+ * - alignEndToStep: se true, fim é início + n*step (padrão true)
  * - label: rótulo obrigatório acessível
  * - error: mensagem de erro externa
  * - disabled: booleano desabilitando interação
@@ -127,6 +176,7 @@ export function TimeRangePicker({
   stepMinutes = 5,
   min,
   max,
+  alignEndToStep = true,
   label,
   error,
   disabled = false,
@@ -140,12 +190,15 @@ export function TimeRangePicker({
   const errorId = `${fieldId}-error`;
 
   const containerRef = useRef(null);
+  const panelRef = useRef(null);
   const chipButtonRef = useRef(null);
+  const startHourWheelRef = useRef(null);
 
   const [isOpen, setIsOpen] = useState(false);
+  const [hasUserInteracted, setHasUserInteracted] = useState(false);
 
-  // Determina horas permitidas
-  const availableHours = getAvailableHours(min, max);
+  // Gera slots iniciais de partida
+  const allStartSlots = generateStartSlots(min, max, stepMinutes);
 
   // Valores iniciais para o rascunho
   const [tempInicioHour, setTempInicioHour] = useState('00');
@@ -153,43 +206,79 @@ export function TimeRangePicker({
   const [tempFimHour, setTempFimHour] = useState('00');
   const [tempFimMinute, setTempFimMinute] = useState('00');
 
+  // Verifica se há slots válidos (se nem o primeiro slot de início gera ao menos 1 fim válido)
+  const firstPossibleEndSlots =
+    allStartSlots.length > 0
+      ? getEndSlots(allStartSlots[0], min, max, stepMinutes, alignEndToStep)
+      : [];
+  const hasNoAvailableSlots = allStartSlots.length === 0 || firstPossibleEndSlots.length === 0;
+
+  const currentTempInicio = `${tempInicioHour}:${tempInicioMinute}`;
+  const currentTempFim = `${tempFimHour}:${tempFimMinute}`;
+
+  // Lista de slots para o início
+  const startSlots = hasNoAvailableSlots ? [] : allStartSlots;
+  const availableStartHours = Array.from(new Set(startSlots.map((s) => s.split(':')[0])));
+  const availableStartMinutes = startSlots
+    .filter((s) => s.startsWith(`${tempInicioHour}:`))
+    .map((s) => s.split(':')[1]);
+
+  // Lista de slots para o término baseados no início atual
+  const endSlots = hasNoAvailableSlots
+    ? []
+    : getEndSlots(currentTempInicio, min, max, stepMinutes, alignEndToStep);
+  const availableEndHours = Array.from(new Set(endSlots.map((s) => s.split(':')[0])));
+  const availableEndMinutes = endSlots
+    .filter((s) => s.startsWith(`${tempFimHour}:`))
+    .map((s) => s.split(':')[1]);
+
+  const closePanel = useCallback((returnFocus = true) => {
+    setIsOpen(false);
+    if (returnFocus) {
+      chipButtonRef.current?.focus();
+    }
+  }, []);
+
+  const closePanelRef = useRef(closePanel);
+  useEffect(() => {
+    closePanelRef.current = closePanel;
+  }, [closePanel]);
+
   const openPanel = () => {
     if (disabled) return;
 
-    let initH, initM, endH, endM;
+    // Notifica outras instâncias na página para fecharem
+    window.dispatchEvent(new CustomEvent(TIME_PICKER_OPEN_EVENT, { detail: { id: fieldId } }));
 
-    if (value?.inicio) {
-      [initH, initM] = parseTime(value.inicio);
+    setHasUserInteracted(false);
+
+    if (hasNoAvailableSlots) {
+      setTempInicioHour('');
+      setTempInicioMinute('');
+      setTempFimHour('');
+      setTempFimMinute('');
+      setIsOpen(true);
+      return;
+    }
+
+    let initStr, endStr;
+
+    if (value?.inicio && allStartSlots.includes(value.inicio)) {
+      initStr = value.inicio;
     } else {
-      initH = availableHours[0] ?? '00';
-      const mins = getAvailableMinutes(initH, min, max, stepMinutes);
-      initM = mins[0] ?? '00';
+      initStr = allStartSlots[0];
     }
 
-    if (value?.fim) {
-      [endH, endM] = parseTime(value.fim);
+    const possibleEndSlots = getEndSlots(initStr, min, max, stepMinutes, alignEndToStep);
+
+    if (value?.fim && possibleEndSlots.includes(value.fim)) {
+      endStr = value.fim;
     } else {
-      endH = availableHours[0] ?? '00';
-      const mins = getAvailableMinutes(endH, min, max, stepMinutes);
-      endM = mins[0] ?? '00';
+      endStr = possibleEndSlots[0] ?? initStr;
     }
 
-    // Se o valor inicial da hora não estiver em availableHours, ajusta para a primeira válida
-    if (!availableHours.includes(initH)) {
-      initH = availableHours[0] ?? '00';
-    }
-    const validInitMinutes = getAvailableMinutes(initH, min, max, stepMinutes);
-    if (!validInitMinutes.includes(initM)) {
-      initM = validInitMinutes[0] ?? '00';
-    }
-
-    if (!availableHours.includes(endH)) {
-      endH = availableHours[0] ?? '00';
-    }
-    const validEndMinutes = getAvailableMinutes(endH, min, max, stepMinutes);
-    if (!validEndMinutes.includes(endM)) {
-      endM = validEndMinutes[0] ?? '00';
-    }
+    const [initH, initM] = parseTime(initStr);
+    const [endH, endM] = parseTime(endStr);
 
     setTempInicioHour(initH);
     setTempInicioMinute(initM);
@@ -197,13 +286,6 @@ export function TimeRangePicker({
     setTempFimMinute(endM);
 
     setIsOpen(true);
-  };
-
-  const closePanel = (returnFocus = true) => {
-    setIsOpen(false);
-    if (returnFocus) {
-      chipButtonRef.current?.focus();
-    }
   };
 
   const togglePanel = () => {
@@ -214,13 +296,41 @@ export function TimeRangePicker({
     }
   };
 
-  // Gerenciamento de cliques fora e tecla Escape
+  // Fecha este picker quando outro for aberto
+  useEffect(() => {
+    const handleOtherOpen = (event) => {
+      if (event.detail?.id !== fieldId && isOpen) {
+        closePanel(false);
+      }
+    };
+    window.addEventListener(TIME_PICKER_OPEN_EVENT, handleOtherOpen);
+    return () => {
+      window.removeEventListener(TIME_PICKER_OPEN_EVENT, handleOtherOpen);
+    };
+  }, [fieldId, isOpen, closePanel]);
+
+  // Foco inicial e gerenciamento de foco dentro do diálogo
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    // Foca na primeira roda (Hora de início)
+    const timer = setTimeout(() => {
+      if (panelRef.current) {
+        const firstListbox = panelRef.current.querySelector('[role="listbox"]');
+        firstListbox?.focus();
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [isOpen]);
+
+  // Listeners de documento (Escape e clique fora) com garantia de limpeza
   useEffect(() => {
     if (!isOpen) return undefined;
 
     const handleDocumentMouseDown = (event) => {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
-        closePanel(true);
+        closePanelRef.current?.(true);
       }
     };
 
@@ -228,7 +338,7 @@ export function TimeRangePicker({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        closePanel(true);
+        closePanelRef.current?.(true);
       }
     };
 
@@ -241,31 +351,82 @@ export function TimeRangePicker({
     };
   }, [isOpen]);
 
-  // Atualização das opções de minutos de início conforme a hora temporária
-  const availableStartMinutes = getAvailableMinutes(tempInicioHour, min, max, stepMinutes);
-  const handleStartHourChange = (newHour) => {
-    setTempInicioHour(newHour);
-    const newMins = getAvailableMinutes(newHour, min, max, stepMinutes);
-    if (!newMins.includes(tempInicioMinute)) {
-      setTempInicioMinute(newMins[0] ?? '00');
+  // Focus trap (Tab / Shift+Tab) dentro do painel
+  const handlePanelKeyDown = (event) => {
+    if (event.key !== 'Tab' || !panelRef.current) return;
+
+    const focusable = panelRef.current.querySelectorAll(
+      'button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    if (focusable.length === 0) {
+      event.preventDefault();
+      return;
+    }
+
+    const firstEl = focusable[0];
+    const lastEl = focusable[focusable.length - 1];
+
+    if (event.shiftKey) {
+      if (document.activeElement === firstEl) {
+        event.preventDefault();
+        lastEl.focus();
+      }
+    } else {
+      if (document.activeElement === lastEl) {
+        event.preventDefault();
+        firstEl.focus();
+      }
     }
   };
 
-  // Atualização das opções de minutos de fim conforme a hora temporária
-  const availableEndMinutes = getAvailableMinutes(tempFimHour, min, max, stepMinutes);
+  const handleStartHourChange = (newHour) => {
+    setHasUserInteracted(true);
+    setTempInicioHour(newHour);
+    const newMins = startSlots
+      .filter((s) => s.startsWith(`${newHour}:`))
+      .map((s) => s.split(':')[1]);
+    const nextMinute = newMins.includes(tempInicioMinute) ? tempInicioMinute : (newMins[0] ?? '00');
+    setTempInicioMinute(nextMinute);
+
+    // Ajusta o fim para manter alinhado e válido
+    const newStart = `${newHour}:${nextMinute}`;
+    const nextEndSlots = getEndSlots(newStart, min, max, stepMinutes, alignEndToStep);
+    if (nextEndSlots.length > 0 && !nextEndSlots.includes(currentTempFim)) {
+      const [newEndH, newEndM] = parseTime(nextEndSlots[0]);
+      setTempFimHour(newEndH);
+      setTempFimMinute(newEndM);
+    }
+  };
+
+  const handleStartMinuteChange = (newMinute) => {
+    setHasUserInteracted(true);
+    setTempInicioMinute(newMinute);
+
+    const newStart = `${tempInicioHour}:${newMinute}`;
+    const nextEndSlots = getEndSlots(newStart, min, max, stepMinutes, alignEndToStep);
+    if (nextEndSlots.length > 0 && !nextEndSlots.includes(currentTempFim)) {
+      const [newEndH, newEndM] = parseTime(nextEndSlots[0]);
+      setTempFimHour(newEndH);
+      setTempFimMinute(newEndM);
+    }
+  };
+
   const handleEndHourChange = (newHour) => {
+    setHasUserInteracted(true);
     setTempFimHour(newHour);
-    const newMins = getAvailableMinutes(newHour, min, max, stepMinutes);
+    const newMins = endSlots.filter((s) => s.startsWith(`${newHour}:`)).map((s) => s.split(':')[1]);
     if (!newMins.includes(tempFimMinute)) {
       setTempFimMinute(newMins[0] ?? '00');
     }
   };
 
-  const currentTempInicio = `${tempInicioHour}:${tempInicioMinute}`;
-  const currentTempFim = `${tempFimHour}:${tempFimMinute}`;
+  const handleEndMinuteChange = (newMinute) => {
+    setHasUserInteracted(true);
+    setTempFimMinute(newMinute);
+  };
 
-  // Validação: fim precisa ser estritamente maior que início
-  const isValid = currentTempFim > currentTempInicio;
+  // Validação: fim precisa ser estritamente maior que início e haver horários
+  const isValid = !hasNoAvailableSlots && currentTempFim > currentTempInicio;
 
   const handleConfirm = () => {
     if (!isValid) return;
@@ -304,13 +465,22 @@ export function TimeRangePicker({
         disabled={disabled}
         onClick={togglePanel}
       >
-        <span id={displayId} className="ui-time-range-picker__chip-text">
-          <span className="ui-time-range-picker__chip-time">{displayInicio}</span>
-          <span className="ui-time-range-picker__chip-arrow" aria-hidden="true">
-            →
+        {hasValue ? (
+          <span id={displayId} className="ui-time-range-picker__chip-text">
+            <span className="ui-time-range-picker__chip-time">{displayInicio}</span>
+            <span className="ui-time-range-picker__chip-arrow" aria-hidden="true">
+              →
+            </span>
+            <span className="ui-time-range-picker__chip-time">{displayFim}</span>
           </span>
-          <span className="ui-time-range-picker__chip-time">{displayFim}</span>
-        </span>
+        ) : (
+          <span id={displayId} className="ui-time-range-picker__chip-text">
+            <span className="ui-time-range-picker__chip-placeholder">Escolher horário</span>
+            <span className="sr-only">
+              <span>00:00</span> → <span>00:00</span> (não definido)
+            </span>
+          </span>
+        )}
       </button>
 
       {error && (
@@ -321,64 +491,73 @@ export function TimeRangePicker({
 
       {isOpen && (
         <div
+          ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-label={`Selecionar ${label}`}
           className="ui-time-range-picker__panel"
+          onKeyDown={handlePanelKeyDown}
         >
-          <div className="ui-time-range-picker__sections">
-            <div className="ui-time-range-picker__section">
-              <span className="ui-time-range-picker__section-header">Início</span>
-              <div className="ui-time-range-picker__wheels">
-                <TimeWheel
-                  label="Hora de início"
-                  options={availableHours}
-                  value={tempInicioHour}
-                  onChange={handleStartHourChange}
-                  id={`${fieldId}-start-hour`}
-                />
-                <span className="ui-time-range-picker__colon" aria-hidden="true">
-                  :
-                </span>
-                <TimeWheel
-                  label="Minuto de início"
-                  options={availableStartMinutes}
-                  value={tempInicioMinute}
-                  onChange={setTempInicioMinute}
-                  id={`${fieldId}-start-minute`}
-                />
+          {hasNoAvailableSlots ? (
+            <p className="ui-time-range-picker__validation-error" role="alert">
+              Nenhum horário disponível nessa faixa
+            </p>
+          ) : (
+            <div className="ui-time-range-picker__sections">
+              <div className="ui-time-range-picker__section">
+                <span className="ui-time-range-picker__section-header">Início</span>
+                <div className="ui-time-range-picker__wheels">
+                  <TimeWheel
+                    ref={startHourWheelRef}
+                    label="Hora de início"
+                    options={availableStartHours}
+                    value={tempInicioHour}
+                    onChange={handleStartHourChange}
+                    id={`${fieldId}-start-hour`}
+                  />
+                  <span className="ui-time-range-picker__colon" aria-hidden="true">
+                    :
+                  </span>
+                  <TimeWheel
+                    label="Minuto de início"
+                    options={availableStartMinutes}
+                    value={tempInicioMinute}
+                    onChange={handleStartMinuteChange}
+                    id={`${fieldId}-start-minute`}
+                  />
+                </div>
+              </div>
+
+              <div className="ui-time-range-picker__divider" aria-hidden="true">
+                →
+              </div>
+
+              <div className="ui-time-range-picker__section">
+                <span className="ui-time-range-picker__section-header">Fim</span>
+                <div className="ui-time-range-picker__wheels">
+                  <TimeWheel
+                    label="Hora de fim"
+                    options={availableEndHours}
+                    value={tempFimHour}
+                    onChange={handleEndHourChange}
+                    id={`${fieldId}-end-hour`}
+                  />
+                  <span className="ui-time-range-picker__colon" aria-hidden="true">
+                    :
+                  </span>
+                  <TimeWheel
+                    label="Minuto de fim"
+                    options={availableEndMinutes}
+                    value={tempFimMinute}
+                    onChange={handleEndMinuteChange}
+                    id={`${fieldId}-end-minute`}
+                  />
+                </div>
               </div>
             </div>
+          )}
 
-            <div className="ui-time-range-picker__divider" aria-hidden="true">
-              →
-            </div>
-
-            <div className="ui-time-range-picker__section">
-              <span className="ui-time-range-picker__section-header">Fim</span>
-              <div className="ui-time-range-picker__wheels">
-                <TimeWheel
-                  label="Hora de fim"
-                  options={availableHours}
-                  value={tempFimHour}
-                  onChange={handleEndHourChange}
-                  id={`${fieldId}-end-hour`}
-                />
-                <span className="ui-time-range-picker__colon" aria-hidden="true">
-                  :
-                </span>
-                <TimeWheel
-                  label="Minuto de fim"
-                  options={availableEndMinutes}
-                  value={tempFimMinute}
-                  onChange={setTempFimMinute}
-                  id={`${fieldId}-end-minute`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {!isValid && (
+          {!isValid && !hasNoAvailableSlots && hasUserInteracted && (
             <p className="ui-time-range-picker__validation-error" role="alert">
               O horário de término deve ser posterior ao de início.
             </p>
