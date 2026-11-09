@@ -24,6 +24,15 @@ export function getStatusAoVivo() {
   );
 }
 
+// GET /api/laboratorios/:id
+// Detalhes completos do laboratório, incluindo descrição, local, capacidade e equipamentos.
+export function getLaboratorio(id) {
+  const labId = typeof id === 'object' && id !== null ? id.id : id;
+  const laboratorio = MOCK_LABORATORIOS.find((item) => item.id === Number(labId));
+  if (!laboratorio) return mockError('Laboratório não encontrado', 404);
+  return mockResponse(laboratorio);
+}
+
 // GET /api/laboratorios/:id/dashboard?periodo=DIA|SEMANA|MES  (ainda não existe no backend)
 // Números do laboratório no período escolhido, mais os agendamentos da semana.
 export function getDashboardLaboratorio(id, periodo = 'SEMANA') {

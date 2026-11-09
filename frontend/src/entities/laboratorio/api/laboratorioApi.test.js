@@ -1,6 +1,30 @@
-import { getDashboardLaboratorio, getLaboratorios, getStatusAoVivo } from './laboratorioApi.js';
+import {
+  getDashboardLaboratorio,
+  getLaboratorio,
+  getLaboratorios,
+  getStatusAoVivo,
+} from './laboratorioApi.js';
 
 describe('API mockada de laboratórios', () => {
+  it('detalhes do laboratório: traz descrição, localização, capacidade e equipamentos', async () => {
+    const lab = await getLaboratorio(1);
+
+    expect(lab.id).toBe(1);
+    expect(lab.nome).toBe('Informática LAB 01');
+    expect(lab.localizacao).toBe('Sala 701 · 7º andar');
+    expect(lab.capacidade).toBe(50);
+    expect(lab.descricao).toBeTruthy();
+    expect(Array.isArray(lab.equipamentos)).toBe(true);
+    expect(lab.equipamentos.length).toBeGreaterThan(0);
+    expect(lab.equipamentos[0]).toHaveProperty('nome');
+    expect(lab.equipamentos[0]).toHaveProperty('quantidade');
+    expect(lab.equipamentos[0]).toHaveProperty('estado');
+  });
+
+  it('detalhes do laboratório: laboratório inexistente retorna 404', async () => {
+    await expect(getLaboratorio(999)).rejects.toMatchObject({ status: 404 });
+  });
+
   it('painel ao vivo: todo laboratório vem com a situação atual', async () => {
     const [laboratorios, aoVivo] = await Promise.all([getLaboratorios(), getStatusAoVivo()]);
 

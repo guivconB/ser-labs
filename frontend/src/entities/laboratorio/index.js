@@ -1,4 +1,9 @@
-export { getDashboardLaboratorio, getLaboratorios, getStatusAoVivo } from './api/laboratorioApi.js';
+export {
+  getDashboardLaboratorio,
+  getLaboratorio,
+  getLaboratorios,
+  getStatusAoVivo,
+} from './api/laboratorioApi.js';
 export {
   AREA_LABEL,
   FILTROS_DE_AREA,
