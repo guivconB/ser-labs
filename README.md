@@ -11,6 +11,7 @@ Este repositório é estruturado como um **Monorepo** contendo os projetos de Fr
 > Para entender o banco MySQL no Docker, conectar com Workbench/DBeaver e resolver problemas de porta, veja o [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md).
 
 ## 🎯 Escopo (MVP)
+
 O objetivo principal é gerenciar a ocupação de laboratórios através de um sistema eficiente.
 
 - **Incluído no Escopo:**
@@ -19,7 +20,7 @@ O objetivo principal é gerenciar a ocupação de laboratórios através de um s
   - Fluxo de aprovação (Coordenadores e Técnicos).
   - Inventário manual e descritivo das salas.
   - Painel ao vivo para Técnicos e Coordenação acompanharem todos os laboratórios (em aula ou livres).
-  - *(Backlog, a confirmar com a equipe de inventário)* Reporte de avarias, sem QR Code.
+  - _(Backlog, a confirmar com a equipe de inventário)_ Reporte de avarias, sem QR Code.
 
 - **Fora do Escopo:**
   - Acesso de alunos (o aluno não usa o sistema).
@@ -31,6 +32,7 @@ O objetivo principal é gerenciar a ocupação de laboratórios através de um s
 ## 🛠 Arquitetura e Stack Tecnológica
 
 ### Frontend
+
 - **Tecnologia:** React.js (via Vite) com JavaScript.
 - **Arquitetura:** FSD (Feature-Sliced Design).
   - `app/`: Configurações globais (rotas, providers).
@@ -41,17 +43,20 @@ O objetivo principal é gerenciar a ocupação de laboratórios através de um s
   - `shared/`: UI kit, utilitários, API hooks e estilos globais.
 
 ### Backend
+
 - **Tecnologia:** Node.js com JavaScript.
 - **Arquitetura:** Padrão MVC (Model-View-Controller).
 - **Banco de Dados:** MySQL (relacional).
 
 ### Ferramentas e Qualidade
+
 - **Docker / Docker Compose:** Para banco de dados e ambiente local.
 - **Swagger:** Documentação obrigatória da API.
 - **Jest:** Testes automatizados para regras críticas de negócio.
 - **ESLint + Prettier + Husky + lint-staged:** Padronização rigorosa e bloqueio de commits fora do padrão.
 
 ## 👥 Atores e Permissões
+
 Todos os perfis têm configurações, mensagens internas e notificações.
 
 1. **Docente:** Solicita agendamentos de laboratório e vê o próprio histórico. Não possui permissão de aprovação.
@@ -61,17 +66,19 @@ Todos os perfis têm configurações, mensagens internas e notificações.
 > O **aluno não participa do sistema**: não tem cadastro nem acesso. Detalhes das decisões de produto e do frontend: [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
 
 ## 🚨 Regras de Negócio Críticas
+
 - **Antecedência de Reserva:**
-  - Mínimo: 72 horas.
-  - Máximo (Saúde): 15 dias de antecedência.
-- **Lotação e Fracionamento (Saúde):** Lotação padrão de 35 alunos. Turmas maiores exigem fracionamento. Blocos duram 50 minutos.
-- **Tempo de Setup (Buffer):** 5 minutos obrigatórios de intervalo técnico entre turmas contíguas.
+  - Mínimo: 72 horas (Saúde e TI).
+  - Máximo: 15 dias de antecedência (Saúde e TI — decisão da PO Q-W9).
+- **Lotação e Fracionamento (Saúde):** Lotação padrão de 35 alunos (ou limite do laboratório). Turmas maiores exigem fracionamento automático em grupos. Blocos duram 50 minutos.
+- **Tempo de Setup (Buffer):** 5 minutos obrigatórios de intervalo técnico entre turmas contíguas e entre grupos da mesma turma.
 - **Bloqueio em Massa:** É expressamente proibido agendar um semestre inteiro em um único lote.
 - **Formulários Condicionais:**
-  - **Saúde:** Exige disciplina, quantidade de alunos e Código PAP (Procedimento de Aula Prática).
-  - **TI:** Fluxo simples (Professor, Laboratório, Data e Horário).
+  - **Saúde:** Seleção da turma cadastrada (disciplina e alunos automáticos), fracionamento se exceder a lotação, anexo de arquivo PAP (Procedimento de Aula Prática: PDF, JPG ou PNG até 5 MB) obrigatório e código/título opcional.
+  - **TI:** Seleção da turma cadastrada, laboratório, data e horário (duração livre).
 
 ## 🔄 Workflow, Cultura e Git
+
 - **Branching Model:** Branch `main` é protegida. Desenvolvimento em branches secundárias.
   - Prefixo semântico baseado no Trello: `feat/T12-tela-login`, `fix/T15-erro-calendario`.
 - **Commits:** Bloqueados pelo Husky se falharem no linter, formatação ou testes.
