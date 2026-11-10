@@ -146,7 +146,7 @@ describe('Switch (shared/ui)', () => {
     rerender(<Switch checked={true} onChange={() => {}} />);
     rerender(<Switch checked={false} onChange={() => {}} />);
 
-    expect(warnSpy.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
 
     warnSpy.mockClear();
 
