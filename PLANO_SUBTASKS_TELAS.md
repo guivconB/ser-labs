@@ -1,7 +1,8 @@
 # 🧩 Plano de subtasks: telas do SERLabs
 
 Complemento do [`PLANO_IMPLEMENTACAO_FRONTEND.md`](./PLANO_IMPLEMENTACAO_FRONTEND.md). Lá ficam as decisões de produto (seção 0), o mapa do Figma e o dashboard (blocos A–F). **Aqui** ficam as subtasks de todas as outras telas.
-Investigação feita em **03/11/2026** sobre a `develop` (`e550bea`, já com o PR #12 do `feat/dashboard-base`).
+Investigação feita em **03/11/2026** sobre a `develop` (`e550bea`, já com o PR #12 do `feat/dashboard-base`). **Atualizado em 10/11/2026**: status dos componentes (seção 2), Wizard (3.2) e gestão de usuários (3.8).
+Plano de execução do Wizard (arquitetura e contratos entre agentes): [`ESTUDO_WIZARD_AGENDAMENTO.md`](./ESTUDO_WIZARD_AGENDAMENTO.md). Integração das reservas com o backend: [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO_RESERVAS.md).
 
 **Regras deste documento**
 - A **seção 0 do plano** vale mais que o Figma e o README. O que ela não cobre está em **Perguntas em aberto** (seção 7), não foi decidido aqui.
@@ -40,7 +41,7 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 | Login / Registro / Esqueci a senha | 92:289, 110:133, 113:135, 113:160 | Público | ✅ | Pronto (PR #7) | Login pronto; `/register` não existe | Feito (bloco A) |
 | **Loading** | `Pag_Loading` 98:358 | Todos | 🟡 sem keyframes | Não existe (`Logo.jsx` tem as 7 esferas em `<circle>`) | — | Seção 3.1 |
 | Painel do Docente | `Pag_Principal` 98:378, 263:863, 300:1583, 263:1499 | Docente | ✅ | Placeholder | Não há rota de reservas | Planejado (blocos B, C) |
-| **Wizard Agendar Lab** (4 passos + confirmação) | 195:212, 201:723, 201:923, 217:337, 235:160, 314:588, 306:1835, 457:1578, `Frame 88` 455:226, peças 339:442, 339:553, 201:554, 314:118 | Docente | 🟡 sem PAP, sem confirmação, sem multi-datas | Não existe | `feat/reservation`: controller, model, rotas, serviço e testes prontos, **ainda sem merge**; `GET /api/areas` e `/api/laboratorios` na `develop` (PR #10) | Seção 3.2 |
+| **Wizard Agendar Lab** (4 passos + confirmação) | 195:212, 201:723, 201:923, 217:337, 235:160, 314:588, 306:1835, 457:1578, `Frame 88` 455:226, peças 339:442, 339:553, 201:554, 314:118 | Docente | 🟡 sem PAP, sem confirmação, sem multi-datas | Modal placeholder no card "+ Agendar Lab"; componentes, regras e mocks prontos (PRs de 10/11) | `POST /api/reservations` na `develop` (PR #14), com **4 divergências** das decisões da PO (estudo, seção 5); `GET /api/areas` e `/api/laboratorios` (PR #10) | Seção 3.2 + [estudo](./ESTUDO_WIZARD_AGENDAMENTO.md) |
 | **Começar / Finalizar aula** | 263:235 (Começar), 263:1175 (Finalizar), 263:1499 (Começar em verde) | Docente | ✅ | Não existe | Não existe | Seção 3.3 |
 | **Modal de feedback** | 300:202, 300:907, chips `Frame 247` 358:190 | Docente | ✅ | Não existe | Sem tabela | Seção 3.3 |
 | **Ver detalhes da reserva** | Só o botão (`Frame 241` 358:127). Ticket compacto antigo: `Group 4–9` 166:192…166:297 | Docente (e Técnico na fila) | ❌ | Não existe | Não existe | Seção 3.4 |
@@ -49,7 +50,7 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 | **Dashboard do laboratório** | `Pag_Tecnicos` 358:763, filtro `Frame 268` 444:410 | Técnico, Coordenação | 🧱 | Não existe | Não existe | Seção 3.6 |
 | **Fila de aprovação** | — | Técnico, Coordenação | ❌ | Mock `getReservasPendentes()` pronto | Tabela `aprovacoes`, sem rota | Seção 3.7 |
 | **Relatórios** | — | Coordenação | ❌ | Não existe | Não existe | Seção 3.8 |
-| **Gestão de usuários** | — | Coordenação (Técnico só lista) | ❌ | Não existe | **Pronto** na `develop`: `GET/POST/PUT/DELETE /api/users` (DELETE desativa) | Seção 3.8 |
+| **Gestão de usuários** | — | Coordenação (Técnico só lista) | ❌ | **Pronto** no PR `feat/gestao-usuarios` (aba Usuários) | **Pronto** na `develop`: `GET/POST/PUT/DELETE /api/users` (DELETE desativa) | Seção 3.8 |
 | **Inventário: laboratórios** | — (a grade 343:572 é referência visual) | Técnico, Coordenação | ❌ | Mock `getLaboratorios()` | **Pronto** na `develop` (PR #10) | Seção 3.9 |
 | **Inventário: equipamentos** | — (lista aparece no painel do wizard 217:337) | Técnico, Coordenação | ❌ | Não existe | Tabela `equipamentos`, sem rota | Seção 3.9 |
 | **Configurações, mensagens, notificações** | Só os ícones do header (98:378) e o botão info (`Frame 102` 314:118) | Todos | ❌ | Não existe (B3 prevê dropdowns placeholder) | Só `GET/PUT /api/users/:id` | Seção 3.10 |
@@ -61,7 +62,11 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 
 ## 2. Componentes compartilhados (`shared/ui`)
 
-**Já existe em `frontend/src/shared/ui`:** `Button` (uma variante só: azul preenchido, `min-width: 194px`), `Card`, `Field` (`TextField`, `SelectField`), `Logo` (esferas em SVG). O `Carousel` está previsto na subtask **C2** do plano.
+**Já existe em `frontend/src/shared/ui`** (10/11/2026): `Button` com variantes (U1), `Modal` (U3), `Toast` + `useToast` (U8), `TextArea` (U10), `SegmentedControl` (U6), `State` com `EmptyState`/`ErrorState` (U9), `Card`, `Carousel`, `Field` (`TextField`, `SelectField`), `SectionHeader` e `Logo`.
+
+**Em PR (10/11/2026), prontos para merge:** `Stepper` (U5) e `Calendar` (U12) em `feat/ui-stepper-calendar`; `TimeRangePicker` (U13, com a prop `horarios` para turnos com salto) e `Switch` (U16) em `feat/ui-timepicker-switch`; `ConfirmDialog` (U4) em `feat/gestao-usuarios`.
+
+**Falta:** U2, U7, U11, U14, U15 e U17 (`FileUpload`, próximo da fila por causa do Wizard).
 
 **O que o Figma mostra:** a página **Componentes** (1:3) tem só as 4 cores e um retângulo "Botão"; não há componentes reutilizáveis lá. O conteúdo de verdade do design system está no frame **`A4 - 1` (332:139)** da página Design System: botões em 3 estilos (preenchido, contorno, texto) × 4 estados (padrão, desabilitado, hover, pressionado), com e sem ícone, botões-ícone quadrados, switch on/off, select e input. **O arquivo não tem variáveis** (`get_variable_defs` volta vazio): as cores precisam ser lidas camada por camada.
 
@@ -130,6 +135,8 @@ Em todos: respeitar `prefers-reduced-motion` (mostrar o símbolo parado com text
 ### 3.2 Wizard "Agendar Lab" (`W`)
 
 **Objetivo:** o Docente pede um laboratório em passos, num modal aberto pelo card "+ Agendar Lab" (C3). O pedido nasce **PENDENTE** e vai para a fila de aprovação (3.7).
+
+> **Como construir:** ver [`ESTUDO_WIZARD_AGENDAMENTO.md`](./ESTUDO_WIZARD_AGENDAMENTO.md) (10/11/2026): pastas, contrato do rascunho e dos passos, horários por turno, divergências do backend e as duas rodadas de agentes. **Status:** W2 e W5 feitos (PR `feat/reserva-regras`); W1, W3, W4, W6, W7, W8, W9 e U17 na Rodada 1/2 do estudo.
 
 > **Decisões da PO (09/11/2026)** — valem mais que o Figma e que o restante desta seção onde houver conflito.
 >
@@ -210,7 +217,7 @@ criarReserva({ laboratorio_id, turma_id ⚠️, qtd_alunos, observacao,
   → { id, codigo ⚠️, status: 'PENDENTE' }   POST /api/reservas (multipart/form-data ⚠️)
 ```
 
-O mock de `criarReserva` deve validar as mesmas regras (72 h, 15 dias, conflito + buffer, 1 data, PAP obrigatório em Saúde) e devolver `mockError(mensagem, 422)`, para a tela já tratar os erros que o backend vai mandar. A tela só conhece `criarReserva`: se o backend preferir subir a PAP numa rota separada, a troca fica dentro da função.
+O mock de `criarReserva` deve validar as mesmas regras (72 h, 15 dias, conflito + buffer, 1 data, PAP obrigatório em Saúde) e devolver `mockError(mensagem, 400)` (ou `409` para conflito, como o backend do PR #14), para a tela já tratar os erros que o backend vai mandar. A tela só conhece `criarReserva`: se o backend preferir subir a PAP numa rota separada, a troca fica dentro da função.
 
 **Imagens:** foto de cada laboratório quando houver (no Figma só há a do LAB 01 em 217:337); **até lá, um ícone genérico por área** no painel do laboratório; ilustrações dos cards por área (`Frame 68` 166:461 e `Frame 69` 166:456, a de Tecnologia é o desenho de USB); esferas da legenda podem ser CSS.
 
@@ -228,24 +235,24 @@ O mock de `criarReserva` deve validar as mesmas regras (72 h, 15 dias, conflito 
 - Campo **Observação** opcional (`TextArea`, até 500 caracteres, com contador).
 - Avisos acima do rodapé: fracionamento ("Sua turma de 70 alunos foi dividida em 2 grupos") e "O pedido fica **Pendente** até um técnico aprovar".
 - Antes de liberar o envio, roda de novo o `validarReserva`. Se algo ficou inválido (ex.: a data passou do limite de 72 h enquanto o Docente preenchia), mostra a lista de problemas com link para o passo.
-- Rodapé: **Voltar** e **Enviar pedido** (com `loading`). Erro de regra do backend (422): mensagem no topo da revisão. Conflito de horário: volta ao passo 3 com a mensagem.
+- Rodapé: **Voltar** e **Enviar pedido** (com `loading`). Erro de regra do backend (400): mensagem no topo da revisão. Conflito de horário (409): volta ao passo 3 com a mensagem.
 - **Sucesso**, dentro do mesmo modal: ícone de confirmação, "Pedido enviado!", código do agendamento (se o backend gerar), chip "Pendente" e os botões "Ver meus laboratórios" (fecha o modal) e "Agendar outro" (limpa o rascunho e volta ao passo 1). O novo card "Pendente" aparece no carrossel.
 
 **O que estas decisões pedem do backend** (para o time do backend; o front segue com mocks enquanto isso)
 - `areas`: seed de TI com `antecedencia_max_dias = 15`.
 - `paps`: guardar o **arquivo** em vez de `codigo` (caminho/URL, nome original, tipo, tamanho e data de envio); upload multipart com limite de tipo e de tamanho; rota autenticada para o Técnico e a Coordenação visualizarem.
 - `turmas`: tabela nova (campos na seção 3.12) com `docente_id` (**um docente por turma**), CRUD `/api/turmas` só para a Coordenação, `GET /api/turmas/minhas` para o Docente e `reservas.turma_id`.
-- `reservas`: aceitar **uma data** por pedido no MVP e um horário próprio para cada grupo (`reserva_blocos` já comporta isso), com 5 min de buffer entre os grupos e blocos de 50 min colados dentro de cada grupo em Saúde.
+- `reservas`: aceitar **uma data** por pedido no MVP e um horário próprio para cada grupo (`reserva_blocos` já comporta isso), com 5 min de buffer entre os grupos e blocos de 50 min colados dentro de cada grupo em Saúde. Hoje o `POST /api/reservations` (PR #14) recebe um horário só e **replica sozinho** para cada grupo em sequência, e o PAP como código: detalhes e contrato proposto na seção 5 do [estudo](./ESTUDO_WIZARD_AGENDAMENTO.md).
 - `usuarios`: `area_id` obrigatória para Técnico e nula para os outros perfis; a fila de aprovação do Técnico filtra pela área dele.
 - `laboratorios.foto_url` quando houver as fotos.
 
 | # | Subtask | Entrega | Tam. | Depende de |
 |---|---|---|:---:|:---:|
 | W1 | Casca do wizard: `features/agendar-lab` com `Modal` + `Stepper` (4 barras), estado do rascunho em um `useReducer`, navegação Próximo/Voltar/Cancelar, confirmação ao fechar com dados preenchidos | Modal abre pelo card "+ Agendar Lab" (C3) e troca de passo | M | U1, U3, U5, C3 |
-| W2 | Mocks de áreas, turmas e laboratório com detalhes (`getAreas`, `getMinhasTurmas`, `getLaboratorio`) + testes | Funções e dados no formato acima | P | — |
+| W2 | Mocks de áreas, turmas e laboratório com detalhes (`getAreas`, `getMinhasTurmas`, `getLaboratorio`) + testes | ✅ Feito (PR `feat/reserva-regras`) | P | — |
 | W3 | Passo 1 "Escolha a turma": selects encadeados (curso → disciplina → período → turma) a partir das turmas cadastradas do Docente e painel "Detalhes da turma"; **sem campo de quantidade** (a quantidade da turma aparece só como referência, Q-W11) | Validação por passo | M | W1, W2 |
 | W4 | Passo 2 "Escolha o laboratório": busca de tipo/área, select de laboratório filtrado pela área, painel com foto (ou ícone da área), local, capacidade e equipamentos; aviso de capacidade; **anexo da PAP só em laboratório de Saúde** | Escolher o laboratório define a área e as regras dos passos seguintes | M | W1, W2, U17 |
-| W5 | Mock de disponibilidade (`getDisponibilidadeMes`, `getDisponibilidadeDia`) + funções puras de regra em `entities/reserva/model/regras.js` (`diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva`) **com testes Jest** | Regras testadas sem tela | M | W2 |
+| W5 | Mock de disponibilidade (`getDisponibilidadeMes`, `getDisponibilidadeDia`) + funções puras de regra em `entities/reserva/model/regras.js` (`diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva`) **com testes Jest** | ✅ Feito (PR `feat/reserva-regras`): blocos colados por grupo e 5 min entre grupos | M | W2 |
 | W6 | Passo 3a "Data": `Calendar` (modo `single`) com `TurnoDots`, dias bloqueados (72 h / 15 dias / passado), botão ⓘ com o painel "Disponibilidade" (legenda) | Seleção de 1 data | M | U12, W5 |
 | W7 | Passo 3b "Hora": título com dia/mês clicáveis, faixa da semana, `TimeRangePicker` **por grupo** (quando a turma for fracionada), timeline do dia (livre, ocupado, buffer) e botão ↻ nos ocupados (abre X1) | Horário de cada grupo válido conforme bloco de 50 min (Saúde) e buffer | G | U13, W5 |
 | W8 | Passo 4 "Revisão e envio" + tela de sucesso, como especificado acima; `criarReserva()` com a PAP; novo card "Pendente" no carrossel | Pedido criado no mock | M | W3–W7, U8, U10 |
@@ -460,9 +467,9 @@ desativarUsuario(id)                       DELETE /api/users/:id
 |---|---|---|:---:|:---:|
 | R0 | **Desenho no Figma** de relatórios e usuários | Frames novos | — | Q-R1 |
 | R1 | Relatórios: página com filtros (período, área) e cartões de indicadores + tabelas | Tela com mock, sem gráfico até combinar a biblioteca | G | E1, U6, U14, Q-R1 |
-| R2 | Usuários: lista com busca e filtro por perfil e situação | Tabela com badges de perfil/ativo | M | E1, U14, U11 |
-| R3 | Usuários: modal criar/editar com campos condicionais por perfil e desativar com confirmação. **Área obrigatória para Técnico** e enviada só para Técnico (decisão da PO, 09/11/2026) | Form com validação (mesmas regras do registro) | M | R2, U3, U4 |
-| R4 | `userApi` (mock + real) + testes | Funções acima | P | — |
+| R2 | Usuários: lista com busca e filtro por perfil e situação | ✅ Feito (PR `feat/gestao-usuarios`): tabela no desktop, cards no celular | M | E1, U14, U11 |
+| R3 | Usuários: modal criar/editar com campos condicionais por perfil e desativar com confirmação. **Área obrigatória para Técnico** e enviada só para Técnico (decisão da PO, 09/11/2026) | ✅ Feito (PR `feat/gestao-usuarios`) | M | R2, U3, U4 |
+| R4 | `userApi` (mock + real) + testes | ✅ Feito (PR `feat/gestao-usuarios`) | P | — |
 
 ---
 
@@ -609,6 +616,8 @@ Os blocos B e C do plano vêm antes de tudo: quase toda tela depende do `AppShel
 | 8 | L1 → L2 → L3 → L4, O3, O5 | R1 (depois do desenho), H3 | Acabamento |
 
 As telas sem Figma (Q, R, I, H, X) podem ser **desenhadas em paralelo** às fases 1–4, para estarem prontas na fase 5.
+
+> **Situação em 10/11/2026:** fases 0 e 1 concluídas; W2, W5, R2–R4 e os componentes U4, U5, U6, U12, U13 e U16 adiantados. As fases 2–4 do Wizard seguem as duas rodadas do [estudo](./ESTUDO_WIZARD_AGENDAMENTO.md), seção 7.
 
 **Arquivos que geram conflito (combinar antes ou deixar uma pessoa só)**
 
