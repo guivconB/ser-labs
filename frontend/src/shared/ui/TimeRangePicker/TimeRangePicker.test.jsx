@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { TimeRangePicker } from './TimeRangePicker.jsx';
 
 describe('TimeRangePicker (shared/ui)', () => {
@@ -777,6 +777,114 @@ describe('TimeRangePicker (shared/ui)', () => {
           .map((o) => o.textContent),
       ).toEqual(['07']);
       expect(within(startHourWheel).queryByRole('option', { name: '18' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('melhorias de usabilidade e resiliência (scroll, typeahead de 1 dígito e max dinâmico)', () => {
+    it('typeahead com dígito único seleciona opção com zero à esquerda (ex: "9" seleciona "09")', () => {
+      render(
+        <TimeRangePicker
+          label="Horário"
+          value={{ inicio: '07:00', fim: '08:00' }}
+          onChange={() => {}}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+      const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+
+      expect(startHourWheel).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringContaining('-opt-07'),
+      );
+
+      // Aperta tecla "9" diretamente
+      fireEvent.keyDown(startHourWheel, { key: '9' });
+      expect(startHourWheel).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringContaining('-opt-09'),
+      );
+
+      // Na roda de minutos, aperta tecla "5" diretamente -> deve ir para "05"
+      const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+      fireEvent.keyDown(startMinuteWheel, { key: '5' });
+      expect(startMinuteWheel).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringContaining('-opt-05'),
+      );
+    });
+
+    it('rolar a roda (scroll) seleciona a opção centralizada', () => {
+      jest.useFakeTimers();
+      render(
+        <TimeRangePicker
+          label="Horário"
+          value={{ inicio: '07:00', fim: '08:00' }}
+          min="07:00"
+          max="12:00"
+          onChange={() => {}}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+      const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+
+      // Em jsdom, simula rolagem para o índice 2 (72px / 36px por opção = índice 2, que é "09" partindo de "07", "08", "09")
+      fireEvent.scroll(startHourWheel, { target: { scrollTop: 72 } });
+
+      act(() => {
+        jest.advanceTimersByTime(120);
+      });
+
+      expect(startHourWheel).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringContaining('-opt-09'),
+      );
+
+      jest.useRealTimers();
+    });
+
+    it('quando max é reduzido com o painel aberto, impede confirmação de horário fora da faixa', () => {
+      const onChange = jest.fn();
+      const { rerender } = render(
+        <TimeRangePicker
+          label="Horário"
+          value={{ inicio: '08:00', fim: '12:00' }}
+          min="07:00"
+          max="14:00"
+          onChange={onChange}
+        />,
+      );
+
+      // Abre o painel
+      fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+      const endHourWheel = screen.getByRole('listbox', { name: 'Hora de fim' });
+      expect(endHourWheel).toHaveAttribute(
+        'aria-activedescendant',
+        expect.stringContaining('-opt-12'),
+      );
+
+      // Reduz o max para "10:00" externamente com o painel ainda aberto
+      rerender(
+        <TimeRangePicker
+          label="Horário"
+          value={{ inicio: '08:00', fim: '12:00' }}
+          min="07:00"
+          max="10:00"
+          onChange={onChange}
+        />,
+      );
+
+      // O fim deve ter sido ajustado para <= 10:00 (limite superior)
+      const confirmBtn = screen.getByRole('button', { name: 'Concluir' });
+      expect(confirmBtn).toBeEnabled();
+      fireEvent.click(confirmBtn);
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      const calledValue = onChange.mock.calls[0][0];
+      expect(calledValue.inicio).toBe('08:00');
+      expect(calledValue.fim).toBe('10:00');
     });
   });
 });

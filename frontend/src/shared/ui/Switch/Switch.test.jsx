@@ -217,8 +217,8 @@ describe('Switch (shared/ui)', () => {
     expect(hiddenInput).toHaveValue('habilitadas');
   });
 
-  it('garante que props espalhadas não sobrescrevem role, aria-checked nem onClick', () => {
-    const badOnClick = jest.fn();
+  it('garante que props espalhadas não sobrescrevem role nem aria-checked, e repassa onClick', () => {
+    const customOnClick = jest.fn();
     const onChange = jest.fn();
 
     render(
@@ -228,7 +228,7 @@ describe('Switch (shared/ui)', () => {
         onChange={onChange}
         role="checkbox"
         aria-checked="invalid"
-        onClick={badOnClick}
+        onClick={customOnClick}
       />,
     );
 
@@ -237,7 +237,30 @@ describe('Switch (shared/ui)', () => {
     expect(switchControl).toHaveAttribute('aria-checked', 'false');
 
     fireEvent.click(switchControl);
+    expect(customOnClick).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith(true, expect.anything());
+  });
+
+  it('repassa onClick e onKeyDown ao consumidor e respeita defaultPrevented', () => {
+    const onClick = jest.fn((e) => e.preventDefault());
+    const onChange = jest.fn();
+
+    render(<Switch label="Prevenido" checked={false} onChange={onChange} onClick={onClick} />);
+    const switchControl = screen.getByRole('switch', { name: 'Prevenido' });
+
+    fireEvent.click(switchControl);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+
+    const onKeyDown = jest.fn((e) => e.preventDefault());
+    render(
+      <Switch label="Prevenido Tecla" checked={false} onChange={onChange} onKeyDown={onKeyDown} />,
+    );
+    const switchTecla = screen.getByRole('switch', { name: 'Prevenido Tecla' });
+
+    fireEvent.keyDown(switchTecla, { key: ' ' });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

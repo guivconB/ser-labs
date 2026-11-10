@@ -21,6 +21,8 @@ export function Switch({
   checked,
   defaultChecked = false,
   onChange,
+  onClick,
+  onKeyDown,
   label,
   description,
   disabled = false,
@@ -61,7 +63,8 @@ export function Switch({
   };
 
   const handleKeyDown = (event) => {
-    if (disabled) return;
+    onKeyDown?.(event);
+    if (event.defaultPrevented || disabled) return;
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       toggle(event);
@@ -69,6 +72,8 @@ export function Switch({
   };
 
   const handleClick = (event) => {
+    onClick?.(event);
+    if (event.defaultPrevented || disabled) return;
     toggle(event);
   };
 

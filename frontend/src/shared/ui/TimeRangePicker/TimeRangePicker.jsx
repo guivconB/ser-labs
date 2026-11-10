@@ -71,16 +71,125 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
   const selectedRef = useRef(null);
   const typeaheadBufferRef = useRef('');
   const typeaheadTimerRef = useRef(null);
+  const scrollDebounceTimerRef = useRef(null);
+  const programmaticTimerRef = useRef(null);
+  const lastScrollTopRef = useRef(0);
+  const isProgrammaticScrollRef = useRef(false);
+  const isUserScrollingRef = useRef(false);
 
   useEffect(() => {
     return () => {
       if (typeaheadTimerRef.current) {
         clearTimeout(typeaheadTimerRef.current);
       }
+      if (scrollDebounceTimerRef.current) {
+        clearTimeout(scrollDebounceTimerRef.current);
+      }
+      if (programmaticTimerRef.current) {
+        clearTimeout(programmaticTimerRef.current);
+      }
     };
   }, []);
 
   const selectedOptionId = value && options.includes(value) ? `${id}-opt-${value}` : undefined;
+
+  const selectOption = useCallback(
+    (nextOption) => {
+      if (!nextOption) return;
+      isProgrammaticScrollRef.current = true;
+      onChange(nextOption);
+      if (programmaticTimerRef.current) {
+        clearTimeout(programmaticTimerRef.current);
+      }
+      programmaticTimerRef.current = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 150);
+    },
+    [onChange],
+  );
+
+  const calculateCenteredOption = useCallback(
+    (targetScrollTop) => {
+      const container = listboxRef.current;
+      if (!container || options.length === 0) return null;
+
+      const scrollTop =
+        typeof targetScrollTop === 'number'
+          ? targetScrollTop
+          : container.scrollTop || lastScrollTopRef.current || 0;
+
+      const containerRect = container.getBoundingClientRect?.();
+      if (containerRect && containerRect.height > 0) {
+        const centerY = containerRect.top + containerRect.height / 2;
+        const optionElements = container.querySelectorAll('[role="option"]');
+        let closest = null;
+        let minDistance = Infinity;
+
+        optionElements.forEach((el) => {
+          const rect = el.getBoundingClientRect();
+          const elCenter = rect.top + rect.height / 2;
+          const dist = Math.abs(centerY - elCenter);
+          if (dist < minDistance) {
+            minDistance = dist;
+            closest = el.getAttribute('data-value') || el.textContent;
+          }
+        });
+
+        if (closest && options.includes(closest)) {
+          return closest;
+        }
+      }
+
+      // Fallback por scrollTop (36px por opção)
+      const index = Math.round(scrollTop / 36);
+      const clampedIndex = Math.max(0, Math.min(options.length - 1, index));
+      return options[clampedIndex] ?? null;
+    },
+    [options],
+  );
+
+  const syncScrollSelection = useCallback(
+    (targetScrollTop) => {
+      if (isProgrammaticScrollRef.current) return;
+      const centered = calculateCenteredOption(targetScrollTop);
+      if (centered && centered !== value) {
+        isUserScrollingRef.current = true;
+        onChange(centered);
+      }
+    },
+    [calculateCenteredOption, onChange, value],
+  );
+
+  const handleScroll = (event) => {
+    if (isProgrammaticScrollRef.current) return;
+    const currentScrollTop =
+      event?.target?.scrollTop ?? listboxRef.current?.scrollTop ?? lastScrollTopRef.current ?? 0;
+    lastScrollTopRef.current = currentScrollTop;
+
+    if (scrollDebounceTimerRef.current) {
+      clearTimeout(scrollDebounceTimerRef.current);
+    }
+    scrollDebounceTimerRef.current = setTimeout(() => {
+      syncScrollSelection(currentScrollTop);
+    }, 90);
+  };
+
+  useEffect(() => {
+    const container = listboxRef.current;
+    if (!container) return undefined;
+
+    const handleScrollEnd = () => {
+      if (scrollDebounceTimerRef.current) {
+        clearTimeout(scrollDebounceTimerRef.current);
+      }
+      syncScrollSelection(container.scrollTop || lastScrollTopRef.current);
+    };
+
+    container.addEventListener('scrollend', handleScrollEnd);
+    return () => {
+      container.removeEventListener('scrollend', handleScrollEnd);
+    };
+  }, [syncScrollSelection]);
 
   const handleKeyDown = (event) => {
     if (options.length === 0) return;
@@ -89,27 +198,27 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
     if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (currentIndex > 0) {
-        onChange(options[currentIndex - 1]);
+        selectOption(options[currentIndex - 1]);
       }
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (currentIndex < options.length - 1) {
-        onChange(options[currentIndex + 1]);
+        selectOption(options[currentIndex + 1]);
       }
     } else if (event.key === 'Home') {
       event.preventDefault();
-      onChange(options[0]);
+      selectOption(options[0]);
     } else if (event.key === 'End') {
       event.preventDefault();
-      onChange(options[options.length - 1]);
+      selectOption(options[options.length - 1]);
     } else if (event.key === 'PageUp') {
       event.preventDefault();
       const target = Math.max(0, currentIndex - 5);
-      onChange(options[target]);
+      selectOption(options[target]);
     } else if (event.key === 'PageDown') {
       event.preventDefault();
       const target = Math.min(options.length - 1, currentIndex + 5);
-      onChange(options[target]);
+      selectOption(options[target]);
     } else if (/^\d$/.test(event.key)) {
       event.preventDefault();
       if (typeaheadTimerRef.current) {
@@ -118,14 +227,27 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
       typeaheadBufferRef.current += event.key;
       const buffer = typeaheadBufferRef.current;
 
-      const match = options.find((opt) => opt.startsWith(buffer));
+      const findMatch = (str) => {
+        if (!str) return null;
+        if (options.includes(str)) return str;
+        if (str.length === 1 && options.includes(`0${str}`)) return `0${str}`;
+        const prefixMatch = options.find((opt) => opt.startsWith(str));
+        if (prefixMatch) return prefixMatch;
+        if (str.length === 1) {
+          const zeroPrefixMatch = options.find((opt) => opt.startsWith(`0${str}`));
+          if (zeroPrefixMatch) return zeroPrefixMatch;
+        }
+        return null;
+      };
+
+      const match = findMatch(buffer);
       if (match) {
-        onChange(match);
+        selectOption(match);
       } else {
-        const singleMatch = options.find((opt) => opt.startsWith(event.key));
+        const singleMatch = findMatch(event.key);
         if (singleMatch) {
           typeaheadBufferRef.current = event.key;
-          onChange(singleMatch);
+          selectOption(singleMatch);
         }
       }
 
@@ -136,8 +258,19 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
   };
 
   useEffect(() => {
+    if (isUserScrollingRef.current) {
+      isUserScrollingRef.current = false;
+      return;
+    }
     if (selectedRef.current && typeof selectedRef.current.scrollIntoView === 'function') {
+      isProgrammaticScrollRef.current = true;
       selectedRef.current.scrollIntoView({ block: 'nearest' });
+      if (programmaticTimerRef.current) {
+        clearTimeout(programmaticTimerRef.current);
+      }
+      programmaticTimerRef.current = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 150);
     }
   }, [value]);
 
@@ -150,6 +283,7 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
       tabIndex={0}
       className="ui-time-wheel"
       onKeyDown={handleKeyDown}
+      onScroll={handleScroll}
     >
       <div className="ui-time-wheel__spacer" aria-hidden="true" />
       {options.map((option) => {
@@ -159,10 +293,11 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
             key={option}
             ref={isSelected ? selectedRef : null}
             role="option"
+            data-value={option}
             id={`${id}-opt-${option}`}
             aria-selected={isSelected}
             className={`ui-time-wheel__option ${isSelected ? 'ui-time-wheel__option--selected' : ''}`}
-            onClick={() => onChange(option)}
+            onClick={() => selectOption(option)}
           >
             {option}
           </div>
@@ -244,21 +379,34 @@ export function TimeRangePicker({
   const firstPossibleEndSlots = allStartSlots.length > 0 ? getEndFor(allStartSlots[0]) : [];
   const hasNoAvailableSlots = allStartSlots.length === 0 || firstPossibleEndSlots.length === 0;
 
+  // Se os valores temporários selecionados estiverem fora dos slots (ex.: max/min mudou com painel aberto),
+  // deriva dinamicamente durante o render para permanecer dentro dos limites válidos.
   const currentTempInicio = `${tempInicioHour}:${tempInicioMinute}`;
-  const currentTempFim = `${tempFimHour}:${tempFimMinute}`;
+  const effectiveInicio =
+    !hasNoAvailableSlots && allStartSlots.includes(currentTempInicio)
+      ? currentTempInicio
+      : (allStartSlots[0] ?? currentTempInicio);
+  const [effectiveInicioHour, effectiveInicioMinute] = parseTime(effectiveInicio);
 
   // Lista de slots para o início
   const startSlots = hasNoAvailableSlots ? [] : allStartSlots;
   const availableStartHours = Array.from(new Set(startSlots.map((s) => s.split(':')[0])));
   const availableStartMinutes = startSlots
-    .filter((s) => s.startsWith(`${tempInicioHour}:`))
+    .filter((s) => s.startsWith(`${effectiveInicioHour}:`))
     .map((s) => s.split(':')[1]);
 
-  // Lista de slots para o término baseados no início atual
-  const endSlots = hasNoAvailableSlots ? [] : getEndFor(currentTempInicio);
+  // Lista de slots para o término baseados no início efetivo
+  const currentTempFim = `${tempFimHour}:${tempFimMinute}`;
+  const endSlots = hasNoAvailableSlots ? [] : getEndFor(effectiveInicio);
+  const effectiveFim =
+    !hasNoAvailableSlots && endSlots.includes(currentTempFim)
+      ? currentTempFim
+      : (endSlots[endSlots.length - 1] ?? endSlots[0] ?? currentTempFim);
+  const [effectiveFimHour, effectiveFimMinute] = parseTime(effectiveFim);
+
   const availableEndHours = Array.from(new Set(endSlots.map((s) => s.split(':')[0])));
   const availableEndMinutes = endSlots
-    .filter((s) => s.startsWith(`${tempFimHour}:`))
+    .filter((s) => s.startsWith(`${effectiveFimHour}:`))
     .map((s) => s.split(':')[1]);
 
   const closePanel = useCallback((returnFocus = true) => {
@@ -424,13 +572,15 @@ export function TimeRangePicker({
     const newMins = startSlots
       .filter((s) => s.startsWith(`${newHour}:`))
       .map((s) => s.split(':')[1]);
-    const nextMinute = newMins.includes(tempInicioMinute) ? tempInicioMinute : (newMins[0] ?? '00');
+    const nextMinute = newMins.includes(effectiveInicioMinute)
+      ? effectiveInicioMinute
+      : (newMins[0] ?? '00');
     setTempInicioMinute(nextMinute);
 
     // Ajusta o fim para manter alinhado e válido
     const newStart = `${newHour}:${nextMinute}`;
     const nextEndSlots = getEndFor(newStart);
-    if (nextEndSlots.length > 0 && !nextEndSlots.includes(currentTempFim)) {
+    if (nextEndSlots.length > 0 && !nextEndSlots.includes(effectiveFim)) {
       const [newEndH, newEndM] = parseTime(nextEndSlots[0]);
       setTempFimHour(newEndH);
       setTempFimMinute(newEndM);
@@ -441,9 +591,9 @@ export function TimeRangePicker({
     setHasUserInteracted(true);
     setTempInicioMinute(newMinute);
 
-    const newStart = `${tempInicioHour}:${newMinute}`;
+    const newStart = `${effectiveInicioHour}:${newMinute}`;
     const nextEndSlots = getEndFor(newStart);
-    if (nextEndSlots.length > 0 && !nextEndSlots.includes(currentTempFim)) {
+    if (nextEndSlots.length > 0 && !nextEndSlots.includes(effectiveFim)) {
       const [newEndH, newEndM] = parseTime(nextEndSlots[0]);
       setTempFimHour(newEndH);
       setTempFimMinute(newEndM);
@@ -454,7 +604,7 @@ export function TimeRangePicker({
     setHasUserInteracted(true);
     setTempFimHour(newHour);
     const newMins = endSlots.filter((s) => s.startsWith(`${newHour}:`)).map((s) => s.split(':')[1]);
-    if (!newMins.includes(tempFimMinute)) {
+    if (!newMins.includes(effectiveFimMinute)) {
       setTempFimMinute(newMins[0] ?? '00');
     }
   };
@@ -464,12 +614,15 @@ export function TimeRangePicker({
     setTempFimMinute(newMinute);
   };
 
-  // Validação: fim precisa ser estritamente maior que início e haver horários
-  const isValid = !hasNoAvailableSlots && currentTempFim > currentTempInicio;
+  // Validação: fim precisa ser estritamente maior que início e pertencer aos slots válidos atuais
+  const isStartValid = allStartSlots.includes(effectiveInicio);
+  const isEndValid = endSlots.includes(effectiveFim);
+  const isValid =
+    !hasNoAvailableSlots && isStartValid && isEndValid && effectiveFim > effectiveInicio;
 
   const handleConfirm = () => {
     if (!isValid) return;
-    onChange?.({ inicio: currentTempInicio, fim: currentTempFim });
+    onChange?.({ inicio: effectiveInicio, fim: effectiveFim });
     closePanel(true);
   };
 
@@ -547,7 +700,7 @@ export function TimeRangePicker({
                   <TimeWheel
                     label="Hora de início"
                     options={availableStartHours}
-                    value={tempInicioHour}
+                    value={effectiveInicioHour}
                     onChange={handleStartHourChange}
                     id={`${fieldId}-start-hour`}
                   />
@@ -557,7 +710,7 @@ export function TimeRangePicker({
                   <TimeWheel
                     label="Minuto de início"
                     options={availableStartMinutes}
-                    value={tempInicioMinute}
+                    value={effectiveInicioMinute}
                     onChange={handleStartMinuteChange}
                     id={`${fieldId}-start-minute`}
                   />
@@ -574,7 +727,7 @@ export function TimeRangePicker({
                   <TimeWheel
                     label="Hora de fim"
                     options={availableEndHours}
-                    value={tempFimHour}
+                    value={effectiveFimHour}
                     onChange={handleEndHourChange}
                     id={`${fieldId}-end-hour`}
                   />
@@ -584,7 +737,7 @@ export function TimeRangePicker({
                   <TimeWheel
                     label="Minuto de fim"
                     options={availableEndMinutes}
-                    value={tempFimMinute}
+                    value={effectiveFimMinute}
                     onChange={handleEndMinuteChange}
                     id={`${fieldId}-end-minute`}
                   />
@@ -595,7 +748,9 @@ export function TimeRangePicker({
 
           {!isValid && !hasNoAvailableSlots && hasUserInteracted && (
             <p className="ui-time-range-picker__validation-error" role="alert">
-              O horário de término deve ser posterior ao de início.
+              {effectiveFim <= effectiveInicio
+                ? 'O horário de término deve ser posterior ao de início.'
+                : 'O horário selecionado está fora da faixa permitida.'}
             </p>
           )}
 
