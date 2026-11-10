@@ -2,4 +2,5 @@
 // Os testes usam o backend "real" por padrão e mockam as funções de API com jest.mock.
 export const env = Object.freeze({
   useMocks: false,
+  dev: true,
 });
