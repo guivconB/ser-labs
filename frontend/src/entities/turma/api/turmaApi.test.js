@@ -118,6 +118,35 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       expect(turma.codigo).toBe('FAR060NNA');
     });
 
+    it('aceita ID passado como string numérica "1"', async () => {
+      const turma = await getTurma('1');
+      expect(turma.id).toBe(1);
+      expect(turma.codigo).toBe('FAR060NNA');
+    });
+
+    it('rejeita com 400 para ID inválido (objeto, texto não numérico, zero, negativo ou nulo)', async () => {
+      await expect(getTurma({ id: 1 })).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+      await expect(getTurma('abc')).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+      await expect(getTurma(0)).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+      await expect(getTurma(-1)).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+      await expect(getTurma(null)).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+    });
+
     it('rejeita com 404 para ID inexistente', async () => {
       await expect(getTurma(999)).rejects.toMatchObject({
         status: 404,
@@ -175,6 +204,38 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       });
     });
 
+    it('rejeita turno inválido com status 400', async () => {
+      const turnoInvalido = { ...dadosValidos, turno: 'MADRUGADA' };
+      await expect(createTurma(turnoInvalido)).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringMatching(/Turno inválido/i),
+      });
+    });
+
+    it('rejeita modalidade inválida com status 400', async () => {
+      const modalidadeInvalida = { ...dadosValidos, modalidade: 'XPTO' };
+      await expect(createTurma(modalidadeInvalida)).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringMatching(/Modalidade inválida/i),
+      });
+    });
+
+    it('rejeita dia da semana inválido com status 400', async () => {
+      const diaInvalido = { ...dadosValidos, dias_semana: ['DOM'] };
+      await expect(createTurma(diaInvalido)).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringMatching(/Dia da semana inválido: DOM/i),
+      });
+    });
+
+    it('rejeita dias da semana repetidos com status 400', async () => {
+      const diasRepetidos = { ...dadosValidos, dias_semana: ['SEG', 'QUA', 'SEG'] };
+      await expect(createTurma(diasRepetidos)).rejects.toMatchObject({
+        status: 400,
+        message: 'A turma não pode conter dias da semana repetidos',
+      });
+    });
+
     it('rejeita cadastro com dias_semana vazio', async () => {
       const semDias = { ...dadosValidos, dias_semana: [] };
       await expect(createTurma(semDias)).rejects.toMatchObject({
@@ -212,12 +273,30 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
   });
 
-  describe('updateTurma (validações)', () => {
+  describe('updateTurma (validações e normalização)', () => {
     it('atualiza uma turma existente com sucesso', async () => {
       const atualizada = await updateTurma(1, { qtd_alunos: 34, lider: 'Novo Líder' });
       expect(atualizada.id).toBe(1);
       expect(atualizada.qtd_alunos).toBe(34);
       expect(atualizada.lider).toBe('Novo Líder');
+    });
+
+    it('normaliza com trim campos de texto com espaços extras', async () => {
+      const atualizada = await updateTurma(1, {
+        curso: '   Farmácia Bioquímica   ',
+        disciplina: '   Farmacotécnica Avançada   ',
+        periodo: '   7º   ',
+        lider: '   João Silva   ',
+        horario_inicio: '   18:40   ',
+        horario_fim: '   20:20   ',
+      });
+
+      expect(atualizada.curso).toBe('Farmácia Bioquímica');
+      expect(atualizada.disciplina).toBe('Farmacotécnica Avançada');
+      expect(atualizada.periodo).toBe('7º');
+      expect(atualizada.lider).toBe('João Silva');
+      expect(atualizada.horario_inicio).toBe('18:40');
+      expect(atualizada.horario_fim).toBe('20:20');
     });
 
     it('permite manter o mesmo código da própria turma na atualização', async () => {
@@ -241,9 +320,21 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       });
     });
 
-    it('rejeita atualização para ID inexistente (404)', async () => {
+    it('rejeita atualização para ID inválido com 400', async () => {
+      await expect(updateTurma({ id: 1 }, { qtd_alunos: 25 })).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+      await expect(updateTurma('invalido', { qtd_alunos: 25 })).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+    });
+
+    it('rejeita atualização para ID inexistente com 404', async () => {
       await expect(updateTurma(999, { qtd_alunos: 25 })).rejects.toMatchObject({
         status: 404,
+        message: 'Turma não encontrada',
       });
     });
   });
@@ -259,9 +350,27 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       expect(minhas.some((t) => t.id === 1)).toBe(false);
     });
 
+    it('aceita id como string numérica "1"', async () => {
+      const desativada = await deactivateTurma('1');
+      expect(desativada.id).toBe(1);
+      expect(desativada.ativa).toBe(false);
+    });
+
+    it('rejeita desativação com 400 para ID inválido', async () => {
+      await expect(deactivateTurma({ id: 1 })).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+      await expect(deactivateTurma('abc')).rejects.toMatchObject({
+        status: 400,
+        message: 'ID da turma inválido',
+      });
+    });
+
     it('rejeita desativação com 404 para ID inexistente', async () => {
       await expect(deactivateTurma(999)).rejects.toMatchObject({
         status: 404,
+        message: 'Turma não encontrada',
       });
     });
   });

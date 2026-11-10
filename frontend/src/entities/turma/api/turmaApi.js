@@ -1,4 +1,5 @@
 import { mockError, mockResponse } from '@/shared/api';
+import { DIAS_SEMANA, MODALIDADES, TURNOS } from '../model/constants.js';
 import { MOCK_TURMAS } from './turmas.mock.js';
 
 // Estado mutável em memória para simulação de CRUD da Coordenação
@@ -12,6 +13,26 @@ let nextId = Math.max(...MOCK_TURMAS.map((t) => t.id), 0) + 1;
 export function resetMockTurmas() {
   turmasState = JSON.parse(JSON.stringify(MOCK_TURMAS));
   nextId = Math.max(...MOCK_TURMAS.map((t) => t.id), 0) + 1;
+}
+
+function validarIdTurma(id) {
+  if (typeof id === 'number') {
+    if (Number.isSafeInteger(id) && id > 0) {
+      return id;
+    }
+    return null;
+  }
+  if (typeof id === 'string') {
+    const trimmed = id.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const num = Number(trimmed);
+      if (Number.isSafeInteger(num) && num > 0) {
+        return num;
+      }
+    }
+    return null;
+  }
+  return null;
 }
 
 function timeToMinutes(timeStr) {
@@ -71,11 +92,60 @@ function validarDadosTurma(dados, turmaIdExistente = null) {
     };
   }
 
+  // Validação de turno com as chaves de TURNOS
+  const turnosValidos = Object.keys(TURNOS);
+  const turnoNormalizado =
+    typeof dados.turno === 'string' ? dados.turno.trim().toUpperCase() : dados.turno;
+  if (!turnosValidos.includes(turnoNormalizado)) {
+    return {
+      valido: false,
+      mensagem: `Turno inválido. Valores aceitos: ${turnosValidos.join(', ')}`,
+      status: 400,
+    };
+  }
+
+  // Validação de modalidade com as chaves de MODALIDADES
+  const modalidadesValidas = Object.keys(MODALIDADES);
+  const modalidadeNormalizada =
+    typeof dados.modalidade === 'string' ? dados.modalidade.trim().toUpperCase() : dados.modalidade;
+  if (!modalidadesValidas.includes(modalidadeNormalizada)) {
+    return {
+      valido: false,
+      mensagem: `Modalidade inválida. Valores aceitos: ${modalidadesValidas.join(', ')}`,
+      status: 400,
+    };
+  }
+
   // Validação de dias da semana (ao menos 1 dia selecionado)
   if (!Array.isArray(dados.dias_semana) || dados.dias_semana.length === 0) {
     return {
       valido: false,
       mensagem: 'A turma deve ter ao menos um dia da semana selecionado',
+      status: 400,
+    };
+  }
+
+  // Validação de cada dia da semana com as chaves de DIAS_SEMANA
+  const diasValidos = Object.keys(DIAS_SEMANA);
+  const diasSemanaNormalizados = [];
+  for (const dia of dados.dias_semana) {
+    const diaNorm = typeof dia === 'string' ? dia.trim().toUpperCase() : dia;
+    if (!diasValidos.includes(diaNorm)) {
+      return {
+        valido: false,
+        mensagem: `Dia da semana inválido: ${dia}. Valores aceitos: ${diasValidos.join(', ')}`,
+        status: 400,
+      };
+    }
+    diasSemanaNormalizados.push(diaNorm);
+  }
+
+  // Validação de dias repetidos
+  const diasUnicos = new Set(diasSemanaNormalizados);
+  if (diasUnicos.size !== diasSemanaNormalizados.length) {
+    return {
+      valido: false,
+      mensagem: 'A turma não pode conter dias da semana repetidos',
       status: 400,
     };
   }
@@ -153,8 +223,12 @@ export function listTurmas({ busca, curso, turno, ativa } = {}) {
 
 // GET /api/turmas/:id
 export function getTurma(id) {
-  const turmaId = typeof id === 'object' && id !== null ? id.id : id;
-  const turma = turmasState.find((t) => t.id === Number(turmaId));
+  const turmaId = validarIdTurma(id);
+  if (turmaId === null) {
+    return mockError('ID da turma inválido', 400);
+  }
+
+  const turma = turmasState.find((t) => t.id === turmaId);
   if (!turma) {
     return mockError('Turma não encontrada', 404);
   }
@@ -177,11 +251,11 @@ export function createTurma(dados) {
     codigo: dados.codigo.trim().toUpperCase(),
     qtd_alunos: Number(dados.qtd_alunos),
     lider: dados.lider?.trim() || null,
-    turno: dados.turno,
-    modalidade: dados.modalidade,
+    turno: String(dados.turno).trim().toUpperCase(),
+    modalidade: String(dados.modalidade).trim().toUpperCase(),
     horario_inicio: dados.horario_inicio.trim(),
     horario_fim: dados.horario_fim.trim(),
-    dias_semana: [...dados.dias_semana],
+    dias_semana: dados.dias_semana.map((d) => String(d).trim().toUpperCase()),
     docente_id: Number(dados.docente_id),
     ativa: dados.ativa ?? true,
   };
@@ -193,11 +267,18 @@ export function createTurma(dados) {
 // PUT /api/turmas/:id
 // Edição de turma (somente Coordenação)
 export function updateTurma(id, dados) {
-  const turmaId = typeof id === 'object' && id !== null ? id.id : id;
-  const index = turmasState.findIndex((t) => t.id === Number(turmaId));
+  const turmaId = validarIdTurma(id);
+  if (turmaId === null) {
+    return mockError('ID da turma inválido', 400);
+  }
 
+  const index = turmasState.findIndex((t) => t.id === turmaId);
   if (index === -1) {
     return mockError('Turma não encontrada', 404);
+  }
+
+  if (!dados || typeof dados !== 'object') {
+    return mockError('Dados da turma não informados', 400);
   }
 
   const turmaAtual = turmasState[index];
@@ -211,12 +292,43 @@ export function updateTurma(id, dados) {
     return mockError(validacao.mensagem, validacao.status);
   }
 
+  const cursoFinal = (dados.curso !== undefined ? dados.curso : turmaAtual.curso)?.trim();
+  const disciplinaFinal = (
+    dados.disciplina !== undefined ? dados.disciplina : turmaAtual.disciplina
+  )?.trim();
+  const periodoFinal = (dados.periodo !== undefined ? dados.periodo : turmaAtual.periodo)?.trim();
+  const liderFinal = (dados.lider !== undefined ? dados.lider : turmaAtual.lider)?.trim() || null;
+  const horarioInicioFinal = (
+    dados.horario_inicio !== undefined ? dados.horario_inicio : turmaAtual.horario_inicio
+  )?.trim();
+  const horarioFimFinal = (
+    dados.horario_fim !== undefined ? dados.horario_fim : turmaAtual.horario_fim
+  )?.trim();
+  const turnoFinal = String(dados.turno !== undefined ? dados.turno : turmaAtual.turno)
+    .trim()
+    .toUpperCase();
+  const modalidadeFinal = String(
+    dados.modalidade !== undefined ? dados.modalidade : turmaAtual.modalidade,
+  )
+    .trim()
+    .toUpperCase();
+  const diasSemanaFinal = (
+    dados.dias_semana !== undefined ? dados.dias_semana : turmaAtual.dias_semana
+  ).map((d) => String(d).trim().toUpperCase());
+
   const turmaAtualizada = {
-    ...turmaAtual,
-    ...dados,
     id: turmaAtual.id,
+    curso: cursoFinal,
+    disciplina: disciplinaFinal,
+    periodo: periodoFinal,
     codigo: (dados.codigo ?? turmaAtual.codigo).trim().toUpperCase(),
     qtd_alunos: Number(dados.qtd_alunos ?? turmaAtual.qtd_alunos),
+    lider: liderFinal,
+    turno: turnoFinal,
+    modalidade: modalidadeFinal,
+    horario_inicio: horarioInicioFinal,
+    horario_fim: horarioFimFinal,
+    dias_semana: diasSemanaFinal,
     docente_id: Number(dados.docente_id ?? turmaAtual.docente_id),
     ativa: dados.ativa !== undefined ? Boolean(dados.ativa) : turmaAtual.ativa,
   };
@@ -228,9 +340,12 @@ export function updateTurma(id, dados) {
 // DELETE /api/turmas/:id ou PATCH /api/turmas/:id/desativar
 // Desativação lógica de turma pela Coordenação
 export function deactivateTurma(id) {
-  const turmaId = typeof id === 'object' && id !== null ? id.id : id;
-  const index = turmasState.findIndex((t) => t.id === Number(turmaId));
+  const turmaId = validarIdTurma(id);
+  if (turmaId === null) {
+    return mockError('ID da turma inválido', 400);
+  }
 
+  const index = turmasState.findIndex((t) => t.id === turmaId);
   if (index === -1) {
     return mockError('Turma não encontrada', 404);
   }
