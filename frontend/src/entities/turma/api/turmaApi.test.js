@@ -1,3 +1,4 @@
+import { clearSession, saveSession } from '@/shared/lib';
 import {
   DIAS_SEMANA,
   MOCK_TURMAS,
@@ -68,7 +69,12 @@ describe('API mockada de turmas (turmaApi.js)', () => {
   });
 
   describe('getMinhasTurmas', () => {
-    it('retorna apenas turmas ativas do docente logado (docente_id = 2 por padrão)', async () => {
+    afterEach(() => {
+      clearSession();
+    });
+
+    it('retorna apenas turmas ativas do docente logado obtido da sessão', async () => {
+      saveSession({ token: 'mock-token', user: { id: 2, nome: 'Docente', perfil: 'DOCENTE' } });
       const minhas = await getMinhasTurmas();
 
       expect(minhas.length).toBeGreaterThan(0);
@@ -85,6 +91,14 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       const turmasDocente3 = await getMinhasTurmas(3);
       expect(turmasDocente3.length).toBeGreaterThan(0);
       expect(turmasDocente3.every((t) => t.docente_id === 3 && t.ativa === true)).toBe(true);
+    });
+
+    it('rejeita com 400 se docenteId não for informado e não houver usuário na sessão', async () => {
+      clearSession();
+      await expect(getMinhasTurmas()).rejects.toMatchObject({
+        status: 400,
+        message: 'ID do docente é obrigatório',
+      });
     });
   });
 

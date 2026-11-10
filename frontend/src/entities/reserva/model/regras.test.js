@@ -4,6 +4,7 @@ import {
   fracionar,
   gerarBlocos,
   normalizeAgora,
+  parseDateParts,
   temConflito,
   validarReserva,
 } from './regras.js';
@@ -181,6 +182,35 @@ describe('Regras puras de agendamento (regras.js)', () => {
           dateStr: '2026-11-09',
         }),
       ).toThrow(/agora/i);
+    });
+
+    it('normalizeAgora: interpreta string ISO com indicador de fuso UTC "Z" convertendo para o horário local', () => {
+      const isoString = '2026-11-10T23:30:00Z';
+      const parsedDate = new Date(isoString);
+      const resultado = normalizeAgora(isoString);
+
+      expect(resultado.timestamp).toBe(parsedDate.getTime());
+      expect(resultado.year).toBe(parsedDate.getFullYear());
+      expect(resultado.month).toBe(parsedDate.getMonth() + 1);
+      expect(resultado.day).toBe(parsedDate.getDate());
+      expect(resultado.hour).toBe(parsedDate.getHours());
+      expect(resultado.minute).toBe(parsedDate.getMinutes());
+      const pad2 = (n) => String(n).padStart(2, '0');
+      expect(resultado.timeStr).toBe(
+        `${pad2(parsedDate.getHours())}:${pad2(parsedDate.getMinutes())}`,
+      );
+    });
+  });
+
+  describe('parseDateParts', () => {
+    it('retorna null para dias inválidos em meses com menos de 31 dias (ex: 31 de fevereiro, abril e novembro)', () => {
+      expect(parseDateParts('2026-02-31')).toBeNull();
+      expect(parseDateParts('2026-04-31')).toBeNull();
+      expect(parseDateParts('2026-11-31')).toBeNull();
+    });
+
+    it('retorna os componentes numéricos para datas válidas', () => {
+      expect(parseDateParts('2026-10-15')).toEqual({ year: 2026, month: 10, day: 15 });
     });
   });
 

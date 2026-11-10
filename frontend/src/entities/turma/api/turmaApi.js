@@ -1,4 +1,5 @@
 import { mockError, mockResponse } from '@/shared/api';
+import { getUser, timeToMinutes, validarId } from '@/shared/lib';
 import { DIAS_SEMANA, MODALIDADES, TURNOS } from '../model/constants.js';
 import { MOCK_TURMAS } from './turmas.mock.js';
 
@@ -13,33 +14,6 @@ let nextId = Math.max(...MOCK_TURMAS.map((t) => t.id), 0) + 1;
 export function resetMockTurmas() {
   turmasState = JSON.parse(JSON.stringify(MOCK_TURMAS));
   nextId = Math.max(...MOCK_TURMAS.map((t) => t.id), 0) + 1;
-}
-
-function validarIdTurma(id) {
-  if (typeof id === 'number') {
-    if (Number.isSafeInteger(id) && id > 0) {
-      return id;
-    }
-    return null;
-  }
-  if (typeof id === 'string') {
-    const trimmed = id.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const num = Number(trimmed);
-      if (Number.isSafeInteger(num) && num > 0) {
-        return num;
-      }
-    }
-    return null;
-  }
-  return null;
-}
-
-function timeToMinutes(timeStr) {
-  if (!timeStr || typeof timeStr !== 'string') return null;
-  const match = /^(\d{2}):(\d{2})$/.exec(timeStr.trim());
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
 }
 
 function validarDadosTurma(dados, turmaIdExistente = null) {
@@ -182,9 +156,14 @@ function validarDadosTurma(dados, turmaIdExistente = null) {
 }
 
 // GET /api/turmas/minhas
-// Retorna apenas as turmas ATIVAS pertencentes ao docente logado (padrão: docente_id = 2)
-export function getMinhasTurmas(docenteId = 2) {
-  const idNum = Number(docenteId ?? 2);
+// Retorna apenas as turmas ATIVAS pertencentes ao docente logado (obtido da sessão ou informado)
+export function getMinhasTurmas(docenteId) {
+  const usuarioLogado = getUser();
+  const idAlvo = docenteId !== undefined && docenteId !== null ? docenteId : usuarioLogado?.id;
+  const idNum = validarId(idAlvo);
+  if (idNum === null) {
+    return mockError('ID do docente é obrigatório', 400);
+  }
   const minhas = turmasState.filter((t) => t.docente_id === idNum && t.ativa === true);
   return mockResponse(minhas);
 }
@@ -223,7 +202,7 @@ export function listTurmas({ busca, curso, turno, ativa } = {}) {
 
 // GET /api/turmas/:id
 export function getTurma(id) {
-  const turmaId = validarIdTurma(id);
+  const turmaId = validarId(id);
   if (turmaId === null) {
     return mockError('ID da turma inválido', 400);
   }
@@ -267,7 +246,7 @@ export function createTurma(dados) {
 // PUT /api/turmas/:id
 // Edição de turma (somente Coordenação)
 export function updateTurma(id, dados) {
-  const turmaId = validarIdTurma(id);
+  const turmaId = validarId(id);
   if (turmaId === null) {
     return mockError('ID da turma inválido', 400);
   }
@@ -340,7 +319,7 @@ export function updateTurma(id, dados) {
 // DELETE /api/turmas/:id ou PATCH /api/turmas/:id/desativar
 // Desativação lógica de turma pela Coordenação
 export function deactivateTurma(id) {
-  const turmaId = validarIdTurma(id);
+  const turmaId = validarId(id);
   if (turmaId === null) {
     return mockError('ID da turma inválido', 400);
   }

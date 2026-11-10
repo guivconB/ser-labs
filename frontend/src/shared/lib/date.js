@@ -20,3 +20,14 @@ export function formatRelativeDate(isoDate, today = new Date()) {
   }
   return String(isoDate);
 }
+
+// Converte uma string de horário 'HH:MM' ou 'HH:MM:SS' em total de minutos desde 00:00
+export function timeToMinutes(timeStr) {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const match = /^(\d{2}):(\d{2})/.exec(timeStr.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}

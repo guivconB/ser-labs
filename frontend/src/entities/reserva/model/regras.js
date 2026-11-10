@@ -7,21 +7,12 @@
  * sem uso de toISOString() para evitar deslocamento de fuso horário.
  */
 
+import { timeToMinutes } from '@/shared/lib';
+
+export { timeToMinutes };
+
 function pad2(value) {
   return String(value).padStart(2, '0');
-}
-
-/**
- * Converte 'HH:MM' ou 'HH:MM:SS' para minutos a partir de 00:00.
- */
-export function timeToMinutes(timeStr) {
-  if (!timeStr || typeof timeStr !== 'string') return null;
-  const match = /^(\d{2}):(\d{2})/.exec(timeStr.trim());
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
-  return hours * 60 + minutes;
 }
 
 /**
@@ -45,6 +36,16 @@ export function parseDateParts(dateStr) {
   const month = Number(match[2]);
   const day = Number(match[3]);
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  const dateObj = new Date(year, month - 1, day);
+  if (
+    dateObj.getFullYear() !== year ||
+    dateObj.getMonth() !== month - 1 ||
+    dateObj.getDate() !== day
+  ) {
+    return null;
+  }
+
   return { year, month, day };
 }
 
@@ -74,7 +75,15 @@ export function normalizeAgora(agora) {
   }
 
   if (typeof agora === 'string') {
-    let dStr = agora.trim();
+    const trimmed = agora.trim();
+    if (trimmed.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(trimmed)) {
+      const parsed = new Date(trimmed);
+      if (!Number.isNaN(parsed.getTime())) {
+        return normalizeAgora(parsed);
+      }
+    }
+
+    let dStr = trimmed;
     let tStr = '00:00';
     if (dStr.includes('T') || dStr.includes(' ')) {
       const parts = dStr.includes('T') ? dStr.split('T') : dStr.split(' ');

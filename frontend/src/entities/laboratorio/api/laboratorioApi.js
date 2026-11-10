@@ -1,29 +1,10 @@
 import { mockError, mockResponse } from '@/shared/api';
+import { validarId } from '@/shared/lib';
 import { buildMockDashboard } from './dashboard.mock.js';
 import { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './laboratorios.mock.js';
 
 // Por enquanto tudo vem dos mocks. Ao conectar, troque o corpo de cada função pela chamada real
 // (o endpoint previsto está no comentário) sem mudar o nome nem o formato do retorno.
-
-function validarIdLaboratorio(id) {
-  if (typeof id === 'number') {
-    if (Number.isSafeInteger(id) && id > 0) {
-      return id;
-    }
-    return null;
-  }
-  if (typeof id === 'string') {
-    const trimmed = id.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const num = Number(trimmed);
-      if (Number.isSafeInteger(num) && num > 0) {
-        return num;
-      }
-    }
-    return null;
-  }
-  return null;
-}
 
 // GET /api/laboratorios  (já existe na branch feat/laboratorios)
 // Lista todos os laboratórios ou filtra por área (?area_codigo=SAUDE|TI).
@@ -58,7 +39,7 @@ export function getStatusAoVivo() {
 // Detalhes completos do laboratório, incluindo descrição, local, capacidade e equipamentos.
 // Aceita apenas número ou string numérica positiva; retorna 400 para ID inválido e 404 para inexistente.
 export function getLaboratorio(id) {
-  const labId = validarIdLaboratorio(id);
+  const labId = validarId(id);
   if (labId === null) {
     return mockError('ID do laboratório inválido', 400);
   }
