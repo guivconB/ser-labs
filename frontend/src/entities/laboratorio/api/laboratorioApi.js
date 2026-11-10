@@ -1,4 +1,5 @@
 import { mockError, mockResponse } from '@/shared/api';
+import { validarId } from '@/shared/lib';
 import { buildMockDashboard } from './dashboard.mock.js';
 import { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './laboratorios.mock.js';
 
@@ -6,8 +7,18 @@ import { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './laboratorios.mock.js';
 // (o endpoint previsto está no comentário) sem mudar o nome nem o formato do retorno.
 
 // GET /api/laboratorios  (já existe na branch feat/laboratorios)
-export function getLaboratorios() {
-  return mockResponse(MOCK_LABORATORIOS);
+// Lista todos os laboratórios ou filtra por área (?area_codigo=SAUDE|TI).
+// Sem argumento, retorna todos os laboratórios (usado pela grade).
+export function getLaboratorios(filtros = {}) {
+  const { area_codigo } = filtros || {};
+
+  if (!area_codigo) {
+    return mockResponse(MOCK_LABORATORIOS);
+  }
+
+  const codigo = String(area_codigo).trim().toUpperCase();
+  const filtrados = MOCK_LABORATORIOS.filter((lab) => lab.area_codigo?.toUpperCase() === codigo);
+  return mockResponse(filtrados);
 }
 
 // GET /api/laboratorios/status-ao-vivo  (ainda não existe no backend)
@@ -22,6 +33,23 @@ export function getStatusAoVivo() {
       status: porLaboratorio.get(laboratorio.id) ?? { situacao: 'LIVRE' },
     })),
   );
+}
+
+// GET /api/laboratorios/:id
+// Detalhes completos do laboratório, incluindo descrição, local, capacidade e equipamentos.
+// Aceita apenas número ou string numérica positiva; retorna 400 para ID inválido e 404 para inexistente.
+export function getLaboratorio(id) {
+  const labId = validarId(id);
+  if (labId === null) {
+    return mockError('ID do laboratório inválido', 400);
+  }
+
+  const laboratorio = MOCK_LABORATORIOS.find((item) => item.id === labId);
+  if (!laboratorio) {
+    return mockError('Laboratório não encontrado', 404);
+  }
+
+  return mockResponse(laboratorio);
 }
 
 // GET /api/laboratorios/:id/dashboard?periodo=DIA|SEMANA|MES  (ainda não existe no backend)

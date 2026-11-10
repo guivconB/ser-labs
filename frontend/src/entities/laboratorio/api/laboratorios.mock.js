@@ -1,5 +1,6 @@
 // Dados de exemplo no formato da tabela "laboratorios" (+ area_codigo para facilitar a tela).
 // Baseados nos laboratórios listados no Figma.
+// foto_url é mantido como null; o frontend utiliza o ícone da área quando não houver foto (decisão da PO).
 export const MOCK_LABORATORIOS = [
   {
     id: 1,
@@ -10,6 +11,12 @@ export const MOCK_LABORATORIOS = [
     capacidade: 50,
     descricao: 'Laboratório de tecnologia com foco em atividades práticas em computadores.',
     ativo: true,
+    foto_url: null,
+    equipamentos: [
+      { id: 1, nome: 'Computador Dell OptiPlex Core i7', quantidade: 50, estado: 'OPERACIONAL' },
+      { id: 2, nome: 'Projetor Multimídia Epson', quantidade: 1, estado: 'OPERACIONAL' },
+      { id: 3, nome: 'Switch Gigabit 24 Portas', quantidade: 2, estado: 'OPERACIONAL' },
+    ],
   },
   {
     id: 2,
@@ -18,8 +25,14 @@ export const MOCK_LABORATORIOS = [
     nome: 'Anatomia 1',
     localizacao: 'Sala 701 · 7º andar',
     capacidade: 35,
-    descricao: null,
+    descricao: 'Laboratório dedicado ao estudo de anatomia humana com peças e modelos anatômicos.',
     ativo: true,
+    foto_url: null,
+    equipamentos: [
+      { id: 4, nome: 'Mesa de Dissecação em Aço Inox', quantidade: 4, estado: 'OPERACIONAL' },
+      { id: 5, nome: 'Esqueleto Humano Articulado', quantidade: 4, estado: 'OPERACIONAL' },
+      { id: 6, nome: 'Modelos de Órgãos em Resina', quantidade: 20, estado: 'OPERACIONAL' },
+    ],
   },
   {
     id: 3,
@@ -28,8 +41,13 @@ export const MOCK_LABORATORIOS = [
     nome: 'Anatomia 2',
     localizacao: 'Sala 702 · 7º andar',
     capacidade: 35,
-    descricao: null,
+    descricao: 'Laboratório com foco em peças anatômicas sintéticas e dissecação simulada.',
     ativo: true,
+    foto_url: null,
+    equipamentos: [
+      { id: 7, nome: 'Modelos de Torso Humano', quantidade: 6, estado: 'OPERACIONAL' },
+      { id: 8, nome: 'Lupa Estereoscópica', quantidade: 10, estado: 'OPERACIONAL' },
+    ],
   },
   {
     id: 4,
@@ -38,8 +56,20 @@ export const MOCK_LABORATORIOS = [
     nome: 'Enfermagem 1',
     localizacao: 'Sala 501 · 5º andar',
     capacidade: 35,
-    descricao: null,
+    descricao:
+      'Ambiente simulado para práticas de procedimentos básicos e avançados de enfermagem.',
     ativo: true,
+    foto_url: null,
+    equipamentos: [
+      {
+        id: 9,
+        nome: 'Manequim Adulto para Simulação Clínica',
+        quantidade: 4,
+        estado: 'OPERACIONAL',
+      },
+      { id: 10, nome: 'Bomba de Infusão Contínua', quantidade: 5, estado: 'OPERACIONAL' },
+      { id: 11, nome: 'Cama Hospitalar Articulada', quantidade: 4, estado: 'OPERACIONAL' },
+    ],
   },
   {
     id: 5,
@@ -48,8 +78,15 @@ export const MOCK_LABORATORIOS = [
     nome: 'Microbiologia e Parasitologia',
     localizacao: 'Sala 503 · 5º andar',
     capacidade: 35,
-    descricao: null,
+    descricao:
+      'Laboratório equipado para coloração de Gram, cultivo de bactérias e análise microscópica.',
     ativo: true,
+    foto_url: null,
+    equipamentos: [
+      { id: 12, nome: 'Microscópio Óptico Binocular', quantidade: 25, estado: 'OPERACIONAL' },
+      { id: 13, nome: 'Autoclave Vertical', quantidade: 2, estado: 'EM_MANUTENCAO' },
+      { id: 14, nome: 'Estufa Bacteriológica', quantidade: 3, estado: 'OPERACIONAL' },
+    ],
   },
   {
     id: 6,
@@ -58,8 +95,14 @@ export const MOCK_LABORATORIOS = [
     nome: 'Farmacotécnica, Farmacognosia e Bromatologia',
     localizacao: 'Sala 601 · 6º andar',
     capacidade: 35,
-    descricao: null,
+    descricao: 'Laboratório para manipulação de formas farmacêuticas e controle de qualidade.',
     ativo: true,
+    foto_url: null,
+    equipamentos: [
+      { id: 15, nome: 'Balança Analítica de Precisão', quantidade: 10, estado: 'OPERACIONAL' },
+      { id: 16, nome: 'Agitador Magnético com Aquecimento', quantidade: 8, estado: 'OPERACIONAL' },
+      { id: 17, nome: 'Capela de Fluxo Laminar', quantidade: 2, estado: 'OPERACIONAL' },
+    ],
   },
   {
     id: 7,
@@ -68,8 +111,19 @@ export const MOCK_LABORATORIOS = [
     nome: 'Habilidades para Odontologia',
     localizacao: 'Sala 602 · 6º andar',
     capacidade: 35,
-    descricao: null,
+    descricao: 'Espaço de treino pré-clínico com manequins odontológicos e compressores.',
     ativo: true,
+    foto_url: null,
+    equipamentos: [
+      {
+        id: 18,
+        nome: 'Manequim Odontológico com Articulador',
+        quantidade: 20,
+        estado: 'OPERACIONAL',
+      },
+      { id: 19, nome: 'Micromotor e Peça Reta', quantidade: 20, estado: 'OPERACIONAL' },
+      { id: 20, nome: 'Fotopolimerizador LED', quantidade: 10, estado: 'OPERACIONAL' },
+    ],
   },
 ];
 
