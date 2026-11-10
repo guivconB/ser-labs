@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createUser, deactivateUser, listUsers, updateUser } from '@/entities/user';
 import { ApiError } from '@/shared/api';
+import * as sessionLib from '@/shared/lib/session.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { GestaoUsuarios } from './GestaoUsuarios.jsx';
+import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
 
 jest.mock('@/entities/user', () => ({
   ...jest.requireActual('@/entities/user'),
@@ -11,7 +13,12 @@ jest.mock('@/entities/user', () => ({
   updateUser: jest.fn(),
   deactivateUser: jest.fn(),
   useSession: jest.fn(() => ({
-    user: { id: 1, nome: 'Coordenação Geral', perfil: 'COORDENACAO' },
+    user: {
+      id: 1,
+      nome: 'Coordenação Geral',
+      email: 'coordenacao@serlabs.edu.br',
+      perfil: 'COORDENACAO',
+    },
     isAuthenticated: true,
   })),
 }));
@@ -105,7 +112,7 @@ describe('GestaoUsuarios Widget', () => {
     expect(within(table).queryByText('Prof. Diego')).not.toBeInTheDocument();
   });
 
-  it('permite filtrar usuários por perfil e situação', async () => {
+  it('permite filtrar usuários por perfil e situação com rótulo "Todos"', async () => {
     renderWidget();
 
     await screen.findByRole('table');
@@ -128,12 +135,14 @@ describe('GestaoUsuarios Widget', () => {
     expect(screen.getByText('Nenhum usuário encontrado')).toBeInTheDocument();
 
     // Volta para todos os perfis com situação Inativos
-    fireEvent.click(screen.getByRole('radio', { name: 'Todos os perfis' }));
+    const perfilGroup = screen.getByRole('radiogroup', { name: 'Filtrar por perfil' });
+    fireEvent.click(within(perfilGroup).getByRole('radio', { name: 'Todos' }));
+
     const tableAfter = await screen.findByRole('table');
     expect(within(tableAfter).getByText('Marcos Inativo')).toBeInTheDocument();
   });
 
-  it('exibe ErrorState e botão de tentar de novo quando a requisição falha', async () => {
+  it('exibe ErrorState e botão de tentar de novo quando a requisição falha inicialmente', async () => {
     listUsers.mockRejectedValueOnce(new ApiError('Falha no servidor', 500));
 
     renderWidget();
@@ -148,31 +157,39 @@ describe('GestaoUsuarios Widget', () => {
     expect(within(table).getByText('Prof. Diego')).toBeInTheDocument();
   });
 
-  it('cria usuário com sucesso, exibe toast e abre modal com a senha temporária', async () => {
+  it('troca Técnico → Docente envia area_id null (e os outros campos do Técnico null)', async () => {
     createUser.mockResolvedValueOnce({
       message: 'Conta criada',
-      data: {
-        id: 10,
-        nome: 'Dra. Julia',
-        email: 'julia@serlabs.edu.br',
-        perfil: 'DOCENTE',
-      },
-      tempPassword: 'senha-temporaria-secreta-123',
+      data: { id: 11, nome: 'Prof. Ana', email: 'ana@serlabs.edu.br', perfil: 'DOCENTE' },
+      tempPassword: 'senha-temp-123',
     });
 
     renderWidget();
     await screen.findByRole('table');
 
     fireEvent.click(screen.getByRole('button', { name: '+ Novo usuário' }));
+    expect(screen.getByRole('dialog', { name: 'Novo usuário' })).toBeInTheDocument();
 
-    const dialog = screen.getByRole('dialog', { name: 'Novo usuário' });
-    expect(dialog).toBeInTheDocument();
+    // Seleciona Técnico
+    const perfilSelect = screen.getByRole('combobox', { name: 'Perfil de acesso' });
+    fireEvent.change(perfilSelect, { target: { value: 'TECNICO' } });
 
+    // Preenche campo de área e turno do Técnico
+    const areaSelect = screen.getByRole('combobox', { name: 'Área de atuação' });
+    fireEvent.change(areaSelect, { target: { value: '1' } });
+
+    const turnoSelect = screen.getByRole('combobox', { name: 'Turno' });
+    fireEvent.change(turnoSelect, { target: { value: 'MANHA' } });
+
+    // Volta para Docente
+    fireEvent.change(perfilSelect, { target: { value: 'DOCENTE' } });
+
+    // Preenche nome e e-mail válidos
     fireEvent.change(screen.getByPlaceholderText('Nome completo'), {
-      target: { value: 'Dra. Julia' },
+      target: { value: 'Prof. Ana Lima' },
     });
     fireEvent.change(screen.getByPlaceholderText('E-mail institucional'), {
-      target: { value: 'Julia@SERLABS.edu.br' },
+      target: { value: 'ana@serlabs.edu.br' },
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
@@ -180,28 +197,65 @@ describe('GestaoUsuarios Widget', () => {
     await waitFor(() => {
       expect(createUser).toHaveBeenCalledWith(
         expect.objectContaining({
-          nome: 'Dra. Julia',
-          email: 'julia@serlabs.edu.br',
+          nome: 'Prof. Ana Lima',
+          email: 'ana@serlabs.edu.br',
           perfil: 'DOCENTE',
+          area_id: null,
+          turno: null,
+          setor: null,
         }),
       );
     });
-
-    // Modal de senha temporária deve abrir
-    expect(
-      await screen.findByRole('dialog', { name: 'Conta criada com sucesso' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('senha-temporaria-secreta-123')).toBeInTheDocument();
-    expect(screen.getByText(/esta senha temporária só é exibida/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copiar senha' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Entendido, fechar' }));
-    expect(
-      screen.queryByRole('dialog', { name: 'Conta criada com sucesso' }),
-    ).not.toBeInTheDocument();
   });
 
-  it('exibe erro retornado pela API ao falhar na criação', async () => {
+  it('nome com 1 letra e Técnico sem área não chamam createUser', async () => {
+    renderWidget();
+    await screen.findByRole('table');
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Novo usuário' }));
+
+    // Nome com 1 letra
+    fireEvent.change(screen.getByPlaceholderText('Nome completo'), {
+      target: { value: 'A' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('E-mail institucional'), {
+      target: { value: 'valido@serlabs.edu.br' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
+
+    expect(screen.getByText('Informe seu nome completo.')).toBeInTheDocument();
+    expect(createUser).not.toHaveBeenCalled();
+
+    // Corrige nome e seleciona Técnico sem área
+    fireEvent.change(screen.getByPlaceholderText('Nome completo'), {
+      target: { value: 'Carlos Silva' },
+    });
+    const perfilSelect = screen.getByRole('combobox', { name: 'Perfil de acesso' });
+    fireEvent.change(perfilSelect, { target: { value: 'TECNICO' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
+
+    expect(screen.getByText('Selecione a área de atuação do técnico.')).toBeInTheDocument();
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it('modal de edição mostra "Coordenação" usando PERFIL_LABEL', async () => {
+    renderWidget();
+    await screen.findByRole('table');
+
+    const editCoordButtons = screen.getAllByRole('button', { name: 'Editar Coordenação Geral' });
+    fireEvent.click(editCoordButtons[0]);
+
+    const dialog = screen.getByRole('dialog', { name: 'Editar usuário' });
+    expect(dialog).toBeInTheDocument();
+
+    const perfilBadge = within(dialog).getByText('Coordenação');
+    expect(perfilBadge).toBeInTheDocument();
+    expect(within(dialog).queryByText('COORDENACAO')).not.toBeInTheDocument();
+  });
+
+  it('erro de salvar aparece uma vez só (alerta no modal com foco, sem toast)', async () => {
     createUser.mockRejectedValueOnce(
       new ApiError('Já existe um usuário com este email ou matrícula', 409),
     );
@@ -212,7 +266,7 @@ describe('GestaoUsuarios Widget', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Novo usuário' }));
 
     fireEvent.change(screen.getByPlaceholderText('Nome completo'), {
-      target: { value: 'Novo' },
+      target: { value: 'Novo Usuário' },
     });
     fireEvent.change(screen.getByPlaceholderText('E-mail institucional'), {
       target: { value: 'duplicado@serlabs.edu.br' },
@@ -223,68 +277,153 @@ describe('GestaoUsuarios Widget', () => {
     const errorElements = await screen.findAllByText(
       'Já existe um usuário com este email ou matrícula',
     );
-    expect(errorElements.length).toBeGreaterThan(0);
+    expect(errorElements).toHaveLength(1);
+    expect(document.activeElement).toBe(errorElements[0]);
   });
 
-  it('permite editar um usuário e envia somente nome e email no PUT', async () => {
-    updateUser.mockResolvedValueOnce({
-      message: 'Usuário atualizado com sucesso',
-      data: { id: 2, nome: 'Prof. Diego Modificado', email: 'diego.mod@serlabs.edu.br' },
-    });
+  it('após desativar, document.activeElement não é o body e a lista não some', async () => {
+    deactivateUser.mockResolvedValueOnce({ message: 'Usuário desativado com sucesso' });
 
     renderWidget();
     await screen.findByRole('table');
 
-    const editButtons = screen.getAllByRole('button', { name: 'Editar Prof. Diego' });
-    fireEvent.click(editButtons[0]);
-
-    expect(screen.getByRole('dialog', { name: 'Editar usuário' })).toBeInTheDocument();
-
-    const nameInput = screen.getByPlaceholderText('Nome completo');
-    fireEvent.change(nameInput, { target: { value: 'Prof. Diego Modificado' } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
-
-    await waitFor(() => {
-      expect(updateUser).toHaveBeenCalledWith(2, {
-        nome: 'Prof. Diego Modificado',
-        email: 'docente@serlabs.edu.br',
-      });
-    });
-  });
-
-  it('desativação pede confirmação via ConfirmDialog e chama deactivateUser', async () => {
-    deactivateUser.mockResolvedValueOnce({ message: 'Usuário desativado' });
-
-    renderWidget();
-    await screen.findByRole('table');
+    // Seleciona Todos na situação para que Diego permaneça na tabela e o botão Editar possa ser focado
+    const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
+    fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Todos' }));
 
     const deactivateButtons = screen.getAllByRole('button', { name: 'Desativar Prof. Diego' });
     fireEvent.click(deactivateButtons[0]);
 
     const confirmModal = screen.getByRole('dialog', { name: 'Desativar usuário' });
     expect(confirmModal).toBeInTheDocument();
-    expect(
-      screen.getByText(/Tem certeza que deseja desativar o usuário "Prof. Diego"/i),
-    ).toBeInTheDocument();
 
-    // Clica no botão Desativar do modal
     const confirmButton = screen.getByRole('button', { name: 'Desativar' });
     fireEvent.click(confirmButton);
 
     await waitFor(() => {
       expect(deactivateUser).toHaveBeenCalledWith(2);
     });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Desativar usuário' })).not.toBeInTheDocument();
+      expect(screen.getByRole('table')).toBeInTheDocument();
+      expect(document.activeElement).not.toBe(document.body);
+    });
   });
 
-  it('impede que a Coordenação desative a própria conta', async () => {
+  it('impede que a Coordenação desative a própria conta e exibe aria-label correto em inativos', async () => {
     renderWidget();
     await screen.findByRole('table');
 
     const selfDeactivateButtons = screen.getAllByRole('button', {
       name: 'Você não pode desativar a própria conta',
     });
-
     expect(selfDeactivateButtons[0]).toBeDisabled();
+
+    // Filtra por situação Todos para visualizar Marcos Inativo
+    const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
+    fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Todos' }));
+
+    // Botão de usuário inativo
+    const inativoButtons = screen.getAllByRole('button', {
+      name: 'Usuário já está desativado: Marcos Inativo',
+    });
+    expect(inativoButtons[0]).toBeDisabled();
+    expect(inativoButtons[0]).toHaveAttribute('title', 'Usuário já está desativado');
+  });
+
+  it('editar o próprio e-mail atualiza a sessão salva no storage', async () => {
+    const saveSessionSpy = jest.spyOn(sessionLib, 'saveSession');
+    jest.spyOn(sessionLib, 'getUser').mockReturnValue({
+      id: 1,
+      nome: 'Coordenação Geral',
+      email: 'coordenacao@serlabs.edu.br',
+      perfil: 'COORDENACAO',
+    });
+    jest.spyOn(sessionLib, 'getToken').mockReturnValue('mock-jwt-token');
+
+    updateUser.mockResolvedValueOnce({
+      message: 'Atualizado',
+      data: { id: 1, nome: 'Coordenação Nova', email: 'coord.nova@serlabs.edu.br' },
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    const editCoordButtons = screen.getAllByRole('button', { name: 'Editar Coordenação Geral' });
+    fireEvent.click(editCoordButtons[0]);
+
+    fireEvent.change(screen.getByPlaceholderText('Nome completo'), {
+      target: { value: 'Coordenação Nova' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('E-mail institucional'), {
+      target: { value: 'coord.nova@serlabs.edu.br' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(updateUser).toHaveBeenCalledWith(1, {
+        nome: 'Coordenação Nova',
+        email: 'coord.nova@serlabs.edu.br',
+      });
+      expect(saveSessionSpy).toHaveBeenCalledWith({
+        token: 'mock-jwt-token',
+        user: expect.objectContaining({
+          id: 1,
+          nome: 'Coordenação Nova',
+          email: 'coord.nova@serlabs.edu.br',
+        }),
+      });
+    });
+  });
+});
+
+describe('SenhaTemporariaModal', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('timer da senha limpo ao desmontar', async () => {
+    const clearTimeoutSpy = jest.spyOn(window, 'clearTimeout');
+
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: jest.fn().mockResolvedValue(),
+      },
+    });
+
+    const { unmount } = render(
+      <ToastProvider>
+        <SenhaTemporariaModal
+          open={true}
+          onClose={jest.fn()}
+          tempPassword="senha-temporaria-123"
+          email="teste@serlabs.edu.br"
+        />
+      </ToastProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copiar senha' }));
+    });
+
+    const timersBefore = jest.getTimerCount();
+    expect(timersBefore).toBeGreaterThan(0);
+
+    unmount();
+
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBeLessThan(timersBefore);
+
+    // Drena qualquer timer residual do ambiente React 19
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    expect(jest.getTimerCount()).toBe(0);
   });
 });

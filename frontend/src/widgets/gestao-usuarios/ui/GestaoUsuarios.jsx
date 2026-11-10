@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { deactivateUser, listUsers, useSession } from '@/entities/user';
+import { deactivateUser, listUsers, PERFIL_LABEL, useSession } from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
+import { useToast } from '@/shared/ui/Toast';
+import { formatArea } from './areas.js';
 import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
 import { UsuarioModal } from './UsuarioModal.jsx';
-import { useToastSafe } from './useToastSafe.js';
 import './GestaoUsuarios.css';
 
 const FILTROS_PERFIL = [
-  { value: 'TODOS', label: 'Todos os perfis' },
+  { value: 'TODOS', label: 'Todos' },
   { value: 'DOCENTE', label: 'Docente' },
   { value: 'TECNICO', label: 'Técnico' },
   { value: 'COORDENACAO', label: 'Coordenação' },
@@ -23,31 +24,13 @@ const FILTROS_SITUACAO = [
   { value: 'INATIVOS', label: 'Inativos' },
 ];
 
-function formatPerfil(perfil) {
-  switch (perfil) {
-    case 'DOCENTE':
-      return 'Docente';
-    case 'TECNICO':
-      return 'Técnico';
-    case 'COORDENACAO':
-      return 'Coordenação';
-    default:
-      return perfil ?? '—';
-  }
-}
-
-function formatArea(areaId) {
-  if (areaId === 1 || areaId === '1') return 'Saúde';
-  if (areaId === 2 || areaId === '2') return 'Tecnologia da Informação';
-  return '—';
-}
-
 export function GestaoUsuarios() {
   const { user: currentUser } = useSession();
-  const toast = useToastSafe();
+  const toast = useToast();
 
   const [usuarios, setUsuarios] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loadingInicial, setLoadingInicial] = useState(true);
+  const [atualizando, setAtualizando] = useState(false);
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
 
@@ -78,12 +61,15 @@ export function GestaoUsuarios() {
         const lista = Array.isArray(res) ? res : (res?.data ?? []);
         setUsuarios(lista);
         setErro(null);
-        setLoading(false);
       })
       .catch((error) => {
         if (!ativo) return;
         setErro(error?.message || 'Não foi possível carregar a lista de usuários.');
-        setLoading(false);
+      })
+      .finally(() => {
+        if (!ativo) return;
+        setLoadingInicial(false);
+        setAtualizando(false);
       });
 
     return () => {
@@ -91,8 +77,12 @@ export function GestaoUsuarios() {
     };
   }, [tentativa]);
 
-  function recarregar() {
-    setLoading(true);
+  function recarregar({ inicial = false } = {}) {
+    if (inicial || usuarios === null) {
+      setLoadingInicial(true);
+    } else {
+      setAtualizando(true);
+    }
     setTentativa((prev) => prev + 1);
   }
 
@@ -145,11 +135,32 @@ export function GestaoUsuarios() {
   async function handleConfirmarDesativacao() {
     if (!usuarioParaDesativar) return;
 
+    const idDesativado = usuarioParaDesativar.id;
+    const nomeDesativado = usuarioParaDesativar.nome;
+
     setDesativando(true);
     try {
-      await deactivateUser(usuarioParaDesativar.id);
+      await deactivateUser(idDesativado);
       toast.success('Usuário desativado com sucesso!');
+
+      // Atualiza localmente para a lista continuar na tela sem piscar ou unmount
+      setUsuarios((prev) =>
+        prev ? prev.map((u) => (u.id === idDesativado ? { ...u, ativo: false } : u)) : prev,
+      );
+
       setUsuarioParaDesativar(null);
+
+      // Manda o foco para um alvo estável (o botão Editar da mesma linha ou título da seção)
+      setTimeout(() => {
+        const btnEditar = document.querySelector(`button[aria-label="Editar ${nomeDesativado}"]`);
+        if (btnEditar) {
+          btnEditar.focus();
+        } else {
+          const titulo = document.getElementById('titulo-gestao-usuarios');
+          titulo?.focus();
+        }
+      }, 0);
+
       recarregar();
     } catch (error) {
       toast.error(error?.message || 'Não foi possível desativar o usuário.');
@@ -164,6 +175,7 @@ export function GestaoUsuarios() {
         id="titulo-gestao-usuarios"
         title="Usuários"
         subtitle="Cadastre novos membros e acompanhe as permissões de acesso"
+        tabIndex={-1}
       >
         <Button variant="primary" onClick={handleNovoUsuario}>
           + Novo usuário
@@ -201,26 +213,36 @@ export function GestaoUsuarios() {
         </div>
       </div>
 
-      {loading && <LoadingState label="Carregando usuários..." count={4} />}
-
-      {!loading && erro && (
-        <ErrorState title="Erro ao carregar usuários" message={erro} onRetry={recarregar} />
+      {loadingInicial && usuarios === null && (
+        <LoadingState label="Carregando usuários..." count={4} />
       )}
 
-      {!loading && !erro && usuarios && usuarios.length === 0 && (
+      {!loadingInicial && erro && usuarios === null && (
+        <ErrorState
+          title="Erro ao carregar usuários"
+          message={erro}
+          onRetry={() => recarregar({ inicial: true })}
+        />
+      )}
+
+      {!loadingInicial && !erro && usuarios && usuarios.length === 0 && (
         <EmptyState title="Nenhum usuário cadastrado">
           Clique no botão &quot;+ Novo usuário&quot; acima para adicionar o primeiro usuário.
         </EmptyState>
       )}
 
-      {!loading && !erro && usuarios && usuarios.length > 0 && usuariosFiltrados.length === 0 && (
-        <EmptyState title="Nenhum usuário encontrado">
-          Tente alterar os termos da busca ou os filtros de perfil e situação.
-        </EmptyState>
-      )}
+      {!loadingInicial &&
+        !erro &&
+        usuarios &&
+        usuarios.length > 0 &&
+        usuariosFiltrados.length === 0 && (
+          <EmptyState title="Nenhum usuário encontrado">
+            Tente alterar os termos da busca ou os filtros de perfil e situação.
+          </EmptyState>
+        )}
 
-      {!loading && !erro && usuariosFiltrados.length > 0 && (
-        <div className="gestao-usuarios__conteudo">
+      {usuarios && usuariosFiltrados.length > 0 && (
+        <div className="gestao-usuarios__conteudo" aria-busy={atualizando}>
           {/* Tabela Semântica para Desktop */}
           <div
             className="gestao-usuarios__table-wrapper"
@@ -262,7 +284,7 @@ export function GestaoUsuarios() {
                       <td className="gestao-usuarios__td-email">{u.email}</td>
                       <td>
                         <span className="gestao-usuarios__chip gestao-usuarios__chip--perfil">
-                          {formatPerfil(u.perfil)}
+                          {PERFIL_LABEL[u.perfil] ?? u.perfil ?? '—'}
                         </span>
                       </td>
                       <td>
@@ -314,7 +336,9 @@ export function GestaoUsuarios() {
                             aria-label={
                               isCurrent
                                 ? 'Você não pode desativar a própria conta'
-                                : `Desativar ${u.nome}`
+                                : isInactive
+                                  ? `Usuário já está desativado: ${u.nome}`
+                                  : `Desativar ${u.nome}`
                             }
                           >
                             Desativar
@@ -359,7 +383,7 @@ export function GestaoUsuarios() {
                     <div>
                       <span className="gestao-usuarios__card-label">Perfil:</span>{' '}
                       <span className="gestao-usuarios__chip gestao-usuarios__chip--perfil">
-                        {formatPerfil(u.perfil)}
+                        {PERFIL_LABEL[u.perfil] ?? u.perfil ?? '—'}
                       </span>
                     </div>
                     <div>
@@ -398,7 +422,9 @@ export function GestaoUsuarios() {
                       aria-label={
                         isCurrent
                           ? 'Você não pode desativar a própria conta'
-                          : `Desativar ${u.nome}`
+                          : isInactive
+                            ? `Usuário já está desativado: ${u.nome}`
+                            : `Desativar ${u.nome}`
                       }
                     >
                       Desativar
