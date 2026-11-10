@@ -1,11 +1,33 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
-import { useToastSafe } from './useToastSafe.js';
+import { useToast } from '@/shared/ui/Toast';
 
 export function SenhaTemporariaModal({ open, onClose, tempPassword, email }) {
-  const toast = useToastSafe();
+  const toast = useToast();
   const [copiado, setCopiado] = useState(false);
+  const [prevTempPassword, setPrevTempPassword] = useState(tempPassword);
+  const [prevOpen, setPrevOpen] = useState(open);
+  const timeoutRef = useRef(null);
+
+  // Zera o estado 'copiado' durante a renderização se o modal abrir ou a senha mudar
+  if (tempPassword !== prevTempPassword || open !== prevOpen) {
+    setPrevTempPassword(tempPassword);
+    setPrevOpen(open);
+    if (open) {
+      setCopiado(false);
+    }
+  }
+
+  // Garante limpeza do timer ao desmontar ou trocar de senha/abertura
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+    };
+  }, [open, tempPassword]);
 
   async function handleCopiar() {
     try {
@@ -13,7 +35,12 @@ export function SenhaTemporariaModal({ open, onClose, tempPassword, email }) {
         await navigator.clipboard.writeText(tempPassword);
         setCopiado(true);
         toast.success('Senha copiada para a área de transferência!');
-        setTimeout(() => setCopiado(false), 2500);
+
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        timeoutRef.current = setTimeout(() => {
+          setCopiado(false);
+          timeoutRef.current = null;
+        }, 2500);
       } else {
         toast.info('Copie o texto manualmente.');
       }
