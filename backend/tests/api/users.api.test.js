@@ -12,6 +12,7 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findAll: jest.fn(),
   findByEmail: jest.fn(),
   findById: jest.fn(),
+  findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
 }));
@@ -22,11 +23,21 @@ const { default: app } = await import('../../src/app.js');
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
 const TECNICO = { id: 2, perfil: 'TECNICO' };
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
+const resumo = (user) => ({
+  id: user.id,
+  nome: user.nome,
+  email: user.email,
+  perfil: user.perfil,
+  ativo: Boolean(Number(user.ativo)),
+});
 
-// Os erros 500 são logados no console pelo handler central; aqui o log só polui a saída.
-function silenciarLogDeErro() {
-  return jest.spyOn(console, 'error').mockImplementation(() => {});
-}
+beforeEach(() => {
+  userModel.findActiveById.mockImplementation(async (id) => ({
+    id,
+    perfil: { 1: 'COORDENACAO', 2: 'TECNICO', 3: 'DOCENTE' }[id],
+    ativo: 1,
+  }));
+});
 
 describe('API /api/users', () => {
   describe('POST /login', () => {
@@ -89,7 +100,6 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 sem vazar detalhes internos quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.findByEmail.mockRejectedValue(new Error('ECONNREFUSED 10.0.0.5:3306'));
 
       const res = await request(app)
@@ -160,7 +170,6 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 para erros inesperados', async () => {
-      silenciarLogDeErro();
       userModel.create.mockRejectedValue(new Error('boom'));
 
       const res = await cadastrar(novoUsuario).expect(500);
@@ -170,18 +179,18 @@ describe('API /api/users', () => {
   });
 
   describe('GET / (listagem)', () => {
-    it.each([TECNICO, COORDENACAO])('lista os usuários para o perfil $perfil', async (claims) => {
+    it('lista os usuários para Coordenação', async () => {
       const usuarios = [buildUser({ id: 1 }), buildUser({ id: 2 })];
       userModel.findAll.mockResolvedValue(usuarios);
 
-      const res = await request(app).get('/api/users').set('Authorization', bearer(claims));
+      const res = await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO));
 
       expect(res.status).toBe(200);
-      expect(res.body.data).toEqual(usuarios);
+      expect(res.body.data).toEqual(usuarios.map(resumo));
     });
 
-    it('responde 403 para Docente', async () => {
-      await request(app).get('/api/users').set('Authorization', bearer(DOCENTE)).expect(403);
+    it.each([DOCENTE, TECNICO])('responde 403 para listagem do perfil $perfil', async (claims) => {
+      await request(app).get('/api/users').set('Authorization', bearer(claims)).expect(403);
       expect(userModel.findAll).not.toHaveBeenCalled();
     });
 
@@ -189,11 +198,27 @@ describe('API /api/users', () => {
       await request(app).get('/api/users').expect(401);
     });
 
+    it('rejeita token de conta que foi desativada depois do login', async () => {
+      userModel.findActiveById.mockResolvedValue({
+        id: COORDENACAO.id,
+        perfil: COORDENACAO.perfil,
+        ativo: 0,
+      });
+      await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO)).expect(401);
+      expect(userModel.findAll).not.toHaveBeenCalled();
+    });
+
+    it('rejeita token sem usuário correspondente no banco', async () => {
+      userModel.findActiveById.mockResolvedValue(null);
+
+      await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO)).expect(401);
+      expect(userModel.findAll).not.toHaveBeenCalled();
+    });
+
     it('responde 500 quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.findAll.mockRejectedValue(new Error('boom'));
 
-      await request(app).get('/api/users').set('Authorization', bearer(TECNICO)).expect(500);
+      await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO)).expect(500);
     });
   });
 
@@ -201,14 +226,48 @@ describe('API /api/users', () => {
     const buscar = (id, claims = DOCENTE) =>
       request(app).get(`/api/users/${id}`).set('Authorization', bearer(claims));
 
-    it('qualquer perfil autenticado consegue buscar um usuário', async () => {
+    it('o usuário consulta o próprio perfil com dados minimizados', async () => {
+      const usuario = buildUser({ id: DOCENTE.id });
+      userModel.findById.mockResolvedValue(usuario);
+
+      const res = await buscar(DOCENTE.id).expect(200);
+
+      expect(res.body.data).toEqual({
+        id: DOCENTE.id,
+        nome: usuario.nome,
+        email: usuario.email,
+        perfil: usuario.perfil,
+        ativo: true,
+      });
+      expect(userModel.findById).toHaveBeenCalledWith(DOCENTE.id);
+    });
+
+    it('o Técnico consulta o próprio perfil', async () => {
+      const usuario = buildUser({ id: TECNICO.id, perfil: TECNICO.perfil });
+      userModel.findById.mockResolvedValue(usuario);
+
+      const res = await buscar(TECNICO.id, TECNICO).expect(200);
+
+      expect(res.body.data).toEqual(resumo(usuario));
+    });
+
+    it('impede consultar o perfil de outra pessoa sem permissão administrativa', async () => {
+      await buscar(9).expect(403);
+      expect(userModel.findById).not.toHaveBeenCalled();
+    });
+
+    it('permite à Coordenação consultar outro perfil com dados minimizados', async () => {
       const usuario = buildUser({ id: 9 });
       userModel.findById.mockResolvedValue(usuario);
 
-      const res = await buscar(9).expect(200);
-
-      expect(res.body.data).toEqual(usuario);
-      expect(userModel.findById).toHaveBeenCalledWith(9);
+      const res = await buscar(9, COORDENACAO).expect(200);
+      expect(res.body.data).toEqual({
+        id: 9,
+        nome: usuario.nome,
+        email: usuario.email,
+        perfil: usuario.perfil,
+        ativo: true,
+      });
     });
 
     it.each(['abc', '0', '-1', '1.5', '9007199254740993'])(
@@ -222,7 +281,7 @@ describe('API /api/users', () => {
     it('responde 404 quando o usuário não existe', async () => {
       userModel.findById.mockResolvedValue(null);
 
-      await buscar(999).expect(404);
+      await buscar(999, COORDENACAO).expect(404);
     });
 
     it('responde 401 sem token', async () => {
@@ -230,10 +289,9 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.findById.mockRejectedValue(new Error('boom'));
 
-      await buscar(1).expect(500);
+      await buscar(1, COORDENACAO).expect(500);
     });
   });
 
@@ -249,7 +307,13 @@ describe('API /api/users', () => {
 
       const res = await editar(9).expect(200);
 
-      expect(res.body.data).toEqual(atualizado);
+      expect(res.body.data).toEqual({
+        id: atualizado.id,
+        nome: atualizado.nome,
+        email: atualizado.email,
+        perfil: atualizado.perfil,
+        ativo: true,
+      });
       expect(userModel.updateById).toHaveBeenCalledWith(9, dados);
     });
 
@@ -299,7 +363,6 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 para erros inesperados', async () => {
-      silenciarLogDeErro();
       userModel.findById.mockRejectedValue(new Error('boom'));
 
       await editar(9).expect(500);
@@ -342,7 +405,6 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.deactivateById.mockRejectedValue(new Error('boom'));
 
       await desativar(9).expect(500);

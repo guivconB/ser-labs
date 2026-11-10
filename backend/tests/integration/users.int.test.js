@@ -85,7 +85,13 @@ describe('Integração: usuários com MySQL real', () => {
     const auth = { Authorization: `Bearer ${tokenDocente}` };
     await request(app).get('/api/users').set(auth).expect(403);
     const propria = await request(app).get(`/api/users/${id}`).set(auth).expect(200);
-    expect(propria.body.data).toMatchObject({ id, perfil: 'DOCENTE', matricula: 'INT-0001' });
+    expect(propria.body.data).toEqual({
+      id,
+      nome: 'Docente Integração',
+      email: email('docente'),
+      perfil: 'DOCENTE',
+      ativo: true,
+    });
     expect(propria.body.data).not.toHaveProperty('senha_hash');
 
     // 4. A listagem traz a docente e não expõe senha de ninguém

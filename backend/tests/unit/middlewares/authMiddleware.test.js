@@ -1,15 +1,23 @@
 import { jest } from '@jest/globals';
 import jwt from 'jsonwebtoken';
-import { authMiddleware } from '../../../src/middlewares/authMiddleware.js';
 import { tokenFor } from '../../helpers/auth.js';
 import { createRes } from '../../helpers/factories.js';
 
-function run(authorization) {
+jest.unstable_mockModule('../../../src/models/userModel.js', () => ({ findActiveById: jest.fn() }));
+const userModel = await import('../../../src/models/userModel.js');
+const { authMiddleware } = await import('../../../src/middlewares/authMiddleware.js');
+
+async function run(authorization, activeUser = { id: 7, perfil: 'TECNICO', ativo: 1 }) {
+  if (activeUser instanceof Error) {
+    userModel.findActiveById.mockRejectedValue(activeUser);
+  } else {
+    userModel.findActiveById.mockResolvedValue(activeUser);
+  }
   const req = { headers: authorization === undefined ? {} : { authorization } };
   const res = createRes();
   const next = jest.fn();
 
-  authMiddleware(req, res, next);
+  await authMiddleware(req, res, next);
 
   return { req, res, next };
 }
@@ -20,13 +28,36 @@ function expectRejected({ res, next }, status, error) {
   expect(res.json).toHaveBeenCalledWith({ error });
 }
 
+function expectSentToErrorHandler({ res, next }, message) {
+  expect(res.status).not.toHaveBeenCalled();
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(next).toHaveBeenCalledWith(expect.objectContaining({ message }));
+}
+
 describe('authMiddleware', () => {
-  it('aceita um token válido e anexa o usuário à requisição', () => {
-    const result = run(`Bearer ${tokenFor({ id: 7, perfil: 'TECNICO' })}`);
+  it('aceita token de usuário ativo e usa o perfil atual do banco', async () => {
+    const result = await run(`Bearer ${tokenFor({ id: 7, perfil: 'DOCENTE' })}`);
 
     expect(result.next).toHaveBeenCalledTimes(1);
     expect(result.res.status).not.toHaveBeenCalled();
     expect(result.req.user).toMatchObject({ id: 7, perfil: 'TECNICO' });
+  });
+
+  it('rejeita token válido de conta desativada', async () => {
+    const result = await run(`Bearer ${tokenFor({ id: 7, perfil: 'TECNICO' })}`, {
+      id: 7,
+      perfil: 'TECNICO',
+      ativo: 0,
+    });
+    expectRejected(result, 401, 'Token inválido ou usuário inativo');
+    expect(userModel.findActiveById).toHaveBeenCalledWith(7);
+  });
+
+  it('rejeita token sem usuário correspondente no banco', async () => {
+    const result = await run(`Bearer ${tokenFor({ id: 7, perfil: 'TECNICO' })}`, null);
+
+    expectRejected(result, 401, 'Token inválido ou usuário inativo');
+    expect(userModel.findActiveById).toHaveBeenCalledWith(7);
   });
 
   it.each([
@@ -34,8 +65,8 @@ describe('authMiddleware', () => {
     ['com esquema diferente de Bearer', 'Basic dXNlcjpzZW5oYQ=='],
     ['com "bearer" minúsculo', `bearer ${tokenFor()}`],
     ['com Bearer sem token', 'Bearer    '],
-  ])('responde 401 %s', (_caso, authorization) => {
-    expectRejected(run(authorization), 401, 'Usuário não autenticado');
+  ])('responde 401 %s', async (_caso, authorization) => {
+    expectRejected(await run(authorization), 401, 'Usuário não autenticado');
   });
 
   it.each([
@@ -46,43 +77,47 @@ describe('authMiddleware', () => {
       'sem assinatura (alg "none")',
       () => jwt.sign({ id: 1, perfil: 'COORDENACAO' }, null, { algorithm: 'none' }),
     ],
-  ])('responde 401 para token %s', (_caso, makeToken) => {
-    expectRejected(run(`Bearer ${makeToken()}`), 401, 'Token inválido ou expirado');
+  ])('responde 401 para token %s', async (_caso, makeToken) => {
+    expectRejected(await run(`Bearer ${makeToken()}`), 401, 'Token inválido ou expirado');
   });
 
   it.each([
     ['sem id', { perfil: 'COORDENACAO' }],
     ['sem perfil', { id: 1 }],
-  ])('responde 401 para token válido porém %s', (_caso, payload) => {
+    ['id zero', { id: 0, perfil: 'COORDENACAO' }],
+    ['id fracionário', { id: 1.5, perfil: 'COORDENACAO' }],
+    ['id textual', { id: '1', perfil: 'COORDENACAO' }],
+  ])('responde 401 para token válido porém %s', async (_caso, payload) => {
     const token = jwt.sign(payload, process.env.JWT_SECRET);
 
-    expectRejected(run(`Bearer ${token}`), 401, 'Token inválido');
+    expectRejected(await run(`Bearer ${token}`), 401, 'Token inválido');
+    expect(userModel.findActiveById).not.toHaveBeenCalled();
   });
 
-  // Falhas do servidor não respondem daqui: vão para o handler central (500 genérico + log).
-  function expectSentToErrorHandler({ res, next }, message) {
-    expect(res.status).not.toHaveBeenCalled();
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message }));
-  }
-
-  it('encaminha ao handler central quando JWT_SECRET não está configurado', () => {
+  it('encaminha ao handler central quando JWT_SECRET não está configurado', async () => {
     const secret = process.env.JWT_SECRET;
     const token = tokenFor();
     delete process.env.JWT_SECRET;
 
     try {
-      expectSentToErrorHandler(run(`Bearer ${token}`), 'JWT_SECRET não configurado');
+      expectSentToErrorHandler(await run(`Bearer ${token}`), 'JWT_SECRET não configurado');
     } finally {
       process.env.JWT_SECRET = secret;
     }
   });
 
-  it('encaminha ao handler central as falhas inesperadas na validação', () => {
+  it('encaminha falhas inesperadas na validação ao handler central', async () => {
     jest.spyOn(jwt, 'verify').mockImplementation(() => {
       throw new Error('falha inesperada');
     });
 
-    expectSentToErrorHandler(run(`Bearer ${tokenFor()}`), 'falha inesperada');
+    expectSentToErrorHandler(await run(`Bearer ${tokenFor()}`), 'falha inesperada');
+  });
+
+  it('encaminha falhas na consulta do usuário ao handler central', async () => {
+    expectSentToErrorHandler(
+      await run(`Bearer ${tokenFor()}`, new Error('falha no banco')),
+      'falha no banco',
+    );
   });
 });
