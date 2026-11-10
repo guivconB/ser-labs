@@ -61,7 +61,6 @@ export function createUser(userData) {
     payload.area_id = userData.area_id ? Number(userData.area_id) : null;
   } else if (userData.perfil === 'COORDENACAO') {
     payload.setor = userData.setor?.trim() || null;
-    payload.area_id = userData.area_id ? Number(userData.area_id) : null;
   }
 
   return post(USERS_ENDPOINT, payload);

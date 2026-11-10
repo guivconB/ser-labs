@@ -136,8 +136,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
             perfil === 'DOCENTE' && cursoVinculado.trim() ? cursoVinculado.trim() : null,
           setor: perfil === 'COORDENACAO' && setor.trim() ? setor.trim() : null,
           turno: perfil === 'TECNICO' && turno ? turno : null,
-          area_id:
-            (perfil === 'TECNICO' || perfil === 'COORDENACAO') && areaId ? Number(areaId) : null,
+          area_id: perfil === 'TECNICO' && areaId ? Number(areaId) : null,
         };
 
         const res = await createUser(payload);
@@ -263,14 +262,6 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
                   label="Setor (ex.: Acadêmico)"
                   value={setor}
                   onChange={(e) => setSetor(e.target.value)}
-                  disabled={loadingParent}
-                />
-                <SelectField
-                  id="user-area-coord"
-                  label="Área de atuação (opcional)"
-                  options={OPCOES_AREA}
-                  value={areaId}
-                  onChange={(e) => setAreaId(e.target.value)}
                   disabled={loadingParent}
                 />
               </>

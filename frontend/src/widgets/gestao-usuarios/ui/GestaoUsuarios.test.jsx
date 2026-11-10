@@ -250,7 +250,10 @@ describe('GestaoUsuarios Widget', () => {
     // Alterna para Coordenação
     fireEvent.change(perfilSelect, { target: { value: 'COORDENACAO' } });
 
-    // Preenche campos válidos para Coordenação (sem preencher área opcional)
+    // Coordenação não tem campo de área (decisão da PO: área só para Técnico)
+    expect(screen.queryByRole('combobox', { name: /Área de atuação/ })).not.toBeInTheDocument();
+
+    // Preenche campos válidos para Coordenação
     fireEvent.change(screen.getByPlaceholderText('Nome completo'), {
       target: { value: 'Coord. Marina' },
     });

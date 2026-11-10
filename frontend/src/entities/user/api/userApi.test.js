@@ -129,7 +129,7 @@ describe('userApi (HTTP backend)', () => {
       curso_vinculado: null,
       setor: 'Gabinete',
       turno: null,
-      area_id: 1,
+      area_id: null,
     });
     expect(result).toEqual(mockData);
   });

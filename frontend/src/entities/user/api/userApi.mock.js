@@ -203,7 +203,6 @@ export function mockCreateUser(
     newUser.area_id = area_id ? Number(area_id) : null;
   } else if (perfil === 'COORDENACAO') {
     newUser.setor = setor?.trim() || null;
-    newUser.area_id = area_id ? Number(area_id) : null;
   }
 
   inMemoryUsers.push(newUser);

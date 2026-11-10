@@ -101,7 +101,7 @@ describe('userApi.mock (CRUD em memória)', () => {
     const listCoord = await mockListUsers();
     const coord = listCoord.data.find((u) => u.email === 'regina.coord@serlabs.edu.br');
     expect(coord.setor).toBe('Secretaria');
-    expect(coord.area_id).toBe(1);
+    expect(coord.area_id).toBeNull();
     expect(coord.curso_vinculado).toBeNull();
     expect(coord.turno).toBeNull();
   });
