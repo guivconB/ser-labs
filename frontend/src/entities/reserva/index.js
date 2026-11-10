@@ -13,6 +13,7 @@ export {
   fracionar,
   gerarBlocos,
   normalizeAgora,
+  parseDateParts,
   temConflito,
   validarReserva,
 } from './model/regras.js';
