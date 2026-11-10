@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { deactivateUser, listUsers, PERFIL_LABEL, useSession } from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
@@ -51,6 +51,79 @@ export function GestaoUsuarios() {
 
   const [usuarioParaDesativar, setUsuarioParaDesativar] = useState(null);
   const [desativando, setDesativando] = useState(false);
+  const [focoAposDesativar, setFocoAposDesativar] = useState(null);
+
+  const buscaInputRef = useRef(null);
+  const listaContainerRef = useRef(null);
+  const editButtonsTableRef = useRef({});
+  const editButtonsCardRef = useRef({});
+
+  useEffect(() => {
+    if (!focoAposDesativar) return;
+
+    const id = focoAposDesativar;
+
+    const timer = setTimeout(() => {
+      setFocoAposDesativar(null);
+      const tableBtn = editButtonsTableRef.current[id];
+      const cardBtn = editButtonsCardRef.current[id];
+
+      const isMobile =
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(max-width: 768px)').matches;
+
+      let target = null;
+
+      if (isMobile) {
+        if (
+          cardBtn &&
+          document.contains(cardBtn) &&
+          (cardBtn.offsetParent !== null || cardBtn.getClientRects().length > 0)
+        ) {
+          target = cardBtn;
+        }
+      } else {
+        if (
+          tableBtn &&
+          document.contains(tableBtn) &&
+          (tableBtn.offsetParent !== null || tableBtn.getClientRects().length > 0)
+        ) {
+          target = tableBtn;
+        }
+      }
+
+      if (!target) {
+        if (
+          tableBtn &&
+          document.contains(tableBtn) &&
+          (tableBtn.offsetParent !== null || !isMobile)
+        ) {
+          target = tableBtn;
+        } else if (
+          cardBtn &&
+          document.contains(cardBtn) &&
+          (cardBtn.offsetParent !== null || isMobile)
+        ) {
+          target = cardBtn;
+        }
+      }
+
+      // Se o usuário foi filtrado da tela (ex.: filtro padrão "Ativos") ou o botão não existe mais,
+      // direciona o foco para o contêiner da lista (tabIndex -1 e aria-label) ou para o campo de busca
+      if (!target || !document.contains(target)) {
+        if (listaContainerRef.current && document.contains(listaContainerRef.current)) {
+          target = listaContainerRef.current;
+        } else if (buscaInputRef.current && document.contains(buscaInputRef.current)) {
+          target = buscaInputRef.current;
+        }
+      }
+
+      target?.focus();
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [focoAposDesativar]);
 
   useEffect(() => {
     let ativo = true;
@@ -136,7 +209,6 @@ export function GestaoUsuarios() {
     if (!usuarioParaDesativar) return;
 
     const idDesativado = usuarioParaDesativar.id;
-    const nomeDesativado = usuarioParaDesativar.nome;
 
     setDesativando(true);
     try {
@@ -149,17 +221,7 @@ export function GestaoUsuarios() {
       );
 
       setUsuarioParaDesativar(null);
-
-      // Manda o foco para um alvo estável (o botão Editar da mesma linha ou título da seção)
-      setTimeout(() => {
-        const btnEditar = document.querySelector(`button[aria-label="Editar ${nomeDesativado}"]`);
-        if (btnEditar) {
-          btnEditar.focus();
-        } else {
-          const titulo = document.getElementById('titulo-gestao-usuarios');
-          titulo?.focus();
-        }
-      }, 0);
+      setFocoAposDesativar(idDesativado);
 
       recarregar();
     } catch (error) {
@@ -175,7 +237,6 @@ export function GestaoUsuarios() {
         id="titulo-gestao-usuarios"
         title="Usuários"
         subtitle="Cadastre novos membros e acompanhe as permissões de acesso"
-        tabIndex={-1}
       >
         <Button variant="primary" onClick={handleNovoUsuario}>
           + Novo usuário
@@ -189,6 +250,7 @@ export function GestaoUsuarios() {
           </label>
           <input
             id="busca-usuario"
+            ref={buscaInputRef}
             type="search"
             className="gestao-usuarios__busca-input"
             placeholder="Buscar por nome ou e-mail..."
@@ -198,18 +260,22 @@ export function GestaoUsuarios() {
         </div>
 
         <div className="gestao-usuarios__segmentos">
-          <SegmentedControl
-            ariaLabel="Filtrar por perfil"
-            options={FILTROS_PERFIL}
-            value={filtroPerfil}
-            onChange={setFiltroPerfil}
-          />
-          <SegmentedControl
-            ariaLabel="Filtrar por situação"
-            options={FILTROS_SITUACAO}
-            value={filtroSituacao}
-            onChange={setFiltroSituacao}
-          />
+          <div className="gestao-usuarios__segmento-item">
+            <SegmentedControl
+              ariaLabel="Filtrar por perfil"
+              options={FILTROS_PERFIL}
+              value={filtroPerfil}
+              onChange={setFiltroPerfil}
+            />
+          </div>
+          <div className="gestao-usuarios__segmento-item">
+            <SegmentedControl
+              ariaLabel="Filtrar por situação"
+              options={FILTROS_SITUACAO}
+              value={filtroSituacao}
+              onChange={setFiltroSituacao}
+            />
+          </div>
         </div>
       </div>
 
@@ -242,7 +308,14 @@ export function GestaoUsuarios() {
         )}
 
       {usuarios && usuariosFiltrados.length > 0 && (
-        <div className="gestao-usuarios__conteudo" aria-busy={atualizando}>
+        <div
+          ref={listaContainerRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Lista de usuários"
+          className="gestao-usuarios__conteudo"
+          aria-busy={atualizando}
+        >
           {/* Tabela Semântica para Desktop */}
           <div
             className="gestao-usuarios__table-wrapper"
@@ -314,6 +387,10 @@ export function GestaoUsuarios() {
                       <td className="gestao-usuarios__col-acoes">
                         <div className="gestao-usuarios__acoes-linha">
                           <Button
+                            ref={(el) => {
+                              if (el) editButtonsTableRef.current[u.id] = el;
+                              else delete editButtonsTableRef.current[u.id];
+                            }}
                             variant="outline"
                             size="sm"
                             onClick={() => handleEditar(u)}
@@ -400,6 +477,10 @@ export function GestaoUsuarios() {
 
                   <div className="gestao-usuarios__card-actions">
                     <Button
+                      ref={(el) => {
+                        if (el) editButtonsCardRef.current[u.id] = el;
+                        else delete editButtonsCardRef.current[u.id];
+                      }}
                       variant="outline"
                       size="sm"
                       onClick={() => handleEditar(u)}

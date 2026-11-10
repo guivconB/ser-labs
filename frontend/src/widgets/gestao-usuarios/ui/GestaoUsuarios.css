@@ -46,9 +46,13 @@
 
 .gestao-usuarios__segmentos {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  max-width: 100%;
+}
+
+.gestao-usuarios__segmento-item {
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -58,12 +62,22 @@
   box-sizing: border-box;
 }
 
-.gestao-usuarios__segmentos::-webkit-scrollbar {
+.gestao-usuarios__segmento-item::-webkit-scrollbar {
   display: none;
 }
 
-.gestao-usuarios__segmentos .ui-segmented {
+.gestao-usuarios__segmento-item .ui-segmented {
   flex-shrink: 0;
+}
+
+.gestao-usuarios__conteudo {
+  outline: none;
+}
+
+.gestao-usuarios__conteudo:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
 }
 
 /* Tabela Desktop */
@@ -186,6 +200,17 @@
 }
 
 @media (max-width: 768px) {
+  .gestao-usuarios__segmentos {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .gestao-usuarios__segmento-item {
+    width: 100%;
+  }
+
   .gestao-usuarios__table-wrapper {
     display: none;
   }

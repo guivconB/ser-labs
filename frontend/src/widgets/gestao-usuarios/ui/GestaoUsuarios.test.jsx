@@ -72,6 +72,18 @@ const MOCK_USUARIOS = [
     area_id: null,
     ativo: false,
   },
+  {
+    id: 5,
+    nome: 'Ana "Aninha" Souza',
+    email: 'aninha@serlabs.edu.br',
+    matricula: 'DOC-005',
+    perfil: 'DOCENTE',
+    curso_vinculado: 'Letras',
+    setor: null,
+    turno: null,
+    area_id: null,
+    ativo: true,
+  },
 ];
 
 function renderWidget() {
@@ -208,6 +220,64 @@ describe('GestaoUsuarios Widget', () => {
     });
   });
 
+  it('troca Técnico → Coordenação limpa área e turno', async () => {
+    createUser.mockResolvedValueOnce({
+      message: 'Conta criada',
+      data: {
+        id: 12,
+        nome: 'Coord. Marina',
+        email: 'marina@serlabs.edu.br',
+        perfil: 'COORDENACAO',
+      },
+      tempPassword: 'senha-temp-456',
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Novo usuário' }));
+
+    // Seleciona Técnico e preenche área e turno
+    const perfilSelect = screen.getByRole('combobox', { name: 'Perfil de acesso' });
+    fireEvent.change(perfilSelect, { target: { value: 'TECNICO' } });
+
+    const areaSelect = screen.getByRole('combobox', { name: 'Área de atuação' });
+    fireEvent.change(areaSelect, { target: { value: '1' } });
+
+    const turnoSelect = screen.getByRole('combobox', { name: 'Turno' });
+    fireEvent.change(turnoSelect, { target: { value: 'TARDE' } });
+
+    // Alterna para Coordenação
+    fireEvent.change(perfilSelect, { target: { value: 'COORDENACAO' } });
+
+    // Preenche campos válidos para Coordenação (sem preencher área opcional)
+    fireEvent.change(screen.getByPlaceholderText('Nome completo'), {
+      target: { value: 'Coord. Marina' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('E-mail institucional'), {
+      target: { value: 'marina@serlabs.edu.br' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Setor (ex.: Acadêmico)'), {
+      target: { value: 'Administrativo' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
+
+    await waitFor(() => {
+      expect(createUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nome: 'Coord. Marina',
+          email: 'marina@serlabs.edu.br',
+          perfil: 'COORDENACAO',
+          setor: 'Administrativo',
+          area_id: null,
+          turno: null,
+          curso_vinculado: null,
+        }),
+      );
+    });
+  });
+
   it('nome com 1 letra e Técnico sem área não chamam createUser', async () => {
     renderWidget();
     await screen.findByRole('table');
@@ -281,7 +351,82 @@ describe('GestaoUsuarios Widget', () => {
     expect(document.activeElement).toBe(errorElements[0]);
   });
 
-  it('após desativar, document.activeElement não é o body e a lista não some', async () => {
+  it('após desativar com filtro PADRÃO (Ativos), o foco não cai no body e a lista não some', async () => {
+    deactivateUser.mockImplementationOnce(async (id) => {
+      listUsers.mockResolvedValueOnce({
+        data: MOCK_USUARIOS.map((u) => (u.id === id ? { ...u, ativo: false } : u)),
+      });
+      return { message: 'Usuário desativado com sucesso' };
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    // Mantém o filtro padrão "Ativos"
+    const deactivateButtons = screen.getAllByRole('button', { name: 'Desativar Prof. Diego' });
+    fireEvent.click(deactivateButtons[0]);
+
+    const confirmModal = screen.getByRole('dialog', { name: 'Desativar usuário' });
+    expect(confirmModal).toBeInTheDocument();
+
+    const confirmButton = screen.getByRole('button', { name: 'Desativar' });
+    fireEvent.click(confirmButton);
+
+    await waitFor(() => {
+      expect(deactivateUser).toHaveBeenCalledWith(2);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Desativar usuário' })).not.toBeInTheDocument();
+      const table = screen.getByRole('table');
+      expect(table).toBeInTheDocument();
+      expect(screen.queryAllByText('Prof. Diego')).toHaveLength(0);
+      expect(within(table).getByText('Carla Técnica')).toBeInTheDocument();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(
+        screen.getByRole('region', { name: 'Lista de usuários' }),
+      );
+    });
+  });
+
+  it('desativação de usuário com aspas no nome não gera SyntaxError e mantém o foco no widget', async () => {
+    deactivateUser.mockImplementationOnce(async (id) => {
+      listUsers.mockResolvedValueOnce({
+        data: MOCK_USUARIOS.map((u) => (u.id === id ? { ...u, ativo: false } : u)),
+      });
+      return { message: 'Usuário desativado com sucesso' };
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    const deactivateBtn = screen.getAllByRole('button', {
+      name: 'Desativar Ana "Aninha" Souza',
+    });
+    fireEvent.click(deactivateBtn[0]);
+
+    const confirmModal = screen.getByRole('dialog', { name: 'Desativar usuário' });
+    expect(confirmModal).toBeInTheDocument();
+
+    const confirmButton = screen.getByRole('button', { name: 'Desativar' });
+    fireEvent.click(confirmButton);
+
+    await waitFor(() => {
+      expect(deactivateUser).toHaveBeenCalledWith(5);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Desativar usuário' })).not.toBeInTheDocument();
+      expect(screen.getByRole('table')).toBeInTheDocument();
+      expect(screen.queryAllByText('Ana "Aninha" Souza')).toHaveLength(0);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(
+        screen.getByRole('region', { name: 'Lista de usuários' }),
+      );
+    });
+  });
+
+  it('após desativar com filtro "Todos", foca o botão Editar da mesma linha que continua visível', async () => {
     deactivateUser.mockResolvedValueOnce({ message: 'Usuário desativado com sucesso' });
 
     renderWidget();
@@ -308,6 +453,7 @@ describe('GestaoUsuarios Widget', () => {
       expect(screen.queryByRole('dialog', { name: 'Desativar usuário' })).not.toBeInTheDocument();
       expect(screen.getByRole('table')).toBeInTheDocument();
       expect(document.activeElement).not.toBe(document.body);
+      expect(screen.getAllByRole('button', { name: 'Editar Prof. Diego' })[0]).toHaveFocus();
     });
   });
 
