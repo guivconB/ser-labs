@@ -376,6 +376,9 @@ const TAMANHO_MAX_PAP_BYTES = 5 * 1024 * 1024; // 5 MB
  * Valida o rascunho de uma reserva contra as regras e decisões da PO (09/11/2026):
  * - Um laboratório e uma única data por pedido.
  * - Turma, laboratório e data obrigatórios.
+ * - Quando `rascunho.turma` com `qtd_alunos` for informado, valida o fracionamento obrigatório
+ *   (a tela deve mandar o objeto `turma` completo com `qtd_alunos`).
+ * - Em cada grupo, qtd_alunos não pode exceder a lotação padrão da área (quando configurada).
  * - Data e horários dentro da antecedência mínima (72 h) e máxima (15 dias).
  * - PAP como arquivo obrigatório somente em Saúde (JPG, PNG ou PDF até 5 MB).
  * - Cada grupo com hora_fim > hora_inicio; em Saúde duração múltipla de 50 min.
@@ -486,6 +489,41 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
       mensagem: 'Informe ao menos um grupo com horário para a reserva',
     });
   } else {
+    // Validação de fracionamento da turma (quando fornecida com qtd_alunos)
+    // Nota: a tela deve mandar o objeto turma completo com qtd_alunos
+    const turmaObj =
+      typeof rascunho.turma === 'object' && rascunho.turma !== null ? rascunho.turma : null;
+    if (turmaObj && turmaObj.qtd_alunos != null) {
+      const qtdTurma = Number(turmaObj.qtd_alunos);
+      if (Number.isFinite(qtdTurma) && qtdTurma > 0) {
+        const fracionamentoEsperado = fracionar(qtdTurma, area);
+        const qtdGruposEsperada = fracionamentoEsperado.length;
+
+        if (grupos.length !== qtdGruposEsperada) {
+          const sufixoGrupo = qtdGruposEsperada === 1 ? 'grupo' : 'grupos';
+          erros.push({
+            campo: 'grupos',
+            mensagem: `Sua turma de ${qtdTurma} alunos precisa ser dividida em ${qtdGruposEsperada} ${sufixoGrupo}`,
+          });
+        }
+      }
+    }
+
+    const lotacaoPadrao = area?.lotacao_padrao != null ? Number(area.lotacao_padrao) : null;
+    if (lotacaoPadrao !== null && Number.isFinite(lotacaoPadrao)) {
+      for (const [index, grupo] of grupos.entries()) {
+        if (grupo && grupo.qtd_alunos != null) {
+          const qtdGrupo = Number(grupo.qtd_alunos);
+          if (Number.isFinite(qtdGrupo) && qtdGrupo > lotacaoPadrao) {
+            erros.push({
+              campo: 'grupos',
+              mensagem: `O grupo ${grupo.grupo || index + 1} possui ${qtdGrupo} alunos, excedendo a lotação máxima de ${lotacaoPadrao} alunos da área`,
+            });
+          }
+        }
+      }
+    }
+
     const parsedSlots = [];
     const bufferMin = area?.buffer_min != null ? Number(area.buffer_min) : 0;
     const blocoMin = Number(area?.duracao_bloco_min ?? 50);

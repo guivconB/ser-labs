@@ -621,6 +621,64 @@ describe('Regras puras de agendamento (regras.js)', () => {
       );
     });
 
+    it('Saúde: rejeita turma de 70 alunos com 1 grupo quando informada a turma (exige 2 grupos)', () => {
+      const rascunho1Grupo70 = {
+        ...rascunhoValidoSaude,
+        turma: { id: 1, qtd_alunos: 70 },
+        grupos: [{ grupo: 1, hora_inicio: '18:30', hora_fim: '20:10' }],
+      };
+      const res = validarReserva(rascunho1Grupo70, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+      expect(res.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'grupos',
+          mensagem: 'Sua turma de 70 alunos precisa ser dividida em 2 grupos',
+        }),
+      );
+    });
+
+    it('Saúde: aceita turma de 70 alunos com 2 grupos de 35', () => {
+      const rascunho2Grupos35 = {
+        ...rascunhoValidoSaude,
+        turma: { id: 1, qtd_alunos: 70 },
+        grupos: [
+          { grupo: 1, qtd_alunos: 35, hora_inicio: '18:30', hora_fim: '19:20' },
+          { grupo: 2, qtd_alunos: 35, hora_inicio: '19:25', hora_fim: '20:15' },
+        ],
+      };
+      const res = validarReserva(rascunho2Grupos35, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(true);
+      expect(res.erros).toHaveLength(0);
+    });
+
+    it('Saúde: rejeita grupo com 40 alunos (excede a lotação padrão de 35 da área)', () => {
+      const rascunhoGrupo40 = {
+        ...rascunhoValidoSaude,
+        grupos: [{ grupo: 1, qtd_alunos: 40, hora_inicio: '18:30', hora_fim: '20:10' }],
+      };
+      const res = validarReserva(rascunhoGrupo40, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+      expect(res.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'grupos',
+          mensagem: expect.stringMatching(/excedendo a lotação máxima de 35 alunos/i),
+        }),
+      );
+    });
+
+    it('TI: aceita turma de 70 alunos com 1 grupo único (lotação padrão é null)', () => {
+      const rascunhoTI70 = {
+        turma_id: 2,
+        turma: { id: 2, qtd_alunos: 70 },
+        laboratorio_id: 1,
+        data: '2026-10-05',
+        grupos: [{ grupo: 1, qtd_alunos: 70, hora_inicio: '18:30', hora_fim: '20:10' }],
+      };
+      const res = validarReserva(rascunhoTI70, AREA_TI, agoraPadrao);
+      expect(res.valido).toBe(true);
+      expect(res.erros).toHaveLength(0);
+    });
+
     it('lança erro se agora for ausente ou inválido', () => {
       expect(() => validarReserva(rascunhoValidoSaude, AREA_SAUDE, null)).toThrow(/agora/i);
       expect(() => validarReserva(rascunhoValidoSaude, AREA_SAUDE, undefined)).toThrow(/agora/i);
