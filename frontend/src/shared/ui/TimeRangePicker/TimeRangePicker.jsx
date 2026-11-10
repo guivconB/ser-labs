@@ -22,13 +22,16 @@ function fromMinutes(mins) {
   return `${pad2(h)}:${pad2(m)}`;
 }
 
-function generateStartSlots(minTime, maxTime, stepMinutes) {
+function generateStartSlots(minTime, maxTime, stepMinutes, alignEndToStep = true) {
   const step = Math.max(1, parseInt(stepMinutes, 10) || 5);
   const startMins = minTime ? toMinutes(minTime) : 0;
-  const endMins = maxTime ? toMinutes(maxTime) : 23 * 60 + 59;
+  const endLimit = maxTime ? toMinutes(maxTime) : 23 * 60 + 59;
   const slots = [];
-  for (let m = startMins; m <= endMins; m += step) {
-    slots.push(fromMinutes(m));
+  for (let m = startMins; m <= endLimit; m += step) {
+    const hasPossibleEnd = alignEndToStep ? m + step <= endLimit : m < endLimit;
+    if (hasPossibleEnd) {
+      slots.push(fromMinutes(m));
+    }
   }
   return slots;
 }
@@ -60,6 +63,14 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
   const selectedRef = useRef(null);
   const typeaheadBufferRef = useRef('');
   const typeaheadTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (typeaheadTimerRef.current) {
+        clearTimeout(typeaheadTimerRef.current);
+      }
+    };
+  }, []);
 
   const selectedOptionId = value && options.includes(value) ? `${id}-opt-${value}` : undefined;
 
@@ -192,13 +203,12 @@ export function TimeRangePicker({
   const containerRef = useRef(null);
   const panelRef = useRef(null);
   const chipButtonRef = useRef(null);
-  const startHourWheelRef = useRef(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
 
-  // Gera slots iniciais de partida
-  const allStartSlots = generateStartSlots(min, max, stepMinutes);
+  // Gera slots iniciais de partida (só inícios com fim possível)
+  const allStartSlots = generateStartSlots(min, max, stepMinutes, alignEndToStep);
 
   // Valores iniciais para o rascunho
   const [tempInicioHour, setTempInicioHour] = useState('00');
@@ -313,11 +323,21 @@ export function TimeRangePicker({
   useEffect(() => {
     if (!isOpen) return undefined;
 
-    // Foca na primeira roda (Hora de início)
+    // Foca na primeira roda (Hora de início) ou na mensagem quando a faixa for vazia
     const timer = setTimeout(() => {
       if (panelRef.current) {
         const firstListbox = panelRef.current.querySelector('[role="listbox"]');
-        firstListbox?.focus();
+        if (firstListbox) {
+          firstListbox.focus();
+        } else {
+          const alertMsg = panelRef.current.querySelector('[role="alert"]');
+          if (alertMsg) {
+            alertMsg.focus();
+          } else {
+            const confirmBtn = panelRef.current.querySelector('button');
+            confirmBtn?.focus();
+          }
+        }
       }
     }, 0);
 
@@ -476,9 +496,7 @@ export function TimeRangePicker({
         ) : (
           <span id={displayId} className="ui-time-range-picker__chip-text">
             <span className="ui-time-range-picker__chip-placeholder">Escolher horário</span>
-            <span className="sr-only">
-              <span>00:00</span> → <span>00:00</span> (não definido)
-            </span>
+            <span className="sr-only"> (não definido)</span>
           </span>
         )}
       </button>
@@ -499,7 +517,7 @@ export function TimeRangePicker({
           onKeyDown={handlePanelKeyDown}
         >
           {hasNoAvailableSlots ? (
-            <p className="ui-time-range-picker__validation-error" role="alert">
+            <p tabIndex={-1} className="ui-time-range-picker__validation-error" role="alert">
               Nenhum horário disponível nessa faixa
             </p>
           ) : (
@@ -508,7 +526,6 @@ export function TimeRangePicker({
                 <span className="ui-time-range-picker__section-header">Início</span>
                 <div className="ui-time-range-picker__wheels">
                   <TimeWheel
-                    ref={startHourWheelRef}
                     label="Hora de início"
                     options={availableStartHours}
                     value={tempInicioHour}

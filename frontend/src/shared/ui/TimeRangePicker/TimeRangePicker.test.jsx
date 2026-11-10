@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { TimeRangePicker } from './TimeRangePicker.jsx';
 
 describe('TimeRangePicker (shared/ui)', () => {
-  it('renderiza fechado como um chip com o valor formatado ou padrão 00:00 → 00:00', () => {
+  it('renderiza fechado como um chip com o valor formatado ou texto padrão quando vazio', () => {
     const { rerender } = render(
       <TimeRangePicker
         label="Horário da reserva"
@@ -19,9 +19,13 @@ describe('TimeRangePicker (shared/ui)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     rerender(<TimeRangePicker label="Horário da reserva" value={null} onChange={() => {}} />);
-    const times = screen.getAllByText('00:00');
-    expect(times).toHaveLength(2);
+    expect(screen.queryByText('00:00')).not.toBeInTheDocument();
     expect(screen.getByText('Escolher horário')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Horário da reserva Escolher horário (não definido)',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('abre o painel flutuante ao clicar no chip', () => {
@@ -188,14 +192,17 @@ describe('TimeRangePicker (shared/ui)', () => {
     fireEvent.click(screen.getByRole('button', { name: /horário/i }));
 
     const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    const endHourWheel = screen.getByRole('listbox', { name: 'Hora de fim' });
 
-    // 08 e 17 devem existir
+    // 08 e 16 existem no início; 17 existe no fim
     expect(within(startHourWheel).getByRole('option', { name: '08' })).toBeInTheDocument();
-    expect(within(startHourWheel).getByRole('option', { name: '17' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '16' })).toBeInTheDocument();
+    expect(within(endHourWheel).getByRole('option', { name: '17' })).toBeInTheDocument();
 
-    // 07 e 18 NÃO devem existir
+    // Início não oferece 17 (pois 17:00 + passo > 17:00) nem 07; fim não oferece 18
+    expect(within(startHourWheel).queryByRole('option', { name: '17' })).not.toBeInTheDocument();
     expect(within(startHourWheel).queryByRole('option', { name: '07' })).not.toBeInTheDocument();
-    expect(within(startHourWheel).queryByRole('option', { name: '18' })).not.toBeInTheDocument();
+    expect(within(endHourWheel).queryByRole('option', { name: '18' })).not.toBeInTheDocument();
   });
 
   it('navegação por setas e Home/End muda o valor na roda focada', () => {
@@ -530,5 +537,149 @@ describe('TimeRangePicker (shared/ui)', () => {
     expect(removeListenerSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
 
     removeListenerSpy.mockRestore();
+  });
+
+  // Novos testes solicitados na 2ª revisão
+  it('min 18:30/max 22:00/passo 50: minutos da hora 21 = [00] e o último início é 21:00', () => {
+    render(
+      <TimeRangePicker
+        label="Horário"
+        min="18:30"
+        max="22:00"
+        stepMinutes={50}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    expect(within(startHourWheel).getByRole('option', { name: '18' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '19' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '20' })).toBeInTheDocument();
+    expect(within(startHourWheel).getByRole('option', { name: '21' })).toBeInTheDocument();
+    expect(within(startHourWheel).queryByRole('option', { name: '22' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(startHourWheel).getByRole('option', { name: '21' }));
+
+    const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+    const minuteOptions = within(startMinuteWheel)
+      .getAllByRole('option')
+      .map((opt) => opt.textContent);
+    expect(minuteOptions).toEqual(['00']);
+    expect(within(startMinuteWheel).queryByRole('option', { name: '50' })).not.toBeInTheDocument();
+  });
+
+  it('min 07:30/max 12:40/passo 50: último início 11:40 (fim 12:30)', () => {
+    render(
+      <TimeRangePicker
+        label="Horário"
+        min="07:30"
+        max="12:40"
+        stepMinutes={50}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    expect(within(startHourWheel).getByRole('option', { name: '11' })).toBeInTheDocument();
+    expect(within(startHourWheel).queryByRole('option', { name: '12' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(startHourWheel).getByRole('option', { name: '11' }));
+    const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+    expect(within(startMinuteWheel).getByRole('option', { name: '40' })).toBeInTheDocument();
+
+    const endHourWheel = screen.getByRole('listbox', { name: 'Hora de fim' });
+    expect(within(endHourWheel).getByRole('option', { name: '12' })).toBeInTheDocument();
+    const endMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de fim' });
+    expect(within(endMinuteWheel).getByRole('option', { name: '30' })).toBeInTheDocument();
+  });
+
+  it('alignEndToStep=false com max 22:00 e passo 5: último início 21:55', () => {
+    render(
+      <TimeRangePicker
+        label="Horário"
+        max="22:00"
+        stepMinutes={5}
+        alignEndToStep={false}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    expect(within(startHourWheel).getByRole('option', { name: '21' })).toBeInTheDocument();
+    expect(within(startHourWheel).queryByRole('option', { name: '22' })).not.toBeInTheDocument();
+
+    fireEvent.click(within(startHourWheel).getByRole('option', { name: '21' }));
+    const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+    const minuteOptions = within(startMinuteWheel)
+      .getAllByRole('option')
+      .map((opt) => opt.textContent);
+    expect(minuteOptions[minuteOptions.length - 1]).toBe('55');
+  });
+
+  it('desmontar após digitar números não deixa timer pendente', () => {
+    jest.useFakeTimers();
+    const { unmount } = render(
+      <TimeRangePicker
+        label="Horário"
+        value={{ inicio: '08:00', fim: '10:00' }}
+        onChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+    jest.runOnlyPendingTimers();
+
+    const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+    fireEvent.keyDown(startHourWheel, { key: '1' });
+
+    expect(jest.getTimerCount()).toBeGreaterThan(0);
+
+    unmount();
+
+    expect(jest.getTimerCount()).toBe(0);
+
+    jest.useRealTimers();
+  });
+
+  it('chip vazio possui nome acessível "<label> Escolher horário (não definido)"', () => {
+    render(<TimeRangePicker label="Horário de estudo" value={null} onChange={() => {}} />);
+
+    const chip = screen.getByRole('button', {
+      name: 'Horário de estudo Escolher horário (não definido)',
+    });
+    expect(chip).toBeInTheDocument();
+    expect(screen.queryByText('00:00')).not.toBeInTheDocument();
+  });
+
+  it('faixa sem horário disponível move o foco para dentro do diálogo', () => {
+    jest.useFakeTimers();
+    render(
+      <TimeRangePicker
+        label="Faixa vazia"
+        min="18:30"
+        max="18:40"
+        stepMinutes={50}
+        onChange={() => {}}
+      />,
+    );
+
+    const chip = screen.getByRole('button', { name: /faixa vazia/i });
+    fireEvent.click(chip);
+
+    jest.runAllTimers();
+
+    const dialog = screen.getByRole('dialog');
+    const alertMsg = screen.getByRole('alert');
+
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(alertMsg).toHaveFocus();
+
+    jest.useRealTimers();
   });
 });
