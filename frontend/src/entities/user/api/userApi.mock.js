@@ -1,6 +1,9 @@
 import { mockError, mockResponse } from '@/shared/api';
 import { getUser as getSessionUser } from '@/shared/lib';
+import { normalizeUser } from '../model/normalizeUser.js';
 import { PERFIS } from '../model/perfis.js';
+
+export { normalizeUser };
 
 export const TURNOS = ['MANHA', 'TARDE', 'NOITE'];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -28,14 +31,6 @@ function generateTempPassword() {
   const binString = Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
   const base64 = btoa(binString);
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
-}
-
-export function normalizeUser(user) {
-  if (!user) return user;
-  return {
-    ...user,
-    ativo: Boolean(Number(user.ativo)),
-  };
 }
 
 export const INITIAL_MOCK_USERS = [

@@ -6,7 +6,7 @@ import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
-import { formatArea } from './areas.js';
+import { formatArea, getArea } from './areas.js';
 import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
 import { UsuarioModal } from './UsuarioModal.jsx';
 import './GestaoUsuarios.css';
@@ -363,9 +363,9 @@ export function GestaoUsuarios() {
                       <td>
                         <span
                           className={`gestao-usuarios__chip ${
-                            u.area_id === 1
+                            getArea(u.area_id)?.codigo === 'SAUDE'
                               ? 'gestao-usuarios__chip--saude'
-                              : u.area_id === 2
+                              : getArea(u.area_id)?.codigo === 'TI'
                                 ? 'gestao-usuarios__chip--ti'
                                 : ''
                           }`}

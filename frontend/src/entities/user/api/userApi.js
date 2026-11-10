@@ -1,20 +1,16 @@
 import { del, get, post, put } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
-import {
-  mockCreateUser,
-  mockDeactivateUser,
-  mockGetUser,
-  mockListUsers,
-  mockUpdateUser,
-  normalizeUser,
-} from './userApi.mock.js';
+import { normalizeUser } from '../model/normalizeUser.js';
 
 export { normalizeUser };
 
 export const USERS_ENDPOINT = '/api/users';
 
 export async function listUsers() {
-  if (env.useMocks) return mockListUsers();
+  if (env.useMocks) {
+    const { mockListUsers } = await import('./userApi.mock.js');
+    return mockListUsers();
+  }
   const response = await get(USERS_ENDPOINT);
   if (Array.isArray(response?.data)) {
     return {
@@ -29,7 +25,10 @@ export async function listUsers() {
 }
 
 export async function getUser(id) {
-  if (env.useMocks) return mockGetUser(id);
+  if (env.useMocks) {
+    const { mockGetUser } = await import('./userApi.mock.js');
+    return mockGetUser(id);
+  }
   const response = await get(`${USERS_ENDPOINT}/${id}`);
   if (response?.data) {
     return {
@@ -40,8 +39,11 @@ export async function getUser(id) {
   return normalizeUser(response);
 }
 
-export function createUser(userData) {
-  if (env.useMocks) return mockCreateUser(userData);
+export async function createUser(userData) {
+  if (env.useMocks) {
+    const { mockCreateUser } = await import('./userApi.mock.js');
+    return mockCreateUser(userData);
+  }
 
   const payload = {
     nome: userData.nome?.trim(),
@@ -67,7 +69,10 @@ export function createUser(userData) {
 }
 
 export async function updateUser(id, { nome, email }) {
-  if (env.useMocks) return mockUpdateUser(id, { nome, email });
+  if (env.useMocks) {
+    const { mockUpdateUser } = await import('./userApi.mock.js');
+    return mockUpdateUser(id, { nome, email });
+  }
 
   const response = await put(`${USERS_ENDPOINT}/${id}`, {
     nome: nome?.trim(),
@@ -84,7 +89,10 @@ export async function updateUser(id, { nome, email }) {
   return response;
 }
 
-export function deactivateUser(id) {
-  if (env.useMocks) return mockDeactivateUser(id);
+export async function deactivateUser(id) {
+  if (env.useMocks) {
+    const { mockDeactivateUser } = await import('./userApi.mock.js');
+    return mockDeactivateUser(id);
+  }
   return del(`${USERS_ENDPOINT}/${id}`);
 }
