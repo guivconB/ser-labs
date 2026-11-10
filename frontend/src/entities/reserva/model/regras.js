@@ -234,13 +234,11 @@ export function diaPermitido(dataISO, area, agora, ultimoHorario = '22:00') {
 /**
  * gerarBlocos(inicio, fim, area) → [{ inicio, fim, hora_inicio, hora_fim }]
  *
- * Gera os blocos de aula no intervalo:
- * - Em Saúde: blocos de duracao_bloco_min (50 min) com buffer_min (5 min) entre eles.
+ * Gera os blocos de aula de um grupo no intervalo:
+ * - Em Saúde: blocos de duracao_bloco_min (50 min) colados, sem buffer entre eles
+ *   (decisão da PO, 09/11/2026). Ex.: 18:30–20:10 = 18:30–19:20 e 19:20–20:10.
+ *   O buffer_min vale só contra outras reservas e entre grupos diferentes da mesma turma.
  * - Em TI: sem bloco fixo (duracao_bloco_min = NULL), devolve o intervalo contínuo único.
- *
- * TODO(PO-Duvida): Aguardando confirmação da PO se blocos sequenciais da mesma reserva
- * devem ter buffer de 5 min entre eles (ex.: 18:30-19:20 e 19:25-20:15) ou se devem ser
- * contíguos/colados (ex.: 18:30-20:10 = 2 blocos de 50 min colados sem buffer intermediário).
  */
 export function gerarBlocos(inicio, fim, area) {
   const startMins = timeToMinutes(inicio);
@@ -251,7 +249,6 @@ export function gerarBlocos(inicio, fim, area) {
   }
 
   const blocoMin = area?.duracao_bloco_min != null ? Number(area.duracao_bloco_min) : null;
-  const bufferMin = area?.buffer_min != null ? Number(area.buffer_min) : 0;
 
   // TI ou sem duração de bloco fixo: bloco contínuo
   if (blocoMin === null || blocoMin <= 0) {
@@ -277,7 +274,7 @@ export function gerarBlocos(inicio, fim, area) {
       hora_inicio: bInicio,
       hora_fim: bFim,
     });
-    cursor = cursor + blocoMin + bufferMin;
+    cursor += blocoMin;
   }
 
   return blocos;
@@ -382,7 +379,8 @@ const TAMANHO_MAX_PAP_BYTES = 5 * 1024 * 1024; // 5 MB
  * - Data e horários dentro da antecedência mínima (72 h) e máxima (15 dias).
  * - PAP como arquivo obrigatório somente em Saúde (JPG, PNG ou PDF até 5 MB).
  * - Cada grupo com hora_fim > hora_inicio; em Saúde duração múltipla de 50 min.
- * - Grupos não se sobrepõem entre si e não conflitam com ocupados considerando buffer técnico.
+ * - Grupos não se sobrepõem, têm pelo menos buffer_min (5 min) entre si e não conflitam
+ *   com ocupados considerando o buffer técnico.
  * - Observação opcional de até 500 caracteres.
  */
 export function validarReserva(rascunho, area, agora, ocupados = []) {
@@ -603,7 +601,7 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
       });
     }
 
-    // Grupos não podem se sobrepor entre si
+    // Grupos não podem se sobrepor e precisam de buffer_min de intervalo entre si
     for (let i = 0; i < parsedSlots.length; i += 1) {
       for (let j = i + 1; j < parsedSlots.length; j += 1) {
         const gA = parsedSlots[i];
@@ -612,6 +610,15 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
           erros.push({
             campo: `grupos[${gB.index}]`,
             mensagem: `Os horários informados para os grupos ${gA.grupoNome} e ${gB.grupoNome} não podem se sobrepor`,
+          });
+        } else if (
+          bufferMin > 0 &&
+          gA.startMins < gB.endMins + bufferMin &&
+          gA.endMins + bufferMin > gB.startMins
+        ) {
+          erros.push({
+            campo: `grupos[${gB.index}]`,
+            mensagem: `Os grupos ${gA.grupoNome} e ${gB.grupoNome} precisam de pelo menos ${bufferMin} minutos de intervalo`,
           });
         }
       }

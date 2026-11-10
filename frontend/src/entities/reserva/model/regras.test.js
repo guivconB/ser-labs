@@ -185,16 +185,22 @@ describe('Regras puras de agendamento (regras.js)', () => {
   });
 
   describe('gerarBlocos', () => {
-    it.todo(
-      'definição da PO: confirmar se blocos da mesma reserva têm buffer intermediário (18:30-19:20 + 19:25-20:15) ou são colados (18:30-20:10)',
-    );
-
-    it('Saúde: gera blocos de 50 min com 5 min de buffer entre eles', () => {
-      const blocos = gerarBlocos('18:30', '20:15', AREA_SAUDE);
+    it('Saúde: blocos do mesmo grupo são colados, sem buffer entre eles (18:30–20:10)', () => {
+      const blocos = gerarBlocos('18:30', '20:10', AREA_SAUDE);
 
       expect(blocos).toEqual([
         { inicio: '18:30', fim: '19:20', hora_inicio: '18:30', hora_fim: '19:20' },
-        { inicio: '19:25', fim: '20:15', hora_inicio: '19:25', hora_fim: '20:15' },
+        { inicio: '19:20', fim: '20:10', hora_inicio: '19:20', hora_fim: '20:10' },
+      ]);
+    });
+
+    it('Saúde: 13:00–15:30 gera 3 blocos colados', () => {
+      const blocos = gerarBlocos('13:00', '15:30', AREA_SAUDE);
+
+      expect(blocos).toEqual([
+        { inicio: '13:00', fim: '13:50', hora_inicio: '13:00', hora_fim: '13:50' },
+        { inicio: '13:50', fim: '14:40', hora_inicio: '13:50', hora_fim: '14:40' },
+        { inicio: '14:40', fim: '15:30', hora_inicio: '14:40', hora_fim: '15:30' },
       ]);
     });
 
@@ -503,6 +509,34 @@ describe('Regras puras de agendamento (regras.js)', () => {
           mensagem: expect.stringMatching(/sobrepor/i),
         }),
       );
+    });
+
+    it('exige pelo menos 5 min de intervalo entre grupos da mesma turma', () => {
+      const colados = {
+        ...rascunhoValidoSaude,
+        grupos: [
+          { grupo: 1, hora_inicio: '18:30', hora_fim: '20:10' },
+          { grupo: 2, hora_inicio: '20:10', hora_fim: '21:00' },
+        ],
+      };
+      const resColados = validarReserva(colados, AREA_SAUDE, agoraPadrao);
+      expect(resColados.valido).toBe(false);
+      expect(resColados.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'grupos[1]',
+          mensagem: expect.stringMatching(/pelo menos 5 minutos de intervalo/i),
+        }),
+      );
+
+      const comIntervalo = {
+        ...rascunhoValidoSaude,
+        grupos: [
+          { grupo: 1, hora_inicio: '18:30', hora_fim: '20:10' },
+          { grupo: 2, hora_inicio: '20:15', hora_fim: '21:05' },
+        ],
+      };
+      const resIntervalo = validarReserva(comIntervalo, AREA_SAUDE, agoraPadrao);
+      expect(resIntervalo.erros.filter((e) => /intervalo|sobrepor/i.test(e.mensagem))).toEqual([]);
     });
 
     it('valida conflito com ocupados respeitando o buffer técnico da área', () => {
