@@ -50,9 +50,17 @@ export function parseDateParts(dateStr) {
 
 /**
  * Normaliza o parâmetro `agora` em componentes de tempo local { year, month, day, hour, minute }.
+ * Lança erro explícito se o parâmetro for omitido ou inválido.
  */
-function normalizeAgora(agora) {
+export function normalizeAgora(agora) {
+  if (!agora) {
+    throw new Error('Parâmetro agora é obrigatório e deve ser uma data válida');
+  }
+
   if (agora instanceof Date) {
+    if (Number.isNaN(agora.getTime())) {
+      throw new Error('Parâmetro agora é obrigatório e deve ser uma data válida');
+    }
     return {
       year: agora.getFullYear(),
       month: agora.getMonth() + 1,
@@ -66,10 +74,10 @@ function normalizeAgora(agora) {
   }
 
   if (typeof agora === 'string') {
-    let dStr = agora;
+    let dStr = agora.trim();
     let tStr = '00:00';
-    if (agora.includes('T') || agora.includes(' ')) {
-      const parts = agora.includes('T') ? agora.split('T') : agora.split(' ');
+    if (dStr.includes('T') || dStr.includes(' ')) {
+      const parts = dStr.includes('T') ? dStr.split('T') : dStr.split(' ');
       dStr = parts[0];
       tStr = parts[1] || '00:00';
     }
@@ -92,30 +100,41 @@ function normalizeAgora(agora) {
     }
   }
 
-  // Fallback caso não informado
-  const fallback = new Date();
-  return {
-    year: fallback.getFullYear(),
-    month: fallback.getMonth() + 1,
-    day: fallback.getDate(),
-    hour: fallback.getHours(),
-    minute: fallback.getMinutes(),
-    dateStr: `${fallback.getFullYear()}-${pad2(fallback.getMonth() + 1)}-${pad2(fallback.getDate())}`,
-    timeStr: `${pad2(fallback.getHours())}:${pad2(fallback.getMinutes())}`,
-    timestamp: fallback.getTime(),
-  };
+  if (
+    typeof agora === 'object' &&
+    Number.isInteger(agora.year) &&
+    Number.isInteger(agora.month) &&
+    Number.isInteger(agora.day) &&
+    typeof agora.dateStr === 'string'
+  ) {
+    return agora;
+  }
+
+  throw new Error('Parâmetro agora é obrigatório e deve ser uma data válida');
 }
 
 /**
- * diaPermitido(dataISO, area, agora) → { permitido, motivo }
+ * Calcula a data limite máxima somando dias no calendário (sem soma de milissegundos, imune a DST).
+ * Retorna uma string 'YYYY-MM-DD'.
+ */
+export function calcularDataLimite(agora, maxDias) {
+  const current = normalizeAgora(agora);
+  const dias = Number(maxDias);
+  if (!Number.isFinite(dias)) return null;
+  const limiteObj = new Date(current.year, current.month - 1, current.day + dias);
+  return `${limiteObj.getFullYear()}-${pad2(limiteObj.getMonth() + 1)}-${pad2(limiteObj.getDate())}`;
+}
+
+/**
+ * diaPermitido(dataISO, area, agora, ultimoHorario = '22:00') → { permitido, motivo }
  *
  * Avalia se uma data ('YYYY-MM-DD' ou com horário) é elegível para reserva,
  * considerando:
  * 1. Data no passado.
- * 2. Antecedência mínima (ex.: 72 h).
- * 3. Antecedência máxima (ex.: 15 dias em Saúde; em TI, NULL = sem limite, conforme Q-W9).
+ * 2. Antecedência mínima (mínimo de 72 h para Saúde e TI).
+ * 3. Antecedência máxima (máximo de 15 dias para Saúde e TI, decisão da PO).
  */
-export function diaPermitido(dataISO, area, agora) {
+export function diaPermitido(dataISO, area, agora, ultimoHorario = '22:00') {
   if (!dataISO || typeof dataISO !== 'string') {
     return { permitido: false, motivo: 'Data inválida' };
   }
@@ -168,18 +187,20 @@ export function diaPermitido(dataISO, area, agora) {
       };
     }
   } else {
-    // Para seleção do dia no calendário: o dia é bloqueado se mesmo o último minuto do dia (23:59:59)
-    // for anterior à antecedência mínima requerida.
-    const endOfDayMs = new Date(
+    // Para seleção do dia no calendário: avalia se o término do último turno do dia
+    // ainda atende à antecedência mínima requerida.
+    const ultMins = timeToMinutes(ultimoHorario) ?? 22 * 60;
+    const endOfShiftMs = new Date(
       dParts.year,
       dParts.month - 1,
       dParts.day,
-      23,
-      59,
-      59,
-      999,
+      Math.floor(ultMins / 60),
+      ultMins % 60,
+      0,
+      0,
     ).getTime();
-    if (endOfDayMs < earliestAllowedMs) {
+
+    if (endOfShiftMs < earliestAllowedMs) {
       return {
         permitido: false,
         motivo: `Todos os horários devem começar com pelo menos ${minNoticeHours} horas de antecedência`,
@@ -187,26 +208,16 @@ export function diaPermitido(dataISO, area, agora) {
     }
   }
 
-  // 3. Antecedência máxima (ex.: 15 dias em Saúde; NULL = sem limite em TI, conforme Q-W9)
+  // 3. Antecedência máxima (15 dias em Saúde e TI, decisão da PO)
   const maxDays = area?.antecedencia_max_dias == null ? null : Number(area.antecedencia_max_dias);
 
   if (maxDays !== null && Number.isFinite(maxDays)) {
-    const todayStart = new Date(current.year, current.month - 1, current.day, 0, 0, 0, 0).getTime();
-    const maxDateLimit = todayStart + maxDays * 24 * 60 * 60 * 1000;
-    const targetDayStart = new Date(
-      dParts.year,
-      dParts.month - 1,
-      dParts.day,
-      0,
-      0,
-      0,
-      0,
-    ).getTime();
-
-    if (targetDayStart > maxDateLimit) {
+    const dataLimiteStr = calcularDataLimite(current, maxDays);
+    if (datePart > dataLimiteStr) {
+      const nomeArea = area?.nome ? ` de ${area.nome}` : '';
       return {
         permitido: false,
-        motivo: `Laboratórios de ${area?.nome || 'Saúde'} aceitam reservas com no máximo ${maxDays} dias de antecedência`,
+        motivo: `Laboratórios${nomeArea} aceitam reservas com no máximo ${maxDays} dias de antecedência`,
       };
     }
   }
@@ -220,6 +231,10 @@ export function diaPermitido(dataISO, area, agora) {
  * Gera os blocos de aula no intervalo:
  * - Em Saúde: blocos de duracao_bloco_min (50 min) com buffer_min (5 min) entre eles.
  * - Em TI: sem bloco fixo (duracao_bloco_min = NULL), devolve o intervalo contínuo único.
+ *
+ * TODO(PO-Duvida): Aguardando confirmação da PO se blocos sequenciais da mesma reserva
+ * devem ter buffer de 5 min entre eles (ex.: 18:30-19:20 e 19:25-20:15) ou se devem ser
+ * contíguos/colados (ex.: 18:30-20:10 = 2 blocos de 50 min colados sem buffer intermediário).
  */
 export function gerarBlocos(inicio, fim, area) {
   const startMins = timeToMinutes(inicio);
@@ -300,8 +315,6 @@ export function temConflito(proposto, ocupados, bufferMin = 0) {
       continue;
     }
 
-    // Há conflito quando o intervalo proposto não mantém ao menos `buffer` de distância
-    // do intervalo ocupado:
     // Não conflita se: propEnd + buffer <= ocStart  OU  propStart >= ocEnd + buffer
     if (propStart < ocEnd + buffer && propEnd + buffer > ocStart) {
       return true;
@@ -346,160 +359,235 @@ export function fracionar(qtdAlunos, lotacao = 35) {
 }
 
 /**
- * validarReserva(rascunho, area, agora) → string[]
- *
- * Valida o rascunho de uma reserva contra os parâmetros dinâmicos da área,
- * retornando uma lista com todas as mensagens de erro legíveis encontradas.
+ * Tipos MIME e tamanho máximo aceitos para o arquivo do PAP.
  */
-export function validarReserva(rascunho, area, agora) {
+const TIPOS_PAP_PERMITIDOS = ['image/jpeg', 'image/png', 'application/pdf'];
+const TAMANHO_MAX_PAP_BYTES = 5 * 1024 * 1024; // 5 MB
+
+/**
+ * validarReserva(rascunho, area, agora, ocupados = []) → { valido, erros }
+ *
+ * Valida o rascunho de uma reserva contra as regras e decisões da PO (09/11/2026):
+ * - Um laboratório e uma única data por pedido.
+ * - Turma, laboratório e data obrigatórios.
+ * - Data e horários dentro da antecedência mínima (72 h) e máxima (15 dias).
+ * - PAP como arquivo obrigatório somente em Saúde (JPG, PNG ou PDF até 5 MB).
+ * - Cada grupo com hora_fim > hora_inicio; em Saúde duração múltipla de 50 min.
+ * - Grupos não se sobrepõem entre si e não conflitam com ocupados considerando buffer técnico.
+ * - Observação opcional de até 500 caracteres.
+ */
+export function validarReserva(rascunho, area, agora, ocupados = []) {
+  // Lança erro caso `agora` seja omitido ou inválido (exigência da PO)
+  normalizeAgora(agora);
+
   const erros = [];
 
   if (!rascunho || typeof rascunho !== 'object') {
-    erros.push('Dados da reserva não fornecidos.');
-    erros.valido = false;
-    return erros;
+    return {
+      valido: false,
+      erros: [{ campo: 'geral', mensagem: 'Dados da reserva não fornecidos' }],
+    };
   }
 
   const isHealth = area?.codigo === 'SAUDE';
-  const minNoticeHours = Number(area?.antecedencia_min_horas ?? 72);
-  const maxDays = area?.antecedencia_max_dias == null ? null : Number(area.antecedencia_max_dias);
-  const maxDates = Number(area?.max_datas_por_reserva ?? 10);
 
-  // 1. Curso (obrigatório para todas as áreas conforme backend reservationServices.js)
-  if (!rascunho.curso || typeof rascunho.curso !== 'string' || !rascunho.curso.trim()) {
-    erros.push('curso é obrigatório para todas as áreas');
+  // 1. Turma obrigatória
+  if (!rascunho.turma_id && !rascunho.turma) {
+    erros.push({ campo: 'turma', mensagem: 'Selecione uma turma para a reserva' });
   }
 
-  // 2. Disciplina (obrigatória para laboratórios de Saúde)
-  if (
-    isHealth &&
-    (!rascunho.disciplina || typeof rascunho.disciplina !== 'string' || !rascunho.disciplina.trim())
-  ) {
-    erros.push('disciplina é obrigatória para laboratórios de Saúde');
+  // 2. Laboratório obrigatório
+  if (!rascunho.laboratorio_id && !rascunho.laboratorio) {
+    erros.push({ campo: 'laboratorio', mensagem: 'Selecione um laboratório para a reserva' });
   }
 
-  // 3. Quantidade de alunos (inteiro entre 1 e 65535)
-  const qtdAlunos = rascunho.qtd_alunos;
-  if (!Number.isSafeInteger(qtdAlunos) || qtdAlunos < 1 || qtdAlunos > 65535) {
-    erros.push('qtd_alunos deve ser um inteiro entre 1 e 65535');
+  // 3. Validação de data (apenas UMA data permitida)
+  let dataPrincipal = null;
+
+  if (Array.isArray(rascunho.datas) && rascunho.datas.length > 1) {
+    erros.push({ campo: 'data', mensagem: 'Apenas uma data é permitida por reserva' });
+  } else if (Array.isArray(rascunho.data) && rascunho.data.length > 1) {
+    erros.push({ campo: 'data', mensagem: 'Apenas uma data é permitida por reserva' });
+  } else {
+    const rawData = Array.isArray(rascunho.data)
+      ? rascunho.data[0]
+      : Array.isArray(rascunho.datas)
+        ? rascunho.datas[0]
+        : rascunho.data;
+
+    if (!rawData || typeof rawData !== 'string' || !rawData.trim()) {
+      erros.push({ campo: 'data', mensagem: 'Selecione uma data para a reserva' });
+    } else {
+      dataPrincipal = rawData.trim();
+      if (!parseDateParts(dataPrincipal)) {
+        erros.push({ campo: 'data', mensagem: 'Data da reserva inválida' });
+        dataPrincipal = null;
+      }
+    }
   }
 
-  // 4. PAP (obrigatório para laboratórios de Saúde)
+  // Validação da data em relação a passado e limite de 15 dias
+  let dataPermitida = false;
+  if (dataPrincipal) {
+    const resDia = diaPermitido(dataPrincipal, area, agora);
+    if (!resDia.permitido) {
+      erros.push({ campo: 'data', mensagem: resDia.motivo });
+    } else {
+      dataPermitida = true;
+    }
+  }
+
+  // 4. Validação de PAP (obrigatório e arquivo válido apenas em Saúde)
   if (isHealth) {
-    if (
-      !rascunho.pap ||
-      typeof rascunho.pap !== 'object' ||
-      Array.isArray(rascunho.pap) ||
-      !rascunho.pap.codigo ||
-      typeof rascunho.pap.codigo !== 'string' ||
-      !rascunho.pap.codigo.trim()
-    ) {
-      erros.push('Informe o codigo do PAP');
+    const arquivo = rascunho.pap?.arquivo;
+    if (!arquivo) {
+      erros.push({
+        campo: 'pap',
+        mensagem: 'O Plano de Aula Prática (PAP) é obrigatório para laboratórios de Saúde',
+      });
+    } else {
+      const tipo = (arquivo.type || '').toLowerCase();
+      const nome = arquivo.name || '';
+      const extensao = nome.split('.').pop()?.toLowerCase();
+
+      const tipoValido =
+        TIPOS_PAP_PERMITIDOS.includes(tipo) ||
+        (['jpg', 'jpeg'].includes(extensao) && (!tipo || tipo === 'image/jpeg')) ||
+        (extensao === 'png' && (!tipo || tipo === 'image/png')) ||
+        (extensao === 'pdf' && (!tipo || tipo === 'application/pdf'));
+
+      if (!tipoValido) {
+        erros.push({
+          campo: 'pap',
+          mensagem: 'O arquivo do PAP deve ser nos formatos JPG, PNG ou PDF',
+        });
+      }
+
+      if (typeof arquivo.size === 'number' && arquivo.size > TAMANHO_MAX_PAP_BYTES) {
+        erros.push({
+          campo: 'pap',
+          mensagem: 'O arquivo do PAP deve ter no máximo 5 MB',
+        });
+      }
     }
   }
 
-  // 5. Horários / Blocos
-  const blocos = rascunho.blocos || rascunho.horarios || [];
-  if (!Array.isArray(blocos) || blocos.length === 0) {
-    erros.push('Informe ao menos um horário para a reserva');
-    erros.valido = erros.length === 0;
-    return erros;
-  }
-
-  const current = normalizeAgora(agora);
-  const earliestAllowedMs = current.timestamp + minNoticeHours * 60 * 60 * 1000;
-  const todayStart = new Date(current.year, current.month - 1, current.day, 0, 0, 0, 0).getTime();
-  const maxDateLimit = maxDays !== null ? todayStart + maxDays * 24 * 60 * 60 * 1000 : null;
-
-  const uniqueDates = new Set();
-  const parsedSlots = [];
-
-  for (const [index, horario] of blocos.entries()) {
-    if (!horario || typeof horario !== 'object') {
-      erros.push(`Horário ${index + 1} inválido`);
-      continue;
-    }
-
-    const dStr = horario.data;
-    const hInicioStr = horario.hora_inicio || horario.inicio;
-    const hFimStr = horario.hora_fim || horario.fim;
-
-    const dParts = parseDateParts(dStr);
-    const startMins = timeToMinutes(hInicioStr);
-    const endMins = timeToMinutes(hFimStr);
-
-    if (!dParts || startMins === null || endMins === null || endMins <= startMins) {
-      erros.push(
-        `Horário ${index + 1} deve ter data, hora_inicio e hora_fim válidos, com hora_fim posterior`,
-      );
-      continue;
-    }
-
-    const slotStartMs = new Date(
-      dParts.year,
-      dParts.month - 1,
-      dParts.day,
-      Math.floor(startMins / 60),
-      startMins % 60,
-      0,
-      0,
-    ).getTime();
-
-    const slotEndMs = new Date(
-      dParts.year,
-      dParts.month - 1,
-      dParts.day,
-      Math.floor(endMins / 60),
-      endMins % 60,
-      0,
-      0,
-    ).getTime();
-
-    // Antecedência mínima (ex.: 72 h exatas é permitido; 71h59 é rejeitado)
-    if (slotStartMs < earliestAllowedMs) {
-      erros.push(
-        `Todos os horários devem começar com pelo menos ${minNoticeHours} horas de antecedência`,
-      );
-    }
-
-    // Antecedência máxima (ex.: 15º dia permitido; 16º dia rejeitado)
-    const slotDayStart = new Date(dParts.year, dParts.month - 1, dParts.day, 0, 0, 0, 0).getTime();
-    if (maxDateLimit !== null && slotDayStart > maxDateLimit) {
-      erros.push(
-        `Laboratórios de ${area?.nome || 'Saúde'} aceitam reservas com no máximo ${maxDays} dias de antecedência`,
-      );
-    }
-
-    uniqueDates.add(dStr);
-    parsedSlots.push({
-      index,
-      data: dStr,
-      startMins,
-      endMins,
-      slotStartMs,
-      slotEndMs,
+  // 5. Validação dos Grupos e seus Horários
+  const grupos = rascunho.grupos || rascunho.blocos || rascunho.horarios || [];
+  if (!Array.isArray(grupos) || grupos.length === 0) {
+    erros.push({
+      campo: 'grupos',
+      mensagem: 'Informe ao menos um grupo com horário para a reserva',
     });
-  }
+  } else {
+    const parsedSlots = [];
+    const bufferMin = area?.buffer_min != null ? Number(area.buffer_min) : 0;
+    const blocoMin = Number(area?.duracao_bloco_min ?? 50);
 
-  // Trava de bloqueio em massa: máximo de datas distintas
-  if (uniqueDates.size > maxDates) {
-    erros.push(`Uma reserva pode conter no máximo ${maxDates} datas distintas`);
-  }
+    for (const [index, grupo] of grupos.entries()) {
+      if (!grupo || typeof grupo !== 'object') {
+        erros.push({
+          campo: `grupos[${index}]`,
+          mensagem: `Horário do grupo ${index + 1} inválido`,
+        });
+        continue;
+      }
 
-  // Sobreposição direta entre os horários solicitados na mesma data
-  for (let i = 0; i < parsedSlots.length; i += 1) {
-    for (let j = i + 1; j < parsedSlots.length; j += 1) {
-      const a = parsedSlots[i];
-      const b = parsedSlots[j];
-      if (a.data === b.data) {
-        if (a.startMins < b.endMins && a.endMins > b.startMins) {
-          erros.push('Os horários informados na reserva não podem se sobrepor');
-          break;
+      // Todos os grupos devem estar na mesma data
+      if (grupo.data && dataPrincipal && grupo.data !== dataPrincipal) {
+        erros.push({
+          campo: 'data',
+          mensagem: 'Apenas uma data é permitida por reserva',
+        });
+      }
+
+      const hInicio = grupo.hora_inicio || grupo.inicio;
+      const hFim = grupo.hora_fim || grupo.fim;
+      const startMins = timeToMinutes(hInicio);
+      const endMins = timeToMinutes(hFim);
+
+      if (startMins === null || endMins === null || endMins <= startMins) {
+        erros.push({
+          campo: `grupos[${index}]`,
+          mensagem: `O horário de término do grupo ${grupo.grupo || index + 1} deve ser posterior ao horário de início`,
+        });
+        continue;
+      }
+
+      // Antecedência mínima para o horário de cada grupo
+      if (dataPrincipal && dataPermitida) {
+        const resHorario = diaPermitido(`${dataPrincipal} ${hInicio}`, area, agora);
+        if (!resHorario.permitido) {
+          erros.push({
+            campo: 'data',
+            mensagem: resHorario.motivo,
+          });
+        }
+      }
+
+      // Duração múltipla de 50 min em Saúde
+      if (isHealth) {
+        const duracaoMin = endMins - startMins;
+        if (duracaoMin % blocoMin !== 0) {
+          erros.push({
+            campo: `grupos[${index}]`,
+            mensagem: `Em laboratórios de Saúde, a duração do grupo deve ser múltipla de ${blocoMin} minutos`,
+          });
+        }
+      }
+
+      // Conflito com blocos ocupados considerando buffer
+      if (dataPrincipal) {
+        const conflito = temConflito(
+          { data: dataPrincipal, inicio: hInicio, fim: hFim },
+          ocupados,
+          bufferMin,
+        );
+        if (conflito) {
+          erros.push({
+            campo: `grupos[${index}]`,
+            mensagem: `O horário do grupo ${grupo.grupo || index + 1} (${hInicio} – ${hFim}) conflita com outra reserva existente ou com o intervalo de segurança de ${bufferMin} minutos`,
+          });
+        }
+      }
+
+      parsedSlots.push({
+        index,
+        grupoNome: grupo.grupo || index + 1,
+        startMins,
+        endMins,
+      });
+    }
+
+    // Grupos não podem se sobrepor entre si
+    for (let i = 0; i < parsedSlots.length; i += 1) {
+      for (let j = i + 1; j < parsedSlots.length; j += 1) {
+        const gA = parsedSlots[i];
+        const gB = parsedSlots[j];
+        if (gA.startMins < gB.endMins && gA.endMins > gB.startMins) {
+          erros.push({
+            campo: `grupos[${gB.index}]`,
+            mensagem: `Os horários informados para os grupos ${gA.grupoNome} e ${gB.grupoNome} não podem se sobrepor`,
+          });
         }
       }
     }
   }
 
-  erros.valido = erros.length === 0;
-  return erros;
+  // 6. Observação opcional até 500 caracteres
+  if (
+    rascunho.observacao &&
+    typeof rascunho.observacao === 'string' &&
+    rascunho.observacao.length > 500
+  ) {
+    erros.push({
+      campo: 'observacao',
+      mensagem: 'A observação deve ter no máximo 500 caracteres',
+    });
+  }
+
+  return {
+    valido: erros.length === 0,
+    erros,
+  };
 }

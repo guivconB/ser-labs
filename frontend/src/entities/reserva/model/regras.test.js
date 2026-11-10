@@ -1,4 +1,11 @@
-import { diaPermitido, fracionar, gerarBlocos, temConflito, validarReserva } from './regras.js';
+import {
+  calcularDataLimite,
+  diaPermitido,
+  fracionar,
+  gerarBlocos,
+  temConflito,
+  validarReserva,
+} from './regras.js';
 
 const AREA_SAUDE = {
   id: 1,
@@ -17,7 +24,7 @@ const AREA_TI = {
   codigo: 'TI',
   nome: 'Tecnologia da Informação',
   antecedencia_min_horas: 72,
-  antecedencia_max_dias: null,
+  antecedencia_max_dias: 15,
   lotacao_padrao: null,
   duracao_bloco_min: null,
   buffer_min: 5,
@@ -45,14 +52,23 @@ describe('Regras puras de agendamento (regras.js)', () => {
       expect(menosDe72h.motivo).toMatch(/72 horas/i);
     });
 
-    it('no calendário (sem hora), bloqueia dias que terminam antes de 72 h e libera o dia que alcança 72 h', () => {
-      // 2026-10-03 termina às 23:59:59 (~62 h de antecedência) -> bloqueado
+    it('no calendário (sem hora), usa o término do último turno (22:00 por padrão) para validar antecedência mínima', () => {
+      // 2026-10-03 termina às 22:00 (~60 h de antecedência) -> bloqueado
       const d3 = diaPermitido('2026-10-03', AREA_SAUDE, agoraPadrao);
       expect(d3.permitido).toBe(false);
 
-      // 2026-10-04 tem horários a partir das 10:00 que cumprem 72 h -> permitido
+      // 2026-10-04 tem turno até 22:00 (84 h de antecedência) -> permitido
       const d4 = diaPermitido('2026-10-04', AREA_SAUDE, agoraPadrao);
       expect(d4.permitido).toBe(true);
+
+      // Se agora for às 22:01 de 2026-10-01, 72 h é 2026-10-04 22:01; o último turno (22:00) não alcança -> bloqueia o dia 4
+      const agoraTarde = new Date(2026, 9, 1, 22, 1, 0);
+      const d4Bloqueado = diaPermitido('2026-10-04', AREA_SAUDE, agoraTarde);
+      expect(d4Bloqueado.permitido).toBe(false);
+
+      // Permite passar ultimoHorario customizado
+      const d4ComHorarioCustom = diaPermitido('2026-10-04', AREA_SAUDE, agoraTarde, '23:00');
+      expect(d4ComHorarioCustom.permitido).toBe(true);
     });
 
     it('Saúde: permite o 15º dia e bloqueia o 16º dia de antecedência máxima', () => {
@@ -64,20 +80,22 @@ describe('Regras puras de agendamento (regras.js)', () => {
       const dia16 = diaPermitido('2026-10-17', AREA_SAUDE, agoraPadrao);
       expect(dia16.permitido).toBe(false);
       expect(dia16.motivo).toMatch(/15 dias/i);
+      expect(dia16.motivo).toContain('Saúde');
     });
 
-    it('TI: antecedência máxima NULL significa sem limite (Q-W9)', () => {
-      // 16º dia em TI
-      const dia16TI = diaPermitido('2026-10-17', AREA_TI, agoraPadrao);
-      expect(dia16TI.permitido).toBe(true);
+    it('TI: também possui antecedência máxima de 15 dias (decisão da PO)', () => {
+      // 15º dia em TI permitido
+      const dia15TI = diaPermitido('2026-10-16', AREA_TI, agoraPadrao);
+      expect(dia15TI.permitido).toBe(true);
 
-      // 60 dias à frente em TI
-      const dia60TI = diaPermitido('2026-11-30', AREA_TI, agoraPadrao);
-      expect(dia60TI.permitido).toBe(true);
+      // 16º dia em TI bloqueado
+      const dia16TI = diaPermitido('2026-10-17', AREA_TI, agoraPadrao);
+      expect(dia16TI.permitido).toBe(false);
+      expect(dia16TI.motivo).toMatch(/15 dias/i);
+      expect(dia16TI.motivo).toContain('Tecnologia da Informação');
     });
 
     it('funciona corretamente na virada de mês', () => {
-      // agora: 2026-10-29 10:00
       const agoraViradaMes = new Date(2026, 9, 29, 10, 0, 0);
 
       // 72 h exatas: 2026-11-01 10:00 (virou para novembro)
@@ -94,7 +112,6 @@ describe('Regras puras de agendamento (regras.js)', () => {
     });
 
     it('funciona corretamente na virada de ano', () => {
-      // agora: 2026-12-29 14:00
       const agoraViradaAno = new Date(2026, 11, 29, 14, 0, 0);
 
       // 72 h exatas: 2027-01-01 14:00 (virou para 2027)
@@ -114,16 +131,32 @@ describe('Regras puras de agendamento (regras.js)', () => {
       expect(dia16.permitido).toBe(false);
     });
 
-    it('não sofre deslocamento de fuso com datas locais', () => {
-      // Em horários próximos da meia-noite (ex.: 23:30 local), a data não pode pular de dia
-      const agoraNoite = new Date(2026, 9, 1, 23, 30, 0);
-      const dia = diaPermitido('2026-10-01', AREA_SAUDE, agoraNoite);
-      // É hoje, não passado
-      expect(dia.motivo).not.toMatch(/passad/i);
+    it('imune a deslocamento por horário de verão (Daylight Saving Time)', () => {
+      // No hemisfério norte (ex.: America/New_York), em 2026 o horário de verão encerra em 01/11/2026 (dia de 25 h).
+      // Se agora = 25/10/2026, o 15º dia é 09/11/2026.
+      const limite = calcularDataLimite('2026-10-25 10:00', 15);
+      expect(limite).toBe('2026-11-09');
+
+      const dia15DST = diaPermitido('2026-11-09', AREA_SAUDE, '2026-10-25 10:00');
+      expect(dia15DST.permitido).toBe(true);
+
+      const dia16DST = diaPermitido('2026-11-10', AREA_SAUDE, '2026-10-25 10:00');
+      expect(dia16DST.permitido).toBe(false);
+    });
+
+    it('lança erro se agora for ausente ou inválido', () => {
+      expect(() => diaPermitido('2026-10-05', AREA_SAUDE, null)).toThrow(/agora/i);
+      expect(() => diaPermitido('2026-10-05', AREA_SAUDE, undefined)).toThrow(/agora/i);
+      expect(() => diaPermitido('2026-10-05', AREA_SAUDE, new Date('invalido'))).toThrow(/agora/i);
+      expect(() => diaPermitido('2026-10-05', AREA_SAUDE, 'texto-invalido')).toThrow(/agora/i);
     });
   });
 
   describe('gerarBlocos', () => {
+    it.todo(
+      'definição da PO: confirmar se blocos da mesma reserva têm buffer intermediário (18:30-19:20 + 19:25-20:15) ou são colados (18:30-20:10)',
+    );
+
     it('Saúde: gera blocos de 50 min com 5 min de buffer entre eles', () => {
       const blocos = gerarBlocos('18:30', '20:15', AREA_SAUDE);
 
@@ -156,9 +189,7 @@ describe('Regras puras de agendamento (regras.js)', () => {
   });
 
   describe('temConflito', () => {
-    const ocupados = [
-      { inicio: '18:30', fim: '19:20' }, // bloco ocupado
-    ];
+    const ocupados = [{ inicio: '18:30', fim: '19:20' }];
     const bufferMin = 5;
 
     it('permite horário encostado exatamente no buffer após o bloco ocupado', () => {
@@ -215,7 +246,7 @@ describe('Regras puras de agendamento (regras.js)', () => {
       ]);
     });
 
-    it('71 alunos com lotação 35: gera 3 grupos (35, 35 e 1, conforme backend Math.ceil(71/35) = 3)', () => {
+    it('71 alunos com lotação 35: gera 3 grupos (35, 35 e 1)', () => {
       const grupos = fracionar(71, 35);
       expect(grupos).toEqual([
         { grupo: 1, qtd_alunos: 35 },
@@ -235,123 +266,332 @@ describe('Regras puras de agendamento (regras.js)', () => {
     });
   });
 
-  describe('validarReserva', () => {
+  describe('validarReserva (decisões da PO)', () => {
     const agoraPadrao = new Date(2026, 9, 1, 10, 0, 0);
 
-    const rascunhoValidoSaude = {
-      curso: 'Farmácia',
-      disciplina: 'Farmacotécnica',
-      qtd_alunos: 30,
-      pap: { codigo: 'PAP-1234', descricao: 'Aula de soluções líquidas' },
-      blocos: [{ data: '2026-10-05', hora_inicio: '18:30', hora_fim: '20:10' }],
+    const arquivoPapValido = {
+      name: 'plano-de-aula.pdf',
+      type: 'application/pdf',
+      size: 2 * 1024 * 1024, // 2 MB
     };
 
-    it('reserva válida em Saúde não retorna erros', () => {
-      const erros = validarReserva(rascunhoValidoSaude, AREA_SAUDE, agoraPadrao);
+    const rascunhoValidoSaude = {
+      turma_id: 1,
+      laboratorio_id: 2,
+      data: '2026-10-05',
+      grupos: [
+        {
+          grupo: 1,
+          qtd_alunos: 30,
+          hora_inicio: '18:30',
+          hora_fim: '20:10', // 100 min = 2 blocos de 50 min
+        },
+      ],
+      pap: {
+        arquivo: arquivoPapValido,
+      },
+      observacao: 'Aula prática de anatomia',
+    };
+
+    it('reserva válida em Saúde não retorna erros e retorna { valido: true, erros: [] }', () => {
+      const { valido, erros } = validarReserva(rascunhoValidoSaude, AREA_SAUDE, agoraPadrao);
+      expect(valido).toBe(true);
       expect(erros).toHaveLength(0);
-      expect(erros.valido).toBe(true);
     });
 
-    it('exige PAP em laboratórios de Saúde', () => {
+    it('não exige quantidade de alunos digitada (vem da turma)', () => {
+      const semQtd = {
+        ...rascunhoValidoSaude,
+        grupos: [{ grupo: 1, hora_inicio: '18:30', hora_fim: '20:10' }],
+      };
+      delete semQtd.qtd_alunos;
+
+      const { valido, erros } = validarReserva(semQtd, AREA_SAUDE, agoraPadrao);
+      expect(valido).toBe(true);
+      expect(erros).toHaveLength(0);
+    });
+
+    it('rejeita reserva sem turma ou sem laboratório com os campos identificados', () => {
+      const semTurma = { ...rascunhoValidoSaude, turma_id: null };
+      const resTurma = validarReserva(semTurma, AREA_SAUDE, agoraPadrao);
+      expect(resTurma.valido).toBe(false);
+      expect(resTurma.erros).toContainEqual(
+        expect.objectContaining({ campo: 'turma', mensagem: expect.stringMatching(/turma/i) }),
+      );
+
+      const semLab = { ...rascunhoValidoSaude, laboratorio_id: null };
+      const resLab = validarReserva(semLab, AREA_SAUDE, agoraPadrao);
+      expect(resLab.valido).toBe(false);
+      expect(resLab.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'laboratorio',
+          mensagem: expect.stringMatching(/laborat/i),
+        }),
+      );
+    });
+
+    it('rejeita reserva com mais de uma data (apenas UMA data permitida por pedido)', () => {
+      const duasDatas = {
+        ...rascunhoValidoSaude,
+        datas: ['2026-10-05', '2026-10-06'],
+      };
+      const res = validarReserva(duasDatas, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+      expect(res.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'data',
+          mensagem: 'Apenas uma data é permitida por reserva',
+        }),
+      );
+    });
+
+    it('rejeita quando grupos tentam ser agendados em datas distintas', () => {
+      const gruposDatasDiferentes = {
+        ...rascunhoValidoSaude,
+        grupos: [
+          { grupo: 1, data: '2026-10-05', hora_inicio: '18:30', hora_fim: '19:20' },
+          { grupo: 2, data: '2026-10-06', hora_inicio: '18:30', hora_fim: '19:20' },
+        ],
+      };
+      const res = validarReserva(gruposDatasDiferentes, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+      expect(res.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'data',
+          mensagem: 'Apenas uma data é permitida por reserva',
+        }),
+      );
+    });
+
+    it('Saúde: exige arquivo de PAP', () => {
       const semPap = { ...rascunhoValidoSaude, pap: null };
-      const erros = validarReserva(semPap, AREA_SAUDE, agoraPadrao);
+      const resSemPap = validarReserva(semPap, AREA_SAUDE, agoraPadrao);
+      expect(resSemPap.valido).toBe(false);
+      expect(resSemPap.erros).toContainEqual(
+        expect.objectContaining({ campo: 'pap', mensagem: expect.stringMatching(/PAP/i) }),
+      );
 
-      expect(erros).toContain('Informe o codigo do PAP');
-      expect(erros.valido).toBe(false);
+      const papSemArquivo = { ...rascunhoValidoSaude, pap: { arquivo: null } };
+      const resPapSemArq = validarReserva(papSemArquivo, AREA_SAUDE, agoraPadrao);
+      expect(resPapSemArq.valido).toBe(false);
+      expect(resPapSemArq.erros).toContainEqual(
+        expect.objectContaining({ campo: 'pap', mensagem: expect.stringMatching(/PAP/i) }),
+      );
     });
 
-    it('não exige PAP em laboratórios de TI', () => {
+    it('Saúde: rejeita PAP em formato não permitido (.docx) ou maior que 5 MB', () => {
+      const papDocx = {
+        ...rascunhoValidoSaude,
+        pap: {
+          arquivo: {
+            name: 'plano.docx',
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            size: 1024,
+          },
+        },
+      };
+      const resDocx = validarReserva(papDocx, AREA_SAUDE, agoraPadrao);
+      expect(resDocx.valido).toBe(false);
+      expect(resDocx.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'pap',
+          mensagem: 'O arquivo do PAP deve ser nos formatos JPG, PNG ou PDF',
+        }),
+      );
+
+      const papGrande = {
+        ...rascunhoValidoSaude,
+        pap: {
+          arquivo: {
+            name: 'plano.pdf',
+            type: 'application/pdf',
+            size: 6 * 1024 * 1024, // 6 MB
+          },
+        },
+      };
+      const resGrande = validarReserva(papGrande, AREA_SAUDE, agoraPadrao);
+      expect(resGrande.valido).toBe(false);
+      expect(resGrande.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'pap',
+          mensagem: 'O arquivo do PAP deve ter no máximo 5 MB',
+        }),
+      );
+    });
+
+    it('TI: ignora PAP e permite reserva sem PAP', () => {
       const rascunhoTI = {
-        curso: 'Ciências da Computação',
-        disciplina: null,
-        qtd_alunos: 40,
+        turma_id: 2,
+        laboratorio_id: 1,
+        data: '2026-10-05',
+        grupos: [{ grupo: 1, hora_inicio: '18:30', hora_fim: '20:10' }],
         pap: null,
-        blocos: [{ data: '2026-10-05', hora_inicio: '18:30', hora_fim: '20:10' }],
       };
 
-      const erros = validarReserva(rascunhoTI, AREA_TI, agoraPadrao);
+      const { valido, erros } = validarReserva(rascunhoTI, AREA_TI, agoraPadrao);
+      expect(valido).toBe(true);
       expect(erros).toHaveLength(0);
-      expect(erros.valido).toBe(true);
     });
 
-    it('exige curso para todas as áreas conforme backend', () => {
-      const semCurso = { ...rascunhoValidoSaude, curso: '' };
-      const erros = validarReserva(semCurso, AREA_SAUDE, agoraPadrao);
-      expect(erros).toContain('curso é obrigatório para todas as áreas');
+    it('Saúde: valida duração múltipla de 50 min (18:30–19:00 dá erro; 18:30–20:10 ok)', () => {
+      const rascunho30min = {
+        ...rascunhoValidoSaude,
+        grupos: [{ grupo: 1, hora_inicio: '18:30', hora_fim: '19:00' }], // 30 min -> erro
+      };
+      const res30 = validarReserva(rascunho30min, AREA_SAUDE, agoraPadrao);
+      expect(res30.valido).toBe(false);
+      expect(res30.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'grupos[0]',
+          mensagem: expect.stringMatching(/múltipla de 50/i),
+        }),
+      );
+
+      const rascunho100min = {
+        ...rascunhoValidoSaude,
+        grupos: [{ grupo: 1, hora_inicio: '18:30', hora_fim: '20:10' }], // 100 min -> ok
+      };
+      const res100 = validarReserva(rascunho100min, AREA_SAUDE, agoraPadrao);
+      expect(res100.valido).toBe(true);
     });
 
-    it('exige disciplina para laboratórios de Saúde', () => {
-      const semDisciplina = { ...rascunhoValidoSaude, disciplina: '' };
-      const erros = validarReserva(semDisciplina, AREA_SAUDE, agoraPadrao);
-      expect(erros).toContain('disciplina é obrigatória para laboratórios de Saúde');
+    it('rejeita grupos com sobreposição de horários entre si', () => {
+      const gruposSobrepostos = {
+        ...rascunhoValidoSaude,
+        grupos: [
+          { grupo: 1, hora_inicio: '18:30', hora_fim: '19:20' },
+          { grupo: 2, hora_inicio: '19:00', hora_fim: '19:50' },
+        ],
+      };
+      const res = validarReserva(gruposSobrepostos, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+      expect(res.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'grupos[1]',
+          mensagem: expect.stringMatching(/sobrepor/i),
+        }),
+      );
+    });
+
+    it('valida conflito com ocupados respeitando o buffer técnico da área', () => {
+      const ocupados = [{ data: '2026-10-05', inicio: '18:30', fim: '19:20' }];
+
+      // 19:24 está dentro do buffer de 5 min pós 19:20 -> erro
+      const rascunhoConflito = {
+        ...rascunhoValidoSaude,
+        grupos: [{ grupo: 1, hora_inicio: '19:24', hora_fim: '20:14' }],
+      };
+      const resConflito = validarReserva(rascunhoConflito, AREA_SAUDE, agoraPadrao, ocupados);
+      expect(resConflito.valido).toBe(false);
+      expect(resConflito.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'grupos[0]',
+          mensagem: expect.stringMatching(/conflita/i),
+        }),
+      );
+
+      // 19:25 respeita exatamente os 5 min de buffer pós 19:20 -> ok
+      const rascunhoBufferOk = {
+        ...rascunhoValidoSaude,
+        grupos: [{ grupo: 1, hora_inicio: '19:25', hora_fim: '20:15' }],
+      };
+      const resBufferOk = validarReserva(rascunhoBufferOk, AREA_SAUDE, agoraPadrao, ocupados);
+      expect(resBufferOk.valido).toBe(true);
+    });
+
+    it('turma de 70 alunos fracionada em 2 grupos sequenciais na mesma data é aceita com sucesso', () => {
+      const turmaFracionada70 = {
+        ...rascunhoValidoSaude,
+        grupos: [
+          { grupo: 1, qtd_alunos: 35, hora_inicio: '18:30', hora_fim: '19:20' },
+          { grupo: 2, qtd_alunos: 35, hora_inicio: '19:25', hora_fim: '20:15' },
+        ],
+      };
+      const { valido, erros } = validarReserva(turmaFracionada70, AREA_SAUDE, agoraPadrao);
+      expect(valido).toBe(true);
+      expect(erros).toHaveLength(0);
     });
 
     it('valida antecedência mínima: 72 h exatas aceita; 71h59 rejeita', () => {
       const rascunho72h = {
         ...rascunhoValidoSaude,
-        blocos: [{ data: '2026-10-04', hora_inicio: '10:00', hora_fim: '11:40' }],
+        data: '2026-10-04',
+        grupos: [{ grupo: 1, hora_inicio: '10:00', hora_fim: '11:40' }],
       };
-      expect(validarReserva(rascunho72h, AREA_SAUDE, agoraPadrao)).toHaveLength(0);
+      expect(validarReserva(rascunho72h, AREA_SAUDE, agoraPadrao).valido).toBe(true);
 
       const rascunho71h59 = {
         ...rascunhoValidoSaude,
-        blocos: [{ data: '2026-10-04', hora_inicio: '09:59', hora_fim: '11:40' }],
+        data: '2026-10-04',
+        grupos: [{ grupo: 1, hora_inicio: '09:59', hora_fim: '11:39' }],
       };
-      const erros = validarReserva(rascunho71h59, AREA_SAUDE, agoraPadrao);
-      expect(erros[0]).toMatch(/72 horas/i);
+      const res = validarReserva(rascunho71h59, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+      expect(res.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'data',
+          mensagem: expect.stringMatching(/72 horas/i),
+        }),
+      );
     });
 
-    it('valida antecedência máxima em Saúde: 15º dia aceita; 16º dia rejeita', () => {
-      const dia15 = {
+    it('valida antecedência máxima de 15 dias em Saúde e em TI (15º dia aceita; 16º dia rejeita)', () => {
+      // 15º dia
+      const dia15Saude = {
         ...rascunhoValidoSaude,
-        blocos: [{ data: '2026-10-16', hora_inicio: '18:30', hora_fim: '20:10' }],
+        data: '2026-10-16',
       };
-      expect(validarReserva(dia15, AREA_SAUDE, agoraPadrao)).toHaveLength(0);
+      expect(validarReserva(dia15Saude, AREA_SAUDE, agoraPadrao).valido).toBe(true);
 
-      const dia16 = {
+      // 16º dia Saúde
+      const dia16Saude = {
         ...rascunhoValidoSaude,
-        blocos: [{ data: '2026-10-17', hora_inicio: '18:30', hora_fim: '20:10' }],
+        data: '2026-10-17',
       };
-      const erros = validarReserva(dia16, AREA_SAUDE, agoraPadrao);
-      expect(erros[0]).toMatch(/15 dias/i);
+      const res16Saude = validarReserva(dia16Saude, AREA_SAUDE, agoraPadrao);
+      expect(res16Saude.valido).toBe(false);
+      expect(res16Saude.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'data',
+          mensagem: expect.stringMatching(/15 dias/i),
+        }),
+      );
+
+      // 16º dia TI
+      const dia16TI = {
+        turma_id: 2,
+        laboratorio_id: 1,
+        data: '2026-10-17',
+        grupos: [{ grupo: 1, hora_inicio: '18:30', hora_fim: '20:10' }],
+      };
+      const res16TI = validarReserva(dia16TI, AREA_TI, agoraPadrao);
+      expect(res16TI.valido).toBe(false);
+      expect(res16TI.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'data',
+          mensagem: expect.stringMatching(/15 dias/i),
+        }),
+      );
     });
 
-    it('em TI aceita reservas além de 15 dias (sem limite)', () => {
-      const rascunhoLongoTI = {
-        curso: 'Engenharia de Software',
-        qtd_alunos: 30,
-        blocos: [{ data: '2026-11-20', hora_inicio: '18:30', hora_fim: '20:10' }],
+    it('rejeita observação com mais de 500 caracteres', () => {
+      const obsLonga = {
+        ...rascunhoValidoSaude,
+        observacao: 'A'.repeat(501),
       };
-      expect(validarReserva(rascunhoLongoTI, AREA_TI, agoraPadrao)).toHaveLength(0);
+      const res = validarReserva(obsLonga, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+      expect(res.erros).toContainEqual(
+        expect.objectContaining({
+          campo: 'observacao',
+          mensagem: 'A observação deve ter no máximo 500 caracteres',
+        }),
+      );
     });
 
-    it('trava de bloqueio em massa: rejeita reserva com mais de 10 datas distintas', () => {
-      const onzeDatas = Array.from({ length: 11 }, (_, i) => ({
-        data: `2026-10-${String(5 + i).padStart(2, '0')}`,
-        hora_inicio: '18:30',
-        hora_fim: '20:10',
-      }));
-
-      const rascunhoMassa = {
-        ...rascunhoValidoSaude,
-        blocos: onzeDatas,
-      };
-
-      const erros = validarReserva(rascunhoMassa, AREA_TI, agoraPadrao);
-      expect(erros).toContain('Uma reserva pode conter no máximo 10 datas distintas');
-    });
-
-    it('detecta sobreposição de horários dentro da própria reserva', () => {
-      const rascunhoSobreposto = {
-        ...rascunhoValidoSaude,
-        blocos: [
-          { data: '2026-10-05', hora_inicio: '18:30', hora_fim: '20:00' },
-          { data: '2026-10-05', hora_inicio: '19:30', hora_fim: '21:00' },
-        ],
-      };
-
-      const erros = validarReserva(rascunhoSobreposto, AREA_SAUDE, agoraPadrao);
-      expect(erros).toContain('Os horários informados na reserva não podem se sobrepor');
+    it('lança erro se agora for ausente ou inválido', () => {
+      expect(() => validarReserva(rascunhoValidoSaude, AREA_SAUDE, null)).toThrow(/agora/i);
+      expect(() => validarReserva(rascunhoValidoSaude, AREA_SAUDE, undefined)).toThrow(/agora/i);
     });
   });
 });
