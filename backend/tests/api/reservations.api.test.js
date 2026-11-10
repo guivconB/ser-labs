@@ -146,11 +146,23 @@ describe('API /api/reservations', () => {
       expect(reservationModel.create).not.toHaveBeenCalled();
     });
 
-    it('responde 500 quando a persistência falha', async () => {
+    it('responde 409 quando o MySQL acusa reserva duplicada', async () => {
+      reservationModel.create.mockRejectedValue(mysqlError('ER_DUP_ENTRY'));
+
+      const response = await criar(dadosValidos).expect(409);
+
+      expect(response.body).toEqual({
+        error: 'Já existe uma reserva deste laboratório ou horário.',
+      });
+    });
+
+    it('responde 500 genérico pelo handler central quando a persistência falha', async () => {
       silenciarLogDeErro();
       reservationModel.create.mockRejectedValue(new Error('boom'));
 
-      await criar(dadosValidos).expect(500);
+      const response = await criar(dadosValidos).expect(500);
+
+      expect(response.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 
@@ -405,6 +417,52 @@ describe('API /api/reservations', () => {
     });
   });
 
+  // Erros inesperados de qualquer rota caem no handler central: 500 genérico, sem detalhes.
+  describe('erros inesperados', () => {
+    it.each([
+      ['GET /', 'findAll', (req) => req.get('/api/reservations')],
+      ['GET /:id', 'findById', (req) => req.get('/api/reservations/21')],
+      ['PATCH /:id/approve', 'approveById', (req) => req.patch('/api/reservations/21/approve')],
+      ['PATCH /:id/reject', 'rejectById', (req) => req.patch('/api/reservations/21/reject')],
+      ['PATCH /:id/cancel', 'cancelById', (req) => req.patch('/api/reservations/21/cancel')],
+    ])('%s responde 500 genérico', async (_rota, modelFn, montar) => {
+      silenciarLogDeErro();
+      reservationModel[modelFn].mockRejectedValue(new Error('ECONNREFUSED'));
+
+      const response = await montar(request(app)).set('Authorization', bearer(coordenacao));
+
+      expect(response.status).toBe(500);
+      expect(response.body).toEqual({ error: 'Erro interno no servidor.' });
+    });
+  });
+
+  // Fora da criação, erro de constraint do MySQL é inesperado: a mensagem da criação
+  // ("docente_id ou laboratorio_id...") não faria sentido aqui.
+  it('aprovar com avaliador que não existe mais no banco responde 500, e não 400', async () => {
+    silenciarLogDeErro();
+    reservationModel.approveById.mockRejectedValue(mysqlError('ER_NO_REFERENCED_ROW_2'));
+
+    const response = await request(app)
+      .patch('/api/reservations/21/approve')
+      .set('Authorization', bearer(coordenacao))
+      .expect(500);
+
+    expect(response.body).toEqual({ error: 'Erro interno no servidor.' });
+  });
+
+  it('erro com code herdado de Object não é tratado como erro de negócio', async () => {
+    silenciarLogDeErro();
+    const error = new Error('estranho');
+    error.code = 'constructor';
+    reservationModel.findAll.mockResolvedValue([]);
+    reservationModel.cancelById.mockRejectedValue(error);
+
+    await request(app)
+      .patch('/api/reservations/21/cancel')
+      .set('Authorization', bearer(coordenacao))
+      .expect(500);
+  });
+
   describe('PATCH /:id/reject (casos de borda)', () => {
     it('responde 409 quando o laboratório da reserva está inativo', async () => {
       const error = new Error('O laboratório está inativo');
@@ -417,6 +475,15 @@ describe('API /api/reservations', () => {
         .expect(409);
 
       expect(response.body).toEqual({ error: 'O laboratório está inativo' });
+    });
+
+    it('responde 400 com ID inválido, sem chegar no model', async () => {
+      await request(app)
+        .patch('/api/reservations/abc/reject')
+        .set('Authorization', bearer(coordenacao))
+        .expect(400);
+
+      expect(reservationModel.rejectById).not.toHaveBeenCalled();
     });
   });
 });
