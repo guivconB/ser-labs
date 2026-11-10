@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { createUser, updateUser } from '@/entities/user';
+import { useEffect, useRef, useState } from 'react';
+import { createUser, PERFIL_LABEL, updateUser } from '@/entities/user';
+import { getToken, getUser, saveSession } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { Modal } from '@/shared/ui/Modal';
-import { useToastSafe } from './useToastSafe.js';
+import { useToast } from '@/shared/ui/Toast';
+import { OPCOES_AREA } from './areas.js';
 
 const OPCOES_PERFIL = [
   { value: 'DOCENTE', label: 'Docente' },
@@ -17,13 +19,11 @@ const OPCOES_TURNO = [
   { value: 'NOITE', label: 'Noite' },
 ];
 
-const OPCOES_AREA = [
-  { value: '1', label: 'Saúde' },
-  { value: '2', label: 'Tecnologia da Informação' },
-];
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loadingParent }) {
-  const toast = useToastSafe();
+  const toast = useToast();
+  const alertRef = useRef(null);
   const isEdit = Boolean(usuario);
 
   const [nome, setNome] = useState(usuario?.nome ?? '');
@@ -38,23 +38,52 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState(null);
 
+  useEffect(() => {
+    if (erroGeral && alertRef.current) {
+      alertRef.current.focus();
+    }
+  }, [erroGeral]);
+
+  function handlePerfilChange(novoPerfil) {
+    setPerfil(novoPerfil);
+    setErros((prev) => ({ ...prev, perfil: undefined, areaId: undefined }));
+
+    if (novoPerfil === 'DOCENTE') {
+      setSetor('');
+      setTurno('');
+      setAreaId('');
+    } else if (novoPerfil === 'TECNICO') {
+      setCursoVinculado('');
+      setSetor('');
+    } else if (novoPerfil === 'COORDENACAO') {
+      setCursoVinculado('');
+      setTurno('');
+    }
+  }
+
   function validar() {
     const novosErros = {};
     const nomeLimpo = nome.trim();
     const emailLimpo = email.trim();
 
-    if (!nomeLimpo) {
-      novosErros.nome = 'O nome é obrigatório.';
+    if (!nomeLimpo || nomeLimpo.length < 3) {
+      novosErros.nome = 'Informe seu nome completo.';
     }
 
     if (!emailLimpo) {
-      novosErros.email = 'O e-mail é obrigatório.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)) {
+      novosErros.email = 'Informe seu e-mail.';
+    } else if (!EMAIL_PATTERN.test(emailLimpo)) {
       novosErros.email = 'Informe um e-mail válido.';
     }
 
-    if (!isEdit && !perfil) {
-      novosErros.perfil = 'Selecione um perfil.';
+    if (!isEdit) {
+      if (!perfil) {
+        novosErros.perfil = 'Selecione um perfil.';
+      }
+
+      if (perfil === 'TECNICO' && !areaId) {
+        novosErros.areaId = 'Selecione a área de atuação do técnico.';
+      }
     }
 
     setErros(novosErros);
@@ -76,6 +105,23 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
           nome: nome.trim(),
           email: email.trim().toLowerCase(),
         });
+
+        // Se for o próprio usuário da sessão, atualiza os dados locais de sessão
+        const sessionUser = getUser();
+        if (sessionUser && sessionUser.id === usuario.id) {
+          const token = getToken();
+          if (token) {
+            saveSession({
+              token,
+              user: {
+                ...sessionUser,
+                nome: res?.data?.nome ?? nome.trim(),
+                email: res?.data?.email ?? email.trim().toLowerCase(),
+              },
+            });
+          }
+        }
+
         toast.success('Usuário atualizado com sucesso!');
         onSuccess?.(res);
         onClose?.();
@@ -89,7 +135,8 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
             perfil === 'DOCENTE' && cursoVinculado.trim() ? cursoVinculado.trim() : null,
           setor: perfil === 'COORDENACAO' && setor.trim() ? setor.trim() : null,
           turno: perfil === 'TECNICO' && turno ? turno : null,
-          area_id: areaId ? Number(areaId) : null,
+          area_id:
+            (perfil === 'TECNICO' || perfil === 'COORDENACAO') && areaId ? Number(areaId) : null,
         };
 
         const res = await createUser(payload);
@@ -100,7 +147,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
     } catch (error) {
       const msg = error?.message || 'Não foi possível salvar o usuário.';
       setErroGeral(msg);
-      toast.error(msg);
+      // Mantém apenas o alerta visual com foco nele no modal; toast apenas para sucesso
     } finally {
       setLoadingParent(false);
     }
@@ -109,7 +156,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
   return (
     <form id="form-usuario" onSubmit={handleSubmit} noValidate className="gestao-usuarios__form">
       {erroGeral && (
-        <div className="gestao-usuarios__form-alert" role="alert">
+        <div ref={alertRef} tabIndex={-1} className="gestao-usuarios__form-alert" role="alert">
           {erroGeral}
         </div>
       )}
@@ -117,7 +164,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
       {isEdit && (
         <div className="gestao-usuarios__form-readonly-info">
           <span className="gestao-usuarios__chip gestao-usuarios__chip--perfil">
-            {usuario.perfil}
+            {PERFIL_LABEL[usuario.perfil] ?? usuario.perfil}
           </span>
           {usuario.matricula && (
             <span className="gestao-usuarios__chip">Matrícula: {usuario.matricula}</span>
@@ -161,7 +208,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
               label="Perfil de acesso"
               options={OPCOES_PERFIL}
               value={perfil}
-              onChange={(e) => setPerfil(e.target.value)}
+              onChange={(e) => handlePerfilChange(e.target.value)}
               error={erros.perfil}
               disabled={loadingParent}
               required
@@ -201,7 +248,9 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
                   options={OPCOES_AREA}
                   value={areaId}
                   onChange={(e) => setAreaId(e.target.value)}
+                  error={erros.areaId}
                   disabled={loadingParent}
+                  required
                 />
               </>
             )}
