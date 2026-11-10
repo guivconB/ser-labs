@@ -268,15 +268,16 @@ describe('Calendar', () => {
   });
 
   describe('Limites minMonth e maxMonth', () => {
-    it('desabilita os botões de navegação nos limites minMonth e maxMonth', () => {
+    it('desabilita os botões de navegação com aria-disabled nos limites minMonth e maxMonth', () => {
       render(<Calendar defaultMonth="2026-10" minMonth="2026-10" maxMonth="2026-11" />);
 
       const prevBtn = screen.getByRole('button', { name: 'Mês anterior' });
       const nextBtn = screen.getByRole('button', { name: 'Próximo mês' });
 
-      expect(prevBtn).toBeDisabled();
       expect(prevBtn).toHaveAttribute('aria-disabled', 'true');
-      expect(nextBtn).not.toBeDisabled();
+      expect(prevBtn).not.toHaveAttribute('disabled');
+      expect(nextBtn).not.toHaveAttribute('aria-disabled');
+      expect(nextBtn).not.toHaveAttribute('disabled');
 
       // Avança para novembro (maxMonth)
       fireEvent.click(nextBtn);
@@ -284,9 +285,68 @@ describe('Calendar', () => {
       expect(
         screen.getByRole('heading', { level: 2, name: 'Novembro de 2026' }),
       ).toBeInTheDocument();
-      expect(nextBtn).toBeDisabled();
       expect(nextBtn).toHaveAttribute('aria-disabled', 'true');
-      expect(prevBtn).not.toBeDisabled();
+      expect(nextBtn).not.toHaveAttribute('disabled');
+      expect(prevBtn).not.toHaveAttribute('aria-disabled');
+      expect(prevBtn).not.toHaveAttribute('disabled');
+    });
+
+    it('mantém o foco no botão "Próximo mês" ao atingir maxMonth e ignora novos cliques', () => {
+      const onMonthChange = jest.fn();
+      render(<Calendar defaultMonth="2026-11" maxMonth="2026-12" onMonthChange={onMonthChange} />);
+
+      const nextBtn = screen.getByRole('button', { name: 'Próximo mês' });
+      nextBtn.focus();
+      expect(document.activeElement).toBe(nextBtn);
+
+      // Clica para avançar até o limite maxMonth (dezembro)
+      fireEvent.click(nextBtn);
+
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Dezembro de 2026' }),
+      ).toBeInTheDocument();
+      expect(nextBtn).toHaveAttribute('aria-disabled', 'true');
+      expect(nextBtn).not.toHaveAttribute('disabled');
+      expect(document.activeElement).toBe(nextBtn);
+      expect(onMonthChange).toHaveBeenCalledWith('2026-12');
+
+      // Novo clique não muda o mês e o foco permanece no botão
+      onMonthChange.mockClear();
+      fireEvent.click(nextBtn);
+      expect(onMonthChange).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Dezembro de 2026' }),
+      ).toBeInTheDocument();
+      expect(document.activeElement).toBe(nextBtn);
+    });
+
+    it('mantém o foco no botão "Mês anterior" ao atingir minMonth e ignora novos cliques', () => {
+      const onMonthChange = jest.fn();
+      render(<Calendar defaultMonth="2026-11" minMonth="2026-10" onMonthChange={onMonthChange} />);
+
+      const prevBtn = screen.getByRole('button', { name: 'Mês anterior' });
+      prevBtn.focus();
+      expect(document.activeElement).toBe(prevBtn);
+
+      // Clica para voltar até o limite minMonth (outubro)
+      fireEvent.click(prevBtn);
+
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Outubro de 2026' }),
+      ).toBeInTheDocument();
+      expect(prevBtn).toHaveAttribute('aria-disabled', 'true');
+      expect(prevBtn).not.toHaveAttribute('disabled');
+      expect(document.activeElement).toBe(prevBtn);
+      expect(onMonthChange).toHaveBeenCalledWith('2026-10');
+
+      // Novo clique não muda o mês e o foco permanece no botão
+      onMonthChange.mockClear();
+      fireEvent.click(prevBtn);
+      expect(onMonthChange).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Outubro de 2026' }),
+      ).toBeInTheDocument();
+      expect(document.activeElement).toBe(prevBtn);
     });
 
     it('impede ArrowRight no último dia de maxMonth de avançar o mês e mantém o foco', () => {
@@ -310,7 +370,8 @@ describe('Calendar', () => {
       render(<Calendar defaultMonth="2026-12" maxMonth="2027-01" onMonthChange={onMonthChange} />);
 
       const nextBtn = screen.getByRole('button', { name: 'Próximo mês' });
-      expect(nextBtn).not.toBeDisabled();
+      expect(nextBtn).not.toHaveAttribute('aria-disabled');
+      expect(nextBtn).not.toHaveAttribute('disabled');
 
       // Avança para janeiro de 2027
       fireEvent.click(nextBtn);
@@ -318,7 +379,8 @@ describe('Calendar', () => {
       expect(
         screen.getByRole('heading', { level: 2, name: 'Janeiro de 2027' }),
       ).toBeInTheDocument();
-      expect(nextBtn).toBeDisabled();
+      expect(nextBtn).toHaveAttribute('aria-disabled', 'true');
+      expect(nextBtn).not.toHaveAttribute('disabled');
 
       // ArrowRight no último dia de janeiro (31/01/2027) não pode avançar para fevereiro
       const cell31Jan = screen.getByRole('gridcell', { name: /31 de janeiro de 2027/i });

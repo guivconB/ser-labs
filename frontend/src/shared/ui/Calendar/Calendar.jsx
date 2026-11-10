@@ -351,7 +351,6 @@ export function Calendar({
             className="ui-calendar__nav-btn"
             aria-label="Mês anterior"
             onClick={handlePrevMonth}
-            disabled={isPrevDisabled}
             aria-disabled={isPrevDisabled ? true : undefined}
           >
             <svg
@@ -373,7 +372,6 @@ export function Calendar({
             className="ui-calendar__nav-btn"
             aria-label="Próximo mês"
             onClick={handleNextMonth}
-            disabled={isNextDisabled}
             aria-disabled={isNextDisabled ? true : undefined}
           >
             <svg
