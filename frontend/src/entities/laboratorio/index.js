@@ -4,6 +4,7 @@ export {
   getLaboratorios,
   getStatusAoVivo,
 } from './api/laboratorioApi.js';
+export { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './api/laboratorios.mock.js';
 export {
   AREA_LABEL,
   FILTROS_DE_AREA,

@@ -1,5 +1,6 @@
 // Dados de exemplo no formato da tabela "laboratorios" (+ area_codigo para facilitar a tela).
 // Baseados nos laboratórios listados no Figma.
+// foto_url é mantido como null; o frontend utiliza o ícone da área quando não houver foto (decisão da PO).
 export const MOCK_LABORATORIOS = [
   {
     id: 1,
@@ -24,11 +25,11 @@ export const MOCK_LABORATORIOS = [
     nome: 'Anatomia 1',
     localizacao: 'Sala 701 · 7º andar',
     capacidade: 35,
-    descricao: 'Laboratório dedicado ao estudo macroscópico de estruturas anatômicas humanizadas.',
+    descricao: 'Laboratório dedicado ao estudo de anatomia humana com peças e modelos anatômicos.',
     ativo: true,
     foto_url: null,
     equipamentos: [
-      { id: 4, nome: 'Mesa Anatômica Digital 3D', quantidade: 1, estado: 'OPERACIONAL' },
+      { id: 4, nome: 'Mesa de Dissecação em Aço Inox', quantidade: 4, estado: 'OPERACIONAL' },
       { id: 5, nome: 'Esqueleto Humano Articulado', quantidade: 4, estado: 'OPERACIONAL' },
       { id: 6, nome: 'Modelos de Órgãos em Resina', quantidade: 20, estado: 'OPERACIONAL' },
     ],
