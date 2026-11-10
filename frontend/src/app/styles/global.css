@@ -9,8 +9,10 @@
   --color-border: #d4dfe8;
   --color-primary: #7ab8ee;
   --color-primary-hover: #5aa4e6;
+  --color-primary-active: #4b8ec5;
   --color-brand-deep: #2f5bb7;
   --color-brand-deep-hover: #244894;
+  --color-brand-deep-active: #1d3a77;
   --color-chip: #e6eff8;
   --color-chip-saude: #e3f6ec;
   --color-chip-saude-text: #166534;
@@ -28,7 +30,13 @@
   --color-status-muted-bg: #edf1f5;
   --color-status-muted-text: #4b5563;
   --color-error: #c0392b;
+  --color-danger: #c0392b;
+  --color-danger-hover: #a93226;
+  --color-danger-active: #8e2a1f;
   --color-focus: #2f7fc7;
+  --color-brand-gradient-from: #8dc6f4;
+  --color-brand-gradient-to: #f1f9b3;
+  --color-text-strong: #1e1e1e;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius-sm: 8px;
   --radius-md: 16px;

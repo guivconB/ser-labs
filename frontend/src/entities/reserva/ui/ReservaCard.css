@@ -40,6 +40,8 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+  background: var(--color-status-muted-bg);
+  color: var(--color-status-muted-text);
 }
 
 .reserva-card__area-chip--saude {
@@ -77,6 +79,11 @@
 }
 
 .reserva-card__status--cancelada {
+  background: var(--color-status-muted-bg);
+  color: var(--color-status-muted-text);
+}
+
+.reserva-card__status--desconhecido {
   background: var(--color-status-muted-bg);
   color: var(--color-status-muted-text);
 }

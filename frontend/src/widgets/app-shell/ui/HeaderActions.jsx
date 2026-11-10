@@ -84,8 +84,8 @@ export function HeaderActions() {
           <div className="app-shell__dropdown" role="dialog" aria-label="Informações do SERLabs">
             <h3 className="app-shell__dropdown-title">Sobre os Agendamentos</h3>
             <p className="app-shell__dropdown-text">
-              As solicitações de laboratório devem respeitar antecedência mínima de{' '}
-              <strong>72 horas</strong> e máxima de <strong>15 dias</strong>.
+              Antecedência mínima de <strong>72 horas</strong>. Na <strong>Saúde</strong>, máxima de{' '}
+              <strong>15 dias</strong>; em <strong>Tecnologia</strong> não há limite máximo.
             </p>
           </div>
         )}
@@ -225,11 +225,6 @@ export function HeaderActions() {
           </div>
         )}
       </div>
-
-      {/* Botão rápido de Sair para acessibilidade direta */}
-      <button type="button" className="app-shell__logout-btn" onClick={signOut}>
-        Sair
-      </button>
     </div>
   );
 }

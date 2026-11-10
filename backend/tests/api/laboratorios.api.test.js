@@ -10,6 +10,7 @@ jest.unstable_mockModule('../../src/models/laboratorioModel.js', () => ({
   findById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  reactivateById: jest.fn(),
 }));
 
 jest.unstable_mockModule('../../src/models/areaModel.js', () => ({
@@ -60,7 +61,7 @@ describe('API /api/areas', () => {
       .set('Authorization', bearer(DOCENTE))
       .expect(500);
 
-    expect(res.body).toEqual({ error: 'Não foi possível listar as áreas' });
+    expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
   });
 });
 
@@ -124,7 +125,7 @@ describe('API /api/laboratorios', () => {
 
       const res = await criar(NOVO).expect(500);
 
-      expect(res.body).toEqual({ error: 'Não foi possível criar o laboratório' });
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 
@@ -186,7 +187,7 @@ describe('API /api/laboratorios', () => {
 
       const res = await listar().expect(500);
 
-      expect(res.body).toEqual({ error: 'Não foi possível listar os laboratórios' });
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 
@@ -275,8 +276,46 @@ describe('API /api/laboratorios', () => {
       await atualizar('abc', NOVO).expect(400);
     });
 
+    it('aceita o corpo sem area_id, mantendo a área atual', async () => {
+      const semArea = { nome: NOVO.nome, capacidade: NOVO.capacidade };
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio({ area_id: 1 }));
+      laboratorioModel.updateById.mockResolvedValue(buildLaboratorio());
+
+      await atualizar(5, semArea).expect(200);
+
+      expect(laboratorioModel.updateById).toHaveBeenCalledWith(
+        5,
+        expect.objectContaining({ nome: NOVO.nome, capacidade: NOVO.capacidade }),
+      );
+    });
+
+    // O PUT é substituição completa (documentado no Swagger): o que não vem é apagado.
+    it('com o corpo mínimo, grava localizacao e descricao como null', async () => {
+      laboratorioModel.findById.mockResolvedValue(
+        buildLaboratorio({ localizacao: 'Bloco B, sala 204', descricao: 'Bancadas novas' }),
+      );
+      laboratorioModel.updateById.mockResolvedValue(buildLaboratorio());
+
+      await atualizar(5, { nome: NOVO.nome, capacidade: 25 }).expect(200);
+
+      expect(laboratorioModel.updateById).toHaveBeenCalledWith(5, {
+        nome: NOVO.nome,
+        capacidade: 25,
+        localizacao: null,
+        descricao: null,
+      });
+    });
+
+    it('responde 400 com area_id null, sem chegar no banco', async () => {
+      const res = await atualizar(5, { ...NOVO, area_id: null }).expect(400);
+
+      expect(res.body.error).toMatch(/area_id não pode ser nulo/);
+      expect(laboratorioModel.findById).not.toHaveBeenCalled();
+      expect(laboratorioModel.updateById).not.toHaveBeenCalled();
+    });
+
     it('responde 400 com dados inválidos', async () => {
-      await atualizar(5, { nome: 'Sem área' }).expect(400);
+      await atualizar(5, { nome: 'Sem capacidade' }).expect(400);
       expect(laboratorioModel.updateById).not.toHaveBeenCalled();
     });
 
@@ -317,7 +356,7 @@ describe('API /api/laboratorios', () => {
 
       const res = await atualizar(5, NOVO).expect(500);
 
-      expect(res.body).toEqual({ error: 'Não foi possível atualizar o laboratório' });
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 
@@ -357,6 +396,58 @@ describe('API /api/laboratorios', () => {
       laboratorioModel.deactivateById.mockRejectedValue(new Error('falha'));
 
       await desativar(5).expect(500);
+    });
+  });
+
+  describe('PATCH /:id/reativar', () => {
+    const reativar = (id, claims = COORDENACAO) =>
+      request(app).patch(`/api/laboratorios/${id}/reativar`).set('Authorization', bearer(claims));
+
+    it('Coordenação reativa e recebe o laboratório atualizado', async () => {
+      const reativado = buildLaboratorio({ ativo: true });
+      laboratorioModel.reactivateById.mockResolvedValue(true);
+      laboratorioModel.findById.mockResolvedValue(reativado);
+
+      const res = await reativar(5).expect(200);
+
+      expect(res.body).toEqual({ message: 'Laboratório reativado com sucesso', data: reativado });
+      expect(laboratorioModel.reactivateById).toHaveBeenCalledWith(5);
+    });
+
+    it('exige autenticação', async () => {
+      await request(app).patch('/api/laboratorios/5/reativar').expect(401);
+      expect(laboratorioModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['Técnico', TECNICO],
+      ['Docente', DOCENTE],
+    ])('%s não pode reativar', async (_perfil, claims) => {
+      await reativar(5, claims).expect(403);
+      expect(laboratorioModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 400 com id inválido', async () => {
+      await reativar('abc').expect(400);
+      expect(laboratorioModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 404 quando não existe ou já está ativo', async () => {
+      laboratorioModel.reactivateById.mockResolvedValue(false);
+
+      const res = await reativar(5).expect(404);
+
+      expect(res.body).toEqual({ error: 'Laboratório não encontrado ou já ativo' });
+      expect(laboratorioModel.findById).not.toHaveBeenCalled();
+    });
+
+    it('responde 500 sem vazar detalhes quando o banco falha', async () => {
+      silenciarLogDeErro();
+      laboratorioModel.reactivateById.mockRejectedValue(new Error('ECONNREFUSED'));
+
+      const res = await reativar(5).expect(500);
+
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 });
