@@ -189,20 +189,24 @@ export function diaPermitido(dataISO, area, agora, ultimoHorario = '22:00') {
       };
     }
   } else {
-    // Para seleção do dia no calendário: avalia se o término do último turno do dia
+    // Para seleção do dia no calendário: avalia se o último horário de início possível
     // ainda atende à antecedência mínima requerida.
+    // Em áreas com bloco (ex.: Saúde com 50 min), o último início possível é ultimoHorario - duracao_bloco_min.
     const ultMins = timeToMinutes(ultimoHorario) ?? 22 * 60;
-    const endOfShiftMs = new Date(
+    const blocoMin = area?.duracao_bloco_min != null ? Number(area.duracao_bloco_min) : 0;
+    const targetStartMins = blocoMin > 0 ? ultMins - blocoMin : ultMins;
+
+    const latestStartMs = new Date(
       dParts.year,
       dParts.month - 1,
       dParts.day,
-      Math.floor(ultMins / 60),
-      ultMins % 60,
+      Math.floor(targetStartMins / 60),
+      targetStartMins % 60,
       0,
       0,
     ).getTime();
 
-    if (endOfShiftMs < earliestAllowedMs) {
+    if (latestStartMs < earliestAllowedMs) {
       return {
         permitido: false,
         motivo: `Todos os horários devem começar com pelo menos ${minNoticeHours} horas de antecedência`,

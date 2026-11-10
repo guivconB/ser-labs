@@ -72,6 +72,23 @@ describe('Regras puras de agendamento (regras.js)', () => {
       expect(d4ComHorarioCustom.permitido).toBe(true);
     });
 
+    it('Saúde: no calendário (sem hora), o dia só é liberado se 21:10 (22:00 - bloco de 50 min) >= agora + 72 h', () => {
+      // Segunda 10:00 -> 72 h = Quinta 10:00. Na quinta o último início possível é 21:10. Como 21:10 >= 10:00 -> quinta liberada
+      const segunda10h = '2026-10-05 10:00';
+      const quintaLiberada = diaPermitido('2026-10-08', AREA_SAUDE, segunda10h);
+      expect(quintaLiberada.permitido).toBe(true);
+
+      // Segunda 21:30 -> 72 h = Quinta 21:30. Como 21:10 < 21:30 -> quinta bloqueada
+      const segunda21h30 = '2026-10-05 21:30';
+      const quintaBloqueada = diaPermitido('2026-10-08', AREA_SAUDE, segunda21h30);
+      expect(quintaBloqueada.permitido).toBe(false);
+      expect(quintaBloqueada.motivo).toMatch(/72 horas/i);
+
+      // TI (sem bloco): último horário é 22:00. Como 22:00 >= 21:30 -> quinta liberada
+      const quintaTI = diaPermitido('2026-10-08', AREA_TI, segunda21h30);
+      expect(quintaTI.permitido).toBe(true);
+    });
+
     it('Saúde: permite o 15º dia e bloqueia o 16º dia de antecedência máxima', () => {
       // 15 dias a partir de 2026-10-01 é 2026-10-16
       const dia15 = diaPermitido('2026-10-16', AREA_SAUDE, agoraPadrao);
