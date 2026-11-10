@@ -7,7 +7,7 @@ const createPool = jest.fn(() => ({ execute }));
 
 jest.unstable_mockModule('mysql2/promise', () => ({ default: { createPool } }));
 // Sem isso, o backend/.env de quem roda o teste recolocaria as variáveis que o teste apaga.
-jest.unstable_mockModule('dotenv/config', () => ({}));
+jest.unstable_mockModule('dotenv', () => ({ default: { config: jest.fn() } }));
 
 const ENV_ORIGINAL = { ...process.env };
 

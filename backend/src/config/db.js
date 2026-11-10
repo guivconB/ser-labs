@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import mysql from 'mysql2/promise';
 
 const { DB_USER, DB_PASSWORD } = process.env;
