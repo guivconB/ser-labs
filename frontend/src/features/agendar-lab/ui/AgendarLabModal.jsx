@@ -1,4 +1,12 @@
-import { isValidElement, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import {
+  isValidElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { criarReserva, validarReserva } from '@/entities/reserva';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
@@ -298,14 +306,68 @@ export function AgendarLabModal({
   };
 
   const ComponentePasso = passoAtual?.Componente;
-  const PainelLateralPasso = passoAtual?.PainelLateral;
+  const PainelLateralPasso = passoAtual?.PainelLateral || passoAtual?.Painel;
+
+  const handleChangeRascunho = useCallback((alteracoes) => {
+    if (!alteracoes || typeof alteracoes !== 'object') return;
+    if ('turma' in alteracoes) {
+      dispatch({ type: 'DEFINIR_TURMA', payload: alteracoes.turma, turma: alteracoes.turma });
+    }
+    if ('laboratorio' in alteracoes) {
+      dispatch({
+        type: 'DEFINIR_LABORATORIO',
+        payload: {
+          laboratorio: alteracoes.laboratorio,
+          area: alteracoes.area ?? alteracoes.laboratorio?.area,
+        },
+        laboratorio: alteracoes.laboratorio,
+        area: alteracoes.area ?? alteracoes.laboratorio?.area,
+      });
+    }
+    if ('area' in alteracoes && !('laboratorio' in alteracoes)) {
+      dispatch({
+        type: 'DEFINIR_LABORATORIO',
+        payload: { laboratorio: null, area: alteracoes.area },
+        laboratorio: null,
+        area: alteracoes.area,
+      });
+    }
+    if ('data' in alteracoes) {
+      dispatch({ type: 'DEFINIR_DATA', payload: alteracoes.data, data: alteracoes.data });
+    }
+    if ('grupos' in alteracoes) {
+      dispatch({ type: 'DEFINIR_GRUPOS', payload: alteracoes.grupos, grupos: alteracoes.grupos });
+    }
+    if ('pap' in alteracoes) {
+      dispatch({ type: 'DEFINIR_PAP', payload: alteracoes.pap, pap: alteracoes.pap });
+    }
+    if ('pap_codigo' in alteracoes) {
+      dispatch({
+        type: 'DEFINIR_PAP_CODIGO',
+        payload: alteracoes.pap_codigo,
+        pap_codigo: alteracoes.pap_codigo,
+      });
+    }
+    if ('observacao' in alteracoes) {
+      dispatch({
+        type: 'DEFINIR_OBSERVACAO',
+        payload: alteracoes.observacao,
+        observacao: alteracoes.observacao,
+      });
+    }
+  }, []);
 
   const asideContent =
     !pedidoCriado && PainelLateralPasso ? (
       isValidElement(PainelLateralPasso) ? (
         PainelLateralPasso
       ) : (
-        <PainelLateralPasso rascunho={rascunho} dispatch={dispatch} agora={agora} />
+        <PainelLateralPasso
+          rascunho={rascunho}
+          dispatch={dispatch}
+          onChange={handleChangeRascunho}
+          agora={agora}
+        />
       )
     ) : undefined;
 
@@ -386,6 +448,7 @@ export function AgendarLabModal({
                 <ComponentePasso
                   rascunho={rascunho}
                   dispatch={dispatch}
+                  onChange={handleChangeRascunho}
                   erros={mapaErrosPasso}
                   agora={agora}
                   irParaPasso={irParaPasso}

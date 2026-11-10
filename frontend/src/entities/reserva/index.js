@@ -17,9 +17,12 @@ export {
   diaPermitido,
   fracionar,
   gerarBlocos,
+  minutesToTime,
   normalizeAgora,
   parseDateParts,
   temConflito,
+  timeToMinutes,
   validarReserva,
 } from './model/regras.js';
 export { ReservaCard } from './ui/ReservaCard.jsx';
+export { TurnoDots } from './ui/TurnoDots/index.js';

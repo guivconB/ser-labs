@@ -1,57 +1,9 @@
-import { createElement } from 'react';
-import { validarReserva } from '@/entities/reserva';
-import { normalizarRascunhoParaValidacao } from '../model/rascunho.js';
+import { PainelDataHorario, PassoDataHorario, validarPassoDataHorario } from './PassoDataHorario';
+import { PainelLaboratorio, PassoLaboratorio, validarPassoLaboratorio } from './PassoLaboratorio';
 import { PassoRevisao } from './PassoRevisao';
-
-export function PassoTurmaPlaceholder() {
-  return createElement(
-    'div',
-    { className: 'agendar-lab-modal__placeholder', 'data-testid': 'passo-turma-placeholder' },
-    createElement('p', { className: 'agendar-lab-modal__placeholder-title' }, 'Seleção de Turma'),
-    createElement(
-      'p',
-      { className: 'agendar-lab-modal__placeholder-text' },
-      'Escolha a turma para a qual deseja solicitar o laboratório.',
-    ),
-  );
-}
-
-export function PassoLabPlaceholder() {
-  return createElement(
-    'div',
-    {
-      className: 'agendar-lab-modal__placeholder',
-      'data-testid': 'passo-laboratorio-placeholder',
-    },
-    createElement(
-      'p',
-      { className: 'agendar-lab-modal__placeholder-title' },
-      'Seleção de Laboratório',
-    ),
-    createElement(
-      'p',
-      { className: 'agendar-lab-modal__placeholder-text' },
-      'Escolha o laboratório e anexe o PAP quando aplicável.',
-    ),
-  );
-}
-
-export function PassoDataPlaceholder() {
-  return createElement(
-    'div',
-    { className: 'agendar-lab-modal__placeholder', 'data-testid': 'passo-data-placeholder' },
-    createElement(
-      'p',
-      { className: 'agendar-lab-modal__placeholder-title' },
-      'Seleção de Data e Horário',
-    ),
-    createElement(
-      'p',
-      { className: 'agendar-lab-modal__placeholder-text' },
-      'Defina o dia no calendário e os horários de cada grupo da turma.',
-    ),
-  );
-}
+import { PainelTurma, PassoTurma, validarPassoTurma } from './PassoTurma';
+import { normalizarRascunhoParaValidacao } from '../model/rascunho.js';
+import { validarReserva } from '@/entities/reserva';
 
 export function validarRevisao(rascunho, opcoes = {}) {
   const agora = opcoes?.agora || new Date();
@@ -77,13 +29,36 @@ export function validarRevisao(rascunho, opcoes = {}) {
 }
 
 export const PASSOS = [
-  { id: 'turma', titulo: 'Turma', Componente: PassoTurmaPlaceholder, validar: () => ({}) },
+  {
+    id: 'turma',
+    titulo: 'Turma',
+    Componente: PassoTurma,
+    Painel: PainelTurma,
+    PainelLateral: PainelTurma,
+    validar: validarPassoTurma,
+  },
   {
     id: 'laboratorio',
     titulo: 'Laboratório',
-    Componente: PassoLabPlaceholder,
-    validar: () => ({}),
+    Componente: PassoLaboratorio,
+    Painel: PainelLaboratorio,
+    PainelLateral: PainelLaboratorio,
+    validar: validarPassoLaboratorio,
   },
-  { id: 'data', titulo: 'Data e hora', Componente: PassoDataPlaceholder, validar: () => ({}) },
-  { id: 'revisao', titulo: 'Revisão', Componente: PassoRevisao, validar: validarRevisao },
+  {
+    id: 'data',
+    titulo: 'Data e hora',
+    Componente: PassoDataHorario,
+    Painel: PainelDataHorario,
+    PainelLateral: PainelDataHorario,
+    validar: validarPassoDataHorario,
+  },
+  {
+    id: 'revisao',
+    titulo: 'Revisão',
+    Componente: PassoRevisao,
+    Painel: null,
+    PainelLateral: null,
+    validar: validarRevisao,
+  },
 ];

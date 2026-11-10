@@ -1,0 +1,419 @@
+.passo-data-horario {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.passo-data-horario__split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+@media (min-width: 820px) {
+  .passo-data-horario__split {
+    grid-template-columns: 320px 1fr;
+  }
+}
+
+/* Seletor de Data */
+.seletor-data {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seletor-data__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.seletor-data__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.seletor-data__info-btn {
+  background: none;
+  border: none;
+  color: var(--color-brand-deep);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.seletor-data__legend-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 12px;
+}
+
+.seletor-data__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seletor-data__legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.seletor-data__legend-dot--free {
+  background-color: var(--color-status-free, #76f086);
+}
+
+.seletor-data__legend-dot--pending {
+  background-color: var(--color-status-pending, #e8f076);
+}
+
+.seletor-data__legend-dot--busy {
+  background-color: var(--color-status-busy, #ff8383);
+}
+
+.seletor-data__legend-badge {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-brand-deep, #2f5bb7);
+}
+
+.seletor-data__calendar-wrap {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.seletor-data__day-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.seletor-data__turma-indicator {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--color-brand-deep, #2f5bb7);
+}
+
+/* Seletor de Horários */
+.seletor-horarios {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.seletor-horarios--empty {
+  padding: 32px 16px;
+  text-align: center;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--color-border);
+}
+
+.seletor-horarios__empty-text {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.seletor-horarios__header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.seletor-horarios__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-strong);
+}
+
+.seletor-horarios__subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.seletor-horarios__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.seletor-horarios__card {
+  padding: 16px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.seletor-horarios__card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.seletor-horarios__group-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seletor-horarios__group-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.seletor-horarios__badge-sugerido {
+  padding: 2px 8px;
+  background: var(--color-chip);
+  color: var(--color-brand-deep);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.seletor-horarios__picker-wrap {
+  width: 100%;
+}
+
+/* Timeline do Dia */
+.timeline-dia {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.timeline-dia__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.timeline-dia__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-strong);
+}
+
+.timeline-dia__turnos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.timeline-dia__turno-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.timeline-dia__turno-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 4px;
+}
+
+.timeline-dia__slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.timeline-dia__slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+
+.timeline-dia__slot--draft {
+  background: var(--color-chip);
+  border: 1.5px solid var(--color-primary);
+}
+
+.timeline-dia__slot--occupied {
+  background: var(--color-status-busy-bg);
+  border: 1px solid var(--color-status-busy);
+}
+
+.timeline-dia__slot--free {
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.timeline-dia__slot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeline-dia__slot-badge {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.timeline-dia__slot-badge--draft {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.timeline-dia__slot-badge--pending {
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
+}
+
+.timeline-dia__slot-badge--confirmed {
+  background: var(--color-status-busy);
+  color: #fff;
+}
+
+.timeline-dia__slot-title {
+  color: var(--color-text-strong);
+  font-size: 13px;
+}
+
+.timeline-dia__slot-meta,
+.timeline-dia__slot-time {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.timeline-dia__buffer-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: rgba(0, 0, 0, 0.05);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.timeline-dia__free-label {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.timeline-dia__free-hint {
+  font-size: 12px;
+}
+
+/* Painel Lateral */
+.painel-data-horario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.painel-data-horario__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-strong);
+}
+
+.painel-data-horario__subtitle {
+  margin: 0 0 6px 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  letter-spacing: 0.5px;
+}
+
+.painel-data-horario__section {
+  display: flex;
+  flex-direction: column;
+}
+
+.painel-data-horario__legend-list,
+.painel-data-horario__rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text);
+}
+
+.painel-data-horario__legend-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.painel-data-horario__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+
+.painel-data-horario__dot--free {
+  background-color: var(--color-status-free, #76f086);
+}
+
+.painel-data-horario__dot--pending {
+  background-color: var(--color-status-pending, #e8f076);
+}
+
+.painel-data-horario__dot--busy {
+  background-color: var(--color-status-busy, #ff8383);
+}
+
+.painel-data-horario__text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
