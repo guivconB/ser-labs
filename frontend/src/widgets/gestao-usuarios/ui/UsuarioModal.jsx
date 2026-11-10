@@ -58,6 +58,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
     } else if (novoPerfil === 'COORDENACAO') {
       setCursoVinculado('');
       setTurno('');
+      setAreaId('');
     }
   }
 
