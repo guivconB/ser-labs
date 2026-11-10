@@ -679,6 +679,24 @@ describe('Regras puras de agendamento (regras.js)', () => {
       expect(res.erros).toHaveLength(0);
     });
 
+    it('deduplica mensagens de antecedência repetidas (uma por grupo) por campo + mensagem', () => {
+      const rascunhoDoisGruposMenos72h = {
+        ...rascunhoValidoSaude,
+        data: '2026-10-04',
+        grupos: [
+          { grupo: 1, hora_inicio: '09:00', hora_fim: '09:50' },
+          { grupo: 2, hora_inicio: '09:55', hora_fim: '10:45' },
+        ],
+      };
+      // Ambos os grupos iniciam antes das 10:00 (antecedência < 72 h em relação a agoraPadrao 01/10 10:00)
+      const res = validarReserva(rascunhoDoisGruposMenos72h, AREA_SAUDE, agoraPadrao);
+      expect(res.valido).toBe(false);
+
+      const errosData = res.erros.filter((e) => e.campo === 'data' && /72 horas/i.test(e.mensagem));
+      // Sem repetição: exatamente 1 erro para 'data' com o aviso de 72 horas
+      expect(errosData).toHaveLength(1);
+    });
+
     it('lança erro se agora for ausente ou inválido', () => {
       expect(() => validarReserva(rascunhoValidoSaude, AREA_SAUDE, null)).toThrow(/agora/i);
       expect(() => validarReserva(rascunhoValidoSaude, AREA_SAUDE, undefined)).toThrow(/agora/i);

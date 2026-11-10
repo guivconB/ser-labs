@@ -630,8 +630,19 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
     });
   }
 
+  // Deduplicação de mensagens por campo + mensagem
+  const errosUnicos = [];
+  const vistos = new Set();
+  for (const erro of erros) {
+    const chave = `${erro.campo}:::${erro.mensagem}`;
+    if (!vistos.has(chave)) {
+      vistos.add(chave);
+      errosUnicos.push(erro);
+    }
+  }
+
   return {
-    valido: erros.length === 0,
-    erros,
+    valido: errosUnicos.length === 0,
+    erros: errosUnicos,
   };
 }
