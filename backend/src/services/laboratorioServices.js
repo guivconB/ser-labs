@@ -20,11 +20,17 @@ function textoOpcional(valor) {
 }
 
 // Valida o corpo de criação/edição. Devolve { error } ou { data } com os campos já normalizados.
-// Na edição (exigeArea: false) o area_id pode faltar, porque a área não muda.
+// Na edição (exigeArea: false) o area_id pode faltar, porque a área não muda; mas não pode vir
+// como null, que não tem significado para um campo que não muda.
+// O PUT é substituição completa: localizacao e descricao omitidos ou vazios viram null.
 export function validateLaboratorio(body, { exigeArea = true } = {}) {
   const { area_id, nome, localizacao, capacidade, descricao } = body ?? {};
 
   const nomeLimpo = typeof nome === 'string' ? nome.trim() : '';
+
+  if (!exigeArea && area_id === null) {
+    return { error: 'area_id não pode ser nulo; omita o campo para manter a área atual' };
+  }
 
   if (!nomeLimpo || capacidade == null || (exigeArea && area_id == null)) {
     return {

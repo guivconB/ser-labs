@@ -59,7 +59,7 @@ const router = express.Router();
  *       properties:
  *         area_id:
  *           type: integer
- *           description: Obrigatória no cadastro. Na edição é opcional; se vier, precisa ser a área atual (não pode ser alterada).
+ *           description: Obrigatória no cadastro. Na edição é opcional; se vier, precisa ser a área atual (não pode ser alterada nem ser null).
  *           minimum: 1
  *           maximum: 255
  *           example: 1
@@ -181,7 +181,12 @@ router.get('/', authMiddleware, listLaboratorios);
  *         description: Laboratório não encontrado
  *   put:
  *     summary: Atualizar laboratório (Técnico ou Coordenação)
- *     description: A área não pode ser alterada, porque ela define as regras de reserva. O area_id pode ser omitido; se vier diferente da área atual, responde 400. Para mudar de área, desative o laboratório e cadastre outro.
+ *     description: >
+ *       Substituição completa: o corpo enviado passa a ser o laboratório.
+ *       **localizacao e descricao omitidas ou vazias são gravadas como null** (para mantê-las, envie os valores atuais).
+ *       A área não pode ser alterada, porque ela define as regras de reserva: o area_id pode ser omitido
+ *       (a área atual é mantida), mas não pode vir null nem diferente da área atual (400).
+ *       Para mudar de área, desative o laboratório e cadastre outro.
  *     tags:
  *       - Laboratórios
  *     security:
@@ -196,7 +201,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *       '200':
  *         description: Laboratório atualizado
  *       '400':
- *         description: Dados inválidos ou tentativa de alterar a área
+ *         description: Dados inválidos, area_id null ou tentativa de alterar a área
  *       '401':
  *         description: Não autenticado
  *       '403':

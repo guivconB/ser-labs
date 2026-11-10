@@ -50,6 +50,20 @@ describe('laboratorioServices', () => {
       });
     });
 
+    it('na edição recusa area_id null (para manter a área, o campo deve ser omitido)', () => {
+      expect(
+        service.validateLaboratorio({ ...VALIDO, area_id: null }, { exigeArea: false }),
+      ).toEqual({
+        error: 'area_id não pode ser nulo; omita o campo para manter a área atual',
+      });
+    });
+
+    it('no cadastro, area_id null continua caindo na mensagem de obrigatórios', () => {
+      expect(service.validateLaboratorio({ ...VALIDO, area_id: null })).toEqual({
+        error: 'nome, area_id e capacidade são obrigatórios',
+      });
+    });
+
     it('na edição ainda valida o area_id quando ele vem', () => {
       expect(service.validateLaboratorio({ ...VALIDO, area_id: 0 }, { exigeArea: false })).toEqual({
         error: 'area_id inválido',

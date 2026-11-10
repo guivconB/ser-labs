@@ -289,6 +289,31 @@ describe('API /api/laboratorios', () => {
       );
     });
 
+    // O PUT é substituição completa (documentado no Swagger): o que não vem é apagado.
+    it('com o corpo mínimo, grava localizacao e descricao como null', async () => {
+      laboratorioModel.findById.mockResolvedValue(
+        buildLaboratorio({ localizacao: 'Bloco B, sala 204', descricao: 'Bancadas novas' }),
+      );
+      laboratorioModel.updateById.mockResolvedValue(buildLaboratorio());
+
+      await atualizar(5, { nome: NOVO.nome, capacidade: 25 }).expect(200);
+
+      expect(laboratorioModel.updateById).toHaveBeenCalledWith(5, {
+        nome: NOVO.nome,
+        capacidade: 25,
+        localizacao: null,
+        descricao: null,
+      });
+    });
+
+    it('responde 400 com area_id null, sem chegar no banco', async () => {
+      const res = await atualizar(5, { ...NOVO, area_id: null }).expect(400);
+
+      expect(res.body.error).toMatch(/area_id não pode ser nulo/);
+      expect(laboratorioModel.findById).not.toHaveBeenCalled();
+      expect(laboratorioModel.updateById).not.toHaveBeenCalled();
+    });
+
     it('responde 400 com dados inválidos', async () => {
       await atualizar(5, { nome: 'Sem capacidade' }).expect(400);
       expect(laboratorioModel.updateById).not.toHaveBeenCalled();
