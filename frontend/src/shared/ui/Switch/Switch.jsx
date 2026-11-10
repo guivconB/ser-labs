@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { env } from '@/shared/config/env';
 import './Switch.css';
 
 /**
@@ -39,13 +40,16 @@ export function Switch({
 
   const hasAccessibleName = Boolean(label || props['aria-label'] || props['aria-labelledby']);
 
-  const isDev = Boolean(globalThis.process?.env?.NODE_ENV !== 'production');
+  const jaAvisouRef = useRef(false);
 
-  if (isDev && !hasAccessibleName) {
-    console.warn(
-      'Switch: é necessário fornecer a prop "label", "aria-label" ou "aria-labelledby" para garantir a acessibilidade do componente.',
-    );
-  }
+  useEffect(() => {
+    if (Boolean(env?.dev) && !hasAccessibleName && !jaAvisouRef.current) {
+      jaAvisouRef.current = true;
+      console.warn(
+        'Switch: é necessário fornecer a prop "label", "aria-label" ou "aria-labelledby" para garantir a acessibilidade do componente.',
+      );
+    }
+  }, [hasAccessibleName]);
 
   const toggle = (event) => {
     if (disabled) return;

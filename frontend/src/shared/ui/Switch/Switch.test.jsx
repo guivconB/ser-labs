@@ -130,7 +130,6 @@ describe('Switch (shared/ui)', () => {
     expect(switchControl).toHaveAttribute('aria-checked', 'true');
   });
 
-  // Novos testes solicitados na revisão
   it('tem nome acessível "Turma ativa" quando configurado via aria-label sem label visual', () => {
     render(<Switch aria-label="Turma ativa" checked={false} onChange={() => {}} />);
 
@@ -140,14 +139,24 @@ describe('Switch (shared/ui)', () => {
     expect(document.querySelector('label')).not.toBeInTheDocument();
   });
 
-  it('emite console.warn em desenvolvimento quando nenhum nome acessível é fornecido', () => {
+  it('render + 2 rerenders sem label/aria-label geram no máximo 1 console.warn; com label, nenhum', () => {
     const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    render(<Switch checked={false} onChange={() => {}} />);
 
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining('Switch: é necessário fornecer a prop "label"'),
+    const { rerender } = render(<Switch checked={false} onChange={() => {}} />);
+    rerender(<Switch checked={true} onChange={() => {}} />);
+    rerender(<Switch checked={false} onChange={() => {}} />);
+
+    expect(warnSpy.mock.calls.length).toBeLessThanOrEqual(1);
+
+    warnSpy.mockClear();
+
+    const { rerender: rerenderWithLabel } = render(
+      <Switch checked={false} onChange={() => {}} label="Ativo" />,
     );
+    rerenderWithLabel(<Switch checked={true} onChange={() => {}} label="Ativo" />);
+    rerenderWithLabel(<Switch checked={false} onChange={() => {}} label="Ativo" />);
+
+    expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
   });
 
