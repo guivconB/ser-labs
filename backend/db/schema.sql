@@ -7,7 +7,7 @@ CREATE TABLE areas (
   nome VARCHAR(60) NOT NULL,
   antecedencia_min_horas SMALLINT UNSIGNED NOT NULL DEFAULT 72,
   antecedencia_max_dias SMALLINT UNSIGNED NULL,          -- Saúde = 15; TI = NULL
-  lotacao_padrao SMALLINT UNSIGNED NULL,                 -- Saúde = 35
+  lotacao_padrao SMALLINT UNSIGNED NULL,                 -- Capacidade máxima de alunos por grupo
   duracao_bloco_min SMALLINT UNSIGNED NULL,              -- Saúde = 50
   buffer_min SMALLINT UNSIGNED NOT NULL DEFAULT 5,
   max_datas_por_reserva SMALLINT UNSIGNED NOT NULL DEFAULT 10  -- trava de bloqueio em massa
@@ -76,7 +76,7 @@ CREATE TABLE reservas (
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
-  -- Saúde (texto livre; obrigatórios via aplicação quando área = SAUDE)
+  -- curso é obrigatório para todas as áreas; disciplina é obrigatória para Saúde (validação da aplicação)
   curso VARCHAR(120) NULL,
   disciplina VARCHAR(120) NULL,
   qtd_alunos SMALLINT UNSIGNED NULL,
@@ -97,7 +97,7 @@ CREATE TABLE paps (
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
 );
 
--- Cada linha = uma data/horário reservado. Turmas > 35 (Saúde) geram vários grupos na mesma data.
+-- Cada linha = um grupo em uma data/horário. Blocos só ocupam horário após aprovação.
 CREATE TABLE reserva_blocos (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   reserva_id INT UNSIGNED NOT NULL,
@@ -105,9 +105,9 @@ CREATE TABLE reserva_blocos (
   data DATE NOT NULL,
   hora_inicio TIME NOT NULL,
   hora_fim TIME NOT NULL,
-  grupo TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  grupo SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   qtd_alunos SMALLINT UNSIGNED NULL,
-  ativo BOOLEAN NOT NULL DEFAULT TRUE,                   -- FALSE se rejeitada/cancelada
+  ativo BOOLEAN NOT NULL DEFAULT FALSE,                  -- TRUE somente quando a reserva é aprovada
   CHECK (hora_fim > hora_inicio),
   UNIQUE (reserva_id, data, grupo, hora_inicio),
   INDEX idx_conflito (laboratorio_id, data, hora_inicio, hora_fim),
