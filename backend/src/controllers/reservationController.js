@@ -187,6 +187,10 @@ export async function rejectReservation(req, res) {
       return res.status(409).json({ error: error.message });
     }
 
+    if (error.code === 'LABORATORY_INACTIVE') {
+      return res.status(409).json({ error: error.message });
+    }
+
     return respondWithInternalError(res, 'Não foi possível rejeitar a reserva', error);
   }
 }

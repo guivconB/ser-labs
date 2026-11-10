@@ -404,4 +404,19 @@ describe('API /api/reservations', () => {
         .expect(409);
     });
   });
+
+  describe('PATCH /:id/reject (casos de borda)', () => {
+    it('responde 409 quando o laboratório da reserva está inativo', async () => {
+      const error = new Error('O laboratório está inativo');
+      error.code = 'LABORATORY_INACTIVE';
+      reservationModel.rejectById.mockRejectedValue(error);
+
+      const response = await request(app)
+        .patch('/api/reservations/21/reject')
+        .set('Authorization', bearer(coordenacao))
+        .expect(409);
+
+      expect(response.body).toEqual({ error: 'O laboratório está inativo' });
+    });
+  });
 });
