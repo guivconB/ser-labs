@@ -12,6 +12,7 @@ export {
   diaPermitido,
   fracionar,
   gerarBlocos,
+  normalizeAgora,
   temConflito,
   validarReserva,
 } from './model/regras.js';

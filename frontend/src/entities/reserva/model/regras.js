@@ -102,10 +102,12 @@ export function normalizeAgora(agora) {
 
   if (
     typeof agora === 'object' &&
+    agora !== null &&
     Number.isInteger(agora.year) &&
     Number.isInteger(agora.month) &&
     Number.isInteger(agora.day) &&
-    typeof agora.dateStr === 'string'
+    typeof agora.dateStr === 'string' &&
+    Number.isFinite(agora.timestamp)
   ) {
     return agora;
   }

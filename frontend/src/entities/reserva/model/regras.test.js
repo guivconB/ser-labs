@@ -3,6 +3,7 @@ import {
   diaPermitido,
   fracionar,
   gerarBlocos,
+  normalizeAgora,
   temConflito,
   validarReserva,
 } from './regras.js';
@@ -149,6 +150,20 @@ describe('Regras puras de agendamento (regras.js)', () => {
       expect(() => diaPermitido('2026-10-05', AREA_SAUDE, undefined)).toThrow(/agora/i);
       expect(() => diaPermitido('2026-10-05', AREA_SAUDE, new Date('invalido'))).toThrow(/agora/i);
       expect(() => diaPermitido('2026-10-05', AREA_SAUDE, 'texto-invalido')).toThrow(/agora/i);
+    });
+
+    it('normalizeAgora: rejeita objeto agora sem timestamp finito lançando erro', () => {
+      expect(() =>
+        normalizeAgora({ year: 2026, month: 11, day: 9, dateStr: '2026-11-09' }),
+      ).toThrow(/agora/i);
+      expect(() =>
+        diaPermitido('2026-11-10T08:00', AREA_SAUDE, {
+          year: 2026,
+          month: 11,
+          day: 9,
+          dateStr: '2026-11-09',
+        }),
+      ).toThrow(/agora/i);
     });
   });
 
