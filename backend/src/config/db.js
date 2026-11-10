@@ -17,15 +17,12 @@ const pool = mysql.createPool({
   connectionLimit: 10,
 });
 
+// Os erros do driver sobem sem log aqui: quem registra é o handler central (com a rota),
+// assim cada falha aparece uma vez só no terminal.
 export async function query(sql, values) {
-  try {
-    // pool.execute pega e libera a conexão automaticamente
-    const [results] = await pool.execute(sql, values);
-    return results;
-  } catch (error) {
-    console.error('Erro na query:', error);
-    throw error;
-  }
+  // pool.execute pega e libera a conexão automaticamente
+  const [results] = await pool.execute(sql, values);
+  return results;
 }
 
 export default pool;

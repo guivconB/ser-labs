@@ -69,7 +69,7 @@ describe('config/db', () => {
     expect(execute).toHaveBeenCalledWith('SELECT 1 WHERE id = ?', [1]);
   });
 
-  it('query registra no log e repassa o erro do driver', async () => {
+  it('query repassa o erro do driver sem registrar (o handler central registra uma vez só)', async () => {
     createPool.mockReturnValue({ execute });
     const erro = new Error('conexão recusada');
     execute.mockRejectedValue(erro);
@@ -77,6 +77,6 @@ describe('config/db', () => {
     const { query } = await importDb();
 
     await expect(query('SELECT 1')).rejects.toBe(erro);
-    expect(log).toHaveBeenCalledWith('Erro na query:', erro);
+    expect(log).not.toHaveBeenCalled();
   });
 });

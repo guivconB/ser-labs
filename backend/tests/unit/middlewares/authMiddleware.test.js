@@ -59,25 +59,30 @@ describe('authMiddleware', () => {
     expectRejected(run(`Bearer ${token}`), 401, 'Token inválido');
   });
 
-  it('responde 500 quando JWT_SECRET não está configurado', () => {
+  // Falhas do servidor não respondem daqui: vão para o handler central (500 genérico + log).
+  function expectSentToErrorHandler({ res, next }, message) {
+    expect(res.status).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message }));
+  }
+
+  it('encaminha ao handler central quando JWT_SECRET não está configurado', () => {
     const secret = process.env.JWT_SECRET;
     const token = tokenFor();
     delete process.env.JWT_SECRET;
-    jest.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      expectRejected(run(`Bearer ${token}`), 500, 'Erro interno de autenticação');
+      expectSentToErrorHandler(run(`Bearer ${token}`), 'JWT_SECRET não configurado');
     } finally {
       process.env.JWT_SECRET = secret;
     }
   });
 
-  it('responde 500 (sem expor detalhes) para falhas inesperadas na validação', () => {
+  it('encaminha ao handler central as falhas inesperadas na validação', () => {
     jest.spyOn(jwt, 'verify').mockImplementation(() => {
       throw new Error('falha inesperada');
     });
-    jest.spyOn(console, 'error').mockImplementation(() => {});
 
-    expectRejected(run(`Bearer ${tokenFor()}`), 500, 'Erro interno de autenticação');
+    expectSentToErrorHandler(run(`Bearer ${tokenFor()}`), 'falha inesperada');
   });
 });

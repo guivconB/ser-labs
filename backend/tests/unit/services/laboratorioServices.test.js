@@ -206,10 +206,20 @@ describe('laboratorioServices', () => {
       expect(laboratorioModel.deactivateById).toHaveBeenCalledWith(3);
     });
 
-    it('reactivateLaboratorio', async () => {
+    it('reactivateLaboratorio reativa e devolve o laboratório atualizado', async () => {
       laboratorioModel.reactivateById.mockResolvedValue(true);
-      await expect(service.reactivateLaboratorio(3)).resolves.toBe(true);
+      laboratorioModel.findById.mockResolvedValue({ id: 3, ativo: true });
+
+      await expect(service.reactivateLaboratorio(3)).resolves.toEqual({ id: 3, ativo: true });
       expect(laboratorioModel.reactivateById).toHaveBeenCalledWith(3);
+      expect(laboratorioModel.findById).toHaveBeenCalledWith(3);
+    });
+
+    it('reactivateLaboratorio devolve null sem buscar quando não reativou', async () => {
+      laboratorioModel.reactivateById.mockResolvedValue(false);
+
+      await expect(service.reactivateLaboratorio(3)).resolves.toBeNull();
+      expect(laboratorioModel.findById).not.toHaveBeenCalled();
     });
   });
 });

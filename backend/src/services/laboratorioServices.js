@@ -132,6 +132,10 @@ export async function deactivateLaboratorio(id) {
   return await laboratorioModel.deactivateById(id);
 }
 
+// Reativa e devolve o laboratório atualizado, ou null se ele não existe ou já está ativo.
 export async function reactivateLaboratorio(id) {
-  return await laboratorioModel.reactivateById(id);
+  const reactivated = await laboratorioModel.reactivateById(id);
+  if (!reactivated) return null;
+
+  return await laboratorioModel.findById(id);
 }

@@ -141,13 +141,11 @@ export async function reactivateLaboratorio(req, res) {
   const id = parseId(req, res);
   if (id === null) return res;
 
-  const reactivated = await laboratorioService.reactivateLaboratorio(id);
+  const laboratorio = await laboratorioService.reactivateLaboratorio(id);
 
-  if (!reactivated) {
+  if (!laboratorio) {
     return res.status(404).json({ error: 'Laboratório não encontrado ou já ativo' });
   }
-
-  const laboratorio = await laboratorioService.getLaboratorioById(id);
 
   return res.status(200).json({
     message: 'Laboratório reativado com sucesso',
