@@ -177,10 +177,10 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Todas as subtas
 | **Intro (A2)** | Bom exercício para quem está começando no front | TODO. **Guia passo a passo: [`TAREFA_TELA_INTRO.md`](./TAREFA_TELA_INTRO.md)**. Tela estática: fundo, símbolo do logo, título, subtítulo e botões Entrar/Técnico levando para `/login`. As imagens do Figma já estão em `frontend/src/shared/assets/brand/`. Complexidade baixa (meio dia a 1 dia). Vai substituir a página provisória de `/` |
 | **Loading (A7) com animação do logo** | — | TODO. O Figma **não tem keyframes** (o movimento não está especificado). O `Logo.jsx` já desenha as 7 esferas como `<circle>` separados, e isso permite animar cada uma. Níveis: 1) logo inteiro pulsando ou girando (~2h); 2) cada esfera com movimento próprio só com CSS (0,5 a 1 dia, **recomendado**); 3) logo "viajando" da Intro para o Loading (1 a 2 dias, com biblioteca). Respeitar `prefers-reduced-motion`. **Antes:** pedir vídeo/GIF ou descrição do movimento a quem desenhou |
 | **Fila de aprovação de agendamentos** | Técnico e Coordenação | TODO. **Sem tela no Figma**, precisa de desenho. Os dados mock já existem: `getReservasPendentes()`. Aprovar/rejeitar com justificativa (tabela `aprovacoes`) |
-| **Painel da Coordenação** | Coordenação | TODO. **Sem tela no Figma**. Relatórios gerenciais de ocupação e gestão de usuários (o backend de usuários já existe) |
+| **Painel da Coordenação** | Coordenação | Gestão de usuários **feita** (PR `feat/gestao-usuarios`, 10/11/2026). Relatórios gerenciais: TODO, **sem tela no Figma** |
 | **Reporte de avarias** (sem QR Code) | A definir | Backlog, **não garantido**: depende de conversa com a equipe de inventário da instituição. A tabela `ocorrencias` existe no banco |
 | **Metas** | Técnico/Coordenação (nunca Docente) | **Stand-by**: o time ainda discute se vai existir. Não produzir |
-| Wizard "Agendar Lab" | Docente | Depois do bloco C. Incluir campo PAP para Saúde |
+| Wizard "Agendar Lab" | Docente | **Em andamento** (10/11/2026). Base pronta (Stepper, Calendar, TimeRangePicker, regras e mocks). Plano de execução e lacunas do backend em [`ESTUDO_WIZARD_AGENDAMENTO.md`](./ESTUDO_WIZARD_AGENDAMENTO.md); especificação na seção 3.2 do [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md) |
 | Começar / Finalizar aula e feedback | Docente | Depois do bloco C |
 | Solicitação de troca de horário | Docente | Depois do wizard |
 | Integração com o backend | Todos | Depois das telas: trocar o corpo das funções em `entities/*/api` pelas chamadas reais (seção 7) |
