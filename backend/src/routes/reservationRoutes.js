@@ -245,7 +245,7 @@ router.patch(
  *       '404':
  *         description: Reserva não encontrada
  *       '409':
- *         description: Reserva não está pendente
+ *         description: Reserva não está pendente ou laboratório inativo
  */
 router.patch(
   '/:id/reject',
