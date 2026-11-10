@@ -1,4 +1,10 @@
-export { getDisponibilidadeDia, getDisponibilidadeMes } from './api/disponibilidadeApi.js';
+export {
+  classificarTurno,
+  getDisponibilidadeDia,
+  getDisponibilidadeMes,
+  STATUS_TURNO,
+  TURNOS_HORARIOS,
+} from './api/disponibilidadeApi.js';
 export { getHistorico, getMinhasReservas, getReservasPendentes } from './api/reservaApi.js';
 export { getStatusLabel, getStatusModifier } from './model/labels.js';
 export {

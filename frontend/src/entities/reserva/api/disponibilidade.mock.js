@@ -6,21 +6,21 @@ function pad2(n) {
 
 /**
  * Definições oficiais dos turnos acadêmicos:
- * - MANHA: 07:30 – 12:40
- * - TARDE: 13:00 – 17:20
- * - NOITE: 18:30 – 22:00
+ * - MANHA: 07:30 – 12:40 (310 min)
+ * - TARDE: 13:00 – 17:20 (260 min)
+ * - NOITE: 18:30 – 22:00 (210 min)
  */
-export const TURNOS_HORARIOS = {
-  MANHA: { inicio: '07:30', fim: '12:40' },
-  TARDE: { inicio: '13:00', fim: '17:20' },
-  NOITE: { inicio: '18:30', fim: '22:00' },
-};
+export const TURNOS_HORARIOS = Object.freeze({
+  MANHA: { inicio: '07:30', fim: '12:40', minutos: 310 },
+  TARDE: { inicio: '13:00', fim: '17:20', minutos: 260 },
+  NOITE: { inicio: '18:30', fim: '22:00', minutos: 210 },
+});
 
-export const STATUS_TURNO = {
+export const STATUS_TURNO = Object.freeze({
   LIVRE: 'LIVRE',
-  QUASE: 'QUASE',
-  CHEIO: 'CHEIO',
-};
+  QUASE_OCUPADO: 'QUASE_OCUPADO',
+  OCUPADO: 'OCUPADO',
+});
 
 // Grade semanal padrão coerente com MOCK_STATUS_AO_VIVO e MOCK_LABORATORIOS
 // Dias da semana: 0 = Dom, 1 = Seg, 2 = Ter, 3 = Qua, 4 = Qui, 5 = Sex, 6 = Sáb
@@ -66,6 +66,15 @@ const GRADE_SEMANAL = {
       },
     ],
     4: [
+      // Tarde inteira ocupada: 13:00 - 17:20 (260 min) -> OCUPADO
+      {
+        inicio: '13:00',
+        fim: '17:20',
+        docente: 'Prof. Marcos',
+        docente_id: 5,
+        disciplina: 'Sistemas Operacionais',
+        codigo: 'TEC172730410',
+      },
       {
         inicio: '18:30',
         fim: '21:00',
@@ -108,6 +117,17 @@ const GRADE_SEMANAL = {
         codigo: 'ANA172730403',
       },
     ],
+    5: [
+      // Manhã inteira ocupada: 07:30 - 12:40 (310 min) -> OCUPADO
+      {
+        inicio: '07:30',
+        fim: '12:40',
+        docente: 'Prof. Roberto',
+        docente_id: 6,
+        disciplina: 'Anatomia Prática Integral',
+        codigo: 'ANA172730499',
+      },
+    ],
   },
   3: {
     // Anatomia 2 (Saúde)
@@ -122,6 +142,7 @@ const GRADE_SEMANAL = {
       },
     ],
     2: [
+      // 08:00 - 09:40: 100 min de 310 min -> LIVRE (<= 50%)
       {
         inicio: '08:00',
         fim: '09:40',
@@ -245,27 +266,130 @@ const GRADE_SEMANAL = {
 };
 
 /**
- * Calcula a classificação do turno com base nos minutos ocupados.
- * - 0 min: LIVRE
- * - > 0 e <= 100 min: QUASE (quase ocupado)
- * - > 100 min: CHEIO (ocupado)
+ * Função pura que classifica o estado de disponibilidade de um turno com base nas regras da PO:
+ * - LIVRE (verde): menos de 50% dos minutos ocupados e há espaço para novos blocos.
+ * - QUASE_OCUPADO (amarelo): MAIS de 50% dos minutos ocupados, mas ainda cabe ao menos um bloco de aula (50 min + 5 min buffer).
+ * - OCUPADO (vermelho): não cabe mais nenhum bloco livre no turno (considerando o buffer técnico de 5 min).
+ *
+ * @param {Array<{ inicio?: string, fim?: string, hora_inicio?: string, hora_fim?: string }>} ocupados
+ * @param {string|{ inicio: string, fim: string }} turno - 'MANHA' | 'TARDE' | 'NOITE' ou objeto com limites
+ * @param {{ duracaoBloco?: number, buffer?: number }} [opcoes]
+ * @returns {'LIVRE' | 'QUASE_OCUPADO' | 'OCUPADO'}
  */
-function classificarTurno(minutosOcupados) {
-  if (minutosOcupados <= 0) return STATUS_TURNO.LIVRE;
-  if (minutosOcupados <= 100) return STATUS_TURNO.QUASE;
-  return STATUS_TURNO.CHEIO;
+export function classificarTurno(ocupados, turno, { duracaoBloco = 50, buffer = 5 } = {}) {
+  let tInicioStr = '00:00';
+  let tFimStr = '23:59';
+
+  if (typeof turno === 'string') {
+    const chave = turno.toUpperCase();
+    const def = TURNOS_HORARIOS[chave];
+    if (def) {
+      tInicioStr = def.inicio;
+      tFimStr = def.fim;
+    }
+  } else if (turno && typeof turno === 'object') {
+    tInicioStr = turno.inicio || turno.hora_inicio || '00:00';
+    tFimStr = turno.fim || turno.hora_fim || '23:59';
+  }
+
+  const tStart = timeToMinutes(tInicioStr);
+  const tEnd = timeToMinutes(tFimStr);
+  const duracaoTurno = tEnd - tStart;
+
+  if (!Array.isArray(ocupados) || ocupados.length === 0 || duracaoTurno <= 0) {
+    return STATUS_TURNO.LIVRE;
+  }
+
+  const intervalos = [];
+
+  for (const oc of ocupados) {
+    if (!oc) continue;
+    const ocStart = timeToMinutes(oc.inicio || oc.hora_inicio);
+    const ocEnd = timeToMinutes(oc.fim || oc.hora_fim);
+    if (ocStart === null || ocEnd === null || ocEnd <= ocStart) continue;
+
+    const clipStart = Math.max(ocStart, tStart);
+    const clipEnd = Math.min(ocEnd, tEnd);
+
+    if (clipEnd > clipStart) {
+      intervalos.push([clipStart, clipEnd]);
+    }
+  }
+
+  if (intervalos.length === 0) {
+    return STATUS_TURNO.LIVRE;
+  }
+
+  intervalos.sort((a, b) => a[0] - b[0]);
+
+  const mesclados = [intervalos[0]];
+  for (let i = 1; i < intervalos.length; i += 1) {
+    const ultimo = mesclados[mesclados.length - 1];
+    const atual = intervalos[i];
+    if (atual[0] <= ultimo[1]) {
+      ultimo[1] = Math.max(ultimo[1], atual[1]);
+    } else {
+      mesclados.push(atual);
+    }
+  }
+
+  let minutosOcupados = 0;
+  for (const [start, end] of mesclados) {
+    minutosOcupados += end - start;
+  }
+
+  // Verifica se ainda cabe algum bloco livre de `duracaoBloco` respeitando `buffer`
+  let cabeBloco = false;
+
+  // 1. Gap antes do primeiro bloco
+  const primeiro = mesclados[0];
+  if (primeiro[0] > tStart && tStart + duracaoBloco + buffer <= primeiro[0]) {
+    cabeBloco = true;
+  }
+
+  // 2. Gaps intermediários entre blocos
+  if (!cabeBloco) {
+    for (let i = 0; i < mesclados.length - 1; i += 1) {
+      const fimAtual = mesclados[i][1];
+      const inicioProx = mesclados[i + 1][0];
+      if (fimAtual + buffer + duracaoBloco + buffer <= inicioProx) {
+        cabeBloco = true;
+        break;
+      }
+    }
+  }
+
+  // 3. Gap após o último bloco
+  if (!cabeBloco) {
+    const ultimo = mesclados[mesclados.length - 1];
+    if (ultimo[1] < tEnd && ultimo[1] + buffer + duracaoBloco <= tEnd) {
+      cabeBloco = true;
+    }
+  }
+
+  if (!cabeBloco) {
+    return STATUS_TURNO.OCUPADO;
+  }
+
+  if (minutosOcupados / duracaoTurno > 0.5) {
+    return STATUS_TURNO.QUASE_OCUPADO;
+  }
+
+  return STATUS_TURNO.LIVRE;
 }
 
 /**
  * Gera os blocos ocupados de um laboratório em uma data específica.
- * Completamente determinístico (baseado no dia da semana da data e dados do laboratório).
+ * Completamente determinístico (baseado no dia da semana da data).
+ * Retorna no formato exato estipulado no contrato do plano:
+ * [{ id, reserva_id, data, hora_inicio, hora_fim, grupo, docente_id, docente_nome, disciplina }]
  */
 export function buildMockDisponibilidadeDia(laboratorioId, dataISO) {
   const labId = Number(laboratorioId);
   const dParts = parseDateParts(dataISO);
   if (!dParts) return [];
 
-  // Cria objeto Date no fuso local sem deslocamento
+  // Fuso local sem deslocamento
   const localDate = new Date(dParts.year, dParts.month - 1, dParts.day);
   const dayOfWeek = localDate.getDay();
 
@@ -280,24 +404,22 @@ export function buildMockDisponibilidadeDia(laboratorioId, dataISO) {
   return daySlots.map((slot, index) => ({
     id: labId * 1000 + dParts.day * 10 + (index + 1),
     reserva_id: 100 + labId * 10 + index,
+    // ⚠️ Campo extra mantido para compatibilidade com telas/testes legados
     codigo: slot.codigo,
     data: dataISO,
-    inicio: slot.inicio,
-    fim: slot.fim,
     hora_inicio: slot.inicio,
     hora_fim: slot.fim,
     grupo: 1,
-    docente: slot.docente,
-    docente_nome: slot.docente,
     docente_id: slot.docente_id,
+    docente_nome: slot.docente,
     disciplina: slot.disciplina,
   }));
 }
 
 /**
  * Gera a disponibilidade mensal de um laboratório no formato das esferas do calendário:
- * Por dia: { data, turnos: { MANHA, TARDE, NOITE, manha, tarde, noite } }
- * em LIVRE | QUASE | CHEIO.
+ * Por dia: { data, turnos: { MANHA, TARDE, NOITE } }
+ * com valores em 'LIVRE' | 'QUASE_OCUPADO' | 'OCUPADO'.
  */
 export function buildMockDisponibilidadeMes(laboratorioId, anoMes) {
   const match = /^(\d{4})-(\d{2})$/.exec(String(anoMes).trim());
@@ -307,63 +429,20 @@ export function buildMockDisponibilidadeMes(laboratorioId, anoMes) {
   const month = Number(match[2]);
   if (month < 1 || month > 12) return [];
 
-  // Dias no mês selecionado
+  // Dias no mês selecionado (suporta 28, 29 bissexto, 30 e 31 dias)
   const daysInMonth = new Date(year, month, 0).getDate();
   const dias = [];
-
-  const turnosLimites = {
-    MANHA: {
-      inicio: timeToMinutes(TURNOS_HORARIOS.MANHA.inicio),
-      fim: timeToMinutes(TURNOS_HORARIOS.MANHA.fim),
-    },
-    TARDE: {
-      inicio: timeToMinutes(TURNOS_HORARIOS.TARDE.inicio),
-      fim: timeToMinutes(TURNOS_HORARIOS.TARDE.fim),
-    },
-    NOITE: {
-      inicio: timeToMinutes(TURNOS_HORARIOS.NOITE.inicio),
-      fim: timeToMinutes(TURNOS_HORARIOS.NOITE.fim),
-    },
-  };
 
   for (let d = 1; d <= daysInMonth; d += 1) {
     const dataISO = `${year}-${pad2(month)}-${pad2(d)}`;
     const blocosDoDia = buildMockDisponibilidadeDia(laboratorioId, dataISO);
 
-    const minutosPorTurno = {
-      MANHA: 0,
-      TARDE: 0,
-      NOITE: 0,
-    };
-
-    for (const bloco of blocosDoDia) {
-      const bStart = timeToMinutes(bloco.inicio);
-      const bEnd = timeToMinutes(bloco.fim);
-      if (bStart === null || bEnd === null || bEnd <= bStart) continue;
-
-      for (const [turnoNome, limites] of Object.entries(turnosLimites)) {
-        // Interseção entre o bloco e o intervalo do turno
-        const interInicio = Math.max(bStart, limites.inicio);
-        const interFim = Math.min(bEnd, limites.fim);
-        if (interFim > interInicio) {
-          minutosPorTurno[turnoNome] += interFim - interInicio;
-        }
-      }
-    }
-
-    const stManha = classificarTurno(minutosPorTurno.MANHA);
-    const stTarde = classificarTurno(minutosPorTurno.TARDE);
-    const stNoite = classificarTurno(minutosPorTurno.NOITE);
-
     dias.push({
       data: dataISO,
       turnos: {
-        MANHA: stManha,
-        TARDE: stTarde,
-        NOITE: stNoite,
-        manha: stManha,
-        tarde: stTarde,
-        noite: stNoite,
+        MANHA: classificarTurno(blocosDoDia, 'MANHA'),
+        TARDE: classificarTurno(blocosDoDia, 'TARDE'),
+        NOITE: classificarTurno(blocosDoDia, 'NOITE'),
       },
     });
   }
