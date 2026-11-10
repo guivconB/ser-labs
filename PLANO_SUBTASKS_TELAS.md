@@ -85,6 +85,7 @@ Cada componente abaixo deve ser criado **uma vez**, pela subtask indicada. Quem 
 | U14 | **`DataTable`** simples: colunas, ordenação, linha clicável, paginação no cliente | Q1 | R2, I1, I3 | ❌ | M | U9 |
 | U15 | **`Menu` / `Popover`** (dropdown ancorado, fecha ao clicar fora e com `Esc`) | B3 | H2, H3 | ❌ | P | — |
 | U16 | **`Switch`** (liga/desliga) | H1 (preferências) | I2 (`ativo`) | 332:387, 336:394 | P | — |
+| U17 | **`FileUpload`**: área de soltar + botão, tipos e tamanho máximo por prop, prévia (miniatura de imagem ou ícone de PDF), "Ver" e "Remover", erros acessíveis | W4 (PAP) | T4 (CSV), Q2 (ver a PAP) | ❌ | M | U1 |
 
 **Fora de `shared/ui`** (componentes de negócio, ficam em `entities`):
 - `ReservaCard` (C1, em `entities/reserva`): recebe as variantes `proxima`, `historico` e o slot de ação (Começar/Finalizar, K1).
@@ -130,6 +131,19 @@ Em todos: respeitar `prefers-reduced-motion` (mostrar o símbolo parado com text
 
 **Objetivo:** o Docente pede um laboratório em passos, num modal aberto pelo card "+ Agendar Lab" (C3). O pedido nasce **PENDENTE** e vai para a fila de aprovação (3.7).
 
+> **Decisões da PO (09/11/2026)** — valem mais que o Figma e que o restante desta seção onde houver conflito.
+>
+> 1. **PAP é um arquivo, não um código.** Cada Docente monta a sua PAP; o sistema não tem acesso a um catálogo delas. O Docente **anexa o arquivo** (imagem ou PDF) e o Técnico **visualiza** na fila de aprovação e no detalhe da reserva. O campo só aparece **depois que o Docente escolhe um laboratório de Saúde**, e aí é obrigatório (Q-W1).
+> 2. **Turmas vêm de um cadastro.** Haverá uma tela de cadastro manual de turmas (seção 3.12), alimentada com as turmas da instituição. O passo 1 do Wizard lista as turmas cadastradas (Q-W2).
+> 3. **Um laboratório e uma data por pedido** no MVP. Mais de uma data depende da regra do backend e fica para depois (Q-W3).
+> 4. **Tela de revisão** antes de enviar, mais a tela de sucesso, sem Figma: especificadas abaixo, em "Passo 4 — Revisão e envio" (Q-W4).
+> 5. **"Quase ocupado"** (esfera amarela) = mais de 50% das horas do turno reservadas (Q-W5).
+> 6. **TI tem os mesmos limites de antecedência que Saúde:** mínimo de 72 h e máximo de 15 dias para qualquer laboratório (Q-W9). A duração de bloco de 50 min continua só em Saúde.
+> 7. **Turma acima da lotação:** o sistema divide em grupos e **o Docente escolhe o horário de cada grupo** no mesmo dia (Q-W10).
+> 8. **Fotos dos laboratórios:** a ideia é fotografar os laboratórios. Se não der até o MVP, usar um **ícone genérico por área** (um para Saúde, um para TI) (Q-W8).
+>
+> **Ordem final dos passos:** 1. Turma → 2. Laboratório (+ PAP se Saúde) → 3. Data e horário(s) → 4. Revisão → Sucesso. O stepper fica com **4 barras** (Turma, Laboratório, Data e hora, Revisão).
+
 **Frames do Figma**
 
 | Passo | Frames | O que tem |
@@ -138,7 +152,7 @@ Em todos: respeitar `prefers-reduced-motion` (mostrar o símbolo parado com text
 | 2. Escolha o laboratório | 201:923 (sem painel), 217:337 (com painel) | **Tipo** (campo com lupa, não select) e **Laboratório** (select). Botões **Próximo** e **Voltar**. Painel lateral com **foto**, nome, subtítulo, descrição, Local (Sala, Andar), Capacidade e **Equipamentos** |
 | 3a. Data | 235:160, 314:588 (com legenda) | Botão ⓘ abre o painel "Disponibilidade" (legenda das esferas e do botão de troca). Calendário mensal com setas **para cima/baixo** e 3 esferas por dia (Manhã, Tarde, Noite) em verde/amarelo/vermelho |
 | 3b. Hora | 306:1835, 457:1578 (iguais), `Frame 88` 455:226 (timeline rolada) | Título "1 de outubro de 2026" (dia e mês clicáveis, `Frame 235` 339:553), faixa da semana com setas, chip `00:00 → 00:00` (`Frame 225` 339:442) e **timeline do dia** com "Horário Livre" e blocos ocupados (professor, disciplina, horário, botão ↻ de troca) |
-| Confirmação | ❌ | Não existe no Figma |
+| Confirmação | ❌ | Não existe no Figma. Especificada abaixo ("Passo 4 — Revisão e envio") |
 
 Peças: stepper `Frame 95` (201:554), botão info `Frame 102` (314:118).
 
@@ -156,15 +170,15 @@ Peças: stepper `Frame 95` (201:554), botão info `Frame 102` (314:118).
 | Regra | Saúde | TI | Onde aplicar no front |
 |---|---|---|---|
 | Antecedência mínima (`antecedencia_min_horas`) | 72 h | 72 h | Dias com início a menos de 72 h ficam desabilitados no calendário; horários do dia de hoje+3 antes do limite também |
-| Antecedência máxima (`antecedencia_max_dias`) | 15 dias | sem limite (`NULL`) | Dias além do limite desabilitados; navegação de mês não passa do limite em Saúde |
-| Duração do bloco (`duracao_bloco_min`) | 50 min | livre (`NULL`) | Em Saúde, o seletor de horário anda em blocos de 50 min (ex.: 18:30–19:20, 18:30–20:10 = 2 blocos) |
-| Buffer (`buffer_min`) | 5 min | 5 min | Entre o fim de uma reserva **de outra turma** e o início da sua precisa haver 5 min livres. A timeline marca o buffer como ocupado |
-| Lotação e fracionamento (`lotacao_padrao`) | 35 | sem regra | Se `qtd_alunos > 35`, a turma vira `ceil(qtd/35)` **grupos**; cada grupo é um `reserva_blocos` com `grupo = 1, 2…` e seu `qtd_alunos`. O front mostra o aviso e quantos blocos serão pedidos |
-| Capacidade do laboratório (`laboratorios.capacidade`) | — | — | Avisar se a turma (ou o grupo) não cabe no laboratório escolhido |
-| Trava de bloqueio em massa (`max_datas_por_reserva`) | 10 | 10 | Uma reserva tem no máximo 10 datas. **O Figma só permite 1 data por pedido** (Q-W3) |
-| Campos obrigatórios | disciplina, `qtd_alunos` e **PAP** (`paps.codigo`) | professor, laboratório, data e horário | O passo 1 pede PAP **só quando a área for Saúde**. Como a área só é escolhida no passo 2, ver Q-W1 |
+| Antecedência máxima (`antecedencia_max_dias`) | 15 dias | 15 dias (decisão da PO; o seed do banco ainda diz `NULL`) | Dias além do limite desabilitados; navegação de mês não passa do limite |
+| Duração do bloco (`duracao_bloco_min`) | 50 min | livre (`NULL`) | Em Saúde, o seletor de horário anda em blocos de 50 min contados a partir do início de cada turno. Os blocos de um mesmo grupo ficam **colados**, sem intervalo (ex.: 18:30–19:20 = 1 bloco; 18:30–20:10 = 2 blocos) |
+| Buffer (`buffer_min`) | 5 min | 5 min | 5 min livres entre o fim de uma reserva **de outra turma** e o início da sua, e também **entre os grupos da mesma turma** (decisão da PO, 09/11/2026: troca de alunos e arrumação da bancada). Ex.: grupo 1 de 18:30 a 20:10, grupo 2 a partir das 20:15. A timeline marca o buffer como ocupado |
+| Lotação e fracionamento (`lotacao_padrao`) | 35 | sem regra | Se `qtd_alunos > 35`, a turma vira `ceil(qtd/35)` **grupos**; cada grupo é um `reserva_blocos` com `grupo = 1, 2…` e seu `qtd_alunos`. **O Docente escolhe o horário de cada grupo** no passo 3 (todos na mesma data). O front mostra o aviso e quantos grupos serão pedidos |
+| Capacidade do laboratório (`laboratorios.capacidade`) | — | — | O Docente não tem como garantir quantos alunos vão à aula (Q-W11), então **não há campo de quantidade no pedido**. O passo 2 e a revisão mostram "Este laboratório comporta até X pessoas" como orientação. Se a turma cadastrada for maior que a capacidade, aparece um aviso que não bloqueia |
+| Trava de bloqueio em massa (`max_datas_por_reserva`) | 10 | 10 | No MVP o front pede **1 data por pedido** (decisão da PO). A trava de 10 continua valendo no backend para quando houver várias datas |
+| Campos obrigatórios | turma, laboratório, data, horário e **arquivo da PAP** | turma, laboratório, data e horário | O campo de PAP aparece no passo 2, **só depois de escolher um laboratório de Saúde**. Se o Docente trocar para um laboratório de TI, o arquivo é descartado (com aviso) |
 | Turnos | Manhã 7:30–12:40 · Tarde 13:00–17:20 · Noite 18:30–22:00 | idem | Esferas do calendário e divisão da timeline |
-| Cor da esfera | verde = livre · amarelo = quase ocupado · vermelho = ocupado | idem | O limite de "quase ocupado" não está definido (Q-W5) |
+| Cor da esfera | verde = livre · amarelo = quase ocupado · vermelho = ocupado | idem | Amarelo = mais de 50% das horas do turno reservadas; vermelho = turno sem nenhum horário livre que caiba um bloco |
 
 **Dados mockados** (novos arquivos em `entities/*/api`; nomes de campo do `schema.sql`, extras marcados com ⚠️)
 
@@ -173,9 +187,9 @@ Peças: stepper `Frame 95` (201:554), botão info `Frame 102` (314:118).
 getAreas() → [{ id, codigo: 'SAUDE'|'TI', nome, antecedencia_min_horas, antecedencia_max_dias,
                 lotacao_padrao, duracao_bloco_min, buffer_min, max_datas_por_reserva }]
 
-// entities/turma/api/turmaApi.js         ⚠️ não há tabela de turmas (seção 2 do plano)
-getMinhasTurmas() → [{ curso, disciplina, periodo, turma, qtd_alunos,
-                       lider ⚠️, turno ⚠️, modalidade ⚠️, horario ⚠️, dias ⚠️ }]
+// entities/turma/api/turmaApi.js         ⚠️ tabela `turmas` ainda não existe (cadastro na seção 3.12)
+getMinhasTurmas() → [{ id, curso, disciplina, periodo, codigo, qtd_alunos,
+                       lider, turno, modalidade, horario_inicio, horario_fim, dias_semana }]
 
 // entities/laboratorio/api/laboratorioApi.js
 getLaboratorios({ area_codigo })        GET /api/laboratorios?area=  (filtro ⚠️ não existe hoje)
@@ -190,27 +204,52 @@ getDisponibilidadeMes(laboratorioId, 'AAAA-MM')
 getDisponibilidadeDia(laboratorioId, 'AAAA-MM-DD')
   → [{ id, reserva_id, data, hora_inicio, hora_fim, grupo, docente_id, docente_nome, disciplina }]
                                          GET /api/laboratorios/:id/disponibilidade?data=
-criarReserva({ laboratorio_id, curso, disciplina, qtd_alunos, observacao,
-               pap: { codigo, descricao } | null,
-               blocos: [{ data, hora_inicio, hora_fim, grupo, qtd_alunos }] })
-  → { id, codigo ⚠️, status: 'PENDENTE' }   POST /api/reservas
+criarReserva({ laboratorio_id, turma_id ⚠️, qtd_alunos, observacao,
+               papArquivo: File | null,       // ⚠️ upload: contrato a combinar com o backend
+               blocos: [{ data, hora_inicio, hora_fim, grupo, qtd_alunos }] })   // 1 data; 1 bloco por grupo
+  → { id, codigo ⚠️, status: 'PENDENTE' }   POST /api/reservas (multipart/form-data ⚠️)
 ```
 
-O mock de `criarReserva` deve validar as mesmas regras (72 h, 15 dias, conflito + buffer, máximo de datas) e devolver `mockError(mensagem, 422)`, para a tela já tratar os erros que o backend vai mandar.
+O mock de `criarReserva` deve validar as mesmas regras (72 h, 15 dias, conflito + buffer, 1 data, PAP obrigatório em Saúde) e devolver `mockError(mensagem, 422)`, para a tela já tratar os erros que o backend vai mandar. A tela só conhece `criarReserva`: se o backend preferir subir a PAP numa rota separada, a troca fica dentro da função.
 
-**Imagens:** foto de cada laboratório (no Figma só há a do LAB 01 em 217:337); ilustrações dos cards por área (`Frame 68` 166:461 e `Frame 69` 166:456, a de Tecnologia é o desenho de USB); esferas da legenda podem ser CSS.
+**Imagens:** foto de cada laboratório quando houver (no Figma só há a do LAB 01 em 217:337); **até lá, um ícone genérico por área** no painel do laboratório; ilustrações dos cards por área (`Frame 68` 166:461 e `Frame 69` 166:456, a de Tecnologia é o desenho de USB); esferas da legenda podem ser CSS.
+
+**PAP (anexo)**
+- Usa o `FileUpload` (U17): área de soltar arquivo + botão "Escolher arquivo". Aceita JPG, PNG e PDF de até 5 MB (decisão da PO, Q-W12).
+- Depois de anexar: miniatura (imagem) ou ícone de PDF, com o nome e o tamanho do arquivo, e os botões "Ver" e "Remover".
+- Erros no próprio campo: tipo não aceito, arquivo grande demais, falha no envio.
+- O Técnico vê o arquivo na fila de aprovação (Q2) e no detalhe da reserva (V1), com opção de abrir em tamanho grande ou baixar.
+
+**Passo 4 — Revisão e envio** (sem Figma; seguir o visual do Modal e dos cards)
+- Título "Revise seu pedido". Um cartão por bloco, cada um com o botão "Editar" (Button ghost sm), que volta ao passo correspondente sem perder o resto do rascunho:
+  - **Turma:** curso, disciplina, período, código da turma, turno e quantidade de alunos cadastrada (só como referência).
+  - **Laboratório:** nome, chip da área, local, "Comporta até X pessoas" e, em Saúde, a PAP anexada (miniatura + "Ver").
+  - **Data e horário:** data por extenso ("terça-feira, 17 de novembro de 2026") e a lista de grupos com horário e alunos ("Grupo 1 · 35 alunos · 13:00–14:40"); em Saúde, a quantidade de blocos de 50 min.
+- Campo **Observação** opcional (`TextArea`, até 500 caracteres, com contador).
+- Avisos acima do rodapé: fracionamento ("Sua turma de 70 alunos foi dividida em 2 grupos") e "O pedido fica **Pendente** até um técnico aprovar".
+- Antes de liberar o envio, roda de novo o `validarReserva`. Se algo ficou inválido (ex.: a data passou do limite de 72 h enquanto o Docente preenchia), mostra a lista de problemas com link para o passo.
+- Rodapé: **Voltar** e **Enviar pedido** (com `loading`). Erro de regra do backend (422): mensagem no topo da revisão. Conflito de horário: volta ao passo 3 com a mensagem.
+- **Sucesso**, dentro do mesmo modal: ícone de confirmação, "Pedido enviado!", código do agendamento (se o backend gerar), chip "Pendente" e os botões "Ver meus laboratórios" (fecha o modal) e "Agendar outro" (limpa o rascunho e volta ao passo 1). O novo card "Pendente" aparece no carrossel.
+
+**O que estas decisões pedem do backend** (para o time do backend; o front segue com mocks enquanto isso)
+- `areas`: seed de TI com `antecedencia_max_dias = 15`.
+- `paps`: guardar o **arquivo** em vez de `codigo` (caminho/URL, nome original, tipo, tamanho e data de envio); upload multipart com limite de tipo e de tamanho; rota autenticada para o Técnico e a Coordenação visualizarem.
+- `turmas`: tabela nova (campos na seção 3.12) com `docente_id` (**um docente por turma**), CRUD `/api/turmas` só para a Coordenação, `GET /api/turmas/minhas` para o Docente e `reservas.turma_id`.
+- `reservas`: aceitar **uma data** por pedido no MVP e um horário próprio para cada grupo (`reserva_blocos` já comporta isso), com 5 min de buffer entre os grupos e blocos de 50 min colados dentro de cada grupo em Saúde.
+- `usuarios`: `area_id` obrigatória para Técnico e nula para os outros perfis; a fila de aprovação do Técnico filtra pela área dele.
+- `laboratorios.foto_url` quando houver as fotos.
 
 | # | Subtask | Entrega | Tam. | Depende de |
 |---|---|---|:---:|:---:|
-| W1 | Casca do wizard: `features/agendar-lab` com `Modal` + `Stepper`, estado do rascunho em um `useReducer`, navegação Próximo/Voltar/Cancelar, confirmação ao fechar com dados preenchidos | Modal abre pelo card "+ Agendar Lab" (C3) e troca de passo | M | U1, U3, U5, C3 |
+| W1 | Casca do wizard: `features/agendar-lab` com `Modal` + `Stepper` (4 barras), estado do rascunho em um `useReducer`, navegação Próximo/Voltar/Cancelar, confirmação ao fechar com dados preenchidos | Modal abre pelo card "+ Agendar Lab" (C3) e troca de passo | M | U1, U3, U5, C3 |
 | W2 | Mocks de áreas, turmas e laboratório com detalhes (`getAreas`, `getMinhasTurmas`, `getLaboratorio`) + testes | Funções e dados no formato acima | P | — |
-| W3 | Passo 1 "Escolha a turma": selects encadeados (curso → matéria → período → turma) e painel "Detalhes da turma"; campo **PAP** e campo **Qtd. de alunos** editável | Validação por passo; PAP obrigatório em Saúde | M | W1, W2, Q-W1, Q-W2 |
-| W4 | Passo 2 "Escolha o laboratório": busca de tipo/área, select de laboratório filtrado pela área, painel com foto, local, capacidade e equipamentos; aviso de capacidade | Escolher área define as regras dos passos seguintes | M | W1, W2 |
-| W5 | Mock de disponibilidade (`getDisponibilidadeMes`, `getDisponibilidadeDia`) + funções puras de regra em `entities/reserva/model/regras.js` (`diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`) **com testes Jest** | Regras testadas sem tela | M | W2 |
-| W6 | Passo 3a "Data": `Calendar` com `TurnoDots`, dias bloqueados (72 h / 15 dias / passado), botão ⓘ com o painel "Disponibilidade" (legenda) | Seleção de 1 data (ou várias, conforme Q-W3) | M | U12, W5 |
-| W7 | Passo 3b "Hora": título com dia/mês clicáveis, faixa da semana, `TimeRangePicker`, timeline do dia (livre, ocupado, buffer) e botão ↻ nos ocupados (abre X1) | Horário válido conforme bloco de 50 min (Saúde) e buffer | G | U13, W5 |
-| W8 | Resumo e envio: tela de revisão (**não existe no Figma**, Q-W4), aviso de fracionamento, `criarReserva()`, `Toast` de sucesso, novo card "Pendente" no carrossel | Pedido criado no mock | M | W3–W7, U8 |
-| W9 | Testes do fluxo | Caminho feliz TI e Saúde (com PAP), PAP faltando, data a menos de 72 h, turma de 70 alunos gerando 2 grupos, conflito | M | W8 |
+| W3 | Passo 1 "Escolha a turma": selects encadeados (curso → disciplina → período → turma) a partir das turmas cadastradas do Docente e painel "Detalhes da turma"; **sem campo de quantidade** (a quantidade da turma aparece só como referência, Q-W11) | Validação por passo | M | W1, W2 |
+| W4 | Passo 2 "Escolha o laboratório": busca de tipo/área, select de laboratório filtrado pela área, painel com foto (ou ícone da área), local, capacidade e equipamentos; aviso de capacidade; **anexo da PAP só em laboratório de Saúde** | Escolher o laboratório define a área e as regras dos passos seguintes | M | W1, W2, U17 |
+| W5 | Mock de disponibilidade (`getDisponibilidadeMes`, `getDisponibilidadeDia`) + funções puras de regra em `entities/reserva/model/regras.js` (`diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva`) **com testes Jest** | Regras testadas sem tela | M | W2 |
+| W6 | Passo 3a "Data": `Calendar` (modo `single`) com `TurnoDots`, dias bloqueados (72 h / 15 dias / passado), botão ⓘ com o painel "Disponibilidade" (legenda) | Seleção de 1 data | M | U12, W5 |
+| W7 | Passo 3b "Hora": título com dia/mês clicáveis, faixa da semana, `TimeRangePicker` **por grupo** (quando a turma for fracionada), timeline do dia (livre, ocupado, buffer) e botão ↻ nos ocupados (abre X1) | Horário de cada grupo válido conforme bloco de 50 min (Saúde) e buffer | G | U13, W5 |
+| W8 | Passo 4 "Revisão e envio" + tela de sucesso, como especificado acima; `criarReserva()` com a PAP; novo card "Pendente" no carrossel | Pedido criado no mock | M | W3–W7, U8, U10 |
+| W9 | Testes do fluxo | Caminho feliz TI e Saúde (com PAP), PAP faltando, troca de Saúde para TI descartando a PAP, data a menos de 72 h e além de 15 dias (inclusive em TI), turma de 70 alunos com 2 grupos em horários diferentes, conflito, editar pela revisão | M | W8 |
 
 ---
 
@@ -422,7 +461,7 @@ desativarUsuario(id)                       DELETE /api/users/:id
 | R0 | **Desenho no Figma** de relatórios e usuários | Frames novos | — | Q-R1 |
 | R1 | Relatórios: página com filtros (período, área) e cartões de indicadores + tabelas | Tela com mock, sem gráfico até combinar a biblioteca | G | E1, U6, U14, Q-R1 |
 | R2 | Usuários: lista com busca e filtro por perfil e situação | Tabela com badges de perfil/ativo | M | E1, U14, U11 |
-| R3 | Usuários: modal criar/editar com campos condicionais por perfil e desativar com confirmação | Form com validação (mesmas regras do registro) | M | R2, U3, U4 |
+| R3 | Usuários: modal criar/editar com campos condicionais por perfil e desativar com confirmação. **Área obrigatória para Técnico** e enviada só para Técnico (decisão da PO, 09/11/2026) | Form com validação (mesmas regras do registro) | M | R2, U3, U4 |
 | R4 | `userApi` (mock + real) + testes | Funções acima | P | — |
 
 ---
@@ -509,6 +548,50 @@ atualizarMeuPerfil(dados) PUT /api/users/:id   ⚠️ hoje só a Coordenação p
 
 ---
 
+### 3.12 Cadastro de turmas (`T`)
+
+**Objetivo:** cadastrar manualmente as turmas da instituição, para o Docente escolher a turma no passo 1 do Wizard em vez de digitar os dados. Decisão da PO de 09/11/2026 (Q-W2).
+
+**Figma:** **não existe.** Seguir o visual da Gestão de Usuários (3.8): lista com busca e filtros, Modal de criar/editar e ConfirmDialog para desativar.
+
+**Quem acessa:** **só a Coordenação** (Q-T1), numa aba **"Turmas"** do painel, com a permissão nova `GERENCIAR_TURMAS`. (Laboratórios continuam com Coordenação e Técnicos: `GERENCIAR_LABORATORIOS`.)
+
+**Campos da turma** (a partir do painel "Detalhes da turma" do Figma, 201:723)
+
+| Campo | Tipo | Obrigatório |
+|---|---|:---:|
+| Curso | texto | ✅ |
+| Disciplina | texto | ✅ |
+| Período | texto (ex.: "3º período") | ✅ |
+| Código da turma | texto único (ex.: `ARA040NNA`) | ✅ |
+| Turno | Manhã · Tarde · Noite | ✅ |
+| Modalidade | Presencial · Híbrida · EAD | ✅ |
+| Quantidade de alunos | número | ✅ |
+| Dias da semana | múltipla escolha (Seg–Sáb) | ✅ |
+| Horário | início e fim (`TimeRangePicker`) | ✅ |
+| Docente responsável (**um só**, Q-T2) | busca entre usuários Docentes ativos | ✅ |
+| Líder da turma | texto | — |
+| Ativa | `Switch` | ✅ |
+
+```js
+// entities/turma/api/turmaApi.js   ⚠️ rotas ainda não existem no backend
+listTurmas({ busca, curso, turno, ativa })   GET    /api/turmas
+getTurma(id)                                 GET    /api/turmas/:id
+createTurma(dados)                           POST   /api/turmas
+updateTurma(id, dados)                       PUT    /api/turmas/:id
+deactivateTurma(id)                          DELETE /api/turmas/:id   (desativação lógica)
+getMinhasTurmas()                            GET    /api/turmas/minhas  (as turmas do Docente logado, usada no Wizard)
+```
+
+| # | Subtask | Entrega | Tam. | Depende de |
+|---|---|---|:---:|:---:|
+| T1 | `turmaApi` (mock em memória + real quando houver rota) + testes; o `getMinhasTurmas` do W2 passa a sair daqui | Funções acima | P | W2 |
+| T2 | Lista de turmas: busca (curso, disciplina, código), filtros de turno e situação, tabela no desktop e cards no celular | Aba "Turmas" | M | T1, R2 (mesmo padrão) |
+| T3 | Modal criar/editar com validação (código único, horário com fim depois do início, ao menos um dia, docente responsável) e desativar com confirmação | Form validado | M | T2, U3, U4, U13, U16 |
+| T4 | Importação de turmas por CSV (opcional, útil para carregar a instituição inteira) | Upload + prévia + relatório de erros por linha | M | T2, U17, rota de importação no backend |
+
+---
+
 ## 4. Ordem sugerida e paralelismo (duas pessoas no front)
 
 Os blocos B e C do plano vêm antes de tudo: quase toda tela depende do `AppShell` (B1), das abas (B2) e do `ReservaCard` (C1).
@@ -567,7 +650,7 @@ Evitar para iniciante: W5 (regras com datas), W7 (timeline), U3 (foco preso no m
 
 | Seção | Subtasks |
 |---|:---:|
-| Componentes compartilhados (U1–U16) | 16 |
+| Componentes compartilhados (U1–U17) | 17 |
 | Loading (L1–L4) | 4 |
 | Wizard (W1–W9) | 9 |
 | Começar/Finalizar e feedback (K1–K4) | 4 |
@@ -579,7 +662,8 @@ Evitar para iniciante: W5 (regras com datas), W7 (timeline), U3 (foco preso no m
 | Inventário (I0–I4) | 5 |
 | Header (H1–H4) | 4 |
 | Outros (O1–O5) | 5 |
-| **Total** | **71** (4 delas são de desenho no Figma: X0, Q0, R0 e I0) |
+| Cadastro de turmas (T1–T4) | 4 |
+| **Total** | **76** (4 delas são de desenho no Figma: X0, Q0, R0 e I0) |
 
 ---
 
@@ -598,16 +682,22 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 - **Q-L2.** Qual nível de animação (1, 2 ou 3)? Quem desenhou tem vídeo/GIF do movimento?
 
 **Wizard**
-- **Q-W1.** O PAP é pedido no **passo 1**, mas a área (Saúde/TI) só é escolhida no **passo 2**. Mover o PAP para depois do passo 2, ou trocar a ordem dos passos?
-- **Q-W2.** De onde vêm curso, matéria, período, turma e os "Detalhes da turma" (líder, turno, tipo, horário, dias)? Não há tabela de turmas. Texto livre no MVP ou criar `turmas`? A `qtd_alunos` é editável pelo Docente?
-- **Q-W3.** A trava permite até **10 datas** por reserva, mas o Figma escolhe **uma data**. Um pedido tem uma data só, ou o calendário deve permitir marcar várias?
-- **Q-W4.** Não há tela de **revisão/confirmação** nem de sucesso. Desenhar?
-- **Q-W5.** Qual o limite de "turno quase ocupado" (amarelo)? Ex.: mais de 50% das horas do turno reservadas?
+- **Q-W1.** ✅ **Resolvida (PO, 09/11/2026):** a PAP é um **arquivo anexado** pelo Docente, pedido no passo 2 só quando o laboratório escolhido for de Saúde. ~~O PAP é pedido no **passo 1**, mas a área (Saúde/TI) só é escolhida no **passo 2**. Mover o PAP para depois do passo 2, ou trocar a ordem dos passos?~~
+- **Q-W2.** ✅ **Resolvida (PO, 09/11/2026):** as turmas vêm de um **cadastro manual** (seção 3.12). ~~De onde vêm curso, matéria, período, turma e os "Detalhes da turma" (líder, turno, tipo, horário, dias)? Não há tabela de turmas. Texto livre no MVP ou criar `turmas`?~~ A parte da `qtd_alunos` editável virou a Q-W11.
+- **Q-W3.** ✅ **Resolvida (PO, 09/11/2026):** **um laboratório e uma data por pedido** no MVP; mais datas dependem do backend. ~~A trava permite até **10 datas** por reserva, mas o Figma escolhe **uma data**. Um pedido tem uma data só, ou o calendário deve permitir marcar várias?~~
+- **Q-W4.** ✅ **Resolvida (PO, 09/11/2026):** o time cria a revisão e a tela de sucesso sem Figma (especificadas na seção 3.2). ~~Não há tela de **revisão/confirmação** nem de sucesso. Desenhar?~~
+- **Q-W5.** ✅ **Resolvida (PO, 09/11/2026):** amarelo = mais de 50% das horas do turno reservadas. ~~Qual o limite de "turno quase ocupado" (amarelo)?~~
 - **Q-W6.** Por que os números das terças-feiras aparecem em rosa no calendário (235:160)?
 - **Q-W7.** A timeline (306:1835) tem horários fora de ordem. Ela é contínua por turno com rolagem (como em 455:226)? Mostra também o buffer de 5 min?
-- **Q-W8.** Fotos dos laboratórios: onde ficam? `laboratorios` não tem `foto_url`.
-- **Q-W9.** TI tem antecedência máxima? E duração de bloco? O banco diz `NULL` (sem limite).
-- **Q-W10.** O fracionamento de turmas acima de 35 gera grupos **em sequência no mesmo dia** (com buffer) ou o Docente escolhe o horário de cada grupo?
+- **Q-W8.** ✅ **Resolvida (PO, 09/11/2026):** a ideia é fotografar os laboratórios (`foto_url` no backend); se não der até o MVP, **ícone genérico por área**. ~~Fotos dos laboratórios: onde ficam? `laboratorios` não tem `foto_url`.~~
+- **Q-W9.** ✅ **Resolvida (PO, 09/11/2026):** TI tem os mesmos limites de Saúde: **mínimo de 72 h e máximo de 15 dias**. O bloco de 50 min continua só em Saúde. ~~TI tem antecedência máxima? E duração de bloco?~~
+- **Q-W10.** ✅ **Resolvida (PO, 09/11/2026):** **o Docente escolhe o horário de cada grupo**, na mesma data. ~~O fracionamento gera grupos em sequência no mesmo dia ou o Docente escolhe o horário de cada grupo?~~
+- **Q-W11.** ✅ **Resolvida (PO, 09/11/2026):** o Docente não tem como garantir quantos alunos vão, então o pedido **não tem campo de quantidade**; a tela mostra quantas pessoas o laboratório comporta, como orientação. ~~O Docente pode alterar a quantidade de alunos no pedido?~~
+- **Q-W12.** ✅ **Resolvida (PO, 09/11/2026):** PAP em **JPG, PNG ou PDF, até 5 MB**.
+
+**Turmas**
+- **Q-T1.** ✅ **Resolvida (PO, 09/11/2026):** **só a Coordenação** cadastra turmas. Laboratórios: Coordenação e Técnicos.
+- **Q-T2.** ✅ **Resolvida (PO, 09/11/2026):** **um docente responsável por turma**.
 
 **Aula e feedback**
 - **Q-K1.** A partir de quando o "Começar aula" aparece (ex.: 15 min antes)? Aparece em todos os cards de hoje ou só no próximo? Se o Docente não clicar, o que acontece?
@@ -631,7 +721,7 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 
 **Aprovação**
 - **Q-Q0.** Desenho da fila.
-- **Q-Q1.** O Técnico aprova só a área dele (`usuarios.area_id`) ou todas?
+- **Q-Q1.** ✅ **Resolvida (PO, 09/11/2026):** todo Técnico tem uma área obrigatória (`usuarios.area_id`) e aprova os pedidos dos laboratórios dessa área. ~~O Técnico aprova só a área dele ou todas?~~
 - **Q-Q2.** A decisão vale para a reserva inteira ou para cada data/grupo?
 
 **Coordenação**
