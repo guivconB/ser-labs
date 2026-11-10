@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
+import { resetMockReservas } from '@/entities/reserva/api/reservaApi.js';
 import { SessionProvider } from '@/entities/user';
+import { PASSOS } from '@/features/agendar-lab';
 import { saveSession } from '@/shared/lib';
+import { isoDateFromToday } from '@/shared/lib/date.js';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
+import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelDocentePage } from './PainelDocentePage.jsx';
 
 const DOCENTE = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' };
@@ -10,16 +15,26 @@ const DOCENTE = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' };
 function renderPainelDocente() {
   saveSession({ token: makeToken({ id: DOCENTE.id, perfil: DOCENTE.perfil }), user: DOCENTE });
   return render(
-    <SessionProvider>
-      <PainelDocentePage />
-    </SessionProvider>,
+    <ToastProvider>
+      <SessionProvider>
+        <PainelDocentePage />
+      </SessionProvider>
+    </ToastProvider>,
   );
 }
 
-describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
+describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
+  const originalPasso0Componente = PASSOS[0].Componente;
+
   beforeEach(() => {
     window.localStorage.clear();
+    resetMockReservas();
+    PASSOS[0].Componente = originalPasso0Componente;
     jest.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    PASSOS[0].Componente = originalPasso0Componente;
   });
 
   it('carrega e exibe a aba inicial Meus Laboratórios (+ Agendar Lab e carrossel)', async () => {
@@ -48,35 +63,114 @@ describe('PainelDocentePage (Bloco C3, C4 e C5)', () => {
     expect(screen.queryByRole('heading', { name: 'Histórico' })).not.toBeInTheDocument();
   });
 
-  it('abre e fecha o modal placeholder de "+ Agendar Lab" pelo botão Fechar', async () => {
+  it('abre o modal real de "+ Agendar Lab" com Stepper e fecha pelo botão Cancelar', async () => {
     renderPainelDocente();
 
     const btnAgendar = await screen.findByRole('button', { name: /\+ Agendar Lab/i });
     fireEvent.click(btnAgendar);
 
-    expect(screen.getByRole('dialog', { name: /Agendar Laboratório/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
-    expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Agendar laboratório/i })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Progresso do agendamento' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog', { name: /Agendar laboratório/i })).not.toBeInTheDocument();
   });
 
-  it('abrir o modal "+ Agendar Lab", apertar Escape, modal some (e fecha no backdrop)', async () => {
+  it('abrir o modal "+ Agendar Lab", apertar Escape, modal some (e fecha no backdrop quando vazio)', async () => {
     renderPainelDocente();
 
     const btnAgendar = await screen.findByRole('button', { name: /\+ Agendar Lab/i });
     fireEvent.click(btnAgendar);
 
-    const dialog = screen.getByRole('dialog', { name: /Agendar Laboratório/i });
+    const dialog = screen.getByRole('dialog', { name: /Agendar laboratório/i });
     expect(dialog).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Agendar laboratório/i })).not.toBeInTheDocument();
 
     // Reabre e testa clique no backdrop
     fireEvent.click(screen.getByRole('button', { name: /\+ Agendar Lab/i }));
     const backdrop = document.querySelector('.ui-modal__backdrop');
     fireEvent.mouseDown(backdrop);
     fireEvent.click(backdrop);
-    expect(screen.queryByRole('dialog', { name: /Agendar Laboratório/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Agendar laboratório/i })).not.toBeInTheDocument();
+  });
+
+  it('conclusão do pedido no wizard recarrega a lista e exibe a nova reserva no carrossel', async () => {
+    const dataFutura = isoDateFromToday(6);
+    PASSOS[0].Componente = function PreencherRascunhoTeste({ dispatch }) {
+      useEffect(() => {
+        dispatch({
+          type: 'DEFINIR_TURMA',
+          turma: {
+            id: 2,
+            curso: 'Enfermagem',
+            disciplina: 'Semiologia e Semiotécnica',
+            periodo: '3º',
+            codigo: 'ENF030TNA',
+            qtd_alunos: 35,
+            turno: 'TARDE',
+          },
+        });
+        dispatch({
+          type: 'DEFINIR_LABORATORIO',
+          laboratorio: {
+            id: 4,
+            area_id: 1,
+            area_codigo: 'SAUDE',
+            nome: 'Enfermagem 1',
+            localizacao: 'Sala 501',
+            capacidade: 35,
+          },
+        });
+        dispatch({
+          type: 'DEFINIR_PAP',
+          pap: new File(['pdf'], 'pap.pdf', { type: 'application/pdf' }),
+        });
+        dispatch({ type: 'DEFINIR_DATA', data: dataFutura });
+        dispatch({
+          type: 'DEFINIR_GRUPOS',
+          grupos: [
+            {
+              grupo: 1,
+              qtd_alunos: 35,
+              turno: 'TARDE',
+              hora_inicio: '14:00',
+              hora_fim: '15:40',
+              manual: false,
+            },
+          ],
+        });
+      }, [dispatch]);
+      return <div>Turma selecionada para teste</div>;
+    };
+
+    const spyMinhasReservas = jest.spyOn(reservaApi, 'getMinhasReservas');
+
+    renderPainelDocente();
+
+    const btnAgendar = await screen.findByRole('button', { name: /\+ Agendar Lab/i });
+    expect(spyMinhasReservas).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(btnAgendar);
+
+    // Avança pelos 3 primeiros passos até Revisão
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+
+    // Envia o pedido no Passo 4 (Revisão)
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Pedido enviado!', level: 3 }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver meus laboratórios' }));
+
+    await waitFor(() => {
+      expect(spyMinhasReservas).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText('SAU-2026-00042')).toBeInTheDocument();
   });
 
   it('filtra o histórico pela busca por texto e permite limpar a busca ou ver detalhes com status rotulado', async () => {
