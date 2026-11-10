@@ -2,8 +2,6 @@ import { del, get, post, put } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
 import { normalizeUser } from '../model/normalizeUser.js';
 
-export { normalizeUser };
-
 export const USERS_ENDPOINT = '/api/users';
 
 export async function listUsers() {

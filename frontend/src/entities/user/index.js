@@ -5,7 +5,7 @@ export {
   getUser,
   listUsers,
   updateUser,
-} from './api/userApi.js';
+} from './api/index.js';
 export { normalizeUser } from './model/normalizeUser.js';
 export { PERFIS, PERFIL_LABEL } from './model/perfis.js';
 export {

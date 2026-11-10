@@ -4,6 +4,5 @@ export {
   deactivateUser,
   getUser,
   listUsers,
-  normalizeUser,
   updateUser,
 } from './userApi.js';

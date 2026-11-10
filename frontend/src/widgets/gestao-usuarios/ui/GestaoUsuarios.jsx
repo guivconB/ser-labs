@@ -24,6 +24,11 @@ const FILTROS_SITUACAO = [
   { value: 'INATIVOS', label: 'Inativos' },
 ];
 
+function getAreaChipClass(areaId) {
+  const codigo = getArea(areaId)?.codigo?.toLowerCase();
+  return codigo ? `gestao-usuarios__chip--${codigo}` : '';
+}
+
 export function GestaoUsuarios() {
   const { user: currentUser } = useSession();
   const toast = useToast();
@@ -362,13 +367,7 @@ export function GestaoUsuarios() {
                       </td>
                       <td>
                         <span
-                          className={`gestao-usuarios__chip ${
-                            getArea(u.area_id)?.codigo === 'SAUDE'
-                              ? 'gestao-usuarios__chip--saude'
-                              : getArea(u.area_id)?.codigo === 'TI'
-                                ? 'gestao-usuarios__chip--ti'
-                                : ''
-                          }`}
+                          className={`gestao-usuarios__chip ${getAreaChipClass(u.area_id)}`.trim()}
                         >
                           {formatArea(u.area_id)}
                         </span>
