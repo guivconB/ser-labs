@@ -76,4 +76,30 @@ describe('API: rotas gerais', () => {
     expect(res.body).toEqual({ error: 'JSON malformado no corpo da requisição.' });
     expect(res.text).not.toMatch(/SyntaxError|at .*\.js/);
   });
+
+  it('a documentação Swagger lista as rotas de reservas', () => {
+    expect(swaggerSpec.paths['/reservations']).toHaveProperty('post');
+    expect(swaggerSpec.paths['/reservations']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/reservations/{id}']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/reservations/{id}/approve']).toHaveProperty('patch');
+    expect(swaggerSpec.paths['/reservations/{id}/reject']).toHaveProperty('patch');
+    expect(swaggerSpec.paths['/reservations/{id}/cancel']).toHaveProperty('patch');
+    expect(swaggerSpec.paths['/reservations/{id}']).not.toHaveProperty('delete');
+    expect(swaggerSpec.paths).not.toHaveProperty('/reservation');
+    expect(swaggerSpec.paths).not.toHaveProperty('/reservation/{id}');
+  });
+
+  it('não registra mais as rotas antigas de reserva', async () => {
+    await request(app).post('/api/reservation').expect(404);
+    await request(app).post('/api/reservations/reservation').expect(404);
+    await request(app).get('/reservation').expect(404);
+  });
+
+  it('registra reservas antes do handler de 404 e responde 404 para rotas desconhecidas', async () => {
+    await request(app).get('/api/reservations').expect(401);
+    await request(app)
+      .get('/rota-inexistente')
+      .expect(404)
+      .expect({ error: 'Rota não encontrada.' });
+  });
 });

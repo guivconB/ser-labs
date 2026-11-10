@@ -174,6 +174,7 @@ npm run dev
 ### 2. `Error: Defina DB_USER e DB_PASSWORD no backend/.env`
 - **Causa:** Você tentou rodar o backend sem ter criado o arquivo `backend/.env`.
 - **Solução:** Execute `Copy-Item backend/.env.example backend/.env` e inicie o backend novamente.
+- O backend procura esse arquivo pela localização do código, então também funciona se o comando for iniciado na raiz do repositório. Confira se `DB_USER` e `DB_PASSWORD` estão preenchidos no arquivo.
 
 ### 3. Porta 3306 já está em uso (`port is already allocated`)
 - **Causa:** Você já tem um MySQL instalado diretamente no Windows rodando como serviço de fundo (normalmente `MySQL80`).

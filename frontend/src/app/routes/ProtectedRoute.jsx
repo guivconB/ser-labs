@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { getHomePath, hasPermission, useSession } from '@/entities/user';
+import { ROUTES } from '@/shared/config/routes.js';
 
 // Sem login: manda para /login e lembra a página pedida.
 // Logado, mas sem a permissão: manda para o painel do próprio perfil.
@@ -8,7 +9,7 @@ export function ProtectedRoute({ permissao }) {
   const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to={ROUTES.LOGIN} replace state={{ from: location.pathname }} />;
   }
 
   if (permissao && !hasPermission(user.perfil, permissao)) {

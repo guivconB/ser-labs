@@ -1,0 +1,28 @@
+.grade-laboratorios {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.grade-laboratorios__grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+}
+
+.grade-laboratorios__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-brand-deep);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.grade-laboratorios__link:hover {
+  background: var(--color-chip);
+}

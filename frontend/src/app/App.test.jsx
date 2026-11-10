@@ -28,9 +28,9 @@ describe('App (rotas)', () => {
     jest.resetAllMocks();
   });
 
-  it('renderiza a página inicial em "/"', () => {
+  it('renderiza a Intro em "/"', () => {
     renderAt('/');
-    expect(screen.getByRole('heading', { name: /SERLabs - Frontend/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
   });
 
   it('renderiza a página de cadastro em "/registrar"', () => {
@@ -85,17 +85,40 @@ describe('App (rotas)', () => {
       expect(screen.getByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
     });
 
-    it('só a coordenação vê o aviso das áreas extras', () => {
+    it('só a coordenação vê as abas extras (Relatórios e Usuários)', () => {
       loginAs('TECNICO');
       const { unmount } = renderAt('/painel/tecnico');
-      expect(screen.queryByText(/Você é da Coordenação/)).not.toBeInTheDocument();
-      expect(screen.queryByText('Relatórios gerenciais')).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Relatórios' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Usuários' })).not.toBeInTheDocument();
       unmount();
 
       loginAs('COORDENACAO');
       renderAt('/painel/tecnico');
-      expect(screen.getByText(/Você é da Coordenação/)).toBeInTheDocument();
-      expect(screen.getByText('Relatórios gerenciais')).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Relatórios' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Usuários' })).toBeInTheDocument();
+    });
+
+    it('o técnico abre o dashboard de um laboratório', async () => {
+      loginAs('TECNICO');
+      renderAt('/painel/tecnico/laboratorios/1');
+
+      expect(
+        await screen.findByRole('heading', { name: 'Informática LAB 01' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: '← Voltar para Laboratórios' })).toBeInTheDocument();
+    });
+
+    it('o docente não abre o dashboard de um laboratório', () => {
+      loginAs('DOCENTE');
+      renderAt('/painel/tecnico/laboratorios/1');
+
+      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
+    });
+
+    it('quem já está logado e abre "/" vai para o painel', () => {
+      loginAs('DOCENTE');
+      renderAt('/');
+      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
     });
 
     it('quem já está logado e abre o login vai para o painel', () => {
@@ -107,7 +130,8 @@ describe('App (rotas)', () => {
     it('Sair encerra a sessão e volta para o login', () => {
       loginAs('DOCENTE');
       renderAt('/painel/docente');
-      fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Sair da conta' }));
       expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
       expect(getToken()).toBeNull();
     });

@@ -1,0 +1,17 @@
+.painel-laboratorio {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.painel-laboratorio__voltar {
+  align-self: flex-start;
+  color: var(--color-brand-deep);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.painel-laboratorio__voltar:hover {
+  text-decoration: underline;
+}

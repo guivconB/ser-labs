@@ -1,4 +1,5 @@
-import { mockResponse } from '@/shared/api';
+import { mockError, mockResponse } from '@/shared/api';
+import { buildMockDashboard } from './dashboard.mock.js';
 import { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './laboratorios.mock.js';
 
 // Por enquanto tudo vem dos mocks. Ao conectar, troque o corpo de cada função pela chamada real
@@ -21,4 +22,12 @@ export function getStatusAoVivo() {
       status: porLaboratorio.get(laboratorio.id) ?? { situacao: 'LIVRE' },
     })),
   );
+}
+
+// GET /api/laboratorios/:id/dashboard?periodo=DIA|SEMANA|MES  (ainda não existe no backend)
+// Números do laboratório no período escolhido, mais os agendamentos da semana.
+export function getDashboardLaboratorio(id, periodo = 'SEMANA') {
+  const laboratorio = MOCK_LABORATORIOS.find((item) => item.id === Number(id));
+  if (!laboratorio) return mockError('Laboratório não encontrado', 404);
+  return mockResponse(buildMockDashboard(laboratorio, periodo));
 }
