@@ -149,6 +149,19 @@ Em todos: respeitar `prefers-reduced-motion` (mostrar o símbolo parado com text
 > 7. **Turma acima da lotação:** o sistema divide em grupos e **o Docente escolhe o horário de cada grupo** no mesmo dia (Q-W10).
 > 8. **Fotos dos laboratórios:** a ideia é fotografar os laboratórios. Se não der até o MVP, usar um **ícone genérico por área** (um para Saúde, um para TI) (Q-W8).
 >
+> **Decisões do líder do front (10/11/2026)** — alinhamento do Wizard com o backend; detalhes em [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO_RESERVAS.md), seção 6.
+>
+> 9. **Horário dos grupos:** o sistema **sugere** os grupos em sequência (grupo 2 começa 5 min depois do fim do grupo 1, com a mesma duração), e o Docente **pode mudar** o horário de cada grupo. Sem mudança, o pedido segue a sequência sugerida.
+> 10. **PAP:** arquivo obrigatório (JPG/PNG/PDF até 5 MB) **mais um campo opcional** "Código ou título da PAP", que ajuda o Técnico a identificar a prática.
+> 11. **Disponibilidade:** pedidos **pendentes** de outros docentes **contam como ocupados**. Na timeline, eles aparecem como "Em análise".
+> 12. **Turno no passo de horário:** abre no turno cadastrado da turma, mas o Docente pode trocar (aula extra, reposição).
+> 13. **Calendário:** o destaque rosa do Figma marca os **dias da semana em que a turma tem aula** (`dias_semana`) (Q-W6).
+> 14. **Timeline:** contínua de 07:30 a 22:00, dividida por turno, com rolagem e buffer de 5 min hachurado. É só leitura: o horário é escolhido no seletor (Q-W7).
+> 15. **Código do agendamento:** gerado pelo backend, curto e legível (ex.: `SAU-2026-00042`, `TI-2026-00043`). Até existir, o front mostra `#id` (Q-G3).
+> 16. **Aprovação:** vale para o **pedido inteiro**, com todos os grupos (Q-Q2).
+> 17. **Cancelamento pelo Docente:** pendente a qualquer momento; aprovado até **24 h antes** do início (Q-V2).
+> 18. **Backend:** o PR #14 (`/api/reservations`) é a base. O PR #44 remove o criar/decidir duplicado e leva as leituras (`/mine`, `/pendentes`, status ao vivo, relatórios) para o módulo do #14.
+
 > **Ordem final dos passos:** 1. Turma → 2. Laboratório (+ PAP se Saúde) → 3. Data e horário(s) → 4. Revisão → Sucesso. O stepper fica com **4 barras** (Turma, Laboratório, Data e hora, Revisão).
 
 **Frames do Figma**
@@ -168,8 +181,8 @@ Peças: stepper `Frame 95` (201:554), botão info `Frame 102` (314:118).
 - No passo 1 o botão secundário é **Cancelar**; nos passos 2 e 3 é **Voltar**.
 - O "Tipo" do passo 2 é um **campo com lupa** (busca), não um select.
 - Os frames do wizard usam o título **"Seus Laboratórios"** e um header só com o logo (sem abas nem ícones). No painel é "Meus Laboratórios". Seguir o painel (B1).
-- No calendário, os números das **terças-feiras** aparecem em rosa (29, 6, 13, 20, 27, 3): significado desconhecido (Q-W6).
-- Na timeline (306:1835), o bloco "Prof. Diego 13:00 – 15:40" está desenhado na altura de 15:00–16:00, e o "Horário Livre 15:40 – 16:20" na de 14:00. É um erro do desenho (Q-W7).
+- No calendário, os números das **terças-feiras** aparecem em rosa (29, 6, 13, 20, 27, 3): **decidido:** passa a marcar os dias de aula da turma (Q-W6, decisão 13).
+- Na timeline (306:1835), o bloco "Prof. Diego 13:00 – 15:40" está desenhado na altura de 15:00–16:00, e o "Horário Livre 15:40 – 16:20" na de 14:00. É um erro do desenho; a timeline segue a decisão 14 (Q-W7).
 - O calendário não mostra dia **selecionado**, dia **bloqueado** (menos de 72 h ou além de 15 dias) nem dia passado.
 
 **Regras de negócio** (README + `areas` no `schema.sql`; ler os valores de `getAreas()`, nunca fixar no código)
@@ -299,7 +312,7 @@ Os mocks de reserva ganham `situacao_aula: 'NAO_INICIADA' | 'EM_ANDAMENTO' | 'FI
 
 **Proposta (para validar):** clicar num card abre um **modal de detalhes**; o botão "Ver Detalhes" da seção leva para a lista completa do histórico.
 
-**Conteúdo do detalhe:** área, laboratório e local, curso, disciplina, turma, `qtd_alunos`, PAP, código com copiar, **todas as datas/blocos** (com grupos), status com badge, decisão da aprovação (`aprovacoes.decisao`, `justificativa`, `decidido_em`, avaliador), feedback dado (se houver). Ações conforme o status: **Cancelar** pedido pendente (Q-V2).
+**Conteúdo do detalhe:** área, laboratório e local, curso, disciplina, turma, `qtd_alunos`, PAP, código com copiar, **todas as datas/blocos** (com grupos), status com badge, decisão da aprovação (`aprovacoes.decisao`, `justificativa`, `decidido_em`, avaliador), feedback dado (se houver). Ações conforme o status: **Cancelar** pedido pendente a qualquer momento, ou aprovado até 24 h antes do início (Q-V2, 10/11/2026).
 
 **Dados mockados**
 ```js
@@ -317,7 +330,7 @@ getHistoricoCompleto(docenteId, { busca, pagina })                    GET /api/r
 |---|---|---|:---:|:---:|
 | V1 | `getReserva()` mock + testes | Uma reserva completa a partir de `buildMockReservas()` | P | — |
 | V2 | Modal `ReservaDetalhes` (widget) aberto pelo clique no card (próximas e histórico) | Todos os campos acima, badge de status, copiar código | M | U3, U7, C1, V1 |
-| V3 | Cancelar pedido pendente (se aprovado em Q-V2) | `ConfirmDialog` + atualização da lista | P | V2, U4 |
+| V3 | Cancelar pedido (pendente sempre; aprovado até 24 h antes) | `ConfirmDialog` + atualização da lista | P | V2, U4 |
 | V4 | Página de histórico completo (se Q-V1 confirmar) | Lista com busca e filtros (período, laboratório, status) | M | V2, U11, U14 |
 
 ---
@@ -417,7 +430,7 @@ getDashboardLaboratorio(id, periodo: 'DIA'|'SEMANA'|'MES')
 - Rejeitar **exige justificativa** (`aprovacoes.justificativa`, o plano diz "com justificativa"); aprovar não.
 - Ao aprovar, avisar se houver **conflito** com outro bloco aprovado (inclui o buffer de 5 min) ou se a data já passou do limite de 72 h.
 - Técnico vê todas as áreas ou só a dele (`usuarios.area_id`)? Q-Q1.
-- Aprovar a reserva aprova **todos** os blocos/grupos de uma vez? Q-Q2.
+- ✅ Aprovar ou rejeitar vale para o **pedido inteiro**, com todos os grupos (Q-Q2, 10/11/2026).
 
 **Dados**
 ```js
@@ -683,7 +696,7 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 **Gerais**
 - **Q-G1.** ✅ **Resolvida (PR #13).** ~~O `TAREFA_TELA_INTRO.md` e as imagens `shared/assets/brand/*.svg` estão **só na branch `docs/guia-tela-intro`** (sem PR). A seção 6 do plano aponta para o guia como se ele estivesse na `develop`. Vai abrir o PR?~~
 - **Q-G2.** ✅ **Resolvida (PR #12).** ~~A seção 3 do plano diz que o `feat/dashboard-base` está "em andamento, sem PR", mas ele já foi mergeado (PR #12). Atualizar.~~
-- **Q-G3.** Código do agendamento (`FFB172730402`, `TEC172730402`): continua em aberto como gerar (plano, seção 2).
+- ~~**Q-G3.**~~ ✅ **Resolvida (10/11):** o backend gera um código curto (`SAU-2026-00042`); até lá, `#id`.
 - **Q-G4.** Biblioteca de gráficos para P4 e R1: usar `recharts` (como no protótipo antigo) ou fazer em SVG/CSS?
 
 **Loading**
@@ -696,8 +709,8 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 - **Q-W3.** ✅ **Resolvida (PO, 09/11/2026):** **um laboratório e uma data por pedido** no MVP; mais datas dependem do backend. ~~A trava permite até **10 datas** por reserva, mas o Figma escolhe **uma data**. Um pedido tem uma data só, ou o calendário deve permitir marcar várias?~~
 - **Q-W4.** ✅ **Resolvida (PO, 09/11/2026):** o time cria a revisão e a tela de sucesso sem Figma (especificadas na seção 3.2). ~~Não há tela de **revisão/confirmação** nem de sucesso. Desenhar?~~
 - **Q-W5.** ✅ **Resolvida (PO, 09/11/2026):** amarelo = mais de 50% das horas do turno reservadas. ~~Qual o limite de "turno quase ocupado" (amarelo)?~~
-- **Q-W6.** Por que os números das terças-feiras aparecem em rosa no calendário (235:160)?
-- **Q-W7.** A timeline (306:1835) tem horários fora de ordem. Ela é contínua por turno com rolagem (como em 455:226)? Mostra também o buffer de 5 min?
+- ~~**Q-W6.**~~ ✅ **Resolvida (10/11):** o rosa marca os dias de aula da turma.
+- ~~**Q-W7.**~~ ✅ **Resolvida (10/11):** contínua por turno, com rolagem e buffer hachurado; só leitura.
 - **Q-W8.** ✅ **Resolvida (PO, 09/11/2026):** a ideia é fotografar os laboratórios (`foto_url` no backend); se não der até o MVP, **ícone genérico por área**. ~~Fotos dos laboratórios: onde ficam? `laboratorios` não tem `foto_url`.~~
 - **Q-W9.** ✅ **Resolvida (PO, 09/11/2026):** TI tem os mesmos limites de Saúde: **mínimo de 72 h e máximo de 15 dias**. O bloco de 50 min continua só em Saúde. ~~TI tem antecedência máxima? E duração de bloco?~~
 - **Q-W10.** ✅ **Resolvida (PO, 09/11/2026):** **o Docente escolhe o horário de cada grupo**, na mesma data. ~~O fracionamento gera grupos em sequência no mesmo dia ou o Docente escolhe o horário de cada grupo?~~
@@ -714,7 +727,7 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 
 **Detalhes**
 - **Q-V1.** O botão "Ver Detalhes" ao lado do Histórico abre o quê: o histórico completo, ou os detalhes do card selecionado?
-- **Q-V2.** O Docente pode **cancelar** um pedido pendente ou aprovado? Com qual antecedência?
+- ~~**Q-V2.**~~ ✅ **Resolvida (10/11):** pendente sempre; aprovado até 24 h antes.
 
 **Troca de horário**
 - **Q-X1.** O que o Docente oferece na troca: um horário dele, ou só pede?
@@ -731,7 +744,7 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 **Aprovação**
 - **Q-Q0.** Desenho da fila.
 - **Q-Q1.** ✅ **Resolvida (PO, 09/11/2026):** todo Técnico tem uma área obrigatória (`usuarios.area_id`) e aprova os pedidos dos laboratórios dessa área. ~~O Técnico aprova só a área dele ou todas?~~
-- **Q-Q2.** A decisão vale para a reserva inteira ou para cada data/grupo?
+- ~~**Q-Q2.**~~ ✅ **Resolvida (10/11):** vale para o pedido inteiro.
 
 **Coordenação**
 - **Q-R0.** Desenho de relatórios e usuários.

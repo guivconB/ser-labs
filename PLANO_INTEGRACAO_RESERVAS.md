@@ -103,8 +103,8 @@ No front, **a rota oficial passa a ser `/api/reservations`**. Os comentários em
 
 | # | Tema | Backend (#14) | Front / PO | Impacto | Proposta |
 |---|---|---|---|---|---|
-| D1 | **Grupos (fracionamento)** | Calcula `ceil(qtd/35)` grupos e os coloca **em sequência automática**, com 5 min entre eles. **Ignora** o `grupo` enviado: se o front mandar 1 horário por grupo, cada um vira N grupos (duplica) | PO (Q-W10): **o Docente escolhe o horário de cada grupo** | 🔴 Bloqueia o passo 3b como especificado | **Backend:** quando os horários vierem com `grupo`, usar como estão (sem fracionar de novo), validando buffer e lotação. **Ponte até lá:** o front manda 1 horário (o do grupo 1) e mostra na revisão os grupos em sequência, calculados com o mesmo algoritmo |
-| D2 | **PAP** | Objeto `{ codigo, descricao }` | PO (Q-W1, Q-W12): **arquivo** JPG/PNG/PDF até 5 MB | 🔴 Bloqueia Saúde com PAP real | **Backend:** upload multipart (`POST /api/reservations` multipart, ou rota separada `POST /api/reservations/:id/pap`) e rota autenticada para ver o arquivo. **Ponte:** decidir com a PO se, até o upload existir, o Docente informa um código da PAP em texto |
+| D1 | **Grupos (fracionamento)** | Calcula `ceil(qtd/35)` grupos e os coloca **em sequência automática**, com 5 min entre eles. **Ignora** o `grupo` enviado: se o front mandar 1 horário por grupo, cada um vira N grupos (duplica) | PO (Q-W10): **o Docente escolhe o horário de cada grupo** | 🔴 Bloqueia o passo 3b como especificado | **Backend:** quando os horários vierem com `grupo`, usar como estão (sem fracionar de novo), validando buffer e lotação. **Decidido (10/11):** o front sugere a sequência automática e o Docente pode mudar cada grupo. **Ponte até o backend mudar:** se o Docente manteve a sequência sugerida, o front manda 1 horário (o do grupo 1); se mudou algum grupo, o envio real espera o B4 |
+| D2 | **PAP** | Objeto `{ codigo, descricao }` | PO (Q-W1, Q-W12): **arquivo** JPG/PNG/PDF até 5 MB | 🔴 Bloqueia Saúde com PAP real | **Backend:** upload multipart (`POST /api/reservations` multipart, ou rota separada `POST /api/reservations/:id/pap`) e rota autenticada para ver o arquivo. **Decidido (10/11):** arquivo obrigatório + campo opcional "Código ou título da PAP". **Ponte até o upload existir:** o front manda `pap: { codigo }` com o código digitado (obrigatório no envio real enquanto não houver upload) |
 | D3 | **Turma** | Não há `turmas` nem `turma_id`; recebe `curso`, `disciplina`, `qtd_alunos` soltos | PO (Q-W2): passo 1 lista as turmas cadastradas | 🟡 Não bloqueia | **Ponte:** o front continua com o mock de turmas e envia `curso`, `disciplina` e `qtd_alunos` da turma escolhida. Quando existir `turmas`, troca por `turma_id` dentro de `criarReserva` |
 | D4 | **Quantidade de alunos** | `qtd_alunos` obrigatório | PO (Q-W11): o pedido **não tem campo** de quantidade | 🟢 Resolvido pela ponte do D3 | Enviar `turma.qtd_alunos` |
 | D5 | **Antecedência máxima em TI** | Seed com `antecedencia_max_dias = NULL` (sem limite) | PO (Q-W9): 15 dias também em TI | 🟢 Front é mais restritivo, não quebra | **Backend:** ajustar o seed de TI para 15 |
@@ -235,10 +235,17 @@ Assim que W8 estiver pronto, **o Docente já cria reservas reais** (com `VITE_US
 
 ## 6. Perguntas para a PO / time
 
-1. **D1:** até o backend aceitar um horário por grupo, a sequência automática (grupo 2 começa 5 min depois do fim do grupo 1) serve como MVP?
-2. **D2:** enquanto o upload da PAP não existir, o Docente informa um **código** da PAP em texto, ou o Wizard de Saúde espera o upload?
-3. Reservas **pendentes** de outros docentes aparecem como ocupadas na disponibilidade, ou só as aprovadas?
-4. Quem resolve o #14 × #44 e até quando? (bloqueia a Fase 4)
+**Respondidas pelo líder do front em 10/11/2026:**
+
+1. ✅ **D1:** os dois. O sistema sugere a sequência automática e o Docente pode mudar o horário de cada grupo. O backend deve aceitar `horarios[]` com `grupo` explícito (B4) e, quando vier um horário sem `grupo`, manter a sequência automática de hoje.
+2. ✅ **D2:** arquivo obrigatório + campo opcional "Código ou título da PAP". O backend guarda o arquivo (B7) e o código opcional.
+3. ✅ Pedidos **pendentes contam como ocupados** na disponibilidade e aparecem como "Em análise" na timeline. A rota de disponibilidade (B3) conta `PENDENTE` e `APROVADA`.
+4. ✅ **#14 é a base.** O #44 é rebaseado: remove `POST /` e `POST /:id/decisao` e porta as leituras para `/api/reservations` (seção 2).
+
+**Também decidido (10/11):**
+- A aprovação vale para o pedido inteiro.
+- O Docente cancela pendente a qualquer momento e aprovado até 24 h antes. O backend deve checar esse prazo no `PATCH /:id/cancel`.
+- O backend gera `reservas.codigo` curto (`SAU-2026-00042`, `TI-2026-00043`); até lá, o front mostra `#id` (D9).
 
 ---
 

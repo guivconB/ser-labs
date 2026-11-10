@@ -87,8 +87,9 @@ rascunho = {
                         //   capacidade, descricao, foto_url?, equipamentos: [...] }
   area: null,           // objeto de getAreas() achado por laboratorio.area_codigo (regras: 72 h, 15 dias, 50 min, buffer, lotação)
   pap: null,            // File (JPG, PNG ou PDF até 5 MB); só em Saúde
+  pap_codigo: '',       // "Código ou título da PAP", opcional (decisão de 10/11)
   data: null,           // 'YYYY-MM-DD'
-  grupos: [],           // [{ grupo: 1, qtd_alunos: 35, hora_inicio: null | 'HH:MM', hora_fim: null | 'HH:MM' }]
+  grupos: [],           // [{ grupo: 1, qtd_alunos: 35, hora_inicio: null | 'HH:MM', hora_fim: null | 'HH:MM', manual: false }]
   observacao: '',
 }
 ```
@@ -135,7 +136,15 @@ Fechar com dados preenchidos pede confirmação ("Descartar o pedido?"), usando 
   - Um grupo não atravessa turnos: o fim fica no mesmo turno do início.
 - **TI (duração livre):** passos de 5 min dentro dos turnos.
 
-Para cada grupo, os horários que conflitam com ocupados (`getDisponibilidadeDia` + 5 min de buffer) ou com outro grupo (+ 5 min) ficam de fora ou aparecem como erro no grupo.
+Para cada grupo, os horários que conflitam com ocupados (`getDisponibilidadeDia` + 5 min de buffer; **pendentes contam como ocupados**) ou com outro grupo (+ 5 min) ficam de fora ou aparecem como erro no grupo.
+
+**Sugestão em sequência (decisão de 10/11):**
+- Quando o Docente define o horário do grupo 1, os grupos seguintes que ele **ainda não mudou à mão** são preenchidos em sequência: mesma duração, começando 5 min depois do fim do anterior, se couber no turno e não conflitar.
+- Se não couber, o grupo fica vazio e mostra "Escolha o horário deste grupo".
+- O Docente pode mudar qualquer grupo. Um grupo mudado à mão deixa de ser recalculado.
+- O rascunho guarda `grupos[i].manual = true` nesse caso.
+
+O seletor de turno abre no turno da turma (`turma.turno`), e o Docente pode trocar.
 
 ---
 
@@ -145,11 +154,11 @@ A análise completa está no [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO
 
 | Ponto (código no plano de integração) | Backend hoje (PR #14) | Como o Wizard trata |
 |---|---|---|
-| **D1 — Grupos** | Recebe um horário e **replica sozinho** para cada grupo, em sequência (grupo 2 começa no fim do grupo 1 + 5 min) | A tela segue a PO: **um horário por grupo, escolhido pelo Docente**. O mock aceita isso. O modo real depende da decisão da PO sobre a ponte (pergunta 1 do plano de integração) |
-| **D2 — PAP** | `pap: { codigo, descricao }` em JSON | A tela pede **arquivo** (decisão da PO). O envio real depende do upload no backend ou da ponte (pergunta 2) |
+| **D1 — Grupos** | Recebe um horário e **replica sozinho** para cada grupo, em sequência (grupo 2 começa no fim do grupo 1 + 5 min) | **Decidido (10/11):** a tela sugere a sequência automática e o Docente pode mudar cada grupo. O mock aceita os dois casos. No envio real, a sequência sugerida já funciona hoje (manda só o grupo 1); horários mudados à mão esperam o B4 |
+| **D2 — PAP** | `pap: { codigo, descricao }` em JSON | **Decidido (10/11):** arquivo obrigatório + "Código ou título da PAP" opcional. Ponte até o upload: o envio real manda `pap: { codigo }` |
 | **D3/D4 — Turma** | Recebe `curso`, `disciplina` e `qtd_alunos` soltos | A tela escolhe a turma do cadastro; o adaptador manda os campos dela |
 | **D7 — Conflito** | Só checa conflito ao aprovar | A tela checa antes, com a disponibilidade (mock) |
-| **D9 — Código** | Não existe `reservas.codigo` | Revisão e sucesso mostram o código se vier; senão, `#id` |
+| **D9 — Código** | Não existe `reservas.codigo` | Backend vai gerar `SAU-2026-00042` / `TI-2026-00043` (decisão de 10/11). Até lá, revisão e sucesso mostram `#id` |
 | **D10 — Erros** | `400` (regra) e `409` (conflito, laboratório inativo) | Os mocks respondem `400`/`409` com as mesmas mensagens. A tela mostra `400` no topo da revisão e volta ao passo 3 com o `409` de conflito |
 | Rotas de leitura | Faltam disponibilidade (mês/dia), turmas do Docente e "minhas reservas" | Mocks até as rotas existirem (prioridades na seção 3.3 do plano de integração) |
 | **PR #44** | Segundo módulo de reservas em `/api/reservas`, conflitando com o #14 | A rota oficial do front é `/api/reservations` |
@@ -174,7 +183,7 @@ O `docente_id` já vem do token ✅. Enquanto isso, o Wizard roda com `VITE_USE_
 
 ## 7. Plano de execução
 
-**Rodada 1 — 4 agentes em paralelo, cada um no seu `git worktree`**
+**Rodada 1 — 4 agentes em paralelo, cada um no seu `git worktree`.** O agente B começa já; A, C e D depois que os 4 PRs de 10/11 entrarem na `develop` (decisão de 10/11).
 
 | Agente | Branch | Entrega | Subtasks |
 |---|---|---|---|
@@ -196,8 +205,10 @@ Os prompts prontos de cada agente ficam fora do repositório, com o líder do fr
 ## 8. Critérios de aceite (fim da Rodada 2)
 
 - [ ] O card "+ Agendar Lab" abre o Wizard. O stepper tem 4 barras e o passo atual é anunciado.
-- [ ] Turma de 70 alunos em laboratório de Saúde → 2 grupos, cada um com seu horário, com 5 min de intervalo entre eles.
-- [ ] O PAP só aparece em Saúde e é obrigatório. Trocar para TI descarta o arquivo, com aviso.
+- [ ] Turma de 70 alunos em laboratório de Saúde → 2 grupos; o grupo 2 é sugerido 5 min depois do grupo 1 e o Docente pode mudar o horário dele.
+- [ ] Pedidos pendentes de outros docentes bloqueiam o horário e aparecem como "Em análise" na timeline.
+- [ ] O calendário destaca os dias de aula da turma e abre o horário no turno da turma.
+- [ ] O PAP só aparece em Saúde e é obrigatório, com o campo opcional "Código ou título da PAP". Trocar para TI descarta o arquivo e o código, com aviso.
 - [ ] Dias passados, a menos de 72 h ou além de 15 dias ficam desabilitados, em Saúde e em TI.
 - [ ] Horários em Saúde andam em blocos de 50 min colados dentro do turno. TI tem duração livre.
 - [ ] Conflito com reserva existente (+ 5 min) é impedido.
