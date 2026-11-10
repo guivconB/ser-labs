@@ -58,6 +58,14 @@ function getEndSlots(startStr, minTime, maxTime, stepMinutes, alignEndToStep = t
   return slots;
 }
 
+function normalizeTimeList(list) {
+  if (!Array.isArray(list)) return [];
+  const valid = list
+    .filter((t) => typeof t === 'string' && /^\d{1,2}:\d{2}$/.test(t))
+    .map((t) => parseTime(t).join(':'));
+  return Array.from(new Set(valid)).sort();
+}
+
 function TimeWheel({ label, options = [], value, onChange, id }) {
   const listboxRef = useRef(null);
   const selectedRef = useRef(null);
@@ -175,6 +183,9 @@ function TimeWheel({ label, options = [], value, onChange, id }) {
  * - min: horário mínimo 'HH:MM' (opcional)
  * - max: horário máximo 'HH:MM' (opcional)
  * - alignEndToStep: se true, fim é início + n*step (padrão true)
+ * - horarios: { inicio: ['HH:MM', ...], fim: ['HH:MM', ...] } (opcional). Quando informado,
+ *   as rodas mostram só esses horários e ignoram stepMinutes/min/max. Serve para turnos
+ *   com saltos (ex.: 12:40 → 13:00). O fim continua precisando ser maior que o início.
  * - label: rótulo obrigatório acessível
  * - error: mensagem de erro externa
  * - disabled: booleano desabilitando interação
@@ -188,6 +199,7 @@ export function TimeRangePicker({
   min,
   max,
   alignEndToStep = true,
+  horarios,
   label,
   error,
   disabled = false,
@@ -207,8 +219,20 @@ export function TimeRangePicker({
   const [isOpen, setIsOpen] = useState(false);
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
 
+  // Com `horarios`, usa só as listas informadas; sem ela, gera os slots por step/min/max
+  const usarListaFixa = horarios != null;
+  const listaInicio = usarListaFixa ? normalizeTimeList(horarios.inicio) : [];
+  const listaFim = usarListaFixa ? normalizeTimeList(horarios.fim) : [];
+  const getEndFor = (startStr) => {
+    if (!startStr) return [];
+    if (usarListaFixa) return listaFim.filter((fim) => fim > startStr);
+    return getEndSlots(startStr, min, max, stepMinutes, alignEndToStep);
+  };
+
   // Gera slots iniciais de partida (só inícios com fim possível)
-  const allStartSlots = generateStartSlots(min, max, stepMinutes, alignEndToStep);
+  const allStartSlots = usarListaFixa
+    ? listaInicio.filter((inicio) => listaFim.some((fim) => fim > inicio))
+    : generateStartSlots(min, max, stepMinutes, alignEndToStep);
 
   // Valores iniciais para o rascunho
   const [tempInicioHour, setTempInicioHour] = useState('00');
@@ -217,10 +241,7 @@ export function TimeRangePicker({
   const [tempFimMinute, setTempFimMinute] = useState('00');
 
   // Verifica se há slots válidos (se nem o primeiro slot de início gera ao menos 1 fim válido)
-  const firstPossibleEndSlots =
-    allStartSlots.length > 0
-      ? getEndSlots(allStartSlots[0], min, max, stepMinutes, alignEndToStep)
-      : [];
+  const firstPossibleEndSlots = allStartSlots.length > 0 ? getEndFor(allStartSlots[0]) : [];
   const hasNoAvailableSlots = allStartSlots.length === 0 || firstPossibleEndSlots.length === 0;
 
   const currentTempInicio = `${tempInicioHour}:${tempInicioMinute}`;
@@ -234,9 +255,7 @@ export function TimeRangePicker({
     .map((s) => s.split(':')[1]);
 
   // Lista de slots para o término baseados no início atual
-  const endSlots = hasNoAvailableSlots
-    ? []
-    : getEndSlots(currentTempInicio, min, max, stepMinutes, alignEndToStep);
+  const endSlots = hasNoAvailableSlots ? [] : getEndFor(currentTempInicio);
   const availableEndHours = Array.from(new Set(endSlots.map((s) => s.split(':')[0])));
   const availableEndMinutes = endSlots
     .filter((s) => s.startsWith(`${tempFimHour}:`))
@@ -279,7 +298,7 @@ export function TimeRangePicker({
       initStr = allStartSlots[0];
     }
 
-    const possibleEndSlots = getEndSlots(initStr, min, max, stepMinutes, alignEndToStep);
+    const possibleEndSlots = getEndFor(initStr);
 
     if (value?.fim && possibleEndSlots.includes(value.fim)) {
       endStr = value.fim;
@@ -410,7 +429,7 @@ export function TimeRangePicker({
 
     // Ajusta o fim para manter alinhado e válido
     const newStart = `${newHour}:${nextMinute}`;
-    const nextEndSlots = getEndSlots(newStart, min, max, stepMinutes, alignEndToStep);
+    const nextEndSlots = getEndFor(newStart);
     if (nextEndSlots.length > 0 && !nextEndSlots.includes(currentTempFim)) {
       const [newEndH, newEndM] = parseTime(nextEndSlots[0]);
       setTempFimHour(newEndH);
@@ -423,7 +442,7 @@ export function TimeRangePicker({
     setTempInicioMinute(newMinute);
 
     const newStart = `${tempInicioHour}:${newMinute}`;
-    const nextEndSlots = getEndSlots(newStart, min, max, stepMinutes, alignEndToStep);
+    const nextEndSlots = getEndFor(newStart);
     if (nextEndSlots.length > 0 && !nextEndSlots.includes(currentTempFim)) {
       const [newEndH, newEndM] = parseTime(nextEndSlots[0]);
       setTempFimHour(newEndH);

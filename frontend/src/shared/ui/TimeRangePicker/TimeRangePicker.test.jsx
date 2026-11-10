@@ -682,4 +682,101 @@ describe('TimeRangePicker (shared/ui)', () => {
 
     jest.useRealTimers();
   });
+
+  describe('prop horarios', () => {
+    const HORARIOS_COM_SALTO = {
+      inicio: ['11:50', '13:00', '13:50'],
+      fim: ['12:40', '13:50', '14:40'],
+    };
+
+    it('mostra só os horários da lista, inclusive o salto de 12:40 para 13:00', () => {
+      const handleChange = jest.fn();
+      render(
+        <TimeRangePicker label="Horário" horarios={HORARIOS_COM_SALTO} onChange={handleChange} />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+      const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+      expect(
+        within(startHourWheel)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['11', '13']);
+
+      const endHourWheel = screen.getByRole('listbox', { name: 'Hora de fim' });
+      fireEvent.click(within(endHourWheel).getByRole('option', { name: '12' }));
+      const endMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de fim' });
+      expect(
+        within(endMinuteWheel)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['40']);
+
+      fireEvent.click(within(startHourWheel).getByRole('option', { name: '13' }));
+      const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+      expect(
+        within(startMinuteWheel)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['00', '50']);
+      expect(
+        within(startMinuteWheel).queryByRole('option', { name: '10' }),
+      ).not.toBeInTheDocument();
+
+      // Mantém o minuto 50 ao trocar a hora (13:50); escolhe 13:00 explicitamente
+      fireEvent.click(within(startMinuteWheel).getByRole('option', { name: '00' }));
+
+      // Com início 13:00, o fim só oferece horários posteriores (13:50 e 14:40)
+      const endHours = within(screen.getByRole('listbox', { name: 'Hora de fim' }))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+      expect(endHours).toEqual(['13', '14']);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+      expect(handleChange).toHaveBeenCalledWith({ inicio: '13:00', fim: '14:40' });
+    });
+
+    it('não oferece início sem nenhum fim posterior na lista', () => {
+      render(
+        <TimeRangePicker
+          label="Horário"
+          horarios={{ inicio: ['21:00', '21:50'], fim: ['21:50'] }}
+          onChange={() => {}}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+      const startMinuteWheel = screen.getByRole('listbox', { name: 'Minuto de início' });
+      expect(
+        within(startMinuteWheel)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['00']);
+    });
+
+    it('ignora stepMinutes, min e max quando a lista é informada', () => {
+      render(
+        <TimeRangePicker
+          label="Horário"
+          min="18:30"
+          max="22:00"
+          stepMinutes={50}
+          horarios={{ inicio: ['07:30'], fim: ['08:20'] }}
+          onChange={() => {}}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /horário/i }));
+
+      const startHourWheel = screen.getByRole('listbox', { name: 'Hora de início' });
+      expect(
+        within(startHourWheel)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['07']);
+      expect(within(startHourWheel).queryByRole('option', { name: '18' })).not.toBeInTheDocument();
+    });
+  });
 });
