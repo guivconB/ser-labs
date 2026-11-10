@@ -8,10 +8,11 @@ export class ApiError extends Error {
   }
 }
 
-// Em desenvolvimento, o Vite encaminha "/api" para o backend (veja vite.config.js).
-// Quando há sessão salva, o token vai automaticamente no cabeçalho Authorization.
-export async function post(path, body) {
-  const headers = { 'Content-Type': 'application/json' };
+async function request(method, path, body) {
+  const headers = {};
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -19,9 +20,9 @@ export async function post(path, body) {
 
   try {
     response = await fetch(path, {
-      method: 'POST',
+      method,
       headers,
-      body: JSON.stringify(body),
+      body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError(
@@ -40,4 +41,22 @@ export async function post(path, body) {
   }
 
   return data;
+}
+
+// Em desenvolvimento, o Vite encaminha "/api" para o backend (veja vite.config.js).
+// Quando há sessão salva, o token vai automaticamente no cabeçalho Authorization.
+export async function get(path) {
+  return request('GET', path);
+}
+
+export async function post(path, body) {
+  return request('POST', path, body);
+}
+
+export async function put(path, body) {
+  return request('PUT', path, body);
+}
+
+export async function del(path) {
+  return request('DELETE', path);
 }

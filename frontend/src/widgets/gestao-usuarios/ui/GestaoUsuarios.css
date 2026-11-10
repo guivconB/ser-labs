@@ -1,0 +1,379 @@
+.gestao-usuarios {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.gestao-usuarios__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: var(--color-surface);
+  padding: 16px 20px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.gestao-usuarios__busca {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.gestao-usuarios__busca-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color var(--transition-fast);
+}
+
+.gestao-usuarios__busca-input:focus {
+  border-color: var(--color-brand-deep);
+}
+
+.gestao-usuarios__segmentos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.gestao-usuarios__segmento-item {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 2px 0;
+  box-sizing: border-box;
+}
+
+.gestao-usuarios__segmento-item::-webkit-scrollbar {
+  display: none;
+}
+
+.gestao-usuarios__segmento-item .ui-segmented {
+  flex-shrink: 0;
+}
+
+.gestao-usuarios__conteudo {
+  outline: none;
+}
+
+.gestao-usuarios__conteudo:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}
+
+/* Tabela Desktop */
+.gestao-usuarios__table-wrapper {
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  overflow-x: auto;
+}
+
+.gestao-usuarios__table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.gestao-usuarios__table th {
+  padding: 14px 20px;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.gestao-usuarios__table td {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.gestao-usuarios__table tr:last-child td {
+  border-bottom: none;
+}
+
+.gestao-usuarios__table tbody tr:hover {
+  background: rgba(210, 232, 252, 0.15);
+}
+
+.gestao-usuarios__tr--inativo {
+  opacity: 0.65;
+}
+
+.gestao-usuarios__td-nome strong {
+  display: block;
+  color: var(--color-text-strong);
+  font-size: 15px;
+}
+
+.gestao-usuarios__matricula {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.gestao-usuarios__td-email {
+  color: var(--color-text-muted);
+}
+
+.gestao-usuarios__col-acoes {
+  text-align: right;
+  width: 180px;
+}
+
+.gestao-usuarios__acoes-linha {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gestao-usuarios__acoes-linha .ui-button {
+  min-width: 0;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+/* Chips / Badges */
+.gestao-usuarios__chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.gestao-usuarios__chip--perfil {
+  background: var(--color-chip);
+  color: var(--color-brand-deep);
+}
+
+.gestao-usuarios__chip--saude {
+  background: var(--color-chip-saude);
+  color: var(--color-chip-saude-text);
+}
+
+.gestao-usuarios__chip--ti {
+  background: var(--color-chip-ti);
+  color: var(--color-chip-ti-text);
+}
+
+.gestao-usuarios__chip--ativo {
+  background: var(--color-status-free-bg);
+  color: var(--color-status-free-text);
+}
+
+.gestao-usuarios__chip--inativo {
+  background: var(--color-status-busy-bg);
+  color: var(--color-status-busy-text);
+}
+
+/* Versão Mobile (Cards) */
+.gestao-usuarios__cards-mobile {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .gestao-usuarios__segmentos {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .gestao-usuarios__segmento-item {
+    width: 100%;
+  }
+
+  .gestao-usuarios__table-wrapper {
+    display: none;
+  }
+
+  .gestao-usuarios__cards-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .gestao-usuarios__card {
+    background: var(--color-surface);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .gestao-usuarios__card--inativo {
+    opacity: 0.65;
+  }
+
+  .gestao-usuarios__card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .gestao-usuarios__card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+  }
+
+  .gestao-usuarios__card-email {
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+
+  .gestao-usuarios__card-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--color-text);
+    padding-top: 8px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .gestao-usuarios__card-label {
+    font-weight: 600;
+    color: var(--color-text-muted);
+    margin-right: 4px;
+  }
+
+  .gestao-usuarios__card-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .gestao-usuarios__card-actions .ui-button {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .gestao-usuarios__filtros {
+    padding: 12px 14px;
+  }
+}
+
+/* Form e Modais */
+.gestao-usuarios__form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gestao-usuarios__form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gestao-usuarios__form-alert {
+  padding: 12px 16px;
+  background: var(--color-status-busy-bg);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger);
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+}
+
+.gestao-usuarios__form-alert:focus {
+  box-shadow: 0 0 0 2px var(--color-danger);
+}
+
+.gestao-usuarios__form-readonly-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.gestao-usuarios__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.gestao-usuarios__modal-actions .ui-button {
+  min-width: 130px;
+}
+
+/* Senha Temporária Modal */
+.gestao-usuarios__temp-password-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.gestao-usuarios__temp-warning {
+  padding: 12px 16px;
+  background: #fff8e6;
+  border: 1px solid #f0b429;
+  border-radius: var(--radius-sm);
+  color: #744210;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.gestao-usuarios__temp-email {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.gestao-usuarios__temp-code-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface-subtle);
+  border: 1px dashed var(--color-brand-deep);
+  border-radius: var(--radius-sm);
+}
+
+.gestao-usuarios__temp-code {
+  font-family: monospace;
+  font-size: 18px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: var(--color-brand-deep);
+}

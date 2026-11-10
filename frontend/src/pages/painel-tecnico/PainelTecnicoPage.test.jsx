@@ -4,6 +4,7 @@ import { SessionProvider } from '@/entities/user';
 import { getLaboratorios, getStatusAoVivo } from '@/entities/laboratorio/api/laboratorioApi.js';
 import { saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
+import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelTecnicoPage } from './PainelTecnicoPage.jsx';
 
 jest.mock('@/entities/laboratorio/api/laboratorioApi.js');
@@ -27,11 +28,13 @@ function renderComo(perfil, locationState) {
   const user = USERS[perfil];
   saveSession({ token: makeToken({ id: user.id, perfil }), user });
   return render(
-    <SessionProvider>
-      <MemoryRouter initialEntries={[{ pathname: '/painel/tecnico', state: locationState }]}>
-        <PainelTecnicoPage />
-      </MemoryRouter>
-    </SessionProvider>,
+    <ToastProvider>
+      <SessionProvider>
+        <MemoryRouter initialEntries={[{ pathname: '/painel/tecnico', state: locationState }]}>
+          <PainelTecnicoPage />
+        </MemoryRouter>
+      </SessionProvider>
+    </ToastProvider>,
   );
 }
 
