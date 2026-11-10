@@ -127,6 +127,18 @@ describe('Integração: laboratórios com MySQL real', () => {
     // 6. Desativar de novo responde 404
     const deNovo = await autenticado(request(app).delete(`/api/laboratorios/${id}`));
     expect(deNovo.status).toBe(404);
+
+    // 7. Reativa: volta para a lista padrão; reativar de novo responde 404
+    const reativar = () => autenticado(request(app).patch(`/api/laboratorios/${id}/reativar`));
+
+    const reativacao = await reativar();
+    expect(reativacao.status).toBe(200);
+    expect(reativacao.body.data.ativo).toBe(true);
+
+    const ativosDeNovo = await listar({});
+    expect(ativosDeNovo.body.data.map((lab) => lab.id)).toContain(id);
+
+    expect((await reativar()).status).toBe(404);
   });
 
   it('nome repetido na mesma área responde 409, mas é permitido em outra área', async () => {

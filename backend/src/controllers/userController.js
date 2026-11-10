@@ -4,12 +4,7 @@ function isValidUserId(id) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
-function respondWithInternalError(res, message, error) {
-  console.error(message, error);
-  return res.status(500).json({ error: message });
-}
-
-export async function createUser(req, res) {
+export async function createUser(req, res, next) {
   try {
     const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
       req.body ?? {};
@@ -66,11 +61,11 @@ export async function createUser(req, res) {
       });
     }
 
-    return respondWithInternalError(res, 'Não foi possível criar a conta', error);
+    return next(error);
   }
 }
 
-export async function loginUser(req, res) {
+export async function loginUser(req, res, next) {
   try {
     const { email, senha } = req.body ?? {};
 
@@ -95,51 +90,43 @@ export async function loginUser(req, res) {
       return res.status(401).json({ error: error.message });
     }
 
-    return respondWithInternalError(res, 'Não foi possível realizar o login', error);
+    return next(error);
   }
 }
 
 export async function listUsers(req, res) {
-  try {
-    const users = await userService.getUsers();
+  const users = await userService.getUsers();
 
-    return res.status(200).json({
-      message: 'Lista de usuários retornada com sucesso',
-      data: users,
-    });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível listar os usuários', error);
-  }
+  return res.status(200).json({
+    message: 'Lista de usuários retornada com sucesso',
+    data: users,
+  });
 }
 
 export async function getUser(req, res) {
-  try {
-    const userId = Number(req.params.id);
+  const userId = Number(req.params.id);
 
-    if (!isValidUserId(userId)) {
-      return res.status(400).json({
-        error: 'ID do usuário inválido',
-      });
-    }
-
-    const user = await userService.getUserById(userId);
-
-    if (!user) {
-      return res.status(404).json({
-        error: 'Usuário não encontrado',
-      });
-    }
-
-    return res.status(200).json({
-      message: 'Usuário encontrado com sucesso',
-      data: user,
+  if (!isValidUserId(userId)) {
+    return res.status(400).json({
+      error: 'ID do usuário inválido',
     });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível buscar o usuário', error);
   }
+
+  const user = await userService.getUserById(userId);
+
+  if (!user) {
+    return res.status(404).json({
+      error: 'Usuário não encontrado',
+    });
+  }
+
+  return res.status(200).json({
+    message: 'Usuário encontrado com sucesso',
+    data: user,
+  });
 }
 
-export async function updateUser(req, res) {
+export async function updateUser(req, res, next) {
   try {
     const userId = Number(req.params.id);
 
@@ -181,39 +168,35 @@ export async function updateUser(req, res) {
       });
     }
 
-    return respondWithInternalError(res, 'Não foi possível atualizar o usuário', error);
+    return next(error);
   }
 }
 
 // Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
 export async function deleteUser(req, res) {
-  try {
-    const userId = Number(req.params.id);
+  const userId = Number(req.params.id);
 
-    if (!isValidUserId(userId)) {
-      return res.status(400).json({
-        error: 'ID do usuário inválido',
-      });
-    }
-
-    if (Number(req.user.id) === userId) {
-      return res.status(403).json({
-        error: 'Você não pode desativar a própria conta',
-      });
-    }
-
-    const deactivated = await userService.deactivateUser(userId);
-
-    if (!deactivated) {
-      return res.status(404).json({
-        error: 'Usuário não encontrado ou já desativado',
-      });
-    }
-
-    return res.status(200).json({
-      message: 'Usuário desativado com sucesso',
+  if (!isValidUserId(userId)) {
+    return res.status(400).json({
+      error: 'ID do usuário inválido',
     });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível desativar o usuário', error);
   }
+
+  if (Number(req.user.id) === userId) {
+    return res.status(403).json({
+      error: 'Você não pode desativar a própria conta',
+    });
+  }
+
+  const deactivated = await userService.deactivateUser(userId);
+
+  if (!deactivated) {
+    return res.status(404).json({
+      error: 'Usuário não encontrado ou já desativado',
+    });
+  }
+
+  return res.status(200).json({
+    message: 'Usuário desativado com sucesso',
+  });
 }

@@ -7,6 +7,7 @@ import userRoutes from './routes/userRoutes.js';
 import areaRoutes from './routes/areaRoutes.js';
 import laboratorioRoutes from './routes/laboratorioRoutes.js';
 import reservationRoutes from './routes/reservationRoutes.js';
+import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
 
@@ -29,17 +30,7 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Rota não encontrada.' });
 });
 
-// Tratamento central de erros. Precisa dos 4 parâmetros para o Express reconhecê-lo.
-// eslint-disable-next-line no-unused-vars
-app.use((err, req, res, next) => {
-  // Corpo da requisição com JSON inválido (lançado pelo express.json()).
-  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
-    return res.status(400).json({ error: 'JSON malformado no corpo da requisição.' });
-  }
-
-  // Nunca expõe a stack trace ou a mensagem interna para o cliente.
-  if (process.env.NODE_ENV !== 'test') console.error(err);
-  return res.status(err.status || 500).json({ error: 'Erro interno no servidor.' });
-});
+// Tratamento central de erros (veja middlewares/errorHandler.js).
+app.use(errorHandler);
 
 export default app;

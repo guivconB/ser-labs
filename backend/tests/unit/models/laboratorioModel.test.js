@@ -121,6 +121,20 @@ describe('laboratorioModel', () => {
       expect(paramsDaChamada()).toEqual([5]);
     });
   });
+
+  describe('reactivateById', () => {
+    it.each([
+      [1, true],
+      [0, false],
+    ])('com affectedRows = %i devolve %s', async (affectedRows, esperado) => {
+      query.mockResolvedValueOnce({ affectedRows });
+
+      await expect(laboratorioModel.reactivateById(5)).resolves.toBe(esperado);
+      expect(sqlDaChamada()).toMatch(/SET ativo = TRUE/);
+      expect(sqlDaChamada()).toMatch(/ativo = FALSE/);
+      expect(paramsDaChamada()).toEqual([5]);
+    });
+  });
 });
 
 describe('areaModel', () => {

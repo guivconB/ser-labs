@@ -13,9 +13,9 @@ export function authMiddleware(req, res, next) {
     return res.status(401).json({ error: 'Usuário não autenticado' });
   }
 
+  // Falha de configuração do servidor: vai para o handler central (500 genérico + log).
   if (!process.env.JWT_SECRET) {
-    console.error('JWT_SECRET não configurado');
-    return res.status(500).json({ error: 'Erro interno de autenticação' });
+    return next(new Error('JWT_SECRET não configurado'));
   }
 
   try {
@@ -32,7 +32,6 @@ export function authMiddleware(req, res, next) {
       return res.status(401).json({ error: 'Token inválido ou expirado' });
     }
 
-    console.error('Falha ao validar token de autenticação', error);
-    return res.status(500).json({ error: 'Erro interno de autenticação' });
+    return next(error);
   }
 }

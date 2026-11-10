@@ -23,7 +23,7 @@ const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
 const TECNICO = { id: 2, perfil: 'TECNICO' };
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
 
-// Os erros 500 são logados no console pelo controller; aqui o log só polui a saída.
+// Os erros 500 são logados no console pelo handler central; aqui o log só polui a saída.
 function silenciarLogDeErro() {
   return jest.spyOn(console, 'error').mockImplementation(() => {});
 }
@@ -97,7 +97,7 @@ describe('API /api/users', () => {
         .send({ email: 'a@b.com', senha: 'x' })
         .expect(500);
 
-      expect(res.body).toEqual({ error: 'Não foi possível realizar o login' });
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 
@@ -165,7 +165,7 @@ describe('API /api/users', () => {
 
       const res = await cadastrar(novoUsuario).expect(500);
 
-      expect(res.body).toEqual({ error: 'Não foi possível criar a conta' });
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 

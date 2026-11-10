@@ -89,3 +89,16 @@ export async function deactivateById(id) {
 
   return result.affectedRows > 0;
 }
+
+// Desfaz a desativação. Só afeta laboratórios inativos.
+export async function reactivateById(id) {
+  const sql = `
+    UPDATE laboratorios
+    SET ativo = TRUE
+    WHERE id = ? AND ativo = FALSE
+  `;
+
+  const result = await query(sql, [id]);
+
+  return result.affectedRows > 0;
+}

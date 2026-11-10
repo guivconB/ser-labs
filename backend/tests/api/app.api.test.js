@@ -22,6 +22,16 @@ describe('API: rotas gerais', () => {
   });
 
   // Se alguém quebrar a indentação de um bloco @openapi, a rota some do Swagger em silêncio.
+  it('corpo grande demais responde 413 com mensagem de cliente, e não "erro interno"', async () => {
+    const res = await request(app)
+      .post('/api/users/login')
+      .set('Content-Type', 'application/json')
+      .send(`{"email":"${'a'.repeat(200_000)}"}`)
+      .expect(413);
+
+    expect(res.body).toEqual({ error: 'Corpo da requisição muito grande.' });
+  });
+
   it('a documentação Swagger lista todas as rotas de usuários', () => {
     expect(swaggerSpec.paths['/users/login']).toHaveProperty('post');
     expect(swaggerSpec.paths['/users']).toHaveProperty('post');
