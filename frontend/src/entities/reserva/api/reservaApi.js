@@ -1,12 +1,132 @@
-import { mockResponse } from '@/shared/api';
+import { MOCK_AREAS } from '@/entities/area/api/areas.mock.js';
+import { MOCK_LABORATORIOS } from '@/entities/laboratorio';
+import { MOCK_TURMAS } from '@/entities/turma/api/turmas.mock.js';
+import { ApiError, mockError, mockResponse, post } from '@/shared/api';
+import { env } from '@/shared/config/env.js';
+import { getUser } from '@/shared/lib';
 import { isoDateFromToday } from '@/shared/lib/date.js';
-import { buildMockReservas } from './reservas.mock.js';
+import { timeToMinutes, validarReserva } from '../model/regras.js';
+import { buildMockDisponibilidadeDia } from './disponibilidade.mock.js';
+import { buildMockReservas, registrarReservaMock, resetMockReservas } from './reservas.mock.js';
 
-// Por enquanto tudo vem dos mocks. Ao conectar, troque o corpo de cada função pela chamada real
-// (o endpoint previsto está no comentário) sem mudar o nome nem o formato do retorno.
+export { resetMockReservas };
 
 const porDataHora = (a, b) =>
   `${a.data} ${a.hora_inicio}`.localeCompare(`${b.data} ${b.hora_inicio}`);
+
+function normalizarPapParaValidacao(pap) {
+  if (!pap) return null;
+  if (typeof pap === 'object' && 'arquivo' in pap) {
+    return pap;
+  }
+  return { arquivo: pap };
+}
+
+function coletarOcupadosDoDia(laboratorioId, dataISO) {
+  if (!laboratorioId || !dataISO) return [];
+  const daGrade = buildMockDisponibilidadeDia(laboratorioId, dataISO);
+  const dasReservas = buildMockReservas()
+    .filter(
+      (r) =>
+        r.laboratorio?.id === Number(laboratorioId) &&
+        r.data === dataISO &&
+        r.status !== 'CANCELADA' &&
+        r.status !== 'REJEITADA',
+    )
+    .flatMap((r) =>
+      Array.isArray(r.horarios) && r.horarios.length > 0
+        ? r.horarios.filter((h) => !h.data || h.data === dataISO)
+        : [
+            {
+              data: r.data,
+              hora_inicio: r.hora_inicio,
+              hora_fim: r.hora_fim,
+            },
+          ],
+    );
+
+  return [...daGrade, ...dasReservas];
+}
+
+function erroDeEnvio(mensagem) {
+  return new ApiError(mensagem, 400);
+}
+
+function nomeDoArquivoPap(pap) {
+  if (pap instanceof File) return pap.name;
+  if (pap?.arquivo instanceof File) return pap.arquivo.name;
+  return pap?.name || null;
+}
+
+// Os grupos seguem a sequência que o backend do PR #14 gera sozinho?
+// (mesma duração do grupo 1, cada um começando buffer_min depois do fim do anterior)
+function gruposEmSequenciaAutomatica(horarios, bufferMin) {
+  const [primeiro] = horarios;
+  const inicio1 = timeToMinutes(primeiro.hora_inicio);
+  const duracao = timeToMinutes(primeiro.hora_fim) - inicio1;
+  return horarios.every((h, index) => {
+    const esperadoInicio = inicio1 + index * (duracao + bufferMin);
+    return (
+      (h.data ?? primeiro.data) === primeiro.data &&
+      timeToMinutes(h.hora_inicio) === esperadoInicio &&
+      timeToMinutes(h.hora_fim) === esperadoInicio + duracao
+    );
+  });
+}
+
+/**
+ * Monta o corpo do POST /api/reservations no contrato atual do backend (PR #14), só com os
+ * dados que o Wizard já tem no rascunho (sem consultar mocks).
+ *
+ * Pontes até o backend alinhar com as decisões da PO (PLANO_INTEGRACAO_RESERVAS.md, D1–D4):
+ * - D3/D4: curso, disciplina e qtd_alunos saem da turma escolhida.
+ * - D2: o arquivo da PAP ainda não sobe; vai pap.codigo (o código digitado ou o nome do arquivo).
+ * - D1: o backend replica os grupos em sequência a partir de um horário. Se o Docente manteve a
+ *   sequência sugerida, mandamos só o grupo 1. Se mudou algum grupo, o envio é bloqueado com
+ *   mensagem (enviar só o grupo 1 gravaria horários diferentes dos escolhidos).
+ */
+export function montarPayloadBackend(dadosReserva, horarios) {
+  const { turma, laboratorio, area } = dadosReserva;
+  const laboratorioId = dadosReserva.laboratorio_id ?? laboratorio?.id;
+
+  if (!turma || !laboratorioId || !area) {
+    throw erroDeEnvio('Dados da turma, do laboratório ou da área ausentes no pedido.');
+  }
+  if (horarios.length === 0) {
+    throw erroDeEnvio('Informe ao menos um horário para a reserva.');
+  }
+
+  let horariosEnviados = horarios;
+  if (horarios.length > 1) {
+    const bufferMin = Number(area.buffer_min ?? 0);
+    if (!gruposEmSequenciaAutomatica(horarios, bufferMin)) {
+      throw erroDeEnvio(
+        `Por enquanto o servidor só aceita os grupos em sequência, cada um começando ${bufferMin} minutos depois do anterior. Volte ao passo de horário e use os horários sugeridos.`,
+      );
+    }
+    horariosEnviados = [horarios[0]];
+  }
+
+  const ehSaude = area.codigo === 'SAUDE';
+  const nomeArquivo = nomeDoArquivoPap(dadosReserva.pap);
+  const codigoPap = (dadosReserva.pap_codigo || nomeArquivo?.replace(/\.[^/.]+$/, '') || '')
+    .trim()
+    .slice(0, 30);
+
+  return {
+    laboratorio_id: laboratorioId,
+    curso: turma.curso ?? null,
+    disciplina: turma.disciplina ?? null,
+    qtd_alunos: turma.qtd_alunos ?? null,
+    observacao: dadosReserva.observacao || null,
+    pap: ehSaude && codigoPap ? { codigo: codigoPap } : null,
+    horarios: horariosEnviados.map((h) => ({
+      data: h.data ?? dadosReserva.data,
+      hora_inicio: h.hora_inicio,
+      hora_fim: h.hora_fim,
+    })),
+  };
+}
 
 // GET /api/reservas?docente=me&periodo=proximas  (ainda não existe no backend)
 export function getMinhasReservas(docenteId) {
@@ -35,4 +155,103 @@ export function getReservasPendentes() {
       .filter((r) => r.status === 'PENDENTE')
       .sort(porDataHora),
   );
+}
+
+function deveUsarMocks(opcoes = {}) {
+  if (typeof opcoes?.useMocks === 'boolean') {
+    return opcoes.useMocks;
+  }
+  return Boolean(env.useMocks);
+}
+
+// POST /api/reservations
+export async function criarReserva(dadosReserva, opcoes = {}) {
+  if (!dadosReserva || typeof dadosReserva !== 'object') {
+    return mockError('Dados da reserva não fornecidos', 400);
+  }
+
+  const horarios = Array.isArray(dadosReserva.horarios)
+    ? dadosReserva.horarios
+    : Array.isArray(dadosReserva.grupos)
+      ? dadosReserva.grupos
+      : [];
+
+  if (!deveUsarMocks(opcoes)) {
+    const payload = montarPayloadBackend(dadosReserva, horarios);
+    const response = await post('/api/reservations', payload);
+    return response?.data ?? response;
+  }
+
+  const labId = dadosReserva.laboratorio_id ?? dadosReserva.laboratorio?.id;
+  const laboratorio =
+    dadosReserva.laboratorio ||
+    (labId != null ? MOCK_LABORATORIOS.find((l) => l.id === Number(labId)) : null) ||
+    null;
+
+  const area =
+    dadosReserva.area ||
+    (laboratorio
+      ? MOCK_AREAS.find((a) => a.id === laboratorio.area_id || a.codigo === laboratorio.area_codigo)
+      : null) ||
+    null;
+
+  const turmaId = dadosReserva.turma_id ?? dadosReserva.turma?.id;
+  const turma =
+    dadosReserva.turma ||
+    (turmaId != null ? MOCK_TURMAS.find((t) => t.id === Number(turmaId)) : null) ||
+    null;
+
+  const datasDosHorarios = [...new Set(horarios.map((h) => h?.data).filter(Boolean))];
+  const dataPrincipal =
+    dadosReserva.data || (datasDosHorarios.length === 1 ? datasDosHorarios[0] : '');
+
+  const rascunhoParaValidar = {
+    turma_id: turma?.id ?? (turmaId != null ? turmaId : null),
+    turma,
+    laboratorio_id: laboratorio?.id ?? null,
+    laboratorio,
+    data: datasDosHorarios.length > 1 ? datasDosHorarios : dataPrincipal,
+    datas: datasDosHorarios.length > 1 ? datasDosHorarios : undefined,
+    pap: normalizarPapParaValidacao(dadosReserva.pap),
+    pap_codigo: dadosReserva.pap_codigo || '',
+    observacao: dadosReserva.observacao || '',
+    grupos: horarios.map((h, index) => ({
+      ...h,
+      grupo: h?.grupo ?? index + 1,
+      data: h?.data ?? dataPrincipal,
+    })),
+  };
+
+  const agora = dadosReserva.agora ?? opcoes.agora ?? new Date();
+  const ocupados =
+    laboratorio && dataPrincipal ? coletarOcupadosDoDia(laboratorio.id, dataPrincipal) : [];
+
+  const validacao = validarReserva(rascunhoParaValidar, area, agora, ocupados);
+
+  if (!validacao.valido) {
+    const erroConflito = validacao.erros.find((e) => /conflita/i.test(e.mensagem));
+    const erroCampoObrigatorio = validacao.erros.find((e) =>
+      ['turma', 'laboratorio', 'data', 'pap', 'observacao'].includes(e.campo),
+    );
+
+    if (erroConflito && !erroCampoObrigatorio) {
+      return mockError(erroConflito.mensagem, 409);
+    }
+
+    return mockError(validacao.erros[0].mensagem, 400);
+  }
+
+  const usuarioSessao = getUser();
+  const criado = registrarReservaMock({
+    docente_id: dadosReserva.docente_id ?? usuarioSessao?.id ?? 2,
+    docente_nome: dadosReserva.docente_nome ?? usuarioSessao?.nome ?? 'Prof. Diego',
+    laboratorio,
+    area_codigo: area?.codigo ?? laboratorio?.area_codigo,
+    turma,
+    observacao: dadosReserva.observacao || null,
+    pap_codigo: dadosReserva.pap_codigo || null,
+    horarios: rascunhoParaValidar.grupos,
+  });
+
+  return mockResponse(criado);
 }

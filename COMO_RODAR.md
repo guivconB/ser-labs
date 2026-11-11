@@ -143,7 +143,27 @@ npm run dev
 > - Docente: `docente@serlabs.edu.br` / `docente123`
 > - Técnico: `tecnico@serlabs.edu.br` / `tecnico123`
 >
-> Para logar no backend real, crie `frontend/.env.local` com `VITE_USE_MOCKS=false` e reinicie o `npm run dev` (veja `frontend/.env.example`). Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
+> **🔌 Modo real (sem mocks):** com o backend rodando (`npm run dev` em `backend/`, porta 3000, MySQL no ar), use no frontend:
+>
+> ```powershell
+> cd frontend
+> npm run dev:real   # equivale a VITE_USE_MOCKS=false (definido no vite.config.js, sem arquivo .env)
+> ```
+>
+> O Vite encaminha `/api` para `http://localhost:3000` (veja `frontend/vite.config.js`). Alternativa: `frontend/.env.local` com `VITE_USE_MOCKS=false` e `npm run dev`. Para voltar aos mocks, use `npm run dev` sem `.env.local`. Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
+
+#### ✅ Checklist de homologação E2E (modo real)
+
+0. **Banco já existente?** Rode `backend/db/migrations/2026-11-11_usuarios_must_change_password.sql` e `backend/db/migrations/2026-11-11_tokens_redefinicao_senha.sql` (o `schema.sql` só roda na criação do volume).
+1. Suba o MySQL (`docker compose up -d`) e o backend (`npm run dev` em `backend/`).
+2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
+3. Entre com a Coordenação seed: `coordenacao@serlabs.edu.br` / `coordenacao123`.
+4. Abra a aba **Usuários**: a lista vem do banco, com a **Área** e a tag **Matrícula** preenchidas.
+5. Crie um **Técnico** escolhendo área e turno; copie a **senha temporária** exibida.
+6. Edite o nome e o e-mail do usuário recém-criado.
+7. Desative o usuário pela tabela. Em outra janela anônima, entre com ele antes de desativar e, depois, repita qualquer ação: a próxima requisição deve responder 401 e o app volta para `/login?expirado=true` com o aviso de sessão expirada.
+8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. O bloqueio também vale no backend: com o token dessa conta, qualquer outra rota da API (ex.: `GET /api/users`) responde 403 com `code: PASSWORD_CHANGE_REQUIRED`; só `PUT /api/users/me/password` funciona. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
+9. Confirme que `/registrar` cai na página 404 e que a tela de login não tem mais o link "Primeira vez?" (não existe cadastro público).
 
 ---
 

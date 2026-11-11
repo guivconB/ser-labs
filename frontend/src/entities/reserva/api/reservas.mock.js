@@ -27,7 +27,75 @@ const FARMACIA = {
 const ANATOMIA_2 = { id: 3, nome: 'Anatomia 2', area_codigo: 'SAUDE' };
 const LAB_01 = { id: 1, nome: 'Informática LAB 01', area_codigo: 'TI' };
 
-export function buildMockReservas() {
+let reservasCriadasEmMemoria = [];
+let sequenciaCodigo = 42;
+let ultimoIdGerado = 0;
+
+export function resetMockReservas() {
+  reservasCriadasEmMemoria = [];
+  sequenciaCodigo = 42;
+  ultimoIdGerado = 0;
+}
+
+export function registrarReservaMock({
+  docente_id = 2,
+  docente_nome = 'Prof. Diego',
+  laboratorio,
+  area_codigo,
+  turma,
+  observacao = null,
+  pap_codigo = null,
+  horarios = [],
+}) {
+  const agoraMs = Date.now();
+  const id = agoraMs > ultimoIdGerado ? agoraMs : ultimoIdGerado + 1;
+  ultimoIdGerado = id;
+
+  const codigoArea = area_codigo || laboratorio?.area_codigo || 'SAUDE';
+  const prefixo = codigoArea === 'TI' ? 'TI' : 'SAU';
+  const codigo = `${prefixo}-2026-${String(sequenciaCodigo).padStart(5, '0')}`;
+  sequenciaCodigo += 1;
+
+  const primeiroHorario = horarios[0] || {};
+  const ultimoHorario = horarios[horarios.length - 1] || primeiroHorario;
+
+  const periodoTurma = turma?.periodo
+    ? `${turma.periodo}${turma.codigo ? ` (${turma.codigo})` : ''}`
+    : turma?.codigo || '1º A';
+
+  const novaReserva = reserva({
+    id,
+    codigo,
+    docente_id,
+    docente_nome,
+    status: 'PENDENTE',
+    curso: turma?.curso || 'Não informado',
+    disciplina: turma?.disciplina || 'Não informado',
+    periodo_turma: periodoTurma,
+    qtd_alunos: Number(turma?.qtd_alunos ?? primeiroHorario.qtd_alunos ?? 35),
+    pap_codigo: pap_codigo || null,
+    observacao: observacao || null,
+    laboratorio: {
+      id: laboratorio.id,
+      nome: laboratorio.nome,
+      area_codigo: codigoArea,
+    },
+    data: primeiroHorario.data,
+    hora_inicio: primeiroHorario.hora_inicio,
+    hora_fim: ultimoHorario.hora_fim,
+    horarios: horarios.map((h) => ({ ...h })),
+  });
+
+  reservasCriadasEmMemoria.push(novaReserva);
+
+  return {
+    id,
+    codigo,
+    status: 'PENDENTE',
+  };
+}
+
+function buildBaseMockReservas() {
   return [
     // Próximas
     reserva({
@@ -148,4 +216,8 @@ export function buildMockReservas() {
       status: 'PENDENTE',
     }),
   ];
+}
+
+export function buildMockReservas() {
+  return [...buildBaseMockReservas(), ...reservasCriadasEmMemoria];
 }

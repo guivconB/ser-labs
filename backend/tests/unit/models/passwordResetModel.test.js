@@ -73,7 +73,7 @@ describe('passwordResetModel', () => {
       expect(busca[0]).toMatch(/FOR UPDATE/);
       expect(busca[1]).toEqual([HASH]);
       expect(trocaSenha).toEqual([
-        'UPDATE usuarios SET senha_hash = ? WHERE id = ?',
+        'UPDATE usuarios SET senha_hash = ?, must_change_password = FALSE WHERE id = ?',
         ['hash-novo', 7],
       ]);
       expect(consomeToken[0]).toMatch(/SET usado_em = NOW\(\)/);

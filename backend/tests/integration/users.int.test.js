@@ -108,7 +108,9 @@ describe('Integração: usuários com MySQL real', () => {
       id,
       nome: 'Docente Integração',
       email: email('docente'),
+      matricula: 'INT-0001',
       perfil: 'DOCENTE',
+      area_id: 1,
       ativo: true,
     });
     lista.body.data.forEach((u) => expect(u).not.toHaveProperty('senha_hash'));
@@ -289,18 +291,21 @@ describe('Integração: usuários com MySQL real', () => {
     it('o token troca a senha uma única vez', async () => {
       const docente = await cadastrarDocente('esqueci.troca');
       await gravarToken(docente.id, 'token-valido-da-integracao');
-      const corpo = { token: 'token-valido-da-integracao', nova_senha: 'senha-nova-123' };
+      const corpo = { token: 'token-valido-da-integracao', senha_nova: 'senha-nova-123' };
 
       await request(app).post('/api/users/redefinir-senha').send(corpo).expect(200);
 
-      expect((await login({ email: docente.email, senha: 'senha-nova-123' })).status).toBe(200);
+      // Quem redefine pelo link já escolheu a senha: a conta deixa de exigir a troca.
+      const novoLogin = await login({ email: docente.email, senha: 'senha-nova-123' });
+      expect(novoLogin.status).toBe(200);
+      expect(novoLogin.body.user.must_change_password).toBe(false);
       expect((await login({ email: docente.email, senha: docente.senha })).status).toBe(401);
       const [token] = await tokensDe(docente.id);
       expect(token.usado_em).not.toBeNull();
 
       const repetido = await request(app)
         .post('/api/users/redefinir-senha')
-        .send({ ...corpo, nova_senha: 'outra-senha-456' });
+        .send({ ...corpo, senha_nova: 'outra-senha-456' });
       expect(repetido.status).toBe(400);
       expect((await login({ email: docente.email, senha: 'senha-nova-123' })).status).toBe(200);
     });
@@ -311,7 +316,7 @@ describe('Integração: usuários com MySQL real', () => {
 
       const res = await request(app)
         .post('/api/users/redefinir-senha')
-        .send({ token: 'token-expirado', nova_senha: 'senha-nova-123' });
+        .send({ token: 'token-expirado', senha_nova: 'senha-nova-123' });
 
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('Link de redefinição inválido ou expirado');
@@ -325,7 +330,7 @@ describe('Integração: usuários com MySQL real', () => {
 
       await request(app)
         .post('/api/users/redefinir-senha')
-        .send({ token: 'token-de-desativado', nova_senha: 'senha-nova-123' })
+        .send({ token: 'token-de-desativado', senha_nova: 'senha-nova-123' })
         .expect(400);
     });
   });

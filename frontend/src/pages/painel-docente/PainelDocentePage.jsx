@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ReservaCard, getHistorico, getMinhasReservas, getStatusLabel } from '@/entities/reserva';
 import { useSession } from '@/entities/user';
+import { AgendarLabModal } from '@/features/agendar-lab';
 import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Carousel } from '@/shared/ui/Carousel';
@@ -17,7 +18,7 @@ export function PainelDocentePage() {
   const [error, setError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [buscaHistorico, setBuscaHistorico] = useState('');
-  const [wizardOpen, setWizardOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   // O modal de detalhes mostra a lista do histórico ou uma reserva (nunca os dois)
   const [historicoListaAberto, setHistoricoListaAberto] = useState(false);
   const [reservaSelecionada, setReservaSelecionada] = useState(null);
@@ -138,7 +139,7 @@ export function PainelDocentePage() {
                     <button
                       type="button"
                       className="painel-docente__agendar-card"
-                      onClick={() => setWizardOpen(true)}
+                      onClick={() => setIsModalOpen(true)}
                     >
                       <span className="painel-docente__agendar-icon" aria-hidden="true">
                         +
@@ -257,18 +258,12 @@ export function PainelDocentePage() {
             </>
           )}
 
-          {/* Modal Placeholder do Wizard "+ Agendar Lab" (C3) */}
-          <Modal
-            open={wizardOpen}
-            onClose={() => setWizardOpen(false)}
-            title="Agendar Laboratório"
-            footer={<Button onClick={() => setWizardOpen(false)}>Fechar</Button>}
-          >
-            <p className="painel-docente__modal-text">
-              O assistente (1. Turma → 2. Laboratório → 3. Data → 4. Horário → Confirmação) será
-              habilitado na próxima etapa de implementação.
-            </p>
-          </Modal>
+          {/* Modal do Wizard "+ Agendar Lab" (C3 / W1) */}
+          <AgendarLabModal
+            open={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            onCriada={() => setReloadTick((prev) => prev + 1)}
+          />
 
           {/* Modal "Ver Detalhes" do Histórico ou de uma Reserva (C4) */}
           <Modal

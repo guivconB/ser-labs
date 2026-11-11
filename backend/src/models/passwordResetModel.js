@@ -34,6 +34,8 @@ export async function createToken(usuarioId, tokenHash, validadeMin) {
 }
 
 // Troca a senha e consome o token na mesma transação, para o link valer uma única vez.
+// Também encerra a obrigação de troca do primeiro acesso: quem redefine pelo link já
+// escolheu a própria senha.
 // Devolve o usuário (id, nome, email) ou null se o token não existe, expirou, já foi usado
 // ou pertence a um usuário desativado.
 export async function resetPasswordWithToken(tokenHash, senhaHash) {
@@ -62,10 +64,10 @@ export async function resetPasswordWithToken(tokenHash, senhaHash) {
       return null;
     }
 
-    await connection.execute('UPDATE usuarios SET senha_hash = ? WHERE id = ?', [
-      senhaHash,
-      user.id,
-    ]);
+    await connection.execute(
+      'UPDATE usuarios SET senha_hash = ?, must_change_password = FALSE WHERE id = ?',
+      [senhaHash, user.id],
+    );
     await connection.execute(
       'UPDATE tokens_redefinicao_senha SET usado_em = NOW() WHERE usuario_id = ? AND usado_em IS NULL',
       [user.id],

@@ -94,3 +94,13 @@ export async function deactivateUser(id) {
   }
   return del(`${USERS_ENDPOINT}/${id}`);
 }
+
+// PUT /api/users/me/password: troca a própria senha (a temporária, no primeiro acesso).
+// Erros de senha voltam como 400, para não acionar o logout global do 401.
+export async function changeOwnPassword({ senha_atual, senha_nova }) {
+  if (env.useMocks) {
+    const { mockChangeOwnPassword } = await import('./userApi.mock.js');
+    return mockChangeOwnPassword({ senha_atual, senha_nova });
+  }
+  return put(`${USERS_ENDPOINT}/me/password`, { senha_atual, senha_nova });
+}

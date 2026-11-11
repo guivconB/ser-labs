@@ -5,16 +5,24 @@ export {
   STATUS_TURNO,
   TURNOS_HORARIOS,
 } from './api/disponibilidadeApi.js';
-export { getHistorico, getMinhasReservas, getReservasPendentes } from './api/reservaApi.js';
+export {
+  criarReserva,
+  getHistorico,
+  getMinhasReservas,
+  getReservasPendentes,
+} from './api/reservaApi.js';
 export { getStatusLabel, getStatusModifier } from './model/labels.js';
 export {
   calcularDataLimite,
   diaPermitido,
   fracionar,
   gerarBlocos,
+  minutesToTime,
   normalizeAgora,
   parseDateParts,
   temConflito,
+  timeToMinutes,
   validarReserva,
 } from './model/regras.js';
 export { ReservaCard } from './ui/ReservaCard.jsx';
+export { TurnoDots } from './ui/TurnoDots/index.js';

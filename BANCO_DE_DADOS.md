@@ -402,7 +402,7 @@ O esperado é uma lista com as 11 tabelas.
 
 ### Se falta só uma tabela nova (ex.: `tokens_redefinicao_senha`)
 
-Quando o `schema.sql` ganha uma tabela e o seu banco local já existia, ela não aparece sozinha. Sem apagar nada, copie o `CREATE TABLE` da tabela nova do `backend/db/schema.sql` e rode no Workbench/DBeaver (seção 7). Sem a tabela `tokens_redefinicao_senha`, as rotas de "esqueci a senha" respondem 500.
+Quando o `schema.sql` muda e o seu banco local já existia, a mudança não aparece sozinha. Sem apagar nada, rode os arquivos de `backend/db/migrations/` que você ainda não aplicou, pelo Workbench/DBeaver (seção 7). Para esta tabela é o `2026-11-11_tokens_redefinicao_senha.sql`; sem ela, as rotas de "esqueci a senha" respondem 500.
 
 ### Se o `serlabs_db` existe mas está vazio (sem tabelas)
 

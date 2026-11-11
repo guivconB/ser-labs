@@ -15,6 +15,8 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findPasswordHashById: jest.fn(),
+  updatePasswordById: jest.fn(),
 }));
 
 jest.unstable_mockModule('../../src/models/passwordResetModel.js', () => ({
@@ -34,7 +36,9 @@ const resumo = (user) => ({
   id: user.id,
   nome: user.nome,
   email: user.email,
+  matricula: user.matricula ?? null,
   perfil: user.perfil,
+  area_id: user.area_id ?? null,
   ativo: Boolean(Number(user.ativo)),
 });
 const perfilCompleto = (user) => ({
@@ -417,6 +421,84 @@ describe('API /api/users', () => {
     });
   });
 
+  describe('conta com senha temporária (must_change_password)', () => {
+    beforeEach(() => {
+      userModel.findActiveById.mockImplementation(async (id) => ({
+        id,
+        perfil: 'COORDENACAO',
+        ativo: 1,
+        must_change_password: 1,
+      }));
+    });
+
+    it('bloqueia as rotas comuns com 403 e code PASSWORD_CHANGE_REQUIRED', async () => {
+      const res = await request(app)
+        .get('/api/users')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(403);
+
+      expect(res.body).toEqual({
+        error: 'Defina sua senha para continuar',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    });
+
+    it('deixa trocar a própria senha, a única rota liberada', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash('temp-123456', 4));
+      userModel.updatePasswordById.mockResolvedValue(true);
+
+      await request(app)
+        .put('/api/users/me/password')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ senha_atual: 'temp-123456', senha_nova: 'nova-senha-456' })
+        .expect(200);
+    });
+  });
+
+  describe('PUT /me/password', () => {
+    const SENHA = 'senha-correta-123';
+    const trocar = (body, claims = DOCENTE) =>
+      request(app).put('/api/users/me/password').set('Authorization', bearer(claims)).send(body);
+
+    it('troca a própria senha usando a senha atual', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash(SENHA, 4));
+      userModel.updatePasswordById.mockResolvedValue(true);
+
+      const res = await trocar({ senha_atual: SENHA, senha_nova: 'nova-senha-456' }).expect(200);
+
+      expect(res.body).toEqual({ message: 'Senha alterada com sucesso' });
+      expect(userModel.updatePasswordById).toHaveBeenCalledWith(DOCENTE.id, expect.any(String));
+      expect(userModel.findPasswordHashById).toHaveBeenCalledWith(DOCENTE.id);
+    });
+
+    it('responde 400 (nunca 401) para senha atual incorreta', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash(SENHA, 4));
+
+      const res = await trocar({ senha_atual: 'errada', senha_nova: 'nova-senha-456' }).expect(400);
+
+      expect(res.body).toEqual({ error: 'Senha atual incorreta' });
+      expect(userModel.updatePasswordById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sem corpo', undefined],
+      ['sem senha nova', { senha_atual: SENHA }],
+      ['com senha nova curta', { senha_atual: SENHA, senha_nova: 'curta' }],
+      ['com senha nova longa demais', { senha_atual: SENHA, senha_nova: 'x'.repeat(73) }],
+      ['com tipos inválidos', { senha_atual: 123, senha_nova: ['abc'] }],
+    ])('responde 400 %s', async (_caso, body) => {
+      await trocar(body).expect(400);
+      expect(userModel.findPasswordHashById).not.toHaveBeenCalled();
+    });
+
+    it('responde 401 sem token', async () => {
+      await request(app)
+        .put('/api/users/me/password')
+        .send({ senha_atual: SENHA, senha_nova: 'nova-senha-456' })
+        .expect(401);
+    });
+  });
+
   describe('POST /esqueci-senha', () => {
     const pedir = (body) => request(app).post('/api/users/esqueci-senha').send(body);
     const MENSAGEM = 'Se o email estiver cadastrado, enviaremos um link para redefinir a senha';
@@ -469,7 +551,7 @@ describe('API /api/users', () => {
 
   describe('POST /redefinir-senha', () => {
     const redefinir = (body) => request(app).post('/api/users/redefinir-senha').send(body);
-    const valido = { token: 'token-recebido-por-email', nova_senha: 'nova-senha-123' };
+    const valido = { token: 'token-recebido-por-email', senha_nova: 'nova-senha-123' };
 
     it('troca a senha com um token válido, sem exigir login', async () => {
       passwordResetModel.resetPasswordWithToken.mockResolvedValue(buildUser({ id: 3 }));
@@ -479,7 +561,7 @@ describe('API /api/users', () => {
       expect(res.body).toEqual({ message: 'Senha redefinida com sucesso' });
       const [tokenHash, senhaHash] = passwordResetModel.resetPasswordWithToken.mock.calls[0];
       expect(tokenHash).toMatch(/^[0-9a-f]{64}$/);
-      await expect(bcrypt.compare(valido.nova_senha, senhaHash)).resolves.toBe(true);
+      await expect(bcrypt.compare(valido.senha_nova, senhaHash)).resolves.toBe(true);
     });
 
     it('400 quando o link é inválido, expirou ou já foi usado', async () => {
@@ -492,7 +574,7 @@ describe('API /api/users', () => {
 
     it.each([
       ['sem corpo', undefined],
-      ['sem token', { nova_senha: valido.nova_senha }],
+      ['sem token', { senha_nova: valido.senha_nova }],
       ['token vazio', { ...valido, token: '  ' }],
       ['token que não é texto', { ...valido, token: 42 }],
       ['token longo demais', { ...valido, token: 'a'.repeat(201) }],
@@ -504,15 +586,15 @@ describe('API /api/users', () => {
     });
 
     it.each([
-      ['sem nova_senha', { token: valido.token }],
-      ['senha curta', { ...valido, nova_senha: '1234567' }],
-      ['senha que não é texto', { ...valido, nova_senha: 12345678 }],
-      ['senha acima do limite do bcrypt', { ...valido, nova_senha: 'a'.repeat(73) }],
-      ['senha acima do limite em bytes', { ...valido, nova_senha: 'ç'.repeat(37) }],
+      ['sem senha_nova', { token: valido.token }],
+      ['senha curta', { ...valido, senha_nova: '1234567' }],
+      ['senha que não é texto', { ...valido, senha_nova: 12345678 }],
+      ['senha acima do limite do bcrypt', { ...valido, senha_nova: 'a'.repeat(73) }],
+      ['senha acima do limite em bytes', { ...valido, senha_nova: 'ç'.repeat(37) }],
     ])('400 (senha): %s', async (_caso, body) => {
       const res = await redefinir(body).expect(400);
 
-      expect(res.body).toEqual({ error: 'nova_senha deve ter entre 8 e 72 caracteres' });
+      expect(res.body).toEqual({ error: 'A nova senha deve ter entre 8 e 72 caracteres' });
       expect(passwordResetModel.resetPasswordWithToken).not.toHaveBeenCalled();
     });
 
