@@ -7,12 +7,34 @@ import {
   updateLaboratorio,
   deleteLaboratorio,
   reactivateLaboratorio,
+  getDisponibilidade,
 } from '../controllers/laboratorioController.js';
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
+
+/**
+ * @openapi
+ * /laboratorios/{id}/disponibilidade:
+ *   get:
+ *     summary: Disponibilidade de um laboratório
+ *     tags: [Laboratórios]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *       - in: query
+ *         name: mes
+ *         schema: { type: string, example: '2026-11' }
+ *       - in: query
+ *         name: data
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       '200': { description: Blocos pendentes e aprovados ocupados }
+ */
 
 /**
  * @openapi
@@ -230,6 +252,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *         description: Laboratório não encontrado ou já desativado
  */
 router.get('/:id', authMiddleware, getLaboratorio);
+router.get('/:id/disponibilidade', authMiddleware, getDisponibilidade);
 router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
 router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
 

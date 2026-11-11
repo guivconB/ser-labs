@@ -117,11 +117,13 @@ describe('userModel', () => {
     });
   });
 
-  it('findActiveById consulta apenas id, perfil e estado ativo', async () => {
-    const row = { id: 3, perfil: 'DOCENTE', ativo: 1 };
+  it('findActiveById consulta também a área para aplicar o escopo do Técnico', async () => {
+    const row = { id: 3, perfil: 'TECNICO', area_id: 2, ativo: 1 };
     query.mockResolvedValue([row]);
     await expect(userModel.findActiveById(3)).resolves.toBe(row);
-    expect(sqlDaChamada()).toMatch(/SELECT id, perfil, ativo FROM usuarios WHERE id = \? LIMIT 1/);
+    expect(sqlDaChamada()).toMatch(
+      /SELECT id, perfil, area_id, ativo FROM usuarios WHERE id = \? LIMIT 1/,
+    );
     expect(paramsDaChamada()).toEqual([3]);
   });
 

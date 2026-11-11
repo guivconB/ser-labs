@@ -25,6 +25,7 @@ const reserva = {
   id: 21,
   docente_id: 3,
   laboratorio_id: 7,
+  area_id: 1,
   area: 'SAUDE',
   status: 'PENDENTE',
   curso: 'Enfermagem',
@@ -44,14 +45,14 @@ const rules = {
   max_datas_por_reserva: 10,
 };
 const docente = { id: 3, perfil: 'DOCENTE' };
-const tecnico = { id: 4, perfil: 'TECNICO' };
+const tecnico = { id: 4, perfil: 'TECNICO', area_id: 1 };
 const coordenacao = { id: 5, perfil: 'COORDENACAO' };
 
 function blocoFuturo() {
   const inicio = new Date();
   inicio.setDate(inicio.getDate() + 8);
   inicio.setHours(8, 0, 0, 0);
-  const fim = new Date(inicio.getTime() + 60 * 60 * 1000);
+  const fim = new Date(inicio.getTime() + 50 * 60 * 1000);
   const formatarData = (date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   const formatarHora = (date) =>
@@ -329,6 +330,7 @@ describe('API /api/reservations', () => {
         21,
         tecnico.id,
         'Documentação conferida',
+        tecnico.area_id,
       );
     });
 

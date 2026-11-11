@@ -102,3 +102,18 @@ export async function reactivateById(id) {
 
   return result.affectedRows > 0;
 }
+
+export async function availability(id, { mes, data }) {
+  const rows = await query(
+    `SELECT rb.data, rb.hora_inicio, rb.hora_fim, rb.grupo, rb.qtd_alunos,
+      r.status, r.id AS reserva_id, r.codigo
+     FROM reserva_blocos rb
+     JOIN reservas r ON r.id = rb.reserva_id
+     WHERE rb.laboratorio_id = ?
+       AND r.status IN ('PENDENTE', 'APROVADA')
+       AND ${data ? 'rb.data = ?' : 'DATE_FORMAT(rb.data, "%Y-%m") = ?'}
+     ORDER BY rb.data, rb.hora_inicio, rb.grupo`,
+    [id, data || mes],
+  );
+  return rows;
+}

@@ -9,7 +9,7 @@ jest.unstable_mockModule('../../../src/services/userServices.js', () => ({
 const userServices = await import('../../../src/services/userServices.js');
 const { authMiddleware } = await import('../../../src/middlewares/authMiddleware.js');
 
-async function run(authorization, activeUser = { id: 7, perfil: 'TECNICO', ativo: 1 }) {
+async function run(authorization, activeUser = { id: 7, perfil: 'TECNICO', area_id: 2, ativo: 1 }) {
   if (activeUser instanceof Error) {
     userServices.validateActiveUser.mockRejectedValue(activeUser);
   } else {
@@ -42,7 +42,7 @@ describe('authMiddleware', () => {
 
     expect(result.next).toHaveBeenCalledTimes(1);
     expect(result.res.status).not.toHaveBeenCalled();
-    expect(result.req.user).toMatchObject({ id: 7, perfil: 'TECNICO' });
+    expect(result.req.user).toMatchObject({ id: 7, perfil: 'TECNICO', area_id: 2 });
   });
 
   it('rejeita token válido de conta desativada', async () => {

@@ -29,7 +29,7 @@ const TI_RULES = {
 };
 
 function blockAt(date, start = date.toFormat('HH:mm'), end = null) {
-  const endTime = end ?? date.plus({ hours: 1 }).toFormat('HH:mm');
+  const endTime = end ?? date.plus({ minutes: 50 }).toFormat('HH:mm');
   return {
     data: date.toFormat('yyyy-MM-dd'),
     hora_inicio: start,
@@ -116,14 +116,14 @@ describe('reservationServices', () => {
       const date = today.plus({ days: 5 });
       expect(() =>
         reservationService.validateReservationTimes(
-          [blockAt(date, '09:00', '10:00'), blockAt(date, '09:30', '10:30')],
+          [blockAt(date, '09:00', '09:50'), blockAt(date, '09:30', '10:20')],
           HEALTH_RULES,
           now,
         ),
       ).toThrow('não podem se sobrepor');
       expect(() =>
         reservationService.validateReservationTimes(
-          [blockAt(date, '09:00', '10:00'), blockAt(date, '10:00', '11:00')],
+          [blockAt(date, '09:00', '09:50'), blockAt(date, '09:50', '10:40')],
           HEALTH_RULES,
           now,
         ),
@@ -133,8 +133,8 @@ describe('reservationServices', () => {
     it.each([
       ['lista ausente', undefined],
       ['lista vazia', []],
-      ['data inválida', [{ data: '2026-02-30', hora_inicio: '10:00', hora_fim: '11:00' }]],
-      ['hora final anterior ao início', [blockAt(today.plus({ days: 5 }), '11:00', '10:00')]],
+      ['data inválida', [{ data: '2026-02-30', hora_inicio: '10:00', hora_fim: '10:50' }]],
+      ['hora final anterior ao início', [blockAt(today.plus({ days: 5 }), '11:00', '10:50')]],
     ])('rejeita %s', (_scenario, horarios) => {
       expect(() =>
         reservationService.validateReservationTimes(horarios, HEALTH_RULES, now),

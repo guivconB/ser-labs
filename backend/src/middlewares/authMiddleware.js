@@ -37,7 +37,7 @@ export async function authMiddleware(req, res, next) {
       return res.status(401).json({ error: 'Token inválido ou usuário inativo' });
     }
 
-    req.user = { ...decoded, id: Number(user.id), perfil: user.perfil };
+    req.user = { ...decoded, id: Number(user.id), perfil: user.perfil, area_id: user.area_id };
     return next();
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {

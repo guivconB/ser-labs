@@ -6,7 +6,7 @@ CREATE TABLE areas (
   codigo ENUM('SAUDE','TI') NOT NULL UNIQUE,
   nome VARCHAR(60) NOT NULL,
   antecedencia_min_horas SMALLINT UNSIGNED NOT NULL DEFAULT 72,
-  antecedencia_max_dias SMALLINT UNSIGNED NULL,          -- Saúde = 15; TI = NULL
+  antecedencia_max_dias SMALLINT UNSIGNED NULL,              -- Saúde e TI = 15
   lotacao_padrao SMALLINT UNSIGNED NULL,                 -- Capacidade máxima de alunos por grupo
   duracao_bloco_min SMALLINT UNSIGNED NULL,              -- Saúde = 50
   buffer_min SMALLINT UNSIGNED NOT NULL DEFAULT 5,
@@ -15,7 +15,7 @@ CREATE TABLE areas (
 
 INSERT INTO areas (codigo, nome, antecedencia_max_dias, lotacao_padrao, duracao_bloco_min) VALUES
   ('SAUDE', 'Saúde', 15, 35, 50),
-  ('TI', 'Tecnologia da Informação', NULL, NULL, NULL);
+  ('TI', 'Tecnologia da Informação', 15, NULL, NULL);
 
 CREATE TABLE usuarios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
@@ -73,6 +73,7 @@ CREATE TABLE equipamentos (
 -- Reserva do docente: um laboratório, várias datas (ver reserva_blocos)
 CREATE TABLE reservas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  codigo VARCHAR(20) NULL UNIQUE,
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
@@ -91,10 +92,33 @@ CREATE TABLE reservas (
 CREATE TABLE paps (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   reserva_id INT UNSIGNED NOT NULL UNIQUE,
-  codigo VARCHAR(30) NOT NULL,
+  codigo VARCHAR(30) NULL,
   descricao TEXT NULL,
+  nome_arquivo VARCHAR(255) NULL,
+  mime_type VARCHAR(100) NULL,
+  tamanho_bytes INT UNSIGNED NULL,
+  conteudo LONGBLOB NULL,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
+);
+
+CREATE TABLE turmas (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  docente_id INT UNSIGNED NOT NULL,
+  curso VARCHAR(120) NOT NULL,
+  disciplina VARCHAR(120) NULL,
+  periodo VARCHAR(30) NULL,
+  turma VARCHAR(60) NOT NULL,
+  qtd_alunos SMALLINT UNSIGNED NOT NULL,
+  lider VARCHAR(120) NULL,
+  turno ENUM('MANHA','TARDE','NOITE') NULL,
+  modalidade VARCHAR(60) NULL,
+  horario VARCHAR(120) NULL,
+  dias_semana VARCHAR(60) NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
+  INDEX idx_turmas_docente (docente_id, ativo)
 );
 
 -- Cada linha = um grupo em uma data/horário. Blocos só ocupam horário após aprovação.

@@ -38,13 +38,13 @@ describe('reservationModel', () => {
     expect(query).toHaveBeenCalledWith(expect.stringContaining('WHERE l.id = ?'), [7]);
   });
 
-  it('cria reserva pendente com blocos inativos sem reservar o horário antes da aprovação', async () => {
+  it('cria reserva pendente com blocos ativos para reservar o horário imediatamente', async () => {
     const reservation = { id: 8, status: 'PENDENTE', area: 'SAUDE' };
     const horarios = [
       {
         data: '2026-12-01',
         hora_inicio: '10:00',
-        hora_fim: '12:00',
+        hora_fim: '10:50',
         grupo: 1,
         qtd_alunos: 35,
       },
@@ -52,6 +52,7 @@ describe('reservationModel', () => {
     pool.getConnection.mockResolvedValue(connection);
     connection.execute
       .mockResolvedValueOnce([[rules], []])
+      .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([{ insertId: 8 }, []])
       .mockResolvedValueOnce([{}, []])
       .mockResolvedValueOnce([{}, []])
@@ -71,26 +72,30 @@ describe('reservationModel', () => {
 
     expect(connection.execute.mock.calls[0][0]).toMatch(/SELECT[\s\S]+FOR UPDATE/);
     expect(connection.execute.mock.calls[1][0]).toMatch(/'PENDENTE'/);
-    expect(connection.execute.mock.calls[1][1]).toEqual([3, 7, 'Enfermagem', 'Anatomia', 35, null]);
+    expect(connection.execute.mock.calls[1][1]).toEqual([7, '2026-12-01', '10:50', '10:00']);
     expect(connection.execute.mock.calls[2]).toEqual([
+      expect.stringContaining('INSERT INTO reservas'),
+      [3, 7, 'Enfermagem', 'Anatomia', 35, null],
+    ]);
+    expect(connection.execute.mock.calls[3]).toEqual([
       'INSERT INTO paps (reserva_id, codigo, descricao) VALUES (?, ?, ?)',
       [8, 'PAP-1', null],
     ]);
-    expect(connection.execute.mock.calls[3][0]).toMatch(/ativo\)/);
-    expect(connection.execute.mock.calls[3][1]).toEqual([
+    expect(connection.execute.mock.calls[4][0]).toMatch(/ativo\)/);
+    expect(connection.execute.mock.calls[4][1]).toEqual([
       8,
       7,
       '2026-12-01',
       '10:00',
-      '12:00',
+      '10:50',
       1,
       35,
-      false,
+      true,
     ]);
-    expect(connection.execute).toHaveBeenCalledTimes(5);
-    expect(connection.execute.mock.calls[4][0]).toMatch(/a\.codigo AS area/);
-    expect(connection.execute.mock.calls[4][0]).toMatch(/WHERE r\.id = \?/);
-    expect(connection.execute.mock.calls[4][1]).toEqual([8]);
+    expect(connection.execute).toHaveBeenCalledTimes(6);
+    expect(connection.execute.mock.calls[5][0]).toMatch(/a\.codigo AS area/);
+    expect(connection.execute.mock.calls[5][0]).toMatch(/WHERE r\.id = \?/);
+    expect(connection.execute.mock.calls[5][1]).toEqual([8]);
     expect(connection.commit).toHaveBeenCalled();
     expect(connection.release).toHaveBeenCalled();
   });
@@ -248,7 +253,10 @@ describe('reservationModel', () => {
   it('cancela reserva sem apagar e desativa seus blocos', async () => {
     pool.getConnection.mockResolvedValue(connection);
     connection.execute
-      .mockResolvedValueOnce([[{ docente_id: 3, status: 'APROVADA' }], []])
+      .mockResolvedValueOnce([
+        [{ docente_id: 3, status: 'APROVADA', inicio: '2099-01-01 10:00:00' }],
+        [],
+      ])
       .mockResolvedValueOnce([{}, []])
       .mockResolvedValueOnce([{}, []]);
 

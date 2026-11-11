@@ -152,3 +152,50 @@ export async function reactivateLaboratorio(req, res) {
     data: laboratorio,
   });
 }
+
+export async function getDisponibilidade(req, res) {
+  const id = parseId(req, res);
+  if (id === null) return res;
+  const { mes, data } = req.query;
+  if ((mes && data) || (!mes && !data)) {
+    return res.status(400).json({ error: 'Informe mes ou data' });
+  }
+  if (mes && !/^\d{4}-\d{2}$/.test(mes)) {
+    return res.status(400).json({ error: 'mes deve estar no formato AAAA-MM' });
+  }
+  if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+    return res.status(400).json({ error: 'data deve estar no formato AAAA-MM-DD' });
+  }
+  const disponibilidade = await laboratorioService.getDisponibilidade(id, { mes, data });
+  if (data) return res.status(200).json({ data: disponibilidade });
+
+  const dias = [];
+  const cursor = new Date(`${mes}-01T00:00:00`);
+  while (cursor.getMonth() + 1 === Number(mes.slice(5, 7))) {
+    const iso = cursor.toISOString().slice(0, 10);
+    const blocos = disponibilidade.filter((block) => String(block.data).slice(0, 10) === iso);
+    const classify = (inicio, fim) => {
+      const total = (fim - inicio) * 60;
+      const occupied = blocos.reduce((sum, block) => {
+        const start =
+          Number(String(block.hora_inicio).slice(0, 2)) * 60 +
+          Number(String(block.hora_inicio).slice(3, 5));
+        const end =
+          Number(String(block.hora_fim).slice(0, 2)) * 60 +
+          Number(String(block.hora_fim).slice(3, 5));
+        return sum + Math.max(0, Math.min(end, fim) - Math.max(start, inicio));
+      }, 0);
+      return occupied >= total ? 'OCUPADO' : occupied > total / 2 ? 'QUASE_OCUPADO' : 'LIVRE';
+    };
+    dias.push({
+      data: iso,
+      turnos: {
+        MANHA: classify(450, 760),
+        TARDE: classify(780, 1040),
+        NOITE: classify(1110, 1320),
+      },
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return res.status(200).json({ data: dias });
+}

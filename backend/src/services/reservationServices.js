@@ -19,7 +19,7 @@ function parseLocalDateTime(date, time) {
 
   const normalizedTime = time.length === 5 ? `${time}:00` : time;
   const value = DateTime.fromFormat(`${date} ${normalizedTime}`, 'yyyy-MM-dd HH:mm:ss', {
-    zone: 'local',
+    zone: 'America/Maceio',
   });
 
   return value.isValid ? value : null;
@@ -43,12 +43,30 @@ function normalizePap(pap, required) {
   }
 
   const codigo = validateOptionalText(pap.codigo, 'codigo do PAP', 30);
-  if (!codigo) throw invalidReservation('Informe o codigo do PAP');
+  if (required && !pap.conteudo && !codigo)
+    throw invalidReservation('Informe o arquivo ou codigo do PAP');
+  if (required && pap.require_arquivo && !pap.conteudo) {
+    throw invalidReservation('Informe o arquivo do PAP');
+  }
+  if (
+    pap.conteudo &&
+    (!['image/jpeg', 'image/png', 'application/pdf'].includes(pap.mime_type) ||
+      pap.tamanho_bytes > 5 * 1024 * 1024)
+  ) {
+    throw invalidReservation('O arquivo PAP deve ser JPG, PNG ou PDF com até 5 MB');
+  }
   if (pap.descricao != null && typeof pap.descricao !== 'string') {
     throw invalidReservation('descricao do PAP inválida');
   }
 
-  return { codigo, descricao: pap.descricao?.trim() || null };
+  return {
+    codigo,
+    descricao: pap.descricao?.trim() || null,
+    nome_arquivo: pap.nome_arquivo,
+    mime_type: pap.mime_type,
+    tamanho_bytes: pap.tamanho_bytes,
+    conteudo: pap.conteudo,
+  };
 }
 
 function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules) {
@@ -127,6 +145,10 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
       );
     }
 
+    if (rules.codigo === 'SAUDE' && end.diff(start, 'minutes').minutes !== 50) {
+      throw invalidReservation('Cada bloco de Saúde deve ter duração de 50 minutos');
+    }
+
     uniqueDates.add(horario.data);
     parsed.push({ data: horario.data, start, end });
   }
@@ -158,33 +180,64 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
     throw invalidReservation('O buffer da área está inválido');
   }
 
-  const groupCount = capacity === null ? 1 : Math.ceil(qtdAlunos / capacity);
-  const bufferSeconds = bufferMinutes * 60;
-
-  const blocks = horarios.flatMap((horario) => {
-    const start = parseLocalDateTime(horario.data, horario.hora_inicio);
-    const end = parseLocalDateTime(horario.data, horario.hora_fim);
-    const durationSeconds = end.diff(start, 'seconds').seconds;
-    const useSeconds = horario.hora_inicio.length > 5 || horario.hora_fim.length > 5;
-
-    return Array.from({ length: groupCount }, (_, index) => {
-      const offsetSeconds = index * (durationSeconds + bufferSeconds);
-      const groupStart = start.plus({ seconds: offsetSeconds });
-      const groupEnd = groupStart.plus({ seconds: durationSeconds });
-      if (groupEnd.toISODate() !== horario.data) {
-        throw invalidReservation('A divisão em grupos ultrapassa o limite do dia');
+  const hasExplicitGroups = horarios.some((horario) => horario.grupo != null);
+  if (hasExplicitGroups && horarios.some((horario) => horario.grupo == null)) {
+    throw invalidReservation('Informe grupo em todos os horários ou em nenhum');
+  }
+  let blocks;
+  if (hasExplicitGroups) {
+    const groups = new Set();
+    blocks = horarios.map((horario) => {
+      if (groups.has(horario.grupo)) {
+        throw invalidReservation('Não pode haver grupos repetidos na reserva');
       }
-
+      groups.add(horario.grupo);
+      if (!Number.isSafeInteger(horario.qtd_alunos) || horario.qtd_alunos < 1) {
+        throw invalidReservation('Informe a quantidade de alunos de cada grupo');
+      }
+      if (capacity !== null && horario.qtd_alunos > capacity) {
+        throw invalidReservation('A quantidade do grupo excede a lotação do laboratório');
+      }
       return {
-        data: horario.data,
-        hora_inicio: groupStart.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
-        hora_fim: groupEnd.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
-        grupo: index + 1,
-        qtd_alunos:
-          capacity === null ? qtdAlunos : Math.min(capacity, qtdAlunos - index * capacity),
+        ...horario,
       };
     });
-  });
+    if (blocks.reduce((sum, block) => sum + block.qtd_alunos, 0) !== qtdAlunos) {
+      throw invalidReservation(
+        'A soma das quantidades dos grupos deve corresponder ao total de alunos',
+      );
+    }
+  } else {
+    const groupCount = capacity === null ? 1 : Math.ceil(qtdAlunos / capacity);
+    const bufferSeconds = bufferMinutes * 60;
+
+    blocks = horarios.flatMap((horario) => {
+      const start = parseLocalDateTime(horario.data, horario.hora_inicio);
+      const end = parseLocalDateTime(horario.data, horario.hora_fim);
+      const durationSeconds = end.diff(start, 'seconds').seconds;
+      const useSeconds = horario.hora_inicio.length > 5 || horario.hora_fim.length > 5;
+
+      return Array.from({ length: groupCount }, (_, index) => {
+        const offsetSeconds = index * (durationSeconds + bufferSeconds);
+        const groupStart = start.plus({ seconds: offsetSeconds });
+        const groupEnd = groupStart.plus({ seconds: durationSeconds });
+        if (groupEnd.toISODate() !== horario.data) {
+          throw invalidReservation('A divisão em grupos ultrapassa o limite do dia');
+        }
+
+        return {
+          data: horario.data,
+          hora_inicio: groupStart.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
+          hora_fim: groupEnd.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
+          grupo: index + 1,
+          qtd_alunos:
+            capacity === null ? qtdAlunos : Math.min(capacity, qtdAlunos - index * capacity),
+        };
+      });
+    });
+  }
+
+  const bufferSeconds = bufferMinutes * 60;
 
   const blocksByDate = new Map();
   for (const block of blocks) {
@@ -250,8 +303,8 @@ export async function createReservation({
   });
 }
 
-export async function getReservations() {
-  return await reservationModel.findAll();
+export async function getReservations(filters = {}) {
+  return await reservationModel.findAll(filters);
 }
 
 export async function getReservationById(id) {
@@ -259,16 +312,48 @@ export async function getReservationById(id) {
 }
 
 export async function approveReservation(id, user, justification = null) {
-  return await reservationModel.approveById(id, Number(user.id), justification);
+  if (user.perfil === 'TECNICO' && user.area_id == null) {
+    const error = new Error('Técnico sem área atribuída');
+    error.code = 'RESERVATION_FORBIDDEN';
+    throw error;
+  }
+  const args = [id, Number(user.id), justification];
+  if (user.perfil === 'TECNICO') args.push(user.area_id);
+  return await reservationModel.approveById(...args);
 }
 
 export async function rejectReservation(id, user, justification = null) {
-  return await reservationModel.rejectById(id, Number(user.id), justification);
+  if (user.perfil === 'TECNICO' && user.area_id == null) {
+    const error = new Error('Técnico sem área atribuída');
+    error.code = 'RESERVATION_FORBIDDEN';
+    throw error;
+  }
+  const args = [id, Number(user.id), justification];
+  if (user.perfil === 'TECNICO') args.push(user.area_id);
+  return await reservationModel.rejectById(...args);
 }
 
 export async function cancelReservation(id, user) {
-  return await reservationModel.cancelById(id, {
+  if (user.perfil === 'TECNICO' && user.area_id == null) {
+    const error = new Error('Técnico sem área atribuída');
+    error.code = 'RESERVATION_FORBIDDEN';
+    throw error;
+  }
+  const options = {
     usuarioId: Number(user.id),
     perfil: user.perfil,
-  });
+  };
+  if (user.perfil === 'TECNICO') options.areaId = user.area_id;
+  return await reservationModel.cancelById(id, options);
 }
+
+export async function getMine(docenteId, periodo = 'proximas') {
+  if (!['proximas', 'historico'].includes(periodo)) {
+    const error = new Error('periodo deve ser proximas ou historico');
+    error.code = 'INVALID_RESERVATION';
+    throw error;
+  }
+  return await reservationModel.findMine(docenteId, periodo);
+}
+
+export const getPapFile = (id) => reservationModel.findPapFile(id);

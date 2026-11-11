@@ -139,3 +139,7 @@ export async function reactivateLaboratorio(id) {
 
   return await laboratorioModel.findById(id);
 }
+
+export async function getDisponibilidade(id, filtros) {
+  return await laboratorioModel.availability(id, filtros);
+}
