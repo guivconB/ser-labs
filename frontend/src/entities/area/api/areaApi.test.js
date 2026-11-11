@@ -1,9 +1,52 @@
-import { getAreaPorCodigo, getAreas } from '../index.js';
+import { get } from '@/shared/api';
+import { env } from '@/shared/config/env.js';
+import { getAreaPorCodigo, getAreas, MOCK_AREAS } from '../index.js';
 
-describe('API mockada de áreas', () => {
+jest.mock('@/shared/config/env.js', () => ({ env: { useMocks: true, dev: true } }));
+jest.mock('@/shared/api', () => ({
+  ...jest.requireActual('@/shared/api'),
+  get: jest.fn(),
+}));
+
+describe('getAreas com env.useMocks === false (backend real)', () => {
+  beforeEach(() => {
+    env.useMocks = false;
+    get.mockReset();
+  });
+
+  afterEach(() => {
+    env.useMocks = true;
+  });
+
+  it('busca GET /api/areas e devolve o conteúdo de data', async () => {
+    get.mockResolvedValue({ data: MOCK_AREAS });
+
+    await expect(getAreas()).resolves.toEqual(MOCK_AREAS);
+    expect(get).toHaveBeenCalledWith('/api/areas');
+  });
+
+  it('aceita resposta já em formato de array', async () => {
+    get.mockResolvedValue(MOCK_AREAS);
+
+    await expect(getAreas()).resolves.toEqual(MOCK_AREAS);
+  });
+
+  it('propaga o erro da API', async () => {
+    get.mockRejectedValue(new Error('falha'));
+
+    await expect(getAreas()).rejects.toThrow('falha');
+  });
+});
+
+describe('API mockada de áreas (env.useMocks === true)', () => {
+  beforeEach(() => {
+    get.mockReset();
+  });
+
   it('retorna a lista de áreas com os parâmetros de agendamento decididos pela PO', async () => {
     const areas = await getAreas();
 
+    expect(get).not.toHaveBeenCalled();
     expect(areas).toHaveLength(2);
 
     // Ambas as áreas compartilham antecedência mínima de 72 h, máxima de 15 dias e buffer de 5 min

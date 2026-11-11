@@ -88,8 +88,31 @@ export async function loginUser({ email, senha }) {
       nome: user.nome,
       email: user.email,
       perfil: user.perfil,
+      must_change_password: Boolean(Number(user.must_change_password)),
     },
   };
+}
+
+export const SENHA_MIN = 8;
+// bcrypt só considera os primeiros 72 bytes
+export const SENHA_MAX = 72;
+
+export class SenhaInvalidaError extends Error {}
+
+export async function changePassword(id, { senha_atual, senha_nova }) {
+  const hashAtual = await userModel.findPasswordHashById(id);
+
+  if (!hashAtual || !(await bcrypt.compare(senha_atual, hashAtual))) {
+    throw new SenhaInvalidaError('Senha atual incorreta');
+  }
+
+  if (senha_nova === senha_atual) {
+    throw new SenhaInvalidaError('A nova senha deve ser diferente da senha atual');
+  }
+
+  const senha_hash = await bcrypt.hash(senha_nova, 10);
+
+  return await userModel.updatePasswordById(id, senha_hash);
 }
 
 export async function getUsers() {

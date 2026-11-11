@@ -1,10 +1,18 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { getAreas } from '@/entities/area';
 import { createUser, deactivateUser, listUsers, updateUser } from '@/entities/user';
 import { ApiError } from '@/shared/api';
 import * as sessionLib from '@/shared/lib/session.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { GestaoUsuarios } from './GestaoUsuarios.jsx';
 import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
+
+jest.mock('@/entities/area', () => ({ getAreas: jest.fn() }));
+
+const AREAS = [
+  { id: 1, codigo: 'SAUDE', nome: 'Saúde' },
+  { id: 2, codigo: 'TI', nome: 'Tecnologia da Informação' },
+];
 
 jest.mock('@/entities/user', () => ({
   ...jest.requireActual('@/entities/user'),
@@ -98,6 +106,40 @@ describe('GestaoUsuarios Widget', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     listUsers.mockResolvedValue({ data: MOCK_USUARIOS });
+    getAreas.mockResolvedValue(AREAS);
+  });
+
+  it('se as áreas não carregam, o cadastro de Técnico avisa e não chuta ids', async () => {
+    getAreas.mockRejectedValue(new Error('sem rede'));
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Novo usuário' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'TECNICO' },
+    });
+
+    const areaSelect = screen.getByRole('combobox', { name: 'Área de atuação' });
+    expect(areaSelect).toBeDisabled();
+    expect(await screen.findByText(/Não foi possível carregar as áreas/)).toBeInTheDocument();
+    expect(within(areaSelect).queryAllByRole('option', { name: /Saúde|Tecnologia/ })).toHaveLength(
+      0,
+    );
+  });
+
+  it('com as áreas carregadas, o Técnico escolhe a área vinda do backend', async () => {
+    renderWidget();
+    await screen.findByRole('table');
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Novo usuário' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'TECNICO' },
+    });
+
+    const areaSelect = screen.getByRole('combobox', { name: 'Área de atuação' });
+    await waitFor(() => expect(areaSelect).toBeEnabled());
+    expect(within(areaSelect).getByRole('option', { name: 'Saúde' })).toBeInTheDocument();
   });
 
   it('renderiza a lista de usuários na tabela e os cards', async () => {

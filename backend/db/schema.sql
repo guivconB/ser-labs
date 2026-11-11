@@ -29,6 +29,7 @@ CREATE TABLE usuarios (
   turno ENUM('MANHA','TARDE','NOITE') NULL,              -- Técnico
   area_id TINYINT UNSIGNED NULL,                         -- área de atuação (técnico/coordenação)
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  must_change_password BOOLEAN NOT NULL DEFAULT FALSE,   -- TRUE enquanto a senha for a temporária
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (area_id) REFERENCES areas(id)
 );

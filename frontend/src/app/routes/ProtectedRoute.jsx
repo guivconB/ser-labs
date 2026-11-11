@@ -4,12 +4,23 @@ import { ROUTES } from '@/shared/config/routes.js';
 
 // Sem login: manda para /login e lembra a página pedida.
 // Logado, mas sem a permissão: manda para o painel do próprio perfil.
-export function ProtectedRoute({ permissao }) {
-  const { user, isAuthenticated } = useSession();
+export function ProtectedRoute({ permissao, allowPendingPassword = false }) {
+  const { user, isAuthenticated, sessionExpired } = useSession();
   const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to={ROUTES.LOGIN} replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate
+        to={sessionExpired ? ROUTES.LOGIN_SESSAO_EXPIRADA : ROUTES.LOGIN}
+        replace
+        state={{ from: location.pathname }}
+      />
+    );
+  }
+
+  // Senha temporária: só a tela de troca fica liberada até a pessoa definir a própria senha
+  if (user.must_change_password && !allowPendingPassword) {
+    return <Navigate to={ROUTES.TROCAR_SENHA} replace />;
   }
 
   if (permissao && !hasPermission(user.perfil, permissao)) {
@@ -24,7 +35,8 @@ export function PublicOnlyRoute() {
   const { user, isAuthenticated } = useSession();
 
   if (isAuthenticated) {
-    return <Navigate to={getHomePath(user.perfil)} replace />;
+    const destino = user.must_change_password ? ROUTES.TROCAR_SENHA : getHomePath(user.perfil);
+    return <Navigate to={destino} replace />;
   }
 
   return <Outlet />;

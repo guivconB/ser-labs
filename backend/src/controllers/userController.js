@@ -9,7 +9,9 @@ function userSummary(user) {
     id: user.id,
     nome: user.nome,
     email: user.email,
+    matricula: user.matricula ?? null,
     perfil: user.perfil,
+    area_id: user.area_id ?? null,
     ativo: Boolean(Number(user.ativo)),
   };
 }
@@ -98,6 +100,34 @@ export async function loginUser(req, res, next) {
   } catch (error) {
     if (error.message === 'Email ou senha inválidos') {
       return res.status(401).json({ error: error.message });
+    }
+
+    return next(error);
+  }
+}
+
+// Troca a própria senha (usada no primeiro acesso, com a senha temporária como senha atual).
+// Erros de senha respondem 400, nunca 401: o 401 faz o frontend encerrar a sessão.
+export async function changeOwnPassword(req, res, next) {
+  try {
+    const { senha_atual, senha_nova } = req.body ?? {};
+
+    if (typeof senha_atual !== 'string' || typeof senha_nova !== 'string' || !senha_atual) {
+      return res.status(400).json({ error: 'senha_atual e senha_nova são obrigatórias' });
+    }
+
+    if (senha_nova.length < userService.SENHA_MIN || senha_nova.length > userService.SENHA_MAX) {
+      return res.status(400).json({
+        error: `A nova senha deve ter entre ${userService.SENHA_MIN} e ${userService.SENHA_MAX} caracteres`,
+      });
+    }
+
+    await userService.changePassword(Number(req.user.id), { senha_atual, senha_nova });
+
+    return res.status(200).json({ message: 'Senha alterada com sucesso' });
+  } catch (error) {
+    if (error instanceof userService.SenhaInvalidaError) {
+      return res.status(400).json({ error: error.message });
     }
 
     return next(error);

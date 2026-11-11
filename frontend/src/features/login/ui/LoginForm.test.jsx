@@ -8,7 +8,7 @@ jest.mock('../api/loginUser.js');
 function renderForm(props = {}) {
   return render(
     <MemoryRouter>
-      <LoginForm registerPath="/registrar" forgotPasswordPath="/esqueci-senha" {...props} />
+      <LoginForm forgotPasswordPath="/esqueci-senha" {...props} />
     </MemoryRouter>,
   );
 }
@@ -20,13 +20,20 @@ function fill(label, value) {
 describe('LoginForm', () => {
   beforeEach(() => jest.resetAllMocks());
 
-  it('mostra o título e os links de apoio', () => {
+  it('mostra o aviso informativo quando recebe notice', () => {
+    renderForm({ notice: 'Sua sessão expirou.' });
+    expect(screen.getByRole('status')).toHaveTextContent('Sua sessão expirou.');
+  });
+
+  it('não mostra aviso por padrão', () => {
+    renderForm();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('mostra o título e o link de apoio, sem cadastro público', () => {
     renderForm();
     expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Primeira vez?' })).toHaveAttribute(
-      'href',
-      '/registrar',
-    );
+    expect(screen.queryByRole('link', { name: 'Primeira vez?' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Esqueci a senha' })).toHaveAttribute(
       'href',
       '/esqueci-senha',
