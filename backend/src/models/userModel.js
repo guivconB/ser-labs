@@ -15,6 +15,8 @@ const PUBLIC_COLUMNS = `
   criado_em
 `;
 
+const DIRECTORY_COLUMNS = 'id, nome, email, perfil, ativo';
+
 export async function create({
   nome,
   email,
@@ -48,9 +50,14 @@ export async function create({
 }
 
 export async function findAll() {
-  const sql = `SELECT ${PUBLIC_COLUMNS} FROM usuarios ORDER BY id`;
+  const sql = `SELECT ${DIRECTORY_COLUMNS} FROM usuarios ORDER BY id`;
 
   return await query(sql);
+}
+
+export async function findActiveById(id) {
+  const results = await query('SELECT id, perfil, ativo FROM usuarios WHERE id = ? LIMIT 1', [id]);
+  return results.length > 0 ? results[0] : null;
 }
 
 // Usado só no login: é a única consulta que traz senha_hash

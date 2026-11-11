@@ -59,6 +59,15 @@ const router = express.Router();
  *         criado_em:
  *           type: string
  *           format: date-time
+ *     UsuarioResumo:
+ *       type: object
+ *       required: [id, nome, email, perfil, ativo]
+ *       properties:
+ *         id: { type: integer }
+ *         nome: { type: string }
+ *         email: { type: string }
+ *         perfil: { type: string, enum: [DOCENTE, TECNICO, COORDENACAO] }
+ *         ativo: { type: boolean }
  *     Erro:
  *       type: object
  *       properties:
@@ -145,7 +154,7 @@ router.post('/login', loginUser);
  *       '409':
  *         description: Email ou matrícula já cadastrados
  *   get:
- *     summary: Listar usuários (Técnico ou Coordenação)
+ *     summary: Listar usuários (somente Coordenação; campos de diretório minimizados)
  *     tags:
  *       - Usuários
  *     security:
@@ -161,14 +170,14 @@ router.post('/login', loginUser);
  *                 data:
  *                   type: array
  *                   items:
- *                     $ref: '#/components/schemas/Usuario'
+ *                     $ref: '#/components/schemas/UsuarioResumo'
  *       '401':
  *         description: Não autenticado
  *       '403':
  *         description: Perfil sem permissão
  */
 router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUser);
-router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUsers);
+router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
 
 /**
  * @openapi
@@ -180,7 +189,7 @@ router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUs
  *       schema:
  *         type: integer
  *   get:
- *     summary: Buscar usuário por id
+ *     summary: Buscar o próprio usuário ou qualquer usuário como Coordenação
  *     tags:
  *       - Usuários
  *     security:
@@ -199,6 +208,8 @@ router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUs
  *         description: ID inválido
  *       '401':
  *         description: Não autenticado
+ *       '403':
+ *         description: Acesso permitido somente ao próprio perfil ou à Coordenação
  *       '404':
  *         description: Usuário não encontrado
  *   put:
@@ -222,6 +233,13 @@ router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUs
  *     responses:
  *       '200':
  *         description: Usuário atualizado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   $ref: '#/components/schemas/Usuario'
  *       '400':
  *         description: Dados inválidos
  *       '401':
