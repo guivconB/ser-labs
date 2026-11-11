@@ -1,0 +1,76 @@
+.passo-turma {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.passo-turma__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.passo-turma__field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.passo-turma__field-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.painel-turma {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.painel-turma__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-strong);
+}
+
+.painel-turma__hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
+}
+
+.painel-turma__dl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.painel-turma__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.painel-turma__item dt {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.painel-turma__item dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.painel-turma__subtext {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}

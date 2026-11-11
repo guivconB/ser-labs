@@ -43,6 +43,10 @@
   max-width: 880px;
 }
 
+.ui-modal--xl .ui-modal__panel {
+  max-width: 1080px;
+}
+
 .ui-modal__header {
   display: flex;
   align-items: flex-start;

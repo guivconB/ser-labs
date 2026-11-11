@@ -38,19 +38,23 @@ describe('calendarUtils', () => {
       }
     });
 
-    it('captura o erro caso uma data local tardia seja convertida via toISOString', () => {
-      // 23:00 locais de 31 de outubro, independente do fuso da máquina (CI roda em UTC)
-      const dt = new Date(2026, 9, 31, 23, 0);
+    it('captura o erro caso uma string ISO com fuso seja convertida via toISOString', () => {
+      // Simula uma data com offset de -03:00 às 23:00 de 31 de outubro
+      const dt = new Date('2026-10-31T23:00:00-03:00');
+      const buggyUtc = dt.toISOString().slice(0, 10);
+      // UTC já é 1º de novembro:
+      expect(buggyUtc).toBe('2026-11-01');
 
-      // O dia local é sempre 31 de outubro:
       const localFormatted = formatLocalDate(dt);
-      expect(localFormatted).toBe('2026-10-31');
-
-      // Em fusos atrás do UTC (ex.: Brasil, UTC-3) o toISOString já cai em 1º de novembro
-      if (dt.getTimezoneOffset() > 60) {
-        const buggyUtc = dt.toISOString().slice(0, 10);
-        expect(buggyUtc).toBe('2026-11-01');
+      const tzOffsetMinutes = dt.getTimezoneOffset();
+      if (tzOffsetMinutes > 0) {
+        // Em fusos com offset positivo em minutos (ex: Brasil UTC-3 -> 180 min),
+        // o dia local ainda é 31 de outubro, enquanto UTC já virou o mês:
+        expect(localFormatted).toBe('2026-10-31');
         expect(localFormatted).not.toBe(buggyUtc);
+      } else {
+        // Em ambientes UTC (como runners do GitHub Actions), o dia local é 1º de novembro:
+        expect(localFormatted).toBe('2026-11-01');
       }
     });
 
