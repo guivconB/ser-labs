@@ -46,22 +46,25 @@ describe('API mockada de reservas', () => {
 
       const antes = await getMinhasReservas(DOCENTE_ID);
 
-      const criada = await criarReserva({
-        laboratorio_id: 4, // Enfermagem 1 (Saúde)
-        turma_id: 2, // Enfermagem 35 alunos
-        observacao: 'Bancada 2 preparada',
-        pap: papFile,
-        pap_codigo: 'PAP-100',
-        horarios: [
-          {
-            data: dataFutura,
-            hora_inicio: '14:00',
-            hora_fim: '15:40',
-            grupo: 1,
-            qtd_alunos: 35,
-          },
-        ],
-      });
+      const criada = await criarReserva(
+        {
+          laboratorio_id: 4, // Enfermagem 1 (Saúde)
+          turma_id: 2, // Enfermagem 35 alunos
+          observacao: 'Bancada 2 preparada',
+          pap: papFile,
+          pap_codigo: 'PAP-100',
+          horarios: [
+            {
+              data: dataFutura,
+              hora_inicio: '14:00',
+              hora_fim: '15:40',
+              grupo: 1,
+              qtd_alunos: 35,
+            },
+          ],
+        },
+        { useMocks: true },
+      );
 
       expect(criada).toEqual({
         id: expect.any(Number),
@@ -78,22 +81,25 @@ describe('API mockada de reservas', () => {
       const dataFutura = isoDateFromToday(6);
 
       await expect(
-        criarReserva({
-          laboratorio_id: 4, // Saúde
-          turma_id: 2,
-          observacao: '',
-          pap: null,
-          pap_codigo: null,
-          horarios: [
-            {
-              data: dataFutura,
-              hora_inicio: '14:00',
-              hora_fim: '15:40',
-              grupo: 1,
-              qtd_alunos: 35,
-            },
-          ],
-        }),
+        criarReserva(
+          {
+            laboratorio_id: 4, // Saúde
+            turma_id: 2,
+            observacao: '',
+            pap: null,
+            pap_codigo: null,
+            horarios: [
+              {
+                data: dataFutura,
+                hora_inicio: '14:00',
+                hora_fim: '15:40',
+                grupo: 1,
+                qtd_alunos: 35,
+              },
+            ],
+          },
+          { useMocks: true },
+        ),
       ).rejects.toMatchObject({
         status: 400,
         message: expect.stringMatching(/PAP/i),
@@ -105,22 +111,25 @@ describe('API mockada de reservas', () => {
       const papFile = new File(['conteudo'], 'pap.pdf', { type: 'application/pdf' });
 
       await expect(
-        criarReserva({
-          laboratorio_id: 3, // Anatomia 2
-          turma_id: 2,
-          observacao: '',
-          pap: papFile,
-          pap_codigo: '00099',
-          horarios: [
-            {
-              data: dataConflito,
-              hora_inicio: '18:30',
-              hora_fim: '20:10',
-              grupo: 1,
-              qtd_alunos: 35,
-            },
-          ],
-        }),
+        criarReserva(
+          {
+            laboratorio_id: 3, // Anatomia 2
+            turma_id: 2,
+            observacao: '',
+            pap: papFile,
+            pap_codigo: '00099',
+            horarios: [
+              {
+                data: dataConflito,
+                hora_inicio: '18:30',
+                hora_fim: '20:10',
+                grupo: 1,
+                qtd_alunos: 35,
+              },
+            ],
+          },
+          { useMocks: true },
+        ),
       ).rejects.toMatchObject({
         status: 409,
         message: expect.stringMatching(/conflita/i),

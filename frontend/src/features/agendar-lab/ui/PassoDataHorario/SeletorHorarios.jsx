@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { TimeRangePicker } from '@/shared/ui/TimeRangePicker';
-import { horariosDoDia, sugerirSequencia } from '../../model/horarios.js';
+import { opcoesDoGrupo, sugerirSequencia } from '../../model/horarios.js';
 import { formatarDataPorExtenso } from '../formatarData.js';
 import './PassoDataHorario.css';
 
@@ -80,7 +80,7 @@ export function SeletorHorarios({ rascunho, onChange, dispatch, ocupados = [], e
         {grupos.map((g, index) => {
           const numGrupo = g.grupo ?? index + 1;
           const turnoAtual = g.turno || turnoPadrao;
-          const horariosTurno = horariosDoDia(area, turnoAtual);
+          const horariosTurno = opcoesDoGrupo(area, ocupados, grupos, g, turnoAtual);
           const isSugerido = !g.manual && Boolean(g.hora_inicio && g.hora_fim);
           const erroGrupo =
             erros?.[`grupos[${index}]`] || (index === 0 ? erros?.grupos : undefined);

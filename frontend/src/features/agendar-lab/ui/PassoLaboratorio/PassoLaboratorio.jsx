@@ -197,7 +197,7 @@ export function PassoLaboratorio({ rascunho, onChange, dispatch, erros }) {
     <div className="passo-lab">
       {/* 1. Seleção de Área */}
       <div className="passo-lab__field-group">
-        <label className="passo-lab__field-label">Área do Laboratório</label>
+        <span className="passo-lab__field-label">Área do Laboratório</span>
         <SegmentedControl
           ariaLabel="Área do Laboratório"
           options={opcoesSegmentedArea}
@@ -208,9 +208,7 @@ export function PassoLaboratorio({ rascunho, onChange, dispatch, erros }) {
 
       {/* 2. Seleção de Laboratório */}
       <div className="passo-lab__field-group">
-        <label className="passo-lab__field-label" htmlFor="select-lab">
-          Laboratório
-        </label>
+        <span className="passo-lab__field-label">Laboratório</span>
         {loadingLabs ? (
           <LoadingState label="Carregando laboratórios..." count={2} />
         ) : (
@@ -256,9 +254,7 @@ export function PassoLaboratorio({ rascunho, onChange, dispatch, erros }) {
           </div>
 
           <div className="passo-lab__field-group">
-            <label className="passo-lab__field-label" htmlFor="input-pap-codigo">
-              Código ou título da PAP (opcional)
-            </label>
+            <span className="passo-lab__field-label">Código ou título da PAP (opcional)</span>
             <TextField
               id="input-pap-codigo"
               label="Código ou título da PAP"

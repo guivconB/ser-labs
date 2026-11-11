@@ -5,33 +5,54 @@ import { SeletorHorarios } from './SeletorHorarios.jsx';
 import { TimelineDia } from './TimelineDia.jsx';
 import './PassoDataHorario.css';
 
-export function PassoDataHorario({ rascunho, onChange, dispatch, erros = {}, agora = new Date() }) {
+export function PassoDataHorario({
+  rascunho,
+  onChange,
+  dispatch,
+  erros = {},
+  agora = new Date(),
+  ocupados: ocupadosProp,
+  erroOcupados: erroOcupadosProp,
+}) {
   const labId = rascunho?.laboratorio?.id;
   const data = rascunho?.data;
-  const [ocupados, setOcupados] = useState([]);
+  const [ocupadosLocal, setOcupadosLocal] = useState([]);
+  const [erroLocal, setErroLocal] = useState(null);
+
+  const usarProp = ocupadosProp !== undefined;
+  const ocupados = usarProp ? ocupadosProp : ocupadosLocal;
+  const erroOcupados = usarProp ? erroOcupadosProp : erroLocal;
 
   useEffect(() => {
-    if (!labId || !data) {
+    if (usarProp || !labId || !data) {
       return undefined;
     }
     let ativo = true;
     getDisponibilidadeDia(labId, data)
       .then((dataResp) => {
         if (!ativo) return;
-        setOcupados(Array.isArray(dataResp) ? dataResp : []);
+        setOcupadosLocal(Array.isArray(dataResp) ? dataResp : []);
+        setErroLocal(null);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!ativo) return;
-        setOcupados([]);
+        setOcupadosLocal([]);
+        setErroLocal(err?.message || 'Não foi possível carregar a ocupação deste dia.');
       });
 
     return () => {
       ativo = false;
     };
-  }, [labId, data]);
+  }, [usarProp, labId, data]);
 
   return (
     <div className="passo-data-horario">
+      {erroOcupados && (
+        <div className="agendar-lab-modal__validation-alert" role="alert">
+          {erroOcupados}
+        </div>
+      )}
+
       {erros?.data && (
         <div className="agendar-lab-modal__validation-alert" role="alert">
           {erros.data}

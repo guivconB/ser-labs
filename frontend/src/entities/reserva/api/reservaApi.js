@@ -81,17 +81,6 @@ function deveUsarMocks(opcoes = {}) {
   if (typeof opcoes?.useMocks === 'boolean') {
     return opcoes.useMocks;
   }
-  if (env.useMocks === true) {
-    return true;
-  }
-  // No Jest, env.jest.js exporta Object.freeze({ useMocks: false }) por padrão.
-  // Mantemos o modo mock ativo nos testes de reserva, exceto quando o teste substituir `env` explicitamente.
-  const isJestDefaultEnv = Boolean(globalThis.process?.env?.JEST_WORKER_ID) && Object.isFrozen(env);
-
-  if (isJestDefaultEnv) {
-    return true;
-  }
-
   return Boolean(env.useMocks);
 }
 
@@ -111,13 +100,32 @@ export async function criarReserva(dadosReserva, opcoes = {}) {
     const turmaRef =
       dadosReserva.turma || MOCK_TURMAS.find((t) => t.id === Number(dadosReserva.turma_id)) || null;
 
+    const curso = turmaRef?.curso || dadosReserva.curso || null;
+    const disciplina = turmaRef?.disciplina || dadosReserva.disciplina || null;
+    const qtdAlunos = turmaRef?.qtd_alunos ?? dadosReserva.qtd_alunos ?? null;
+
+    const nomeArquivoPap =
+      dadosReserva.pap instanceof File
+        ? dadosReserva.pap.name
+        : dadosReserva.pap?.arquivo instanceof File
+          ? dadosReserva.pap.arquivo.name
+          : dadosReserva.pap?.name || null;
+
+    const papPayload =
+      dadosReserva.pap_codigo || nomeArquivoPap
+        ? {
+            codigo: dadosReserva.pap_codigo || nomeArquivoPap?.replace(/\.[^/.]+$/, '') || 'PAP',
+            ...(nomeArquivoPap ? { nome_arquivo: nomeArquivoPap } : {}),
+          }
+        : null;
+
     const payload = {
       laboratorio_id: dadosReserva.laboratorio_id ?? dadosReserva.laboratorio?.id,
-      curso: turmaRef?.curso || dadosReserva.curso || 'Não informado',
-      disciplina: turmaRef?.disciplina || dadosReserva.disciplina || 'Não informado',
-      qtd_alunos: turmaRef?.qtd_alunos || dadosReserva.qtd_alunos || 35,
+      curso,
+      disciplina,
+      qtd_alunos: qtdAlunos,
       observacao: dadosReserva.observacao || null,
-      pap: dadosReserva.pap_codigo ? { codigo: dadosReserva.pap_codigo } : null,
+      pap: papPayload,
       horarios: horarios.map((h) => ({
         data: h.data ?? dadosReserva.data,
         hora_inicio: h.hora_inicio,

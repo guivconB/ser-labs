@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { criarReserva, validarReserva } from '@/entities/reserva';
+import { criarReserva, getDisponibilidadeDia, validarReserva } from '@/entities/reserva';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { Modal } from '@/shared/ui/Modal';
@@ -91,6 +91,7 @@ export function AgendarLabModal({
   rascunhoInicial = RASCUNHO_INICIAL,
   passos = PASSOS,
   passoInicial = 0,
+  useMocks,
 }) {
   const toast = useToast();
   const [rascunho, dispatch] = useReducer(rascunhoReducer, rascunhoInicial);
@@ -103,6 +104,9 @@ export function AgendarLabModal({
   const [erroConflito, setErroConflito] = useState(null);
   const [erroEnvio, setErroEnvio] = useState(null);
   const [pedidoCriado, setPedidoCriado] = useState(null);
+  const [ocupados, setOcupados] = useState([]);
+  const [erroOcupados, setErroOcupados] = useState(null);
+  const [carregandoOcupados, setCarregandoOcupados] = useState(false);
 
   const tituloPassoRef = useRef(null);
   const prevOpenRef = useRef(open);
@@ -112,6 +116,40 @@ export function AgendarLabModal({
   const ehPrimeiroPasso = passoIndex === 0;
   const ehUltimoPasso = passoIndex === passos.length - 1;
   const ehPassoRevisao = passoAtual?.id === 'revisao' || ehUltimoPasso;
+
+  const labId = rascunho?.laboratorio?.id;
+  const dataRascunho = rascunho?.data;
+
+  const ocupadosAtuais = useMemo(() => {
+    return open && labId && dataRascunho ? ocupados : [];
+  }, [open, labId, dataRascunho, ocupados]);
+  const erroOcupadosAtual = open && labId && dataRascunho ? erroOcupados : null;
+
+  // Busca ocupação do laboratório no dia selecionado
+  useEffect(() => {
+    if (!open || !labId || !dataRascunho) {
+      return undefined;
+    }
+
+    let ativo = true;
+    getDisponibilidadeDia(labId, dataRascunho)
+      .then((dataResp) => {
+        if (!ativo) return;
+        setOcupados(Array.isArray(dataResp) ? dataResp : []);
+        setErroOcupados(null);
+        setCarregandoOcupados(false);
+      })
+      .catch((err) => {
+        if (!ativo) return;
+        setOcupados([]);
+        setErroOcupados(err?.message || 'Não foi possível carregar a ocupação deste dia.');
+        setCarregandoOcupados(false);
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [open, labId, dataRascunho]);
 
   // Ao abrir o modal, recalcula `agora`
   useEffect(() => {
@@ -139,18 +177,67 @@ export function AgendarLabModal({
     tituloPassoRef.current?.focus();
   }, [open, passoIndex, pedidoCriado]);
 
+  // Garante que quando o ConfirmDialog estiver aberto, Escape feche apenas o ConfirmDialog
+  // e Tab fique confinado aos botões do diálogo de confirmação.
+  useEffect(() => {
+    if (!confirmarDescarteAberto) return undefined;
+
+    const handleKeyDownCapture = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setConfirmarDescarteAberto(false);
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        const dialogActions = document.querySelector('.ui-confirm-dialog__actions');
+        if (!dialogActions) return;
+        const botoes = Array.from(dialogActions.querySelectorAll('button:not([disabled])'));
+        if (botoes.length < 2) return;
+
+        event.stopImmediatePropagation();
+
+        const first = botoes[0];
+        const last = botoes[botoes.length - 1];
+
+        if (event.shiftKey) {
+          if (document.activeElement === first || !dialogActions.contains(document.activeElement)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last || !dialogActions.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDownCapture, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDownCapture, true);
+    };
+  }, [confirmarDescarteAberto]);
+
   // Validação em tempo real para o passo de revisão (bloqueia botão de envio se inválido)
   const validacaoRevisao = useMemo(() => {
     if (!ehPassoRevisao) return { valido: true, erros: [] };
     try {
-      return validarReserva(normalizarRascunhoParaValidacao(rascunho), rascunho.area, agora);
+      return validarReserva(
+        normalizarRascunhoParaValidacao(rascunho),
+        rascunho.area,
+        agora,
+        ocupadosAtuais,
+      );
     } catch {
       return {
         valido: false,
         erros: [{ campo: 'geral', mensagem: 'Data de referência inválida' }],
       };
     }
-  }, [ehPassoRevisao, rascunho, agora]);
+  }, [ehPassoRevisao, rascunho, agora, ocupadosAtuais]);
 
   const irParaPasso = (destino) => {
     let novoIndice = -1;
@@ -221,7 +308,9 @@ export function AgendarLabModal({
         ? new Date()
         : agora;
 
-    const resultadoBruto = passoAtual?.validar ? passoAtual.validar(rascunho, { agora }) : {};
+    const resultadoBruto = passoAtual?.validar
+      ? passoAtual.validar(rascunho, { agora, ocupados: ocupadosAtuais })
+      : {};
     const { valido, mensagens, errosPorCampo } = extrairMensagensDeValidacao(resultadoBruto);
 
     if (!valido) {
@@ -250,6 +339,7 @@ export function AgendarLabModal({
       normalizarRascunhoParaValidacao(rascunho),
       rascunho.area,
       agoraEnvio,
+      ocupadosAtuais,
     );
 
     if (!checkRevisao.valido) {
@@ -278,7 +368,10 @@ export function AgendarLabModal({
         })),
       };
 
-      const resposta = await criarReserva(dadosReserva, { agora: agoraEnvio });
+      const resposta = await criarReserva(dadosReserva, {
+        agora: agoraEnvio,
+        useMocks,
+      });
       setPedidoCriado(resposta);
     } catch (err) {
       const mensagem = err?.message || 'Não foi possível enviar o pedido de agendamento.';
@@ -367,6 +460,7 @@ export function AgendarLabModal({
           dispatch={dispatch}
           onChange={handleChangeRascunho}
           agora={agora}
+          ocupados={ocupadosAtuais}
         />
       )
     ) : undefined;
@@ -451,6 +545,9 @@ export function AgendarLabModal({
                   onChange={handleChangeRascunho}
                   erros={mapaErrosPasso}
                   agora={agora}
+                  ocupados={ocupadosAtuais}
+                  erroOcupados={erroOcupadosAtual}
+                  carregandoOcupados={carregandoOcupados}
                   irParaPasso={irParaPasso}
                   onEditarPasso={irParaPasso}
                   erroConflito={erroConflito}

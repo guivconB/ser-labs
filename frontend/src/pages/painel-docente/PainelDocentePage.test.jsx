@@ -25,6 +25,7 @@ function renderPainelDocente() {
 
 describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
   const originalPasso0Componente = PASSOS[0].Componente;
+  const originalCriarReserva = reservaApi.criarReserva;
 
   beforeEach(() => {
     window.localStorage.clear();
@@ -145,6 +146,9 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     };
 
     const spyMinhasReservas = jest.spyOn(reservaApi, 'getMinhasReservas');
+    jest.spyOn(reservaApi, 'criarReserva').mockImplementation((dados, opcoes) => {
+      return originalCriarReserva(dados, { ...opcoes, useMocks: true });
+    });
 
     renderPainelDocente();
 

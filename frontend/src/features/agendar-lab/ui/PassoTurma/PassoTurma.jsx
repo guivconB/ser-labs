@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getMinhasTurmas } from '@/entities/turma';
-import { useSession } from '@/entities/user';
+import { SessionContext } from '@/entities/user/model/SessionContext.js';
 import { SelectField } from '@/shared/ui/Field';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
+import { getUser } from '@/shared/lib';
 import './PassoTurma.css';
 
 function resolverCascata(
@@ -44,13 +45,14 @@ function resolverCascata(
 }
 
 export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
-  let userId;
-  try {
-    const session = useSession();
-    userId = session?.user?.id;
-  } catch {
-    userId = undefined;
-  }
+  const session = useContext(SessionContext);
+  const user = session?.user || getUser();
+  const userId = user?.id;
+
+  const rascunhoRef = useRef(rascunho);
+  useEffect(() => {
+    rascunhoRef.current = rascunho;
+  }, [rascunho]);
 
   const [turmas, setTurmas] = useState([]);
   const [loading, setLoading] = useState(() => Boolean(userId));
@@ -67,6 +69,17 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
   const periodoBase = rascunho?.turma ? rascunho.turma.periodo : periodoManual;
   const turmaIdBase = rascunho?.turma ? String(rascunho.turma.id) : turmaIdManual;
 
+  const notificarMudancaTurma = useCallback(
+    (turmaObj) => {
+      if (onChange) {
+        onChange({ turma: turmaObj });
+      } else {
+        dispatch?.({ type: 'DEFINIR_TURMA', turma: turmaObj });
+      }
+    },
+    [onChange, dispatch],
+  );
+
   useEffect(() => {
     if (!userId) {
       return undefined;
@@ -80,10 +93,9 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
         setLoading(false);
 
         // Se houver apenas 1 turma no total e o rascunho estiver vazio, auto-seleciona
-        if (!rascunho?.turma && lista.length === 1) {
+        if (!rascunhoRef.current?.turma && lista.length === 1) {
           const unica = lista[0];
-          onChange?.({ turma: unica });
-          dispatch?.({ type: 'DEFINIR_TURMA', turma: unica });
+          notificarMudancaTurma(unica);
         }
       })
       .catch((err) => {
@@ -95,7 +107,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
     return () => {
       ativo = false;
     };
-  }, [userId, rascunho?.turma, onChange, dispatch]);
+  }, [userId, notificarMudancaTurma]);
 
   const cascata = useMemo(() => {
     return resolverCascata(turmas, cursoBase, disciplinaBase, periodoBase, turmaIdBase);
@@ -128,8 +140,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
     setTurmaIdManual('');
 
     const res = resolverCascata(turmas, novoCurso, '', '', '');
-    onChange?.({ turma: res.turmaObj });
-    dispatch?.({ type: 'DEFINIR_TURMA', turma: res.turmaObj });
+    notificarMudancaTurma(res.turmaObj);
   };
 
   const handleDisciplinaChange = (e) => {
@@ -139,8 +150,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
     setTurmaIdManual('');
 
     const res = resolverCascata(turmas, cascata.curso, novaDisciplina, '', '');
-    onChange?.({ turma: res.turmaObj });
-    dispatch?.({ type: 'DEFINIR_TURMA', turma: res.turmaObj });
+    notificarMudancaTurma(res.turmaObj);
   };
 
   const handlePeriodoChange = (e) => {
@@ -149,8 +159,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
     setTurmaIdManual('');
 
     const res = resolverCascata(turmas, cascata.curso, cascata.disciplina, novoPeriodo, '');
-    onChange?.({ turma: res.turmaObj });
-    dispatch?.({ type: 'DEFINIR_TURMA', turma: res.turmaObj });
+    notificarMudancaTurma(res.turmaObj);
   };
 
   const handleTurmaChange = (e) => {
@@ -158,8 +167,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
     setTurmaIdManual(novoId);
 
     const res = resolverCascata(turmas, cascata.curso, cascata.disciplina, cascata.periodo, novoId);
-    onChange?.({ turma: res.turmaObj });
-    dispatch?.({ type: 'DEFINIR_TURMA', turma: res.turmaObj });
+    notificarMudancaTurma(res.turmaObj);
   };
 
   if (loading) {
@@ -203,9 +211,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
       <div className="passo-turma__fields">
         {/* 1. Curso */}
         <div className="passo-turma__field-group">
-          <label className="passo-turma__field-label" htmlFor="select-curso">
-            Curso
-          </label>
+          <span className="passo-turma__field-label">Curso</span>
           <SelectField
             id="select-curso"
             label="Selecione o curso"
@@ -218,9 +224,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
 
         {/* 2. Disciplina */}
         <div className="passo-turma__field-group">
-          <label className="passo-turma__field-label" htmlFor="select-disciplina">
-            Disciplina
-          </label>
+          <span className="passo-turma__field-label">Disciplina</span>
           <SelectField
             id="select-disciplina"
             label="Selecione a disciplina"
@@ -233,9 +237,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
 
         {/* 3. Período */}
         <div className="passo-turma__field-group">
-          <label className="passo-turma__field-label" htmlFor="select-periodo">
-            Período
-          </label>
+          <span className="passo-turma__field-label">Período</span>
           <SelectField
             id="select-periodo"
             label="Selecione o período"
@@ -248,9 +250,7 @@ export function PassoTurma({ rascunho, onChange, dispatch, erros }) {
 
         {/* 4. Turma (Código) */}
         <div className="passo-turma__field-group">
-          <label className="passo-turma__field-label" htmlFor="select-turma">
-            Turma (Código)
-          </label>
+          <span className="passo-turma__field-label">Turma (Código)</span>
           <SelectField
             id="select-turma"
             label="Selecione a turma"

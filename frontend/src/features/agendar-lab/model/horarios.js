@@ -117,9 +117,46 @@ export function opcoesDoGrupo(
     });
   });
 
+  // Se o grupo já possui um início escolhido, filtra os fins compatíveis com esse início e sem conflito
+  let finsValidos;
+  if (grupoAtual?.hora_inicio) {
+    const startMins = timeToMinutes(grupoAtual.hora_inicio);
+    finsValidos = base.fim.filter((fimStr) => {
+      const endMins = timeToMinutes(fimStr);
+      if (endMins <= startMins) return false;
+
+      if (area?.codigo === 'SAUDE') {
+        const blocoMin = Number(area?.duracao_bloco_min ?? 50);
+        if ((endMins - startMins) % blocoMin !== 0) return false;
+      }
+
+      return !temConflito(
+        { hora_inicio: grupoAtual.hora_inicio, hora_fim: fimStr },
+        todosOcupados,
+        bufferMin,
+      );
+    });
+  } else {
+    // Fins que possuem ao menos 1 início válido e sem conflito
+    finsValidos = base.fim.filter((fimStr) => {
+      return base.inicio.some((inicioStr) => {
+        const startMins = timeToMinutes(inicioStr);
+        const endMins = timeToMinutes(fimStr);
+        if (endMins <= startMins) return false;
+
+        if (area?.codigo === 'SAUDE') {
+          const blocoMin = Number(area?.duracao_bloco_min ?? 50);
+          if ((endMins - startMins) % blocoMin !== 0) return false;
+        }
+
+        return !temConflito({ hora_inicio: inicioStr, hora_fim: fimStr }, todosOcupados, bufferMin);
+      });
+    });
+  }
+
   return {
     inicio: iniciosValidos,
-    fim: base.fim,
+    fim: finsValidos,
   };
 }
 

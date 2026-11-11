@@ -54,20 +54,22 @@ export function normalizarRascunhoParaValidacao(rascunho) {
 }
 
 function extrairCampo(action, chave) {
-  if (action && chave in action) {
+  if (!action || typeof action !== 'object') return undefined;
+  if (chave in action) {
     return action[chave];
   }
-  if (action?.payload && typeof action.payload === 'object' && chave in action.payload) {
+  if (action.payload && typeof action.payload === 'object' && chave in action.payload) {
     return action.payload[chave];
   }
-  return action?.payload;
+  return action.payload;
 }
 
 function resolverArea(action, laboratorio) {
-  if (action && 'area' in action) {
+  if (!action || typeof action !== 'object') return null;
+  if ('area' in action && action.area !== undefined) {
     return action.area;
   }
-  if (action?.payload && typeof action.payload === 'object' && 'area' in action.payload) {
+  if (action.payload && typeof action.payload === 'object' && 'area' in action.payload) {
     return action.payload.area;
   }
   if (laboratorio?.area && typeof laboratorio.area === 'object') {
@@ -98,14 +100,7 @@ export function rascunhoReducer(state = RASCUNHO_INICIAL, action = {}) {
     }
 
     case 'DEFINIR_LABORATORIO': {
-      const payload = action.payload;
-      const laboratorio =
-        'laboratorio' in action
-          ? action.laboratorio
-          : payload && typeof payload === 'object' && 'laboratorio' in payload
-            ? payload.laboratorio
-            : (payload ?? null);
-
+      const laboratorio = extrairCampo(action, 'laboratorio') ?? null;
       const novaArea = resolverArea(action, laboratorio);
 
       const codigoAnterior = state.area?.codigo ?? state.area?.id ?? null;
@@ -168,51 +163,44 @@ export function rascunhoReducer(state = RASCUNHO_INICIAL, action = {}) {
     }
 
     case 'DEFINIR_GRUPOS': {
-      const listaCandidata = extrairCampo(action, 'grupos');
+      const rawGrupos = extrairCampo(action, 'grupos');
+
+      // Suporta atualização de um único grupo via payload: { grupo: 1, ... }
+      if (
+        !Array.isArray(rawGrupos) &&
+        action.payload &&
+        typeof action.payload === 'object' &&
+        'grupo' in action.payload
+      ) {
+        const item = action.payload;
+        const manualFlag =
+          typeof action.manual === 'boolean'
+            ? action.manual
+            : typeof action.payload?.manual === 'boolean'
+              ? action.payload.manual
+              : true;
+
+        const novos = state.grupos.map((g) => {
+          if (g.grupo !== item.grupo) return g;
+          return {
+            ...g,
+            ...item,
+            manual: manualFlag,
+          };
+        });
+        return {
+          ...state,
+          grupos: novos,
+        };
+      }
+
+      const listaCandidata = Array.isArray(rawGrupos) ? rawGrupos : [];
       const manualExplicitoNaAcao =
         typeof action.manual === 'boolean'
           ? action.manual
           : typeof action.payload?.manual === 'boolean'
             ? action.payload.manual
             : undefined;
-
-      // Suporta atualização individual de um grupo se não for passado um array
-      if (!Array.isArray(listaCandidata)) {
-        const alvo = action.payload && typeof action.payload === 'object' ? action.payload : action;
-        const numeroGrupo = alvo?.grupo;
-        const indiceAlvo = alvo?.index;
-
-        if (numeroGrupo !== undefined || indiceAlvo !== undefined) {
-          const novosGrupos = state.grupos.map((g, idx) => {
-            const corresponde =
-              (numeroGrupo !== undefined && g.grupo === numeroGrupo) ||
-              (indiceAlvo !== undefined && idx === indiceAlvo);
-            if (!corresponde) return g;
-
-            const novoInicio = alvo.hora_inicio !== undefined ? alvo.hora_inicio : g.hora_inicio;
-            const novoFim = alvo.hora_fim !== undefined ? alvo.hora_fim : g.hora_fim;
-            const novoTurno = alvo.turno !== undefined ? alvo.turno : g.turno;
-
-            return {
-              ...g,
-              turno: novoTurno,
-              hora_inicio: novoInicio,
-              hora_fim: novoFim,
-              manual: manualExplicitoNaAcao !== undefined ? manualExplicitoNaAcao : true,
-            };
-          });
-
-          return {
-            ...state,
-            grupos: novosGrupos,
-          };
-        }
-
-        return {
-          ...state,
-          grupos: [],
-        };
-      }
 
       const novosGrupos = listaCandidata.map((novoGrupo, idx) => {
         const anterior =

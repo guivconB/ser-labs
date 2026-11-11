@@ -79,6 +79,7 @@ function criarRascunhoValido(overrides = {}) {
 function renderModal(props = {}) {
   const defaultProps = {
     open: true,
+    useMocks: true,
     onClose: jest.fn(),
     onCriada: jest.fn(),
     ...props,

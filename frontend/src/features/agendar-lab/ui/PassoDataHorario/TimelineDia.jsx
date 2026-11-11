@@ -75,9 +75,7 @@ export function TimelineDia({ ocupados = [], gruposSelecionados = [] }) {
 
                 {/* Blocos já reservados/ocupados no laboratório */}
                 {ocupadosDoTurno.map((oc, idx) => {
-                  const isPendente =
-                    oc.status === 'PENDENTE' ||
-                    (!oc.status && oc.codigo?.startsWith('ANA') && oc.hora_inicio === '18:30');
+                  const isPendente = oc.status === 'PENDENTE';
 
                   return (
                     <div

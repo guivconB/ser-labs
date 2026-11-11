@@ -98,14 +98,23 @@ describe('PassoTurma (W3)', () => {
   it('auto-seleciona quando há apenas 1 opção em cada nível da cascata e chama onChange', async () => {
     jest.spyOn(turmaApi, 'getMinhasTurmas').mockResolvedValueOnce([TURMA_2]);
     const onChange = jest.fn();
-    const dispatch = jest.fn();
 
-    renderPassoTurma({ rascunho: { turma: null }, onChange, dispatch });
+    renderPassoTurma({ rascunho: { turma: null }, onChange });
 
     await waitFor(() => {
       expect(onChange).toHaveBeenCalledWith({ turma: TURMA_2 });
     });
-    expect(dispatch).toHaveBeenCalledWith({ type: 'DEFINIR_TURMA', turma: TURMA_2 });
+  });
+
+  it('chama dispatch como fallback se onChange não for fornecido', async () => {
+    jest.spyOn(turmaApi, 'getMinhasTurmas').mockResolvedValueOnce([TURMA_2]);
+    const dispatch = jest.fn();
+
+    renderPassoTurma({ rascunho: { turma: null }, dispatch });
+
+    await waitFor(() => {
+      expect(dispatch).toHaveBeenCalledWith({ type: 'DEFINIR_TURMA', turma: TURMA_2 });
+    });
   });
 
   it('mudar select de curso reseta seleções posteriores e chama onChange({ turma: null })', async () => {
