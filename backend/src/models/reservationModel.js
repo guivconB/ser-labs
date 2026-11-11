@@ -416,11 +416,21 @@ export async function findById(id) {
   return (await hydrate(rows))[0] ?? null;
 }
 
-export async function findMine(docenteId, periodo) {
+export async function findMine(docenteId, periodo, now = null) {
+  const agora =
+    now == null
+      ? DateTime.now().setZone('America/Maceio')
+      : DateTime.isDateTime(now)
+        ? now.setZone('America/Maceio')
+        : now instanceof Date
+          ? DateTime.fromJSDate(now, { zone: 'America/Maceio' })
+          : DateTime.fromISO(String(now), { zone: 'America/Maceio' });
+  if (!agora.isValid) throw new Error('Data de referência inválida');
+  const agoraSql = agora.toFormat('yyyy-MM-dd HH:mm:ss');
   const condition =
     periodo === 'historico'
-      ? `AND (r.status IN ('REJEITADA','CANCELADA') OR TIMESTAMP(rb.data, rb.hora_fim) < NOW())`
-      : `AND r.status IN ('PENDENTE','APROVADA') AND TIMESTAMP(rb.data, rb.hora_fim) >= NOW()`;
+      ? `AND (r.status IN ('REJEITADA','CANCELADA') OR TIMESTAMP(rb.data, rb.hora_fim) < ?)`
+      : `AND r.status IN ('PENDENTE','APROVADA') AND TIMESTAMP(rb.data, rb.hora_fim) >= ?`;
   return await query(
     `SELECT r.id, r.codigo, r.status, r.docente_id, rb.data,
       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
@@ -434,7 +444,7 @@ export async function findMine(docenteId, periodo) {
      JOIN usuarios u ON u.id = r.docente_id
      WHERE r.docente_id = ? ${condition}
      ORDER BY rb.data, rb.hora_inicio, r.id`,
-    [docenteId],
+    [docenteId, agoraSql],
   );
 }
 

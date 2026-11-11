@@ -9,6 +9,7 @@ jest.unstable_mockModule('../../src/models/reservationModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findPapFile: jest.fn(),
   getLaboratoryRules: jest.fn(),
   rejectById: jest.fn(),
 }));
@@ -142,9 +143,80 @@ describe('API /api/reservations', () => {
       );
     });
 
+    it('aceita arquivo PAP multipart válido', async () => {
+      reservationModel.create.mockResolvedValue(reserva);
+      const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+      await request(app)
+        .post('/api/reservations')
+        .set('Authorization', bearer(docente))
+        .field('laboratorio_id', '7')
+        .field('curso', 'Enfermagem')
+        .field('disciplina', 'Anatomia')
+        .field('qtd_alunos', '25')
+        .field('horarios', JSON.stringify([blocoFuturo()]))
+        .attach('pap_arquivo', png, {
+          filename: 'pap.png',
+          contentType: 'image/png',
+        })
+        .expect(201);
+
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pap: expect.objectContaining({
+            nome_arquivo: 'pap.png',
+            mime_type: 'image/png',
+            conteudo: png,
+          }),
+        }),
+      );
+    });
+
     it('exige autenticação para criar reserva', async () => {
       await request(app).post('/api/reservations').send(dadosValidos).expect(401);
       expect(reservationModel.create).not.toHaveBeenCalled();
+    });
+
+    describe('GET /:id/pap', () => {
+      it('baixa PAP para o docente responsável', async () => {
+        const content = Buffer.from('%PDF-1.7');
+        reservationModel.findPapFile.mockResolvedValue({
+          conteudo: content,
+          mime_type: 'application/pdf',
+          nome_arquivo: 'pap.pdf',
+          docente_id: docente.id,
+          area_id: 1,
+        });
+
+        const res = await request(app)
+          .get('/api/reservations/21/pap')
+          .set('Authorization', bearer(docente))
+          .expect(200);
+
+        expect(res.headers['content-type']).toMatch(/application\/pdf/);
+        expect(res.headers['content-disposition']).toMatch(/pap\.pdf/);
+        expect(res.body).toEqual(content);
+      });
+
+      it('bloqueia docente diferente e retorna 404 quando não há PAP', async () => {
+        reservationModel.findPapFile.mockResolvedValue({
+          conteudo: Buffer.from('%PDF-1.7'),
+          mime_type: 'application/pdf',
+          nome_arquivo: 'pap.pdf',
+          docente_id: 99,
+          area_id: 1,
+        });
+        await request(app)
+          .get('/api/reservations/21/pap')
+          .set('Authorization', bearer(docente))
+          .expect(403);
+
+        reservationModel.findPapFile.mockResolvedValue(null);
+        await request(app)
+          .get('/api/reservations/21/pap')
+          .set('Authorization', bearer(docente))
+          .expect(404);
+      });
     });
 
     it.each([

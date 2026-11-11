@@ -140,4 +140,32 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
       justificativa: 'Solicitação rejeitada no teste',
     });
   });
+
+  it('aplica o buffer técnico no conflito e lista o bloco em /mine', async () => {
+    const firstId = await createReservation('11:00', '11:50', 25);
+
+    await asDocente(request(app).post('/api/reservations'))
+      .send(payload('11:54', '12:44'))
+      .expect(409);
+
+    const secondId = await createReservation('11:55', '12:45', 25);
+    const response = await asDocente(
+      request(app).get('/api/reservations/mine').query({ periodo: 'proximas' }),
+    ).expect(200);
+
+    expect(response.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: firstId,
+          laboratorio_id: laboratorioId,
+          status: 'PENDENTE',
+        }),
+        expect.objectContaining({
+          id: secondId,
+          laboratorio_id: laboratorioId,
+          status: 'PENDENTE',
+        }),
+      ]),
+    );
+  });
 });

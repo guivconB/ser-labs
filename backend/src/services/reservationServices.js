@@ -348,7 +348,7 @@ export async function rejectReservation(id, user, justification = null) {
   return await reservationModel.rejectById(...args);
 }
 
-export async function cancelReservation(id, user) {
+export async function cancelReservation(id, user, now = null) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
     error.code = 'RESERVATION_FORBIDDEN';
@@ -359,16 +359,21 @@ export async function cancelReservation(id, user) {
     perfil: user.perfil,
   };
   if (user.perfil === 'TECNICO') options.areaId = user.area_id;
+  if (now != null) options.now = now;
   return await reservationModel.cancelById(id, options);
 }
 
-export async function getMine(docenteId, periodo = 'proximas') {
+export async function getMine(docenteId, periodo = 'proximas', now = null) {
   if (!['proximas', 'historico'].includes(periodo)) {
     const error = new Error('periodo deve ser proximas ou historico');
     error.code = 'INVALID_RESERVATION';
     throw error;
   }
-  return await reservationModel.findMine(docenteId, periodo);
+  return await reservationModel.findMine(
+    docenteId,
+    periodo,
+    now ?? DateTime.now().setZone('America/Maceio'),
+  );
 }
 
 export const getPapFile = (id) => reservationModel.findPapFile(id);

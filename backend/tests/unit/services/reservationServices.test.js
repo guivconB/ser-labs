@@ -6,6 +6,7 @@ jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findMine: jest.fn(),
   getLaboratoryRules: jest.fn(),
 }));
 
@@ -222,6 +223,23 @@ describe('reservationServices', () => {
     expect(reservationModel.create).not.toHaveBeenCalled();
   });
 
+  it('repassa o agora injetado para cancelamento e minhas reservas', async () => {
+    const now = DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Maceio' });
+    reservationModel.cancelById.mockResolvedValue(true);
+    reservationModel.findMine.mockResolvedValue([]);
+
+    await expect(
+      reservationService.cancelReservation(8, { id: 3, perfil: 'DOCENTE' }, now),
+    ).resolves.toBe(true);
+    await reservationService.getMine(3, 'proximas', now);
+
+    expect(reservationModel.cancelById).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({ usuarioId: 3, now }),
+    );
+    expect(reservationModel.findMine).toHaveBeenCalledWith(3, 'proximas', now);
+  });
+
   it('exige curso e quantidade em TI, mas mantém disciplina e PAP opcionais', async () => {
     reservationModel.getLaboratoryRules.mockResolvedValue(TI_RULES);
     const data = createData({
@@ -299,6 +317,55 @@ describe('reservationServices', () => {
         }),
       ),
     ).rejects.toThrow('arquivo PAP');
+  });
+
+  it('cobre validações de PAP, horários e período', async () => {
+    await expect(
+      reservationService.createReservation(
+        createData({ pap: { require_arquivo: true, codigo: 'PAP' } }),
+      ),
+    ).rejects.toThrow('arquivo do PAP');
+
+    await expect(
+      reservationService.createReservation(createData({ pap: { codigo: 'PAP', descricao: 3 } })),
+    ).rejects.toThrow('descricao');
+
+    await expect(
+      reservationService.createReservation(
+        createData({
+          pap: {
+            codigo: 'PAP',
+            conteudo: Buffer.from([0xff, 0xd8, 0xff]),
+            mime_type: 'image/jpeg',
+            tamanho_bytes: 3,
+          },
+        }),
+      ),
+    ).resolves.toMatchObject({ id: expect.any(Number) });
+
+    await expect(
+      reservationService.createReservation(
+        createData({
+          horarios: [createData().horarios[0], null],
+        }),
+      ),
+    ).rejects.toThrow('Horário 2 inválido');
+
+    await expect(reservationService.getMine(3, 'invalido')).rejects.toMatchObject({
+      code: 'INVALID_RESERVATION',
+    });
+  });
+
+  it('bloqueia operações de Técnico sem área atribuída', async () => {
+    await expect(
+      reservationService.cancelReservation(8, { id: 4, perfil: 'TECNICO' }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
+    await expect(
+      reservationService.approveReservation(8, { id: 4, perfil: 'TECNICO' }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
+    await expect(
+      reservationService.rejectReservation(8, { id: 4, perfil: 'TECNICO' }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
   });
 
   it('rejeita laboratório inexistente ou inativo sem persistir', async () => {

@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { DateTime } from 'luxon';
 
 const connection = {
   beginTransaction: jest.fn(),
@@ -30,6 +31,34 @@ const rules = {
 };
 
 describe('reservationModel', () => {
+  it('filtra minhas reservas usando o agora recebido pelo Node', async () => {
+    query.mockResolvedValue([]);
+
+    await reservationModel.findMine(
+      3,
+      'proximas',
+      DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Maceio' }),
+    );
+
+    expect(query.mock.calls[0][0]).toMatch(/TIMESTAMP\(rb\.data, rb\.hora_fim\) >= \?/);
+    expect(query.mock.calls[0][0]).not.toMatch(/NOW\(\)/);
+    expect(query.mock.calls[0][1]).toEqual([3, '2026-11-11 12:00:00']);
+  });
+
+  it('usa a mesma referência temporal no histórico', async () => {
+    query.mockResolvedValue([]);
+
+    await reservationModel.findMine(
+      3,
+      'historico',
+      DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Maceio' }),
+    );
+
+    expect(query.mock.calls[0][0]).toMatch(/status IN \('REJEITADA','CANCELADA'\)/);
+    expect(query.mock.calls[0][0]).toMatch(/TIMESTAMP\(rb\.data, rb\.hora_fim\) < \?/);
+    expect(query.mock.calls[0][1]).toEqual([3, '2026-11-11 12:00:00']);
+  });
+
   it('busca regras da área pelo laboratório', async () => {
     query.mockResolvedValue([rules]);
 
@@ -307,6 +336,59 @@ describe('reservationModel', () => {
     expect(connection.execute).toHaveBeenCalledTimes(1);
     expect(connection.rollback).toHaveBeenCalled();
     expect(connection.commit).not.toHaveBeenCalled();
+  });
+
+  it('não permite que Técnico opere fora da própria área', async () => {
+    pool.getConnection.mockResolvedValue(connection);
+    connection.execute.mockResolvedValueOnce([[{ docente_id: 3, area_id: 1 }], []]);
+
+    await expect(
+      reservationModel.cancelById(8, {
+        usuarioId: 4,
+        perfil: 'TECNICO',
+        areaId: 2,
+      }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
+    expect(connection.rollback).toHaveBeenCalled();
+  });
+
+  it('rejeita cancelamento aprovado na borda de 24 horas', async () => {
+    pool.getConnection.mockResolvedValue(connection);
+    connection.execute.mockResolvedValueOnce([
+      [{ docente_id: 3, status: 'APROVADA', inicio: '2026-11-12 12:00:00' }],
+      [],
+    ]);
+
+    await expect(
+      reservationModel.cancelById(8, {
+        usuarioId: 3,
+        perfil: 'DOCENTE',
+        now: DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Maceio' }),
+      }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_CANCEL_DEADLINE' });
+    expect(connection.rollback).toHaveBeenCalled();
+  });
+
+  it('busca o arquivo PAP pelo id da reserva', async () => {
+    query.mockResolvedValueOnce([{ conteudo: Buffer.from('x'), mime_type: 'application/pdf' }]);
+
+    await expect(reservationModel.findPapFile(8)).resolves.toEqual(
+      expect.objectContaining({ mime_type: 'application/pdf' }),
+    );
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('FROM paps'), [8]);
+  });
+
+  it('preserva o erro original quando o rollback falha', async () => {
+    const error = new Error('falha na atualização');
+    pool.getConnection.mockResolvedValue(connection);
+    connection.execute.mockRejectedValueOnce(error);
+    connection.rollback.mockRejectedValueOnce(new Error('falha no rollback'));
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(
+      reservationModel.cancelById(8, { usuarioId: 3, perfil: 'COORDENACAO' }),
+    ).rejects.toBe(error);
+    expect(log).toHaveBeenCalled();
   });
 
   it('devolve false ao tentar cancelar reserva inexistente', async () => {

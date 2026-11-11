@@ -128,6 +128,41 @@ describe('API /api/laboratorios', () => {
         .set('Authorization', bearer(DOCENTE))
         .expect(404);
     });
+
+    it('classifica o mês em LIVRE, QUASE_OCUPADO e OCUPADO', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio({ id: 7 }));
+      laboratorioModel.availabilityRules.mockResolvedValue({
+        duracao_bloco_min: 50,
+        buffer_min: 5,
+      });
+      laboratorioModel.availability.mockResolvedValue([
+        {
+          data: '2026-11-01',
+          hora_inicio: '07:30',
+          hora_fim: '09:00',
+        },
+        {
+          data: '2026-11-02',
+          hora_inicio: '07:30',
+          hora_fim: '11:00',
+        },
+        {
+          data: '2026-11-03',
+          hora_inicio: '07:30',
+          hora_fim: '12:40',
+        },
+      ]);
+
+      const res = await request(app)
+        .get('/api/laboratorios/7/disponibilidade')
+        .query({ mes: '2026-11' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(200);
+
+      expect(res.body.data[0].turnos.MANHA).toBe('LIVRE');
+      expect(res.body.data[1].turnos.MANHA).toBe('QUASE_OCUPADO');
+      expect(res.body.data[2].turnos.MANHA).toBe('OCUPADO');
+    });
   });
 
   describe('POST /', () => {
