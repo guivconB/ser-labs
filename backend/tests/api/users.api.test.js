@@ -414,6 +414,40 @@ describe('API /api/users', () => {
     });
   });
 
+  describe('conta com senha temporária (must_change_password)', () => {
+    beforeEach(() => {
+      userModel.findActiveById.mockImplementation(async (id) => ({
+        id,
+        perfil: 'COORDENACAO',
+        ativo: 1,
+        must_change_password: 1,
+      }));
+    });
+
+    it('bloqueia as rotas comuns com 403 e code PASSWORD_CHANGE_REQUIRED', async () => {
+      const res = await request(app)
+        .get('/api/users')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(403);
+
+      expect(res.body).toEqual({
+        error: 'Defina sua senha para continuar',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    });
+
+    it('deixa trocar a própria senha, a única rota liberada', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash('temp-123456', 4));
+      userModel.updatePasswordById.mockResolvedValue(true);
+
+      await request(app)
+        .put('/api/users/me/password')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ senha_atual: 'temp-123456', senha_nova: 'nova-senha-456' })
+        .expect(200);
+    });
+  });
+
   describe('PUT /me/password', () => {
     const SENHA = 'senha-correta-123';
     const trocar = (body, claims = DOCENTE) =>

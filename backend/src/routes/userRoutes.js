@@ -10,7 +10,10 @@ import {
   deleteUser,
 } from '../controllers/userController.js';
 
-import { authMiddleware } from '../middlewares/authMiddleware.js';
+import {
+  authMiddleware,
+  authMiddlewareAllowPendingPassword,
+} from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
@@ -187,7 +190,7 @@ router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
  * /users/me/password:
  *   put:
  *     summary: Trocar a própria senha (primeiro acesso ou rotina)
- *     description: Exige a senha atual (a temporária, no primeiro acesso) e encerra a obrigação de troca. Erros de senha respondem 400, nunca 401.
+ *     description: Exige a senha atual (a temporária, no primeiro acesso) e encerra a obrigação de troca. Erros de senha respondem 400, nunca 401. É a única rota liberada para quem ainda está com a senha temporária; todas as outras respondem 403 com code PASSWORD_CHANGE_REQUIRED até a troca.
  *     tags:
  *       - Usuários
  *     security:
@@ -214,7 +217,8 @@ router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
  *       '401':
  *         description: Não autenticado
  */
-router.put('/me/password', authMiddleware, changeOwnPassword);
+// Única rota liberada para quem ainda está com a senha temporária
+router.put('/me/password', authMiddlewareAllowPendingPassword, changeOwnPassword);
 
 /**
  * @openapi

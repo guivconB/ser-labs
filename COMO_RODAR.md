@@ -154,7 +154,7 @@ npm run dev
 5. Crie um **Técnico** escolhendo área e turno; copie a **senha temporária** exibida.
 6. Edite o nome e o e-mail do usuário recém-criado.
 7. Desative o usuário pela tabela. Em outra janela anônima, entre com ele antes de desativar e, depois, repita qualquer ação: a próxima requisição deve responder 401 e o app volta para `/login?expirado=true` com o aviso de sessão expirada.
-8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
+8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. O bloqueio também vale no backend: com o token dessa conta, qualquer outra rota da API (ex.: `GET /api/users`) responde 403 com `code: PASSWORD_CHANGE_REQUIRED`; só `PUT /api/users/me/password` funciona. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
 9. Confirme que `/registrar` cai na página 404 e que a tela de login não tem mais o link "Primeira vez?" (não existe cadastro público).
 
 ---
