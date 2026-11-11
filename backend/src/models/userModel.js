@@ -58,7 +58,7 @@ export async function findAll() {
 
 export async function findActiveById(id) {
   const results = await query(
-    'SELECT id, perfil, ativo, must_change_password FROM usuarios WHERE id = ? LIMIT 1',
+    'SELECT id, perfil, area_id, ativo, must_change_password FROM usuarios WHERE id = ? LIMIT 1',
     [id],
   );
   return results.length > 0 ? results[0] : null;

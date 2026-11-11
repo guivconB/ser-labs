@@ -4,13 +4,43 @@ import {
   cancelReservation,
   createReservation,
   getReservation,
+  listMine,
   listReservations,
+  downloadPap,
   rejectReservation,
 } from '../controllers/reservationController.js';
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+import multer from 'multer';
+
+const papUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(file.mimetype)) {
+      const error = new Error('File type not allowed');
+      error.status = 400;
+      return callback(error);
+    }
+    return callback(null, true);
+  },
+});
 
 const router = express.Router();
+
+/**
+ * @openapi
+ * /reservations/mine:
+ *   get:
+ *     summary: Reservas do docente autenticado
+ *     tags: [Reservas]
+ *     parameters:
+ *       - in: query
+ *         name: periodo
+ *         schema: { type: string, enum: [proximas, historico], default: proximas }
+ *     responses:
+ *       '200': { description: Uma linha por bloco reservado }
+ */
 
 /**
  * @openapi
@@ -21,6 +51,9 @@ const router = express.Router();
  *       properties:
  *         id:
  *           type: integer
+ *         codigo:
+ *           type: string
+ *           example: SAU-2026-00042
  *         docente_id:
  *           type: integer
  *         laboratorio_id:
@@ -46,6 +79,27 @@ const router = express.Router();
  *         criado_em:
  *           type: string
  *           format: date-time
+ *         laboratorio_nome:
+ *           type: string
+ *         docente_nome:
+ *           type: string
+ *         horarios:
+ *           type: array
+ *           items:
+ *             type: object
+ *             properties:
+ *               data: { type: string, format: date }
+ *               hora_inicio: { type: string }
+ *               hora_fim: { type: string }
+ *               grupo: { type: integer }
+ *               qtd_alunos: { type: integer }
+ *         pap:
+ *           type: object
+ *           nullable: true
+ *           properties:
+ *             codigo: { type: string, nullable: true }
+ *             nome_arquivo: { type: string, nullable: true }
+ *             mime_type: { type: string, nullable: true }
  */
 
 /**
@@ -53,7 +107,7 @@ const router = express.Router();
  * /reservations:
  *   post:
  *     summary: Criar reserva
- *     description: Cria a solicitação com status PENDENTE e blocos inativos. Horário só fica reservado depois da aprovação. Curso e quantidade são obrigatórios para todas as áreas; disciplina e PAP são obrigatórios para Saúde.
+ *     description: Cria a solicitação com status PENDENTE. Reservas pendentes e aprovadas ocupam o horário; curso e quantidade são obrigatórios para todas as áreas, e disciplina e PAP são obrigatórios para Saúde.
  *     tags:
  *       - Reservas
  *     requestBody:
@@ -76,7 +130,6 @@ const router = express.Router();
  *                 type: string
  *               pap:
  *                 type: object
- *                 required: [codigo]
  *                 properties:
  *                   codigo:
  *                     type: string
@@ -99,9 +152,21 @@ const router = express.Router();
  *                     hora_fim:
  *                       type: string
  *                       example: '10:00'
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [laboratorio_id, curso, qtd_alunos, horarios]
+ *             properties:
+ *               laboratorio_id: { type: integer }
+ *               curso: { type: string }
+ *               disciplina: { type: string }
+ *               qtd_alunos: { type: integer }
+ *               horarios: { type: string, description: JSON array de horários }
+ *               pap_codigo: { type: string }
+ *               pap_arquivo: { type: string, format: binary }
  *     responses:
  *       '201':
- *         description: Solicitação criada com status PENDENTE; ainda não ocupa o horário
+ *         description: Solicitação criada com status PENDENTE; PENDENTE e APROVADA ocupam o horário
  *       '401':
  *         description: Usuário não autenticado
  *       '403':
@@ -111,11 +176,26 @@ const router = express.Router();
  *       '404':
  *         description: Laboratório não encontrado
  *       '409':
- *         description: Laboratório inativo
+ *         description: Laboratório inativo ou conflito de horário considerando o buffer
+ *       '413':
+ *         description: Arquivo PAP maior que 5 MB
  *   get:
  *     summary: Listar reservas (Técnico ou Coordenação)
  *     tags:
  *       - Reservas
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema: { type: string, enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA] }
+ *       - in: query
+ *         name: area
+ *         schema: { type: string, enum: [SAUDE, TI] }
+ *       - in: query
+ *         name: laboratorio_id
+ *         schema: { type: integer, minimum: 1 }
+ *       - in: query
+ *         name: data
+ *         schema: { type: string, format: date }
  *     responses:
  *       '200':
  *         description: Lista de reservas
@@ -133,9 +213,31 @@ router.post(
   '/',
   authMiddleware,
   roleMiddleware('DOCENTE', 'TECNICO', 'COORDENACAO'),
+  papUpload.single('pap_arquivo'),
   createReservation,
 );
 router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listReservations);
+router.get('/mine', authMiddleware, roleMiddleware('DOCENTE'), listMine);
+router.get('/:id/pap', authMiddleware, downloadPap);
+
+/**
+ * @openapi
+ * /reservations/{id}/pap:
+ *   get:
+ *     summary: Baixar o arquivo PAP
+ *     tags: [Reservas]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       '200': { description: Arquivo PAP }
+ *       '400': { description: ID inválido }
+ *       '401': { description: Usuário não autenticado }
+ *       '403': { description: Sem autorização para a reserva ou área }
+ *       '404': { description: PAP não encontrado }
+ */
 
 /**
  * @openapi

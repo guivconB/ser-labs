@@ -12,7 +12,13 @@ const { authMiddleware, authMiddlewareAllowPendingPassword } =
 
 async function run(
   authorization,
-  activeUser = { id: 7, perfil: 'TECNICO', ativo: 1 },
+  activeUser = {
+    id: 7,
+    perfil: 'TECNICO',
+    area_id: 2,
+    ativo: 1,
+    must_change_password: 0,
+  },
   middleware = authMiddleware,
 ) {
   if (activeUser instanceof Error) {
@@ -47,7 +53,12 @@ describe('authMiddleware', () => {
 
     expect(result.next).toHaveBeenCalledTimes(1);
     expect(result.res.status).not.toHaveBeenCalled();
-    expect(result.req.user).toMatchObject({ id: 7, perfil: 'TECNICO' });
+    expect(result.req.user).toMatchObject({
+      id: 7,
+      perfil: 'TECNICO',
+      area_id: 2,
+      must_change_password: false,
+    });
   });
 
   describe('senha temporária (must_change_password)', () => {

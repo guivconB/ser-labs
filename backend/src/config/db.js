@@ -13,6 +13,7 @@ const pool = mysql.createPool({
   user: DB_USER,
   password: DB_PASSWORD,
   database: process.env.DB_NAME || 'serlabs_db',
+  dateStrings: ['DATE'],
   waitForConnections: true,
   connectionLimit: 10,
 });

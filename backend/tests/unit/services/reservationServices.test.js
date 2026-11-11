@@ -6,6 +6,7 @@ jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findMine: jest.fn(),
   getLaboratoryRules: jest.fn(),
 }));
 
@@ -29,7 +30,7 @@ const TI_RULES = {
 };
 
 function blockAt(date, start = date.toFormat('HH:mm'), end = null) {
-  const endTime = end ?? date.plus({ hours: 1 }).toFormat('HH:mm');
+  const endTime = end ?? date.plus({ minutes: 50 }).toFormat('HH:mm');
   return {
     data: date.toFormat('yyyy-MM-dd'),
     hora_inicio: start,
@@ -58,8 +59,8 @@ describe('reservationServices', () => {
   });
 
   describe('validateReservationTimes', () => {
-    const now = new Date(2026, 0, 1, 10, 0, 0);
-    const today = DateTime.fromJSDate(now);
+    const now = DateTime.fromISO('2026-01-01T10:00:00', { zone: 'America/Maceio' }).toJSDate();
+    const today = DateTime.fromJSDate(now, { zone: 'America/Maceio' });
 
     it('permite horário exatamente 72 horas à frente', () => {
       expect(() =>
@@ -116,14 +117,14 @@ describe('reservationServices', () => {
       const date = today.plus({ days: 5 });
       expect(() =>
         reservationService.validateReservationTimes(
-          [blockAt(date, '09:00', '10:00'), blockAt(date, '09:30', '10:30')],
+          [blockAt(date, '09:00', '09:50'), blockAt(date, '09:30', '10:20')],
           HEALTH_RULES,
           now,
         ),
       ).toThrow('não podem se sobrepor');
       expect(() =>
         reservationService.validateReservationTimes(
-          [blockAt(date, '09:00', '10:00'), blockAt(date, '10:00', '11:00')],
+          [blockAt(date, '09:00', '09:50'), blockAt(date, '09:50', '10:40')],
           HEALTH_RULES,
           now,
         ),
@@ -133,8 +134,8 @@ describe('reservationServices', () => {
     it.each([
       ['lista ausente', undefined],
       ['lista vazia', []],
-      ['data inválida', [{ data: '2026-02-30', hora_inicio: '10:00', hora_fim: '11:00' }]],
-      ['hora final anterior ao início', [blockAt(today.plus({ days: 5 }), '11:00', '10:00')]],
+      ['data inválida', [{ data: '2026-02-30', hora_inicio: '10:00', hora_fim: '10:50' }]],
+      ['hora final anterior ao início', [blockAt(today.plus({ days: 5 }), '11:00', '10:50')]],
     ])('rejeita %s', (_scenario, horarios) => {
       expect(() =>
         reservationService.validateReservationTimes(horarios, HEALTH_RULES, now),
@@ -222,6 +223,23 @@ describe('reservationServices', () => {
     expect(reservationModel.create).not.toHaveBeenCalled();
   });
 
+  it('repassa o agora injetado para cancelamento e minhas reservas', async () => {
+    const now = DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Maceio' });
+    reservationModel.cancelById.mockResolvedValue(true);
+    reservationModel.findMine.mockResolvedValue([]);
+
+    await expect(
+      reservationService.cancelReservation(8, { id: 3, perfil: 'DOCENTE' }, now),
+    ).resolves.toBe(true);
+    await reservationService.getMine(3, 'proximas', now);
+
+    expect(reservationModel.cancelById).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({ usuarioId: 3, now }),
+    );
+    expect(reservationModel.findMine).toHaveBeenCalledWith(3, 'proximas', now);
+  });
+
   it('exige curso e quantidade em TI, mas mantém disciplina e PAP opcionais', async () => {
     reservationModel.getLaboratoryRules.mockResolvedValue(TI_RULES);
     const data = createData({
@@ -263,6 +281,91 @@ describe('reservationServices', () => {
         horarios: [expect.objectContaining({ grupo: 1, qtd_alunos: 40 })],
       }),
     );
+  });
+
+  it('rejeita grupos explícitos com lacunas na sequência', async () => {
+    await expect(
+      reservationService.createReservation(
+        createData({
+          horarios: [
+            {
+              ...blockAt(DateTime.now().plus({ days: 5 }).set({ hour: 8 })),
+              grupo: 1,
+              qtd_alunos: 10,
+            },
+            {
+              ...blockAt(DateTime.now().plus({ days: 5 }).set({ hour: 9 })),
+              grupo: 5,
+              qtd_alunos: 15,
+            },
+          ],
+        }),
+      ),
+    ).rejects.toThrow('sequenciais');
+  });
+
+  it('rejeita PAP cujo conteúdo não corresponde ao MIME declarado', async () => {
+    await expect(
+      reservationService.createReservation(
+        createData({
+          pap: {
+            codigo: 'PAP-1',
+            conteudo: Buffer.from('texto'),
+            mime_type: 'image/png',
+            tamanho_bytes: 5,
+          },
+        }),
+      ),
+    ).rejects.toThrow('arquivo PAP');
+  });
+
+  it('cobre validações de PAP, horários e período', async () => {
+    await expect(
+      reservationService.createReservation(
+        createData({ pap: { require_arquivo: true, codigo: 'PAP' } }),
+      ),
+    ).rejects.toThrow('arquivo do PAP');
+
+    await expect(
+      reservationService.createReservation(createData({ pap: { codigo: 'PAP', descricao: 3 } })),
+    ).rejects.toThrow('descricao');
+
+    await expect(
+      reservationService.createReservation(
+        createData({
+          pap: {
+            codigo: 'PAP',
+            conteudo: Buffer.from([0xff, 0xd8, 0xff]),
+            mime_type: 'image/jpeg',
+            tamanho_bytes: 3,
+          },
+        }),
+      ),
+    ).resolves.toMatchObject({ id: expect.any(Number) });
+
+    await expect(
+      reservationService.createReservation(
+        createData({
+          horarios: [createData().horarios[0], null],
+        }),
+      ),
+    ).rejects.toThrow('Horário 2 inválido');
+
+    await expect(reservationService.getMine(3, 'invalido')).rejects.toMatchObject({
+      code: 'INVALID_RESERVATION',
+    });
+  });
+
+  it('bloqueia operações de Técnico sem área atribuída', async () => {
+    await expect(
+      reservationService.cancelReservation(8, { id: 4, perfil: 'TECNICO' }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
+    await expect(
+      reservationService.approveReservation(8, { id: 4, perfil: 'TECNICO' }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
+    await expect(
+      reservationService.rejectReservation(8, { id: 4, perfil: 'TECNICO' }),
+    ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
   });
 
   it('rejeita laboratório inexistente ou inativo sem persistir', async () => {

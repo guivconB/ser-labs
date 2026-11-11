@@ -6,6 +6,7 @@ services:
     container_name: serlabs-mysql
     restart: always
     environment:
+      TZ: America/Maceio
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
       MYSQL_DATABASE: serlabs_db
       MYSQL_USER: ${DB_USER:-serlabs_user}
@@ -26,6 +27,7 @@ services:
     container_name: serlabs-mysql-test
     profiles: ['test']
     environment:
+      TZ: America/Maceio
       MYSQL_ROOT_PASSWORD: root_test
       MYSQL_DATABASE: serlabs_test
       MYSQL_USER: serlabs_test
