@@ -126,6 +126,23 @@ Se você vai fazer uma funcionalidade nova, siga este passo a passo:
    ```
 7. **Pull Request:** Mande o código pro GitHub e abra um PR para revisão.
 
+### Regras do time para branches e PRs
+
+- **Uma tarefa → uma branch → um PR.** Não misture assuntos. Usuários, reservas, relatórios e testes de infraestrutura são PRs separados: cada um é revisado mais rápido, e um problema num deles não trava os outros.
+- **A descrição do PR é o registro do que entrou.** Quando o código mudar durante a revisão, atualize a descrição (endpoints, regras, mudanças no banco). Em _squash merge_ ela vira a mensagem do commit.
+- **PR já revisado: traga a `develop` com merge, não com rebase.**
+  ```bash
+  git fetch origin
+  git merge origin/develop
+  ```
+  O rebase reescreve o histórico e o revisor perde o que já conferiu. Uma branch nova de refatoração sai da `develop` atualizada, **não** da branch de um PR anterior, para não carregar os commits dele.
+- **Mexeu no `backend/db/schema.sql`?** O MySQL só roda esse arquivo na primeira vez que o volume é criado. Avise no PR e no grupo que quem já tem o banco precisa recriá-lo (apaga os dados locais): `docker compose down -v` e `docker compose up -d`. Detalhes no [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md).
+- **Várias pessoas ou IAs trabalhando ao mesmo tempo?** Cada uma na sua pasta, com `git worktree`, e ninguém faz `checkout` na pasta principal:
+  ```bash
+  git worktree add ../ser-labs-minha-tarefa -b feat/minha-tarefa origin/develop
+  ```
+  Combine antes quais pastas de código cada uma pode alterar, para não haver conflito.
+
 ---
 
 ## 🎨 5. Como ver o Figma

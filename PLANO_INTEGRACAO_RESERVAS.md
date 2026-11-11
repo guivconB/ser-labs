@@ -26,20 +26,21 @@
 
 ## 1. Varredura das branches
 
-### 1.1 Branches com trabalho que ainda não está na `develop`
+### 1.1 Branches com trabalho e situação atual (atualizado em 10/11/2026)
 
-| Branch | Onde está | Autor / data | O que tem | Relevância para reservas |
+| Branch | Onde está | Situação / PR | O que tem | Relevância para reservas |
 |---|---|---|---|---|
-| `feat/reserva-regras` | local + remota (worktree `ser-labs-reserva-regras`) | guivconB, 10/11 | +16 commits. Mocks e APIs de `area`, `turma`, `laboratorio` (com `getLaboratorio`) e **disponibilidade** (mês e dia); `regras.js` com `diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva` + testes | ⭐ **Alta.** É o W2 + W5 do plano de telas (base do Wizard) |
-| `feat/ui-stepper-calendar` | local + remota (worktree) | guivconB, 09/11 | `Stepper` e `Calendar` (U5, U12) | ⭐ Alta. Passos e calendário do Wizard |
-| `feat/ui-timepicker-switch` | **só local** ⚠️ (worktree) | guivconB, 10/11 | `TimeRangePicker` (aceita lista fixa de horários) e `Switch` (U13, U16) | ⭐ Alta. Seletor de horário do Wizard. **Precisa de push** |
-| `feat/gestao-usuarios` | local + remota (worktree) | guivconB, 10/11 | Gestão de usuários + **`http.js` com `get`, `put`, `del`** + testes, `ConfirmDialog` | ⭐ Alta, indireta: a integração precisa do `get` e do `ConfirmDialog` (cancelar reserva) |
-| `docs/decisoes-wizard` | **só local** ⚠️ | guivconB, 09/11 | Decisões da PO no `PLANO_SUBTASKS_TELAS.md` (Q-W1 a Q-W12, Q-T1/Q-T2, Q-Q1) | ⭐ Alta. É a especificação do Wizard. **Precisa de push e merge** |
-| `feat/usuarios-perfis` (PR #44) | remota | Geovana, 06/11 | Fluxos dos perfis **e um segundo módulo de reservas** em `/api/reservas` (`/mine`, `/pendentes`, `/:id/decisao`), status ao vivo e relatórios | 🔴 **Conflita com o #14** (ver §2) |
-| `docs/backlog-backend-figma` (PR #45) | remota | guivconB, 08/11 | `BACKLOG_BACKEND.md` | Média. Lista campos e rotas que faltam |
-| `feat/laboratorios-reativacao` (PR #15) | remota | JPablo, 04/11 | `PATCH /api/laboratorios/:id/reativar` e erros 500 pelo handler central | Baixa |
-| `feature/prototype-dashboard` | só local | guivconB, 09/10 | Protótipo antigo com calendário | Nenhuma (descartável) |
-| `backend-develop` | só local (remota apagada) | Victor, 12/10 | Primeira versão do backend | Nenhuma (substituída) |
+| `feat/reserva-regras` | local + remota | ✅ **Mergeado (PR #53)** | Mocks e APIs de `area`, `turma`, `laboratorio` e **disponibilidade** (mês e dia); `regras.js` com `diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva` + 282 testes | ⭐ Base de regras e disponibilidade |
+| `feat/ui-timepicker-switch` | local + remota | ✅ **Mergeado (PR #52)** | `TimeRangePicker` (com rolagem de roda e múltiplos horários) e `Switch` (U13, U16) | ⭐ Seletor de horários do Wizard |
+| `feat/gestao-usuarios` | local + remota | ✅ **Mergeado (PR #54)** | Gestão de usuários da Coordenação + `http.js` (`get`, `put`, `del`) + `ConfirmDialog` | ⭐ Infra de requisições e diálogos |
+| `docs/decisoes-wizard` | local + remota | ✅ **Mergeado (PR #51)** | Decisões da PO no `PLANO_SUBTASKS_TELAS.md` | ⭐ Especificação oficial |
+| `refactor/reservas-handler-central` | local + remota | ✅ **Mergeado (PR #56)** | Erros 500 e operacionais de reservas delegados ao handler central de erros | ⭐ Estabilidade e tratamento padronizado |
+| `feat/usuarios-perfis-v2` | local + remota | ✅ **Mergeado (PR #58)** | Perfis e permissões RBAC de usuários alinhados no backend com testes Jest | ⭐ Controle de acesso de perfis |
+| `feat/ui-file-upload` | local + remota | 🟡 **Em PR #57 (Aberto)** | Componente `FileUpload` (U17) acessível com drag and drop para anexos de PAP | ⭐ Obrigatório no passo de Saúde |
+| `feat/ui-stepper-calendar` | local + remota | 🟡 **Em PR #55 (Aberto)** | `Stepper` e `Calendar` mensal acessível (U5, U12) | ⭐ Passos e calendário do Wizard |
+| `feat/wizard-casca` | local + remota | 🟡 **Em PR #59 (Aberto)** | Casca e fluxo completo do Wizard (W1–W9) com Turma, Lab/PAP, Data/Horário e Revisão | ⭐ Fluxo principal de agendamento |
+| `docs/backlog-backend-figma` | remota | 🟡 **Em PR #45 (Aberto)** | `BACKLOG_BACKEND.md` | Média. Lista campos e rotas futuras |
+| `feat/laboratorios-reativacao` | remota | ✅ **Mergeado (PR #15)** | `PATCH /api/laboratorios/:id/reativar` e erros 500 pelo handler central | Concluído |
 
 ### 1.2 Limpeza sugerida
 

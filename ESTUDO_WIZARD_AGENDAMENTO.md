@@ -27,28 +27,21 @@ Especificação de produto: [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.m
 | Peça | Onde | Situação |
 |---|---|---|
 | `Modal` (com `aside` para o painel lateral), `Button`, `TextArea`, `Toast`, `SegmentedControl`, `State` | `shared/ui` | ✅ na `develop` |
-| `Stepper` (U5) e `Calendar` (U12) | `shared/ui` | ✅ PR `feat/ui-stepper-calendar` |
-| `TimeRangePicker` (U13), com a prop `horarios` para turnos com salto, e `Switch` (U16) | `shared/ui` | ✅ PR `feat/ui-timepicker-switch` |
-| `getAreas`, `getMinhasTurmas`, `getLaboratorios({ area })`, `getLaboratorio(id)` com capacidade e equipamentos | `entities/{area,turma,laboratorio}` | ✅ PR `feat/reserva-regras` |
-| `getDisponibilidadeMes` / `getDisponibilidadeDia`, `TURNOS_HORARIOS`, `STATUS_TURNO` | `entities/reserva/api/disponibilidadeApi.js` | ✅ PR `feat/reserva-regras` |
-| `diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva` | `entities/reserva/model/regras.js` | ✅ PR `feat/reserva-regras` (282 testes) |
-| Card "+ Agendar Lab" e modal placeholder | `pages/painel-docente/PainelDocentePage.jsx` | ✅ na `develop` (será trocado) |
+| `ConfirmDialog` (U4) | `shared/ui` | ✅ na `develop` (PR #54) |
+| `TimeRangePicker` (U13), com a prop `horarios` para turnos com salto, e `Switch` (U16) | `shared/ui` | ✅ na `develop` (PR #52) |
+| `getAreas`, `getMinhasTurmas`, `getLaboratorios({ area })`, `getLaboratorio(id)` com capacidade e equipamentos | `entities/{area,turma,laboratorio}` | ✅ na `develop` (PR #53) |
+| `getDisponibilidadeMes` / `getDisponibilidadeDia`, `TURNOS_HORARIOS`, `STATUS_TURNO` | `entities/reserva/api/disponibilidadeApi.js` | ✅ na `develop` (PR #53) |
+| `diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva` | `entities/reserva/model/regras.js` | ✅ na `develop` (PR #53, 282 testes) |
+| `Stepper` (U5) e `Calendar` (U12) | `shared/ui` | 🟡 Em PR #55 (`feat/ui-stepper-calendar`) |
+| `FileUpload` (U17, anexo PAP com drag and drop) | `shared/ui` | 🟡 Em PR #57 (`feat/ui-file-upload`) |
+| Fluxo do Wizard (W1–W9: casca, passos 1 a 4, mock `criarReserva` e testes) | `features/agendar-lab` | 🟡 Em PR #59 (`feat/wizard-casca`) |
+| Card "+ Agendar Lab" e modal placeholder | `pages/painel-docente/PainelDocentePage.jsx` | ✅ substituído pelo Wizard no PR #59 |
 
-## 3. O que falta construir
+## 3. Status da construção
 
-| # | Peça | Subtask | Tam. |
-|---|---|---|:---:|
-| 1 | `FileUpload` (anexo da PAP) | U17 | M |
-| 2 | Casca do Wizard: modal, stepper, rascunho, navegação, confirmação ao fechar | W1 | M |
-| 3 | `criarReserva()` (mock que valida e grava em memória) e card "Pendente" no carrossel | W8 | P |
-| 4 | Passo 1 — Turma | W3 | M |
-| 5 | Passo 2 — Laboratório (+ PAP em Saúde) | W4 | M |
-| 6 | Passo 3 — Data (calendário com esferas por turno + legenda) | W6 | M |
-| 7 | Passo 3 — Horário(s) (timeline do dia + um seletor por grupo) | W7 | G |
-| 8 | Passo 4 — Revisão, envio e sucesso | W8 | M |
-| 9 | Testes do fluxo completo | W9 | M |
-
-W2 e W5 (mocks e regras) já estão feitos no PR `feat/reserva-regras`.
+Todas as peças do Wizard foram codificadas e organizadas em PRs:
+1. **U17 (`FileUpload`)**: Criado no PR #57 (`feat/ui-file-upload`) com drag-and-drop, validação de 5 MB, suporte a JPG/PNG/PDF e acessibilidade.
+2. **W1 a W9 (`AgendarLabModal`)**: Criado no PR #59 (`feat/wizard-casca`) integrando rascunho com reducer FSD, Turma (W3), Laboratório com PAP (W4), Calendário com esferas e seletor de horários sequenciais fracionados (W6/W7), Revisão/Envio (W8) e testes unitários e de integração (W9).
 
 ---
 
