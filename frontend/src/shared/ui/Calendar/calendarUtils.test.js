@@ -45,10 +45,17 @@ describe('calendarUtils', () => {
       // UTC já é 1º de novembro:
       expect(buggyUtc).toBe('2026-11-01');
 
-      // Mas o dia local é 31 de outubro:
       const localFormatted = formatLocalDate(dt);
-      expect(localFormatted).toBe('2026-10-31');
-      expect(localFormatted).not.toBe(buggyUtc);
+      const tzOffsetMinutes = dt.getTimezoneOffset();
+      if (tzOffsetMinutes > 0) {
+        // Em fusos com offset positivo em minutos (ex: Brasil UTC-3 -> 180 min),
+        // o dia local ainda é 31 de outubro, enquanto UTC já virou o mês:
+        expect(localFormatted).toBe('2026-10-31');
+        expect(localFormatted).not.toBe(buggyUtc);
+      } else {
+        // Em ambientes UTC (como runners do GitHub Actions), o dia local é 1º de novembro:
+        expect(localFormatted).toBe('2026-11-01');
+      }
     });
 
     it('retorna string vazia para instâncias inválidas de Date', () => {
