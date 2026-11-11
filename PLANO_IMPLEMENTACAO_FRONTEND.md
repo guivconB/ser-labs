@@ -107,20 +107,24 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 
 ## 3. Branches
 
-| Branch                                   | Conteúdo                                                                                     | Situação                              |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `docs/decisoes-wizard`                   | Decisões da PO (09 e 10/11), `ESTUDO_WIZARD_AGENDAMENTO.md` e `PLANO_INTEGRACAO_RESERVAS.md` | ✅ Mergeada na `develop` (PR #51)     |
-| `feat/laboratorios-reativacao`           | Reativação de laboratório e erro 500 centralizado (JPablo)                                   | ✅ Mergeada na `develop` (PR #15)     |
-| `feat/reservation`                       | Módulo de reservas oficial no backend (`/api/reservations`)                                  | ✅ Mergeada na `develop` (PR #14)     |
-| `feat/dashboard-base`                    | **Bloco A do dashboard** (seção 5): sessão, permissões, mocks e rotas por perfil             | ✅ Mergeada na `develop` (PR #12)     |
-| `feat/-telas-de-cadastro`                | Login (A3), Registro, Esqueci a senha, `AuthLayout`, UI kit inicial                          | ✅ Mergeada na `develop` (PR #7)      |
-| `feat/laboratorios`                      | `GET/POST/PUT/DELETE /api/laboratorios` e `GET /api/areas`, com testes                       | ✅ Mergeada na `develop` (PR #10)     |
-| `docs/docker-banco-de-dados`             | Guia de banco e docker (`BANCO_DE_DADOS.md`)                                                 | ✅ Mergeada na `develop` (PR #11)     |
-| `feat/ui-stepper-calendar`               | `Stepper` (U5) e `Calendar` (U12)                                                            | 🟢 PR em revisão (aprovado)           |
-| `feat/ui-timepicker-switch`              | `Switch` (U16) e `TimeRangePicker` (U13)                                                     | 🟡 PR em revisão (ajuste `env.dev`)   |
-| `feat/gestao-usuarios`                   | Aba Usuários da Coordenação (R2–R4), `ConfirmDialog` (U4), `http.js`                         | 🟡 PR em revisão (ajuste bundle mock) |
-| `feat/reserva-regras`                    | Mocks/APIs de área, turma, laboratório, disponibilidade e regras                             | 🟡 PR em revisão (ajustes data/FSD)   |
-| `feature/prototype-dashboard` (só local) | Protótipo antigo de calendário e gráficos (`recharts`, `lucide-react`)                       | Só referência descartável             |
+| Branch                                   | Conteúdo                                                                                     | Situação                          |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------- |
+| `docs/decisoes-wizard`                   | Decisões da PO (09 e 10/11), `ESTUDO_WIZARD_AGENDAMENTO.md` e `PLANO_INTEGRACAO_RESERVAS.md` | ✅ Mergeada na `develop` (PR #51) |
+| `feat/laboratorios-reativacao`           | Reativação de laboratório e erro 500 centralizado (JPablo)                                   | ✅ Mergeada na `develop` (PR #15) |
+| `feat/reservation`                       | Módulo de reservas oficial no backend (`/api/reservations`)                                  | ✅ Mergeada na `develop` (PR #14) |
+| `feat/dashboard-base`                    | **Bloco A do dashboard** (seção 5): sessão, permissões, mocks e rotas por perfil             | ✅ Mergeada na `develop` (PR #12) |
+| `feat/-telas-de-cadastro`                | Login (A3), Registro, Esqueci a senha, `AuthLayout`, UI kit inicial                          | ✅ Mergeada na `develop` (PR #7)  |
+| `feat/laboratorios`                      | `GET/POST/PUT/DELETE /api/laboratorios` e `GET /api/areas`, com testes                       | ✅ Mergeada na `develop` (PR #10) |
+| `docs/docker-banco-de-dados`             | Guia de banco e docker (`BANCO_DE_DADOS.md`)                                                 | ✅ Mergeada na `develop` (PR #11) |
+| `feat/painel-tecnico`                    | Painel ao vivo, grade e dashboard dos laboratórios, abas da Coordenação (blocos D, E e F)    | ✅ Mergeada na `develop` (PR #43) |
+| `refactor/reservas-handler-central`      | Controllers de reservas passam a usar o handler central de erros (JPablo)                    | ✅ Mergeada na `develop` (PR #56) |
+| `feat/ui-timepicker-switch`              | `Switch` (U16) e `TimeRangePicker` (U13)                                                     | ✅ Mergeada na `develop` (PR #52) |
+| `feat/reserva-regras`                    | Mocks/APIs de área, turma, laboratório, disponibilidade e regras                             | ✅ Mergeada na `develop` (PR #53) |
+| `feat/gestao-usuarios`                   | Aba Usuários da Coordenação (R2–R4), `ConfirmDialog` (U4), `http.js`                         | ✅ Mergeada na `develop` (PR #54) |
+| `feat/usuarios-perfis-v2`                | Perfis de usuário no backend: só o próprio usuário ou a Coordenação lê `GET /users/:id`      | ✅ Mergeada na `develop` (PR #58) |
+| `feat/ui-stepper-calendar`               | `Stepper` (U5) e `Calendar` (U12)                                                            | 🟢 PR #55 em revisão (aprovado)   |
+| `feat/ui-file-upload` (só local)         | `FileUpload` (U17), para o anexo da PAP                                                      | 🟡 Sem push nem PR ainda          |
+| `feature/prototype-dashboard` (só local) | Protótipo antigo de calendário e gráficos (`recharts`, `lucide-react`)                       | Só referência descartável         |
 
 ---
 
@@ -155,7 +159,7 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Todas as subtas
 | A2  | Sessão                        |   ✅   | `SessionProvider` + `useSession()` (`entities/user`): lê `perfil`/`exp` do JWT, mantém a sessão ao recarregar e sai sozinho quando o token expira. O armazenamento é o de `shared/lib/session.js` (chaves `serlabs.token` e `serlabs.user`), o mesmo que o `http.js` usa para mandar o token. Ninguém deve gravar no `localStorage` direto: use `signIn`/`signOut` |
 | A3  | Permissões e rotas protegidas |   ✅   | `hasPermission()`, `usePermission()`, `<Can permissao>` e `ProtectedRoute` / `PublicOnlyRoute` (`app/routes`). Coordenação herda do Técnico                                                                                                                                                                                                                        |
 | A4  | Dados mockados                |   ✅   | `VITE_USE_MOCKS` (ligado por padrão), login mock com uma conta por perfil, `getMinhasReservas()`, `getHistorico()`, `getReservasPendentes()` (`entities/reserva`) e `getLaboratorios()`, `getStatusAoVivo()` (`entities/laboratorio`)                                                                                                                              |
-| A5  | Rotas por perfil              |   ✅   | `/painel` redireciona: Docente → `/painel/docente`; Técnico e Coordenação → `/painel/tecnico`. Login leva ao painel; quem já está logado e abre `/login` vai direto para o painel. As páginas do painel ainda são provisórias (`widgets/painel-placeholder`)                                                                                                       |
+| A5  | Rotas por perfil              |   ✅   | `/painel` redireciona: Docente → `/painel/docente`; Técnico e Coordenação → `/painel/tecnico`. Login leva ao painel; quem já está logado e abre `/login` vai direto para o painel. As páginas provisórias (`widgets/painel-placeholder`) foram substituídas pelo `AppShell` e pelos painéis reais                                                                  |
 
 ### Bloco B: shell comum (todos os perfis) ✅ feito em `feat/dashboard-painel`
 
@@ -175,27 +179,27 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Todas as subtas
 | C4  | Seção "Histórico"                            |   ✅   | Carrossel de `getHistorico()`, busca por texto e modal "Ver detalhes"                                                                                   |  M   |   C1, C2   |
 | C5  | Estados de tela                              |   ✅   | Carregando (skeleton), vazio e erro com "tentar de novo"                                                                                                |  P   |   C3, C4   |
 
-### Bloco D: painel do Técnico (a Coordenação herda)
+### Bloco D: painel do Técnico (a Coordenação herda) ✅ feito em `feat/painel-tecnico` (PR #43)
 
-| #   | Subtask                                    | Entrega                                                                                                                                                                                                                               | Tam. | Depende de |
-| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: | :--------: |
-| D1  | **Painel ao vivo** ("câmera dos técnicos") | Todos os laboratórios ao mesmo tempo, usando `getStatusAoVivo()`: em aula (docente, disciplina e horário), livre (próxima reserva) ou em manutenção; filtro Saúde/Tecnologia e atualização periódica. Referência visual: T1 (343:572) |  M   |     B1     |
-| D2  | Grade / gestão de laboratórios             | Lista de `getLaboratorios()` com detalhes de cada laboratório                                                                                                                                                                         |  M   |     B1     |
-| D3  | Dashboard do laboratório (T2)              | Widgets do frame 358:763. **O Figma ainda é wireframe**                                                                                                                                                                               |  G   |     D2     |
+| #   | Subtask                                    | Status | Entrega                                                                                                                                                                                                                                                                                        | Tam. | Depende de |
+| --- | ------------------------------------------ | :----: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: | :--------: |
+| D1  | **Painel ao vivo** ("câmera dos técnicos") |   ✅   | `widgets/painel-ao-vivo`: todos os laboratórios ao mesmo tempo, usando `getStatusAoVivo()`: em aula (docente, disciplina e horário), livre (próxima reserva) ou em manutenção; filtro Saúde/Tecnologia e atualização periódica. Mantém o último dado se a atualização falhar                   |  M   |     B1     |
+| D2  | Grade / gestão de laboratórios             |   ✅   | `widgets/grade-laboratorios`: lista de `getLaboratorios()` com detalhes de cada laboratório                                                                                                                                                                                                    |  M   |     B1     |
+| D3  | Dashboard do laboratório (T2)              |   ✅   | `widgets/dashboard-laboratorio`, em `/painel/tecnico/laboratorios/:id` (`ROUTES.DASHBOARD_LABORATORIO`): agendamentos, professores mais frequentes, horário mais solicitado e lista da semana. **Um filtro Dia/Semana/Mês global**, e não um por widget como no Figma (wireframe), a confirmar |  G   |     D2     |
 
-### Bloco E: Coordenação
+### Bloco E: Coordenação ✅
 
-| #   | Subtask                            | Entrega                                     | Tam. | Depende de |
-| --- | ---------------------------------- | ------------------------------------------- | :--: | :--------: |
-| E1  | Abas extras (Relatórios, Usuários) | Placeholders visíveis só para a Coordenação |  P   |     B2     |
+| #   | Subtask                            | Status | Entrega                                                                                                                                                                          | Tam. | Depende de |
+| --- | ---------------------------------- | :----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--: | :--------: |
+| E1  | Abas extras (Relatórios, Usuários) |   ✅   | Aparecem só para a Coordenação (`VER_RELATORIOS`, `GERENCIAR_USUARIOS`). **Relatórios** segue como placeholder "Em construção"; **Usuários** virou a gestão real (PR #54, R2–R4) |  P   |     B2     |
 
-### Bloco F: qualidade
+### Bloco F: qualidade ✅
 
-| #   | Subtask                        | Entrega                                                                          | Tam. |
-| --- | ------------------------------ | -------------------------------------------------------------------------------- | :--: |
-| F1  | Testes por perfil no dashboard | Renderizar como Docente, Técnico e Coordenação e verificar o que aparece ou some |  P   |
+| #   | Subtask                        | Status | Entrega                                                                                                                                              | Tam. |
+| --- | ------------------------------ | :----: | ---------------------------------------------------------------------------------------------------------------------------------------------------- | :--: |
+| F1  | Testes por perfil no dashboard |   ✅   | Renderizam como Docente, Técnico e Coordenação e verificam o que aparece ou some (`App.test.jsx`, `AppShell.test.jsx`, `PainelTecnicoPage.test.jsx`) |  P   |
 
-**Ordem sugerida:** B1–B3 (uma pessoa) e C1 + C2 (outra pessoa) em paralelo → C3 → C4 → C5 (primeiro entregável completo: painel do Docente) → D1, D2 e E1.
+**Ordem seguida:** B1–B3 (uma pessoa) e C1 + C2 (outra pessoa) em paralelo → C3 → C4 → C5 (painel do Docente) → D1, D2, D3 e E1 (painel do Técnico e da Coordenação) → F1. **O que falta do dashboard** está na seção 6 (fila de aprovação, relatórios, Loading) e no `PLANO_SUBTASKS_TELAS.md`.
 
 ---
 

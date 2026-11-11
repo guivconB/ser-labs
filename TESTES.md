@@ -114,6 +114,16 @@ Nova rota? O mínimo esperado em `tests/api/`: o caminho feliz, 401 sem token, 4
 - Imports com `@/` e arquivos `.css` já são resolvidos pela configuração do Jest.
 - Busque elementos como o usuário enxerga: `getByRole`, `getByLabelText`. Evite seletores de CSS.
 
+### Armadilhas conhecidas (o teste passa, o navegador não)
+
+Todas já custaram tempo em revisões. Quando o teste cobre foco, horário ou configuração, **confira também no navegador**.
+
+- **Foco de botão desabilitado.** No navegador, um botão que vira `disabled` com o foco nele **perde o foco**. O jsdom não reproduz isso, então o teste passa mesmo com o bug. Se a tela desativa algo logo depois de um clique, teste no navegador (sem isso, o foco cai no `body` e quem usa teclado se perde).
+- **Clique feito por script não move o foco.** `fireEvent.click` e `element.click()` não focam o elemento como um clique real. O `@testing-library/user-event` **não está instalado** no projeto: para testar foco, chame `.focus()` antes ou valide no navegador.
+- **`useToast` precisa do `ToastProvider`.** Fora dele o hook lança erro. Envolva o componente testado em `<ToastProvider>` (veja `GestaoUsuarios.test.jsx`).
+- **No Jest, o `env.js` é trocado por `env.jest.js`.** Por isso um código que depende de `env.dev` pode passar no teste e nunca funcionar no navegador (foi o que aconteceu com o aviso de acessibilidade do `Switch`). Ao mexer em `env`, atualize os dois arquivos e confira no navegador.
+- **Fuso e horário.** Para testar data e hora em outro fuso, mude `process.env.TZ` **dentro do processo do Node**; no Windows, mudar o fuso do sistema não adianta. Testes que usam "agora + 1 hora" quebram depois das 23h: use uma data fixa ou `jest.useFakeTimers().setSystemTime(...)`.
+
 ---
 
 ## 🔒 Onde os testes rodam automaticamente
