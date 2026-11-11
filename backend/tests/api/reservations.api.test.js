@@ -13,7 +13,12 @@ jest.unstable_mockModule('../../src/models/reservationModel.js', () => ({
   rejectById: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../src/models/userModel.js', () => ({
+  findActiveById: jest.fn(),
+}));
+
 const reservationModel = await import('../../src/models/reservationModel.js');
+const userModel = await import('../../src/models/userModel.js');
 const { default: app } = await import('../../src/app.js');
 
 const reserva = {
@@ -66,6 +71,15 @@ function silenciarLogDeErro() {
 describe('API /api/reservations', () => {
   beforeEach(() => {
     reservationModel.getLaboratoryRules.mockResolvedValue(rules);
+    userModel.findActiveById.mockImplementation(async (id) => {
+      const usuario = {
+        3: docente,
+        4: tecnico,
+        5: coordenacao,
+        99: { id: 99, perfil: 'DOCENTE' },
+      }[id];
+      return usuario ? { ...usuario, ativo: 1 } : null;
+    });
   });
 
   describe('POST /', () => {

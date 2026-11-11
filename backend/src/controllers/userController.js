@@ -134,9 +134,11 @@ export async function getUser(req, res) {
     });
   }
 
+  user.ativo = Boolean(Number(user.ativo));
+
   return res.status(200).json({
     message: 'Usuário encontrado com sucesso',
-    data: userSummary(user),
+    data: user,
   });
 }
 
@@ -171,9 +173,11 @@ export async function updateUser(req, res, next) {
       email,
     });
 
+    user.ativo = Boolean(Number(user.ativo));
+
     return res.status(200).json({
       message: 'Usuário atualizado com sucesso',
-      data: userSummary(user),
+      data: user,
     });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {

@@ -11,6 +11,16 @@ function generatePassword() {
   return randomBytes(9).toString('base64url');
 }
 
+export async function validateActiveUser(id) {
+  const user = await userModel.findActiveById(id);
+
+  if (!user || Number(user.ativo) !== 1) {
+    return null;
+  }
+
+  return user;
+}
+
 export async function createUser({
   nome,
   email,

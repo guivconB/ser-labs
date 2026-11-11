@@ -30,6 +30,19 @@ const resumo = (user) => ({
   perfil: user.perfil,
   ativo: Boolean(Number(user.ativo)),
 });
+const perfilCompleto = (user) => ({
+  id: user.id,
+  nome: user.nome,
+  email: user.email,
+  matricula: user.matricula,
+  perfil: user.perfil,
+  curso_vinculado: user.curso_vinculado,
+  setor: user.setor,
+  turno: user.turno,
+  area_id: user.area_id,
+  ativo: Boolean(Number(user.ativo)),
+  criado_em: user.criado_em,
+});
 
 beforeEach(() => {
   userModel.findActiveById.mockImplementation(async (id) => ({
@@ -226,19 +239,14 @@ describe('API /api/users', () => {
     const buscar = (id, claims = DOCENTE) =>
       request(app).get(`/api/users/${id}`).set('Authorization', bearer(claims));
 
-    it('o usuário consulta o próprio perfil com dados minimizados', async () => {
+    it('o usuário consulta o próprio perfil completo', async () => {
       const usuario = buildUser({ id: DOCENTE.id });
       userModel.findById.mockResolvedValue(usuario);
 
       const res = await buscar(DOCENTE.id).expect(200);
 
-      expect(res.body.data).toEqual({
-        id: DOCENTE.id,
-        nome: usuario.nome,
-        email: usuario.email,
-        perfil: usuario.perfil,
-        ativo: true,
-      });
+      expect(res.body.data).toEqual(perfilCompleto(usuario));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
       expect(userModel.findById).toHaveBeenCalledWith(DOCENTE.id);
     });
 
@@ -248,7 +256,8 @@ describe('API /api/users', () => {
 
       const res = await buscar(TECNICO.id, TECNICO).expect(200);
 
-      expect(res.body.data).toEqual(resumo(usuario));
+      expect(res.body.data).toEqual(perfilCompleto(usuario));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
     });
 
     it('impede consultar o perfil de outra pessoa sem permissão administrativa', async () => {
@@ -256,18 +265,13 @@ describe('API /api/users', () => {
       expect(userModel.findById).not.toHaveBeenCalled();
     });
 
-    it('permite à Coordenação consultar outro perfil com dados minimizados', async () => {
+    it('permite à Coordenação consultar outro perfil completo', async () => {
       const usuario = buildUser({ id: 9 });
       userModel.findById.mockResolvedValue(usuario);
 
       const res = await buscar(9, COORDENACAO).expect(200);
-      expect(res.body.data).toEqual({
-        id: 9,
-        nome: usuario.nome,
-        email: usuario.email,
-        perfil: usuario.perfil,
-        ativo: true,
-      });
+      expect(res.body.data).toEqual(perfilCompleto(usuario));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
     });
 
     it.each(['abc', '0', '-1', '1.5', '9007199254740993'])(
@@ -307,13 +311,8 @@ describe('API /api/users', () => {
 
       const res = await editar(9).expect(200);
 
-      expect(res.body.data).toEqual({
-        id: atualizado.id,
-        nome: atualizado.nome,
-        email: atualizado.email,
-        perfil: atualizado.perfil,
-        ativo: true,
-      });
+      expect(res.body.data).toEqual(perfilCompleto(atualizado));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
       expect(userModel.updateById).toHaveBeenCalledWith(9, dados);
     });
 

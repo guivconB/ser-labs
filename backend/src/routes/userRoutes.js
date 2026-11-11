@@ -189,7 +189,7 @@ router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
  *       schema:
  *         type: integer
  *   get:
- *     summary: Buscar o próprio usuário ou qualquer usuário como Coordenação (campos minimizados)
+ *     summary: Buscar o próprio usuário ou qualquer usuário como Coordenação
  *     tags:
  *       - Usuários
  *     security:
@@ -203,7 +203,7 @@ router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
  *               type: object
  *               properties:
  *                 data:
- *                   $ref: '#/components/schemas/UsuarioResumo'
+ *                   $ref: '#/components/schemas/Usuario'
  *       '400':
  *         description: ID inválido
  *       '401':
@@ -233,6 +233,13 @@ router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
  *     responses:
  *       '200':
  *         description: Usuário atualizado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   $ref: '#/components/schemas/Usuario'
  *       '400':
  *         description: Dados inválidos
  *       '401':

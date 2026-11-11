@@ -3,15 +3,17 @@ import jwt from 'jsonwebtoken';
 import { tokenFor } from '../../helpers/auth.js';
 import { createRes } from '../../helpers/factories.js';
 
-jest.unstable_mockModule('../../../src/models/userModel.js', () => ({ findActiveById: jest.fn() }));
-const userModel = await import('../../../src/models/userModel.js');
+jest.unstable_mockModule('../../../src/services/userServices.js', () => ({
+  validateActiveUser: jest.fn(),
+}));
+const userServices = await import('../../../src/services/userServices.js');
 const { authMiddleware } = await import('../../../src/middlewares/authMiddleware.js');
 
 async function run(authorization, activeUser = { id: 7, perfil: 'TECNICO', ativo: 1 }) {
   if (activeUser instanceof Error) {
-    userModel.findActiveById.mockRejectedValue(activeUser);
+    userServices.validateActiveUser.mockRejectedValue(activeUser);
   } else {
-    userModel.findActiveById.mockResolvedValue(activeUser);
+    userServices.validateActiveUser.mockResolvedValue(activeUser);
   }
   const req = { headers: authorization === undefined ? {} : { authorization } };
   const res = createRes();
@@ -44,20 +46,16 @@ describe('authMiddleware', () => {
   });
 
   it('rejeita token válido de conta desativada', async () => {
-    const result = await run(`Bearer ${tokenFor({ id: 7, perfil: 'TECNICO' })}`, {
-      id: 7,
-      perfil: 'TECNICO',
-      ativo: 0,
-    });
+    const result = await run('Bearer ' + tokenFor({ id: 7, perfil: 'TECNICO' }), null);
     expectRejected(result, 401, 'Token inválido ou usuário inativo');
-    expect(userModel.findActiveById).toHaveBeenCalledWith(7);
+    expect(userServices.validateActiveUser).toHaveBeenCalledWith(7);
   });
 
   it('rejeita token sem usuário correspondente no banco', async () => {
     const result = await run(`Bearer ${tokenFor({ id: 7, perfil: 'TECNICO' })}`, null);
 
     expectRejected(result, 401, 'Token inválido ou usuário inativo');
-    expect(userModel.findActiveById).toHaveBeenCalledWith(7);
+    expect(userServices.validateActiveUser).toHaveBeenCalledWith(7);
   });
 
   it.each([
@@ -91,7 +89,7 @@ describe('authMiddleware', () => {
     const token = jwt.sign(payload, process.env.JWT_SECRET);
 
     expectRejected(await run(`Bearer ${token}`), 401, 'Token inválido');
-    expect(userModel.findActiveById).not.toHaveBeenCalled();
+    expect(userServices.validateActiveUser).not.toHaveBeenCalled();
   });
 
   it('encaminha ao handler central quando JWT_SECRET não está configurado', async () => {

@@ -85,18 +85,31 @@ describe('Integração: usuários com MySQL real', () => {
     const auth = { Authorization: `Bearer ${tokenDocente}` };
     await request(app).get('/api/users').set(auth).expect(403);
     const propria = await request(app).get(`/api/users/${id}`).set(auth).expect(200);
-    expect(propria.body.data).toEqual({
+    expect(propria.body.data).toMatchObject({
+      id,
+      nome: 'Docente Integração',
+      email: email('docente'),
+      matricula: 'INT-0001',
+      perfil: 'DOCENTE',
+      curso_vinculado: 'Enfermagem',
+      setor: null,
+      turno: null,
+      area_id: 1,
+      ativo: true,
+    });
+    expect(propria.body.data).toHaveProperty('criado_em');
+    expect(propria.body.data).not.toHaveProperty('senha_hash');
+
+    // 4. A listagem traz a docente e não expõe senha de ninguém
+    const lista = await comoCoordenacao(request(app).get('/api/users')).expect(200);
+    expect(lista.body.data.map((u) => u.email)).toContain(email('docente'));
+    expect(lista.body.data.find((u) => u.email === email('docente'))).toEqual({
       id,
       nome: 'Docente Integração',
       email: email('docente'),
       perfil: 'DOCENTE',
       ativo: true,
     });
-    expect(propria.body.data).not.toHaveProperty('senha_hash');
-
-    // 4. A listagem traz a docente e não expõe senha de ninguém
-    const lista = await comoCoordenacao(request(app).get('/api/users')).expect(200);
-    expect(lista.body.data.map((u) => u.email)).toContain(email('docente'));
     lista.body.data.forEach((u) => expect(u).not.toHaveProperty('senha_hash'));
 
     // 5. Coordenação edita nome e email
@@ -104,9 +117,15 @@ describe('Integração: usuários com MySQL real', () => {
       .send({ nome: 'Docente Renomeada', email: email('docente.nova') })
       .expect(200);
     expect(edicao.body.data).toMatchObject({
+      id,
       nome: 'Docente Renomeada',
       email: email('docente.nova'),
+      matricula: 'INT-0001',
+      perfil: 'DOCENTE',
+      curso_vinculado: 'Enfermagem',
+      ativo: true,
     });
+    expect(edicao.body.data).not.toHaveProperty('senha_hash');
 
     // 6. Desativação: some o acesso, mas o registro continua no banco
     await comoCoordenacao(request(app).delete(`/api/users/${id}`)).expect(200);
@@ -116,6 +135,40 @@ describe('Integração: usuários com MySQL real', () => {
     );
     const [desativado] = await query('SELECT ativo FROM usuarios WHERE id = ?', [id]);
     expect(desativado.ativo).toBe(0);
+  });
+
+  it('retorna turno e área no perfil completo de técnico', async () => {
+    const dados = {
+      nome: 'Técnico Integração',
+      email: email('tecnico'),
+      perfil: 'TECNICO',
+      turno: 'NOITE',
+      area_id: 1,
+    };
+    const cadastro = await cadastrar(dados);
+    expect(cadastro.status).toBe(201);
+
+    const { id } = cadastro.body.data;
+    const token = await tokenDe({ email: dados.email, senha: cadastro.body.tempPassword });
+    const perfil = await request(app)
+      .get('/api/users/' + id)
+      .set('Authorization', 'Bearer ' + token)
+      .expect(200);
+
+    expect(perfil.body.data).toMatchObject({
+      id,
+      nome: dados.nome,
+      email: dados.email,
+      matricula: null,
+      perfil: 'TECNICO',
+      curso_vinculado: null,
+      setor: null,
+      turno: 'NOITE',
+      area_id: 1,
+      ativo: true,
+    });
+    expect(perfil.body.data).toHaveProperty('criado_em');
+    expect(perfil.body.data).not.toHaveProperty('senha_hash');
   });
 
   describe('erros do MySQL viram respostas HTTP corretas', () => {

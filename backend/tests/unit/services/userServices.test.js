@@ -10,6 +10,7 @@ jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   findAll: jest.fn(),
   findByEmail: jest.fn(),
   findById: jest.fn(),
+  findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
 }));
@@ -111,6 +112,27 @@ describe('userServices', () => {
       } finally {
         process.env.JWT_SECRET = secret;
       }
+    });
+  });
+
+  describe('validateActiveUser', () => {
+    it('retorna o usuário ativo e consulta o model pelo id', async () => {
+      const usuario = buildUser({ id: 7, ativo: true });
+      userModel.findActiveById.mockResolvedValue(usuario);
+
+      await expect(userService.validateActiveUser(7)).resolves.toBe(usuario);
+      expect(userModel.findActiveById).toHaveBeenCalledWith(7);
+    });
+
+    it.each([
+      ['inexistente', null],
+      ['inativo com ativo numérico', buildUser({ id: 7, ativo: 0 })],
+      ['inativo com ativo booleano', buildUser({ id: 7, ativo: false })],
+    ])('retorna null para usuário %s', async (_caso, usuario) => {
+      userModel.findActiveById.mockResolvedValue(usuario);
+
+      await expect(userService.validateActiveUser(7)).resolves.toBeNull();
+      expect(userModel.findActiveById).toHaveBeenCalledWith(7);
     });
   });
 

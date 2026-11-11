@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import * as userModel from '../models/userModel.js';
+import * as userService from '../services/userServices.js';
 
 export async function authMiddleware(req, res, next) {
   const authorization = req.headers.authorization;
@@ -32,8 +32,8 @@ export async function authMiddleware(req, res, next) {
       return res.status(401).json({ error: 'Token inválido' });
     }
 
-    const user = await userModel.findActiveById(decoded.id);
-    if (!user || Number(user.ativo) !== 1) {
+    const user = await userService.validateActiveUser(decoded.id);
+    if (!user) {
       return res.status(401).json({ error: 'Token inválido ou usuário inativo' });
     }
 
