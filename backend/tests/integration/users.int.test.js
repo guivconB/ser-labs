@@ -107,7 +107,9 @@ describe('Integração: usuários com MySQL real', () => {
       id,
       nome: 'Docente Integração',
       email: email('docente'),
+      matricula: 'INT-0001',
       perfil: 'DOCENTE',
+      area_id: 1,
       ativo: true,
     });
     lista.body.data.forEach((u) => expect(u).not.toHaveProperty('senha_hash'));
