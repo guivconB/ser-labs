@@ -35,9 +35,9 @@ O projeto SERLabs atingiu maturidade nas camadas fundamentais de frontend compar
 | **#49** | `feat(shared-ui): Button variantes e TextArea` | `feat/ui-button-textarea` | `Button` (U1) com variantes (`primary`, `outline`, `ghost`, `danger`), estados de loading e `TextArea` acessível (U10) no padrão do `Field`. |
 | **#48** | `feat(shared-ui): Modal e Toast com useToast` | `feat/ui-modal-toast` | `Modal` com portal, foco preso e slot lateral (U3); provider global de notificações `Toast` (U8) com hook `useToast()`; migração do Painel Docente. |
 | **#47** | `docs: atualiza planos pós-merges` | `docs/atualiza-planos` | Alinhamento da documentação de progresso do sistema. |
-| **#46** | `fix: painel docente review` | `fix/painel-docente-review` | Ajustes de acessibilidade, tipagem e layout no painel do docente. |
-| **#43** | `feat(frontend): painel do técnico e coordenação` | `feat/painel-tecnico` | Shell das abas da Coordenação e visão dos técnicos. |
-| **#42** | `feat(backend): initial backend setup and MySQL` | `develop` | Estrutura MVC inicial, pool MySQL2, dotenv e Docker compose. |
+| **#46** | `fix: painel docente review` | `fix/painel-docente-review` | Ajustes do review do painel do docente: status desconhecido sem valor inventado, timer do "Copiado!", rotas centralizadas em `ROUTES` e estados dos modais do histórico. |
+| **#43** | `feat(frontend): painel do técnico e coordenação` | `feat/painel-tecnico` | Blocos D, E e F: painel ao vivo, grade de laboratórios, dashboard do laboratório, abas da Coordenação e testes por perfil. |
+| **#42** | `merge: develop na main` | `develop` | Release de 06/11: merge da `develop` na `main`, com tudo entregue até o PR #41. |
 | **#41** | `feat(dashboard): shell comum e painel do docente` | `feat/dashboard-painel` | Estrutura inicial do Painel do Docente (blocos B e C). |
 | **#40** | `docs(frontend): subtasks das telas` | `docs/subtasks-telas` | Especificação detalhada de cada bloco e tela do Figma (`PLANO_SUBTASKS_TELAS.md`). |
 | **#15** | `feat: reativação de laboratório` | `feat/laboratorios-reativacao` | Endpoint `PATCH /api/laboratorios/:id/reativar` e tratamento central de erros 500. |
@@ -46,10 +46,12 @@ O projeto SERLabs atingiu maturidade nas camadas fundamentais de frontend compar
 | **#12** | `feat: dashboard base` | `feat/dashboard-base` | Estrutura inicial de rotas e layout do dashboard. |
 | **#11** | `docs: guia do banco de dados e do Docker` | `docs/docker-banco-de-dados` | Documentação de setup do container MySQL e credenciais locais. |
 | **#10** | `feat: cadastro de laboratórios e áreas` | `feat/laboratorios` | Endpoints `GET /api/areas` e `GET/POST /api/laboratorios`. |
+| **#9** | `fix: ajustes do review do PR #8` | `fix/ajustes-pr-8` | Erros do Express (404 e JSON malformado) passam a responder em JSON, entre outros ajustes pedidos na revisão do #8. |
 | **#8** | `test: infraestrutura Jest frontend e backend` | `feat/infra-testes-jest` | Configuração do runner de testes automatizados e suíte inicial. |
-| **#7** | `feat(frontend): telas de login` | `feat/-telas-de-cadastro` | Autenticação inicial com JWT. |
+| **#7** | `feat(frontend): telas de login` | `feat/-telas-de-cadastro` | Telas de login, cadastro e esqueci a senha, `AuthLayout` e o UI kit inicial. |
 | **#6** | `docs: guia de execução local` | `docs/guia-execucao-local` | Documentação de `npm run dev` e variáveis de ambiente. |
 | **#5** | `fix: alinha usuarios ao schema e rotas por perfil` | `fix/usuarios-auth` | Proteção inicial de endpoints por perfil. |
+| **#3** | `feat: modelagem do banco` | `feat/T17-modelagem-banco` | Modelagem do banco de dados (`backend/db/schema.sql`). |
 
 ---
 

@@ -123,7 +123,8 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 | `feat/gestao-usuarios`                   | Aba Usuários da Coordenação (R2–R4), `ConfirmDialog` (U4), `http.js`                         | ✅ Mergeada na `develop` (PR #54) |
 | `feat/usuarios-perfis-v2`                | Perfis de usuário no backend: só o próprio usuário ou a Coordenação lê `GET /users/:id`      | ✅ Mergeada na `develop` (PR #58) |
 | `feat/ui-stepper-calendar`               | `Stepper` (U5) e `Calendar` (U12)                                                            | 🟢 PR #55 em revisão (aprovado)   |
-| `feat/ui-file-upload` (só local)         | `FileUpload` (U17), para o anexo da PAP                                                      | 🟡 Sem push nem PR ainda          |
+| `feat/ui-file-upload`                    | `FileUpload` (U17), para o anexo da PAP                                                      | 🟡 PR #57 em revisão              |
+| `feat/wizard-casca`                      | Wizard "Agendar Lab" (W1–W9), que usa Stepper, Calendar, TimeRangePicker e FileUpload        | 🟡 PR #59 em revisão              |
 | `feature/prototype-dashboard` (só local) | Protótipo antigo de calendário e gráficos (`recharts`, `lucide-react`)                       | Só referência descartável         |
 
 ---
