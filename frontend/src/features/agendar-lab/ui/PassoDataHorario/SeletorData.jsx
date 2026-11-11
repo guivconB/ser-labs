@@ -25,7 +25,8 @@ export function SeletorData({ rascunho, onChange, dispatch, agora = new Date() }
   const [disponibilidadeMes, setDisponibilidadeMes] = useState({});
   const [mostrarLegenda, setMostrarLegenda] = useState(false);
 
-  const maxDias = area?.antecedencia_max_dias ?? 15;
+  const maxDias =
+    area?.antecedencia_max_dias != null ? Number(area.antecedencia_max_dias) : area ? null : 15;
   const dataLimiteISO = useMemo(() => calcularDataLimite(agora, maxDias), [agora, maxDias]);
 
   const minMonth = useMemo(() => obterAnoMes(agora), [agora]);

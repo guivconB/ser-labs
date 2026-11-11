@@ -42,7 +42,10 @@ export function PainelDataHorario({ rascunho }) {
             e materiais.
           </li>
           <li>
-            <strong>Antecedência máxima:</strong> até 15 dias corridos da data atual.
+            <strong>Antecedência máxima:</strong>{' '}
+            {rascunho?.area?.codigo === 'TI'
+              ? 'sem restrição de 15 dias (conforme calendário acadêmico).'
+              : 'até 15 dias corridos da data atual.'}
           </li>
           <li>
             <strong>Intervalo técnico:</strong> 5 minutos de intervalo de segurança obrigatório

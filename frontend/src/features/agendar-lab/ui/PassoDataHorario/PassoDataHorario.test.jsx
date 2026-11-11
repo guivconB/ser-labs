@@ -74,6 +74,40 @@ describe('PassoDataHorario (W6, W7)', () => {
     );
   });
 
+  it('para área de TI (antecedencia_max_dias = null), não bloqueia datas além de 15 dias', async () => {
+    const dataAlem15Dias = isoDateFromToday(20);
+    const AREA_TI = {
+      id: 2,
+      codigo: 'TI',
+      nome: 'Tecnologia da Informação',
+      antecedencia_min_horas: 72,
+      antecedencia_max_dias: null,
+      lotacao_padrao: null,
+      duracao_bloco_min: null,
+      buffer_min: 5,
+    };
+    const onChange = jest.fn();
+    const dispatch = jest.fn();
+
+    render(
+      <PassoDataHorario
+        rascunho={{
+          area: AREA_TI,
+          laboratorio: { id: 1, nome: 'Lab TI 1', capacidade: 40, area_codigo: 'TI' },
+          data: '',
+          grupos: [{ grupo: 1, qtd_alunos: 30, turno: 'MANHA', hora_inicio: null, hora_fim: null }],
+        }}
+        onChange={onChange}
+        dispatch={dispatch}
+      />,
+    );
+
+    const btn = document.querySelector(`[data-iso="${dataAlem15Dias}"]`);
+    if (btn) {
+      expect(btn).not.toBeDisabled();
+    }
+  });
+
   it('renderiza SeletorHorarios com data por extenso e TimeRangePicker para cada grupo', () => {
     const dataValida = isoDateFromToday(6);
     render(

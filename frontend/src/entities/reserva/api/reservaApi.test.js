@@ -207,5 +207,58 @@ describe('API mockada de reservas', () => {
         message: 'Horário já reservado neste laboratório',
       });
     });
+
+    it('trunca o código do PAP em 30 caracteres ao extrair de nome de arquivo longo', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: async () => ({ data: { id: 777 } }),
+      });
+
+      const longFilename = 'procedimento_pratico_semiologia_medica_avancada.pdf';
+      const fakeFile = new File(['conteudo'], longFilename, { type: 'application/pdf' });
+
+      await criarReserva(
+        {
+          laboratorio_id: 4,
+          turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 30 },
+          pap: fakeFile,
+          horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
+        },
+        { useMocks: false },
+      );
+
+      const chamadas = globalThis.fetch.mock.calls;
+      const bodyEnviado = JSON.parse(chamadas[0][1].body);
+      expect(bodyEnviado.pap.codigo).toHaveLength(30);
+      expect(bodyEnviado.pap.codigo).toBe('procedimento_pratico_semiologi'.slice(0, 30));
+    });
+
+    it('em Saúde com turma fracionada (>35 alunos), envia apenas o primeiro horário base ao backend', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: async () => ({ data: { id: 888 } }),
+      });
+
+      await criarReserva(
+        {
+          laboratorio: { id: 4, area_codigo: 'SAUDE' },
+          turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 70 },
+          pap_codigo: 'PAP-01',
+          horarios: [
+            { data: '2026-11-20', hora_inicio: '08:00', hora_fim: '09:40', grupo: 1 },
+            { data: '2026-11-20', hora_inicio: '09:45', hora_fim: '11:25', grupo: 2 },
+          ],
+        },
+        { useMocks: false },
+      );
+
+      const chamadas = globalThis.fetch.mock.calls;
+      const bodyEnviado = JSON.parse(chamadas[0][1].body);
+      expect(bodyEnviado.horarios).toEqual([
+        { data: '2026-11-20', hora_inicio: '08:00', hora_fim: '09:40' },
+      ]);
+    });
   });
 });

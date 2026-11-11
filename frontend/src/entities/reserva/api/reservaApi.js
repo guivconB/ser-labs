@@ -104,6 +104,18 @@ export async function criarReserva(dadosReserva, opcoes = {}) {
     const disciplina = turmaRef?.disciplina || dadosReserva.disciplina || null;
     const qtdAlunos = turmaRef?.qtd_alunos ?? dadosReserva.qtd_alunos ?? null;
 
+    const labId = dadosReserva.laboratorio_id ?? dadosReserva.laboratorio?.id;
+    const labRef =
+      dadosReserva.laboratorio ||
+      (labId != null ? MOCK_LABORATORIOS.find((l) => l.id === Number(labId)) : null) ||
+      null;
+    const areaRef =
+      dadosReserva.area ||
+      (labRef
+        ? MOCK_AREAS.find((a) => a.id === labRef.area_id || a.codigo === labRef.area_codigo)
+        : null) ||
+      null;
+
     const nomeArquivoPap =
       dadosReserva.pap instanceof File
         ? dadosReserva.pap.name
@@ -111,22 +123,37 @@ export async function criarReserva(dadosReserva, opcoes = {}) {
           ? dadosReserva.pap.arquivo.name
           : dadosReserva.pap?.name || null;
 
+    const codigoBase = dadosReserva.pap_codigo || nomeArquivoPap?.replace(/\.[^/.]+$/, '') || 'PAP';
+    const codigoFormatado = String(codigoBase).trim().slice(0, 30);
+
     const papPayload =
       dadosReserva.pap_codigo || nomeArquivoPap
         ? {
-            codigo: dadosReserva.pap_codigo || nomeArquivoPap?.replace(/\.[^/.]+$/, '') || 'PAP',
+            codigo: codigoFormatado,
             ...(nomeArquivoPap ? { nome_arquivo: nomeArquivoPap } : {}),
           }
         : null;
 
+    const ehSaude =
+      areaRef?.codigo === 'SAUDE' ||
+      dadosReserva.area_codigo === 'SAUDE' ||
+      labRef?.area_codigo === 'SAUDE';
+    const lotacaoPadrao = areaRef?.lotacao_padrao ?? 35;
+    const precisaFracionarNoBackend = ehSaude && qtdAlunos && qtdAlunos > lotacaoPadrao;
+
+    // Se a turma é fracionada em Saúde, o backend (createReservationBlocks) calcula os
+    // blocos/grupos sequenciais com o buffer a partir do primeiro horário base.
+    const horariosBase =
+      precisaFracionarNoBackend && horarios.length > 1 ? [horarios[0]] : horarios;
+
     const payload = {
-      laboratorio_id: dadosReserva.laboratorio_id ?? dadosReserva.laboratorio?.id,
+      laboratorio_id: labId,
       curso,
       disciplina,
       qtd_alunos: qtdAlunos,
       observacao: dadosReserva.observacao || null,
       pap: papPayload,
-      horarios: horarios.map((h) => ({
+      horarios: horariosBase.map((h) => ({
         data: h.data ?? dadosReserva.data,
         hora_inicio: h.hora_inicio,
         hora_fim: h.hora_fim,
