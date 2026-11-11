@@ -27,7 +27,9 @@ const resumo = (user) => ({
   id: user.id,
   nome: user.nome,
   email: user.email,
+  matricula: user.matricula ?? null,
   perfil: user.perfil,
+  area_id: user.area_id ?? null,
   ativo: Boolean(Number(user.ativo)),
 });
 const perfilCompleto = (user) => ({

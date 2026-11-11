@@ -66,7 +66,9 @@ const router = express.Router();
  *         id: { type: integer }
  *         nome: { type: string }
  *         email: { type: string }
+ *         matricula: { type: string, nullable: true }
  *         perfil: { type: string, enum: [DOCENTE, TECNICO, COORDENACAO] }
+ *         area_id: { type: integer, nullable: true }
  *         ativo: { type: boolean }
  *     Erro:
  *       type: object

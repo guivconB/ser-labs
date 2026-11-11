@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { getAreas } from '@/entities/area';
 import { deactivateUser, listUsers, PERFIL_LABEL, useSession } from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
@@ -6,7 +7,7 @@ import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
-import { formatArea, getArea } from './areas.js';
+import { AREAS_PADRAO, criarLookupAreas } from './areas.js';
 import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
 import { UsuarioModal } from './UsuarioModal.jsx';
 import './GestaoUsuarios.css';
@@ -24,8 +25,8 @@ const FILTROS_SITUACAO = [
   { value: 'INATIVOS', label: 'Inativos' },
 ];
 
-function getAreaChipClass(areaId) {
-  const codigo = getArea(areaId)?.codigo?.toLowerCase();
+function getAreaChipClass(area) {
+  const codigo = area?.codigo?.toLowerCase();
   return codigo ? `gestao-usuarios__chip--${codigo}` : '';
 }
 
@@ -38,6 +39,10 @@ export function GestaoUsuarios() {
   const [atualizando, setAtualizando] = useState(false);
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
+
+  // Áreas: começa com o padrão local e é substituído pelo retorno de getAreas()
+  const [areas, setAreas] = useState(AREAS_PADRAO);
+  const { getArea, formatArea } = useMemo(() => criarLookupAreas(areas), [areas]);
 
   // Filtros
   const [busca, setBusca] = useState('');
@@ -62,6 +67,22 @@ export function GestaoUsuarios() {
   const listaContainerRef = useRef(null);
   const editButtonsTableRef = useRef({});
   const editButtonsCardRef = useRef({});
+
+  useEffect(() => {
+    let cancelado = false;
+
+    getAreas()
+      .then((lista) => {
+        if (!cancelado && Array.isArray(lista) && lista.length > 0) setAreas(lista);
+      })
+      .catch(() => {
+        // Mantém as áreas padrão se a requisição falhar
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!focoAposDesativar) return;
@@ -367,7 +388,7 @@ export function GestaoUsuarios() {
                       </td>
                       <td>
                         <span
-                          className={`gestao-usuarios__chip ${getAreaChipClass(u.area_id)}`.trim()}
+                          className={`gestao-usuarios__chip ${getAreaChipClass(getArea(u.area_id))}`.trim()}
                         >
                           {formatArea(u.area_id)}
                         </span>
@@ -522,6 +543,7 @@ export function GestaoUsuarios() {
         open={modalUsuarioAberto}
         onClose={() => setModalUsuarioAberto(false)}
         usuario={usuarioEmEdicao}
+        areas={areas}
         onSuccess={handleSucessoUsuario}
       />
 

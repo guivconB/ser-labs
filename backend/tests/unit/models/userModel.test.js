@@ -79,10 +79,10 @@ describe('userModel', () => {
     it('findAll expõe somente os campos necessários à tela de gerenciamento', async () => {
       query.mockResolvedValue([]);
       await userModel.findAll();
-      expect(sqlDaChamada()).toMatch(/SELECT id, nome, email, perfil, ativo FROM usuarios/);
-      expect(sqlDaChamada()).not.toMatch(
-        /matricula|curso_vinculado|setor|turno|area_id|criado_em/i,
+      expect(sqlDaChamada()).toMatch(
+        /SELECT id, nome, email, matricula, perfil, area_id, ativo FROM usuarios/,
       );
+      expect(sqlDaChamada()).not.toMatch(/senha_hash|curso_vinculado|setor|turno|criado_em/i);
     });
   });
 

@@ -5,7 +5,7 @@ import { Button } from '@/shared/ui/Button';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { Modal } from '@/shared/ui/Modal';
 import { useToast } from '@/shared/ui/Toast';
-import { OPCOES_AREA } from './areas.js';
+import { AREAS_PADRAO, montarOpcoesArea } from './areas.js';
 
 const OPCOES_PERFIL = [
   { value: 'DOCENTE', label: 'Docente' },
@@ -21,7 +21,14 @@ const OPCOES_TURNO = [
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loadingParent }) {
+function UsuarioFormContent({
+  usuario,
+  areas,
+  onClose,
+  onSuccess,
+  setLoadingParent,
+  loadingParent,
+}) {
   const toast = useToast();
   const alertRef = useRef(null);
   const isEdit = Boolean(usuario);
@@ -245,7 +252,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
                 <SelectField
                   id="user-area"
                   label="Área de atuação"
-                  options={OPCOES_AREA}
+                  options={montarOpcoesArea(areas)}
                   value={areaId}
                   onChange={(e) => setAreaId(e.target.value)}
                   error={erros.areaId}
@@ -273,7 +280,7 @@ function UsuarioFormContent({ usuario, onClose, onSuccess, setLoadingParent, loa
   );
 }
 
-export function UsuarioModal({ open, onClose, usuario, onSuccess }) {
+export function UsuarioModal({ open, onClose, usuario, areas = AREAS_PADRAO, onSuccess }) {
   const [loading, setLoading] = useState(false);
   const isEdit = Boolean(usuario);
 
@@ -300,6 +307,7 @@ export function UsuarioModal({ open, onClose, usuario, onSuccess }) {
       <UsuarioFormContent
         key={usuario?.id ?? 'novo'}
         usuario={usuario}
+        areas={areas}
         onClose={onClose}
         onSuccess={onSuccess}
         loadingParent={loading}

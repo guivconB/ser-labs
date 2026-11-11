@@ -15,7 +15,7 @@ const PUBLIC_COLUMNS = `
   criado_em
 `;
 
-const DIRECTORY_COLUMNS = 'id, nome, email, perfil, ativo';
+const DIRECTORY_COLUMNS = 'id, nome, email, matricula, perfil, area_id, ativo';
 
 export async function create({
   nome,
