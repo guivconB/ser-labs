@@ -166,7 +166,7 @@ const router = express.Router();
  *               pap_arquivo: { type: string, format: binary }
  *     responses:
  *       '201':
- *         description: Solicitação criada com status PENDENTE; ainda não ocupa o horário
+ *         description: Solicitação criada com status PENDENTE; PENDENTE e APROVADA ocupam o horário
  *       '401':
  *         description: Usuário não autenticado
  *       '403':
@@ -176,11 +176,26 @@ const router = express.Router();
  *       '404':
  *         description: Laboratório não encontrado
  *       '409':
- *         description: Laboratório inativo
+ *         description: Laboratório inativo ou conflito de horário considerando o buffer
+ *       '413':
+ *         description: Arquivo PAP maior que 5 MB
  *   get:
  *     summary: Listar reservas (Técnico ou Coordenação)
  *     tags:
  *       - Reservas
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema: { type: string, enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA] }
+ *       - in: query
+ *         name: area
+ *         schema: { type: string, enum: [SAUDE, TI] }
+ *       - in: query
+ *         name: laboratorio_id
+ *         schema: { type: integer, minimum: 1 }
+ *       - in: query
+ *         name: data
+ *         schema: { type: string, format: date }
  *     responses:
  *       '200':
  *         description: Lista de reservas
@@ -204,6 +219,24 @@ router.post(
 router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listReservations);
 router.get('/mine', authMiddleware, roleMiddleware('DOCENTE'), listMine);
 router.get('/:id/pap', authMiddleware, downloadPap);
+
+/**
+ * @openapi
+ * /reservations/{id}/pap:
+ *   get:
+ *     summary: Baixar o arquivo PAP
+ *     tags: [Reservas]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       '200': { description: Arquivo PAP }
+ *       '400': { description: ID inválido }
+ *       '401': { description: Usuário não autenticado }
+ *       '403': { description: Sem autorização para a reserva ou área }
+ *       '404': { description: PAP não encontrado }
 
 /**
  * @openapi

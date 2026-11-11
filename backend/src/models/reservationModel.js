@@ -34,6 +34,15 @@ function modelError(code, message) {
   return error;
 }
 
+function normalizeBlock(block) {
+  return {
+    ...block,
+    data: String(block.data).slice(0, 10),
+    hora_inicio: String(block.hora_inicio).slice(0, 5),
+    hora_fim: String(block.hora_fim).slice(0, 5),
+  };
+}
+
 export async function getLaboratoryRules(laboratorioId) {
   const rows = await query(`${LABORATORY_RULES_SELECT} WHERE l.id = ?`, [laboratorioId]);
   return rows[0] ?? null;
@@ -67,21 +76,30 @@ export async function create({
       throw modelError('LABORATORY_INACTIVE', 'O laboratório está inativo');
     }
 
-    const conflictConditions = horarios
-      .map(() => '(rb.data = ? AND rb.hora_inicio < ? AND rb.hora_fim > ?)')
-      .join(' OR ');
-    const conflictValues = horarios.flatMap((block) => [
-      block.data,
-      block.hora_fim,
-      block.hora_inicio,
-    ]);
     const [conflictRows] = await connection.execute(
       `SELECT rb.id FROM reserva_blocos rb
        JOIN reservas r ON r.id = rb.reserva_id
        WHERE rb.laboratorio_id = ? AND r.status IN ('PENDENTE', 'APROVADA')
          AND rb.ativo = TRUE
-         AND (${conflictConditions}) LIMIT 1`,
-      [laboratorio_id, ...conflictValues],
+         AND (${horarios
+           .map(
+             () =>
+               `(rb.data = ? AND TIMESTAMP(rb.data, rb.hora_inicio) < DATE_ADD(TIMESTAMP(?, ?), INTERVAL ? MINUTE)
+                 AND TIMESTAMP(rb.data, rb.hora_fim) > DATE_SUB(TIMESTAMP(?, ?), INTERVAL ? MINUTE))`,
+           )
+           .join(' OR ')}) LIMIT 1`,
+      [
+        laboratorio_id,
+        ...horarios.flatMap((block) => [
+          block.data,
+          block.data,
+          block.hora_fim,
+          rules.buffer_min,
+          block.data,
+          block.hora_inicio,
+          rules.buffer_min,
+        ]),
+      ],
     );
     if (conflictRows.length > 0) {
       throw modelError('RESERVATION_TIME_CONFLICT', 'O horário solicitado já está ocupado');
@@ -149,15 +167,24 @@ export async function create({
     const [rows] = await connection.execute(`${RESERVATION_SELECT} WHERE r.id = ?`, [
       result.insertId,
     ]);
-    if (rows[0] && Object.hasOwn(rows[0], 'codigo')) {
-      const codigo = `${rules.codigo === 'SAUDE' ? 'SAU' : 'TI'}-${new Date().getFullYear()}-${String(result.insertId).padStart(5, '0')}`;
+    if (rows[0]) {
+      const codigo = `${rules.codigo === 'SAUDE' ? 'SAU' : 'TI'}-${DateTime.now().setZone('America/Maceio').year}-${String(result.insertId).padStart(5, '0')}`;
       await connection.execute('UPDATE reservas SET codigo = ? WHERE id = ?', [
         codigo,
         result.insertId,
       ]);
       rows[0].codigo = codigo;
     }
-    rows[0].horarios = horarios;
+    rows[0].horarios = horarios.map(normalizeBlock);
+    rows[0].pap =
+      rows[0].pap_codigo == null && rows[0].pap_nome_arquivo == null
+        ? null
+        : {
+            codigo: rows[0].pap_codigo,
+            nome_arquivo: rows[0].pap_nome_arquivo,
+            mime_type: rows[0].pap_mime_type,
+            tamanho_bytes: rows[0].pap_tamanho_bytes,
+          };
 
     await connection.commit();
     return rows[0];
@@ -337,7 +364,7 @@ async function hydrate(rows) {
   const grouped = new Map();
   for (const block of blocks) {
     const list = grouped.get(block.reserva_id) ?? [];
-    list.push(block);
+    list.push(normalizeBlock(block));
     grouped.set(block.reserva_id, list);
   }
   return rows.map((row) => ({
@@ -395,7 +422,9 @@ export async function findMine(docenteId, periodo) {
       ? `AND (r.status IN ('REJEITADA','CANCELADA') OR TIMESTAMP(rb.data, rb.hora_fim) < NOW())`
       : `AND r.status IN ('PENDENTE','APROVADA') AND TIMESTAMP(rb.data, rb.hora_fim) >= NOW()`;
   return await query(
-    `SELECT r.id, r.codigo, r.status, r.docente_id, rb.data, rb.hora_inicio, rb.hora_fim,
+    `SELECT r.id, r.codigo, r.status, r.docente_id, rb.data,
+      TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
+      TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,
       rb.grupo, rb.qtd_alunos, l.id AS laboratorio_id, l.nome AS laboratorio_nome,
       a.id AS area_id, a.codigo AS area, a.nome AS area_nome, u.nome AS docente_nome
      FROM reservas r
@@ -420,7 +449,7 @@ export async function findPapFile(id) {
   return rows[0] ?? null;
 }
 
-export async function cancelById(id, { usuarioId, perfil, areaId }) {
+export async function cancelById(id, { usuarioId, perfil, areaId, now = null }) {
   const connection = await pool.getConnection();
   const canCancelAny = perfil === 'TECNICO' || perfil === 'COORDENACAO';
 
@@ -452,7 +481,7 @@ export async function cancelById(id, { usuarioId, perfil, areaId }) {
         rows[0].inicio instanceof Date
           ? DateTime.fromJSDate(rows[0].inicio, { zone: 'America/Maceio' })
           : DateTime.fromSQL(String(rows[0].inicio), { zone: 'America/Maceio' });
-      const limite = DateTime.now().setZone('America/Maceio').plus({ hours: 24 });
+      const limite = (now ?? DateTime.now().setZone('America/Maceio')).plus({ hours: 24 });
       if (!inicio.isValid || inicio <= limite) {
         throw modelError(
           'RESERVATION_CANCEL_DEADLINE',

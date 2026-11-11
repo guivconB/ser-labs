@@ -1,4 +1,5 @@
 import * as turmaModel from '../models/turmaModel.js';
+import * as userModel from '../models/userModel.js';
 
 const TURNOS = new Set(['MANHA', 'TARDE', 'NOITE']);
 
@@ -25,26 +26,46 @@ export function validateTurma(body) {
     return { error: 'qtd_alunos deve ser um inteiro positivo' };
   }
   if (turno != null && !TURNOS.has(turno)) return { error: 'turno inválido' };
-  return {
-    data: {
-      docente_id: Number(docente_id),
-      curso: curso.trim(),
-      disciplina: disciplina?.trim() || null,
-      periodo: periodo?.trim() || null,
-      turma: turma.trim(),
-      qtd_alunos: Number(qtd_alunos),
-      lider: lider?.trim() || null,
-      turno: turno || null,
-      modalidade: modalidade?.trim() || null,
-      horario: horario?.trim() || null,
-      dias_semana: dias_semana?.trim() || null,
-      ativo: ativo ?? true,
-    },
+  if (ativo !== undefined && typeof ativo !== 'boolean') {
+    return { error: 'ativo deve ser booleano' };
+  }
+  const data = {
+    docente_id: Number(docente_id),
+    curso: curso.trim(),
+    disciplina: disciplina?.trim() || null,
+    periodo: periodo?.trim() || null,
+    turma: turma.trim(),
+    qtd_alunos: Number(qtd_alunos),
+    lider: lider?.trim() || null,
+    turno: turno || null,
+    modalidade: modalidade?.trim() || null,
+    horario: horario?.trim() || null,
+    dias_semana: dias_semana?.trim() || null,
   };
+  if (ativo !== undefined) data.ativo = ativo;
+  return { data };
 }
 
 export const getMinhasTurmas = (id) => turmaModel.findMine(id);
 export const getTurmas = () => turmaModel.findAll();
-export const createTurma = (data) => turmaModel.create(data);
-export const updateTurma = (id, data) => turmaModel.update(id, data);
+async function validateDocente(docenteId) {
+  const docente = await userModel.findById(docenteId);
+  if (!docente || docente.perfil !== 'DOCENTE') {
+    const error = new Error('docente_id deve corresponder a um Docente existente');
+    error.code = 'INVALID_TURMA';
+    throw error;
+  }
+}
+
+export async function createTurma(data) {
+  await validateDocente(data.docente_id);
+  return await turmaModel.create({ ...data, ativo: true });
+}
+
+export async function updateTurma(id, data) {
+  await validateDocente(data.docente_id);
+  const existing = await turmaModel.findById(id);
+  if (!existing) return null;
+  return await turmaModel.update(id, { ...data, ativo: data.ativo ?? existing.ativo });
+}
 export const deleteTurma = (id) => turmaModel.remove(id);

@@ -265,6 +265,42 @@ describe('reservationServices', () => {
     );
   });
 
+  it('rejeita grupos explícitos com lacunas na sequência', async () => {
+    await expect(
+      reservationService.createReservation(
+        createData({
+          horarios: [
+            {
+              ...blockAt(DateTime.now().plus({ days: 5 }).set({ hour: 8 })),
+              grupo: 1,
+              qtd_alunos: 10,
+            },
+            {
+              ...blockAt(DateTime.now().plus({ days: 5 }).set({ hour: 9 })),
+              grupo: 5,
+              qtd_alunos: 15,
+            },
+          ],
+        }),
+      ),
+    ).rejects.toThrow('sequenciais');
+  });
+
+  it('rejeita PAP cujo conteúdo não corresponde ao MIME declarado', async () => {
+    await expect(
+      reservationService.createReservation(
+        createData({
+          pap: {
+            codigo: 'PAP-1',
+            conteudo: Buffer.from('texto'),
+            mime_type: 'image/png',
+            tamanho_bytes: 5,
+          },
+        }),
+      ),
+    ).rejects.toThrow('arquivo PAP');
+  });
+
   it('rejeita laboratório inexistente ou inativo sem persistir', async () => {
     reservationModel.getLaboratoryRules.mockResolvedValue(null);
     await expect(reservationService.createReservation(createData())).rejects.toMatchObject({

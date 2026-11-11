@@ -62,6 +62,11 @@ export async function update(id, data) {
   return rows[0] ?? null;
 }
 
+export async function findById(id) {
+  const rows = await query(`SELECT ${FIELDS} FROM turmas WHERE id = ?`, [id]);
+  return rows[0] ?? null;
+}
+
 export async function remove(id) {
   const result = await query('UPDATE turmas SET ativo = FALSE WHERE id = ?', [id]);
   return result.affectedRows > 0;

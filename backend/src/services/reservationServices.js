@@ -51,9 +51,19 @@ function normalizePap(pap, required) {
   if (
     pap.conteudo &&
     (!['image/jpeg', 'image/png', 'application/pdf'].includes(pap.mime_type) ||
-      pap.tamanho_bytes > 5 * 1024 * 1024)
+      pap.tamanho_bytes > 5 * 1024 * 1024 ||
+      !hasValidPapSignature(pap.conteudo, pap.mime_type))
   ) {
     throw invalidReservation('O arquivo PAP deve ser JPG, PNG ou PDF com até 5 MB');
+  }
+
+  function hasValidPapSignature(content, mimeType) {
+    if (!Buffer.isBuffer(content)) return false;
+    if (mimeType === 'application/pdf') return content.subarray(0, 5).toString() === '%PDF-';
+    if (mimeType === 'image/png') {
+      return content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    }
+    return content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff;
   }
   if (pap.descricao != null && typeof pap.descricao !== 'string') {
     throw invalidReservation('descricao do PAP inválida');
@@ -141,12 +151,13 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
 
     if (maxDate && start.startOf('day') > maxDate) {
       throw invalidReservation(
-        `Laboratórios de Saúde aceitam reservas com no máximo ${rules.antecedencia_max_dias} dias de antecedência`,
+        `Laboratórios desta área aceitam reservas com no máximo ${rules.antecedencia_max_dias} dias de antecedência`,
       );
     }
 
-    if (rules.codigo === 'SAUDE' && end.diff(start, 'minutes').minutes !== 50) {
-      throw invalidReservation('Cada bloco de Saúde deve ter duração de 50 minutos');
+    const blockDuration = Number(rules.duracao_bloco_min);
+    if (blockDuration > 0 && end.diff(start, 'minutes').minutes !== blockDuration) {
+      throw invalidReservation(`Cada bloco deve ter duração de ${blockDuration} minutos`);
     }
 
     uniqueDates.add(horario.data);
@@ -206,6 +217,10 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
       throw invalidReservation(
         'A soma das quantidades dos grupos deve corresponder ao total de alunos',
       );
+    }
+    const sortedGroups = [...groups].sort((left, right) => left - right);
+    if (sortedGroups.some((group, index) => group !== index + 1)) {
+      throw invalidReservation('Os grupos explícitos devem ser sequenciais a partir de 1');
     }
   } else {
     const groupCount = capacity === null ? 1 : Math.ceil(qtdAlunos / capacity);

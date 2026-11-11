@@ -11,6 +11,8 @@ jest.unstable_mockModule('../../src/models/laboratorioModel.js', () => ({
   updateById: jest.fn(),
   deactivateById: jest.fn(),
   reactivateById: jest.fn(),
+  availability: jest.fn(),
+  availabilityRules: jest.fn(),
 }));
 
 jest.unstable_mockModule('../../src/models/areaModel.js', () => ({
@@ -77,6 +79,57 @@ describe('API /api/areas', () => {
 });
 
 describe('API /api/laboratorios', () => {
+  describe('GET /:id/disponibilidade', () => {
+    it('retorna datas ISO e horários HH:MM no modo diário', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio({ id: 7 }));
+      laboratorioModel.availability.mockResolvedValue([
+        {
+          id: 10,
+          reserva_id: 3,
+          data: '2026-11-20',
+          hora_inicio: '09:00',
+          hora_fim: '09:50',
+          grupo: 1,
+          qtd_alunos: 20,
+          docente_id: 4,
+          docente_nome: 'Docente',
+          disciplina: 'Anatomia',
+        },
+      ]);
+      laboratorioModel.availabilityRules.mockResolvedValue({
+        duracao_bloco_min: 50,
+        buffer_min: 5,
+      });
+
+      const res = await request(app)
+        .get('/api/laboratorios/7/disponibilidade')
+        .query({ data: '2026-11-20' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(200);
+
+      expect(res.body.data[0]).toMatchObject({
+        data: '2026-11-20',
+        hora_inicio: '09:00',
+        hora_fim: '09:50',
+      });
+    });
+
+    it('rejeita mês inexistente e laboratório inexistente', async () => {
+      await request(app)
+        .get('/api/laboratorios/7/disponibilidade')
+        .query({ mes: '2026-13' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(400);
+
+      laboratorioModel.findById.mockResolvedValue(null);
+      await request(app)
+        .get('/api/laboratorios/999/disponibilidade')
+        .query({ data: '2026-11-20' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(404);
+    });
+  });
+
   describe('POST /', () => {
     const criar = (body, claims = TECNICO) =>
       request(app).post('/api/laboratorios').set('Authorization', bearer(claims)).send(body);

@@ -97,7 +97,7 @@ CREATE TABLE paps (
   nome_arquivo VARCHAR(255) NULL,
   mime_type VARCHAR(100) NULL,
   tamanho_bytes INT UNSIGNED NULL,
-  conteudo LONGBLOB NULL,
+  conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
 );
@@ -121,7 +121,7 @@ CREATE TABLE turmas (
   INDEX idx_turmas_docente (docente_id, ativo)
 );
 
--- Cada linha = um grupo em uma data/horário. Blocos só ocupam horário após aprovação.
+-- Cada linha = um grupo em uma data/horário. PENDENTE e APROVADA ocupam horário.
 CREATE TABLE reserva_blocos (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   reserva_id INT UNSIGNED NOT NULL,
@@ -131,7 +131,7 @@ CREATE TABLE reserva_blocos (
   hora_fim TIME NOT NULL,
   grupo SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   qtd_alunos SMALLINT UNSIGNED NULL,
-  ativo BOOLEAN NOT NULL DEFAULT FALSE,                  -- TRUE somente quando a reserva é aprovada
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
   CHECK (hora_fim > hora_inicio),
   UNIQUE (reserva_id, data, grupo, hora_inicio),
   INDEX idx_conflito (laboratorio_id, data, hora_inicio, hora_fim),

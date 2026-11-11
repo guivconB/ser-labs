@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import * as laboratorioService from '../services/laboratorioServices.js';
 
 // Erros de constraint do MySQL que viram respostas de cliente (4xx)
@@ -160,42 +161,81 @@ export async function getDisponibilidade(req, res) {
   if ((mes && data) || (!mes && !data)) {
     return res.status(400).json({ error: 'Informe mes ou data' });
   }
-  if (mes && !/^\d{4}-\d{2}$/.test(mes)) {
+  const mesValido =
+    mes &&
+    /^\d{4}-\d{2}$/.test(mes) &&
+    DateTime.fromFormat(mes, 'yyyy-MM', { zone: 'America/Maceio' }).isValid;
+  const dataValida =
+    data &&
+    /^\d{4}-\d{2}-\d{2}$/.test(data) &&
+    DateTime.fromFormat(data, 'yyyy-MM-dd', { zone: 'America/Maceio' }).isValid;
+  if (mes && !mesValido) {
     return res.status(400).json({ error: 'mes deve estar no formato AAAA-MM' });
   }
-  if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+  if (data && !dataValida) {
     return res.status(400).json({ error: 'data deve estar no formato AAAA-MM-DD' });
   }
   const disponibilidade = await laboratorioService.getDisponibilidade(id, { mes, data });
+  if (!disponibilidade) return res.status(404).json({ error: 'Laboratório não encontrado' });
   if (data) return res.status(200).json({ data: disponibilidade });
+  const regras = await laboratorioService.getRegrasDisponibilidade(id);
 
   const dias = [];
-  const cursor = new Date(`${mes}-01T00:00:00`);
-  while (cursor.getMonth() + 1 === Number(mes.slice(5, 7))) {
-    const iso = cursor.toISOString().slice(0, 10);
-    const blocos = disponibilidade.filter((block) => String(block.data).slice(0, 10) === iso);
-    const classify = (inicio, fim) => {
-      const total = (fim - inicio) * 60;
-      const occupied = blocos.reduce((sum, block) => {
-        const start =
-          Number(String(block.hora_inicio).slice(0, 2)) * 60 +
-          Number(String(block.hora_inicio).slice(3, 5));
-        const end =
-          Number(String(block.hora_fim).slice(0, 2)) * 60 +
-          Number(String(block.hora_fim).slice(3, 5));
-        return sum + Math.max(0, Math.min(end, fim) - Math.max(start, inicio));
-      }, 0);
-      return occupied >= total ? 'OCUPADO' : occupied > total / 2 ? 'QUASE_OCUPADO' : 'LIVRE';
-    };
+  const inicioMes = DateTime.fromFormat(mes, 'yyyy-MM', { zone: 'America/Maceio' }).startOf(
+    'month',
+  );
+  const turnos = {
+    MANHA: { inicio: '07:30', fim: '12:40' },
+    TARDE: { inicio: '13:00', fim: '17:20' },
+    NOITE: { inicio: '18:30', fim: '22:00' },
+  };
+  const timeToMinutes = (value) => {
+    const [hours, minutes] = String(value).slice(0, 5).split(':').map(Number);
+    return hours * 60 + minutes;
+  };
+  const classificar = (
+    blocos,
+    faixa,
+    duracaoBloco = Number(regras?.duracao_bloco_min) || 50,
+    buffer = Number(regras?.buffer_min) || 5,
+  ) => {
+    const start = timeToMinutes(faixa.inicio);
+    const end = timeToMinutes(faixa.fim);
+    const intervals = blocos
+      .map((block) => [
+        Math.max(start, timeToMinutes(block.hora_inicio)),
+        Math.min(end, timeToMinutes(block.hora_fim)),
+      ])
+      .filter(([from, to]) => to > from)
+      .sort((left, right) => left[0] - right[0]);
+    if (intervals.length === 0) return 'LIVRE';
+    const merged = [intervals[0]];
+    for (const interval of intervals.slice(1)) {
+      const last = merged[merged.length - 1];
+      if (interval[0] <= last[1]) last[1] = Math.max(last[1], interval[1]);
+      else merged.push(interval);
+    }
+    const occupied = merged.reduce((sum, [from, to]) => sum + to - from, 0);
+    const fits = merged.some(
+      ([from, to], index) =>
+        (index === 0 && from - start >= duracaoBloco + buffer) ||
+        (index > 0 && from - merged[index - 1][1] >= duracaoBloco + 2 * buffer) ||
+        (index === merged.length - 1 && end - to >= duracaoBloco + buffer),
+    );
+    if (!fits) return 'OCUPADO';
+    return occupied / (end - start) > 0.5 ? 'QUASE_OCUPADO' : 'LIVRE';
+  };
+  for (let index = 0; index < inicioMes.daysInMonth; index += 1) {
+    const iso = inicioMes.plus({ days: index }).toFormat('yyyy-MM-dd');
+    const blocos = disponibilidade.filter((block) => block.data === iso);
     dias.push({
       data: iso,
       turnos: {
-        MANHA: classify(450, 760),
-        TARDE: classify(780, 1040),
-        NOITE: classify(1110, 1320),
+        MANHA: classificar(blocos, turnos.MANHA),
+        TARDE: classificar(blocos, turnos.TARDE),
+        NOITE: classificar(blocos, turnos.NOITE),
       },
     });
-    cursor.setDate(cursor.getDate() + 1);
   }
   return res.status(200).json({ data: dias });
 }

@@ -137,6 +137,9 @@ export async function listReservations(req, res) {
   if (status && !['PENDENTE', 'APROVADA', 'REJEITADA', 'CANCELADA'].includes(status)) {
     return res.status(400).json({ error: 'status inválido' });
   }
+  if (area && !['SAUDE', 'TI'].includes(area)) {
+    return res.status(400).json({ error: 'area inválida' });
+  }
   if (laboratorio_id && !isValidReservationId(Number(laboratorio_id))) {
     return res.status(400).json({ error: 'laboratorio_id inválido' });
   }

@@ -68,11 +68,20 @@ describe('reservationModel', () => {
         pap: { codigo: 'PAP-1', descricao: null },
         horarios,
       }),
-    ).resolves.toEqual({ ...reservation, horarios });
+    ).resolves.toEqual({ ...reservation, codigo: 'SAU-2026-00008', horarios, pap: null });
 
     expect(connection.execute.mock.calls[0][0]).toMatch(/SELECT[\s\S]+FOR UPDATE/);
     expect(connection.execute.mock.calls[1][0]).toMatch(/'PENDENTE'/);
-    expect(connection.execute.mock.calls[1][1]).toEqual([7, '2026-12-01', '10:50', '10:00']);
+    expect(connection.execute.mock.calls[1][1]).toEqual([
+      7,
+      '2026-12-01',
+      '2026-12-01',
+      '10:50',
+      5,
+      '2026-12-01',
+      '10:00',
+      5,
+    ]);
     expect(connection.execute.mock.calls[2]).toEqual([
       expect.stringContaining('INSERT INTO reservas'),
       [3, 7, 'Enfermagem', 'Anatomia', 35, null],
@@ -92,10 +101,11 @@ describe('reservationModel', () => {
       35,
       true,
     ]);
-    expect(connection.execute).toHaveBeenCalledTimes(6);
+    expect(connection.execute).toHaveBeenCalledTimes(7);
     expect(connection.execute.mock.calls[5][0]).toMatch(/a\.codigo AS area/);
     expect(connection.execute.mock.calls[5][0]).toMatch(/WHERE r\.id = \?/);
     expect(connection.execute.mock.calls[5][1]).toEqual([8]);
+    expect(connection.execute.mock.calls[6][0]).toMatch(/UPDATE reservas SET codigo/);
     expect(connection.commit).toHaveBeenCalled();
     expect(connection.release).toHaveBeenCalled();
   });

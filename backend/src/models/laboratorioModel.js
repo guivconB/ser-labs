@@ -105,10 +105,13 @@ export async function reactivateById(id) {
 
 export async function availability(id, { mes, data }) {
   const rows = await query(
-    `SELECT rb.data, rb.hora_inicio, rb.hora_fim, rb.grupo, rb.qtd_alunos,
-      r.status, r.id AS reserva_id, r.codigo
+    `SELECT rb.id, rb.reserva_id, rb.data,
+      TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
+      TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,
+      rb.grupo, rb.qtd_alunos, r.docente_id, u.nome AS docente_nome, r.disciplina
      FROM reserva_blocos rb
      JOIN reservas r ON r.id = rb.reserva_id
+     JOIN usuarios u ON u.id = r.docente_id
      WHERE rb.laboratorio_id = ?
        AND r.status IN ('PENDENTE', 'APROVADA')
        AND ${data ? 'rb.data = ?' : 'DATE_FORMAT(rb.data, "%Y-%m") = ?'}
@@ -116,4 +119,14 @@ export async function availability(id, { mes, data }) {
     [id, data || mes],
   );
   return rows;
+}
+
+export async function availabilityRules(id) {
+  const rows = await query(
+    `SELECT a.duracao_bloco_min, a.buffer_min
+     FROM laboratorios l JOIN areas a ON a.id = l.area_id
+     WHERE l.id = ?`,
+    [id],
+  );
+  return rows[0] ?? null;
 }
