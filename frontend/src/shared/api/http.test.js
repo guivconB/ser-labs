@@ -1,5 +1,6 @@
 import { clearSession, saveSession } from '@/shared/lib';
-import { ApiError, del, get, post, put } from './http.js';
+import { getToken } from '@/shared/lib';
+import { ApiError, del, get, post, put, SESSION_EXPIRED_EVENT } from './http.js';
 
 describe('http client', () => {
   const originalFetch = window.fetch;
@@ -136,6 +137,52 @@ describe('http client', () => {
     await expect(get('/api/users')).rejects.toMatchObject({
       message: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.',
       status: 0,
+    });
+  });
+
+  describe('401 (sessão inválida)', () => {
+    const resposta401 = (error) => ({ ok: false, status: 401, json: async () => ({ error }) });
+
+    it('em rota protegida limpa a sessão e avisa o app', async () => {
+      saveSession({ token: 'token-velho', user: { id: 1 } });
+      window.fetch = jest.fn().mockResolvedValue(resposta401('Token inválido ou usuário inativo'));
+      const onExpired = jest.fn();
+      window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+
+      await expect(get('/api/users')).rejects.toMatchObject({
+        message: 'Token inválido ou usuário inativo',
+        status: 401,
+      });
+
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      expect(getToken()).toBeNull();
+      expect(onExpired).toHaveBeenCalledTimes(1);
+    });
+
+    it('na rota de login não mexe na sessão nem dispara o evento', async () => {
+      saveSession({ token: 'token-atual', user: { id: 1 } });
+      window.fetch = jest.fn().mockResolvedValue(resposta401('Email ou senha inválidos'));
+      const onExpired = jest.fn();
+      window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+
+      await expect(
+        post('/api/users/login', { email: 'a@b.com', senha: 'errada' }),
+      ).rejects.toMatchObject({ message: 'Email ou senha inválidos', status: 401 });
+
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      expect(getToken()).toBe('token-atual');
+      expect(onExpired).not.toHaveBeenCalled();
+    });
+
+    it('sem token enviado não dispara o evento de sessão expirada', async () => {
+      window.fetch = jest.fn().mockResolvedValue(resposta401('Token não fornecido'));
+      const onExpired = jest.fn();
+      window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+
+      await expect(get('/api/users')).rejects.toMatchObject({ status: 401 });
+
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      expect(onExpired).not.toHaveBeenCalled();
     });
   });
 });

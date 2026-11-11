@@ -68,7 +68,7 @@ export async function createReservation(req, res, next) {
         ? typeof body.pap === 'string'
           ? JSON.parse(body.pap)
           : body.pap
-        : req.file
+        : req.file || body.pap_codigo
           ? { codigo: body.pap_codigo }
           : undefined;
     } catch {
@@ -83,7 +83,6 @@ export async function createReservation(req, res, next) {
         conteudo: req.file.buffer,
       };
     }
-    if (pap && req.is('multipart/form-data')) pap.require_arquivo = true;
     let horarios;
     try {
       horarios = typeof body.horarios === 'string' ? JSON.parse(body.horarios) : body.horarios;

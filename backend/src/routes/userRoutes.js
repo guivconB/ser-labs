@@ -3,13 +3,17 @@ import express from 'express';
 import {
   createUser,
   loginUser,
+  changeOwnPassword,
   listUsers,
   getUser,
   updateUser,
   deleteUser,
 } from '../controllers/userController.js';
 
-import { authMiddleware } from '../middlewares/authMiddleware.js';
+import {
+  authMiddleware,
+  authMiddlewareAllowPendingPassword,
+} from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
@@ -66,7 +70,9 @@ const router = express.Router();
  *         id: { type: integer }
  *         nome: { type: string }
  *         email: { type: string }
+ *         matricula: { type: string, nullable: true }
  *         perfil: { type: string, enum: [DOCENTE, TECNICO, COORDENACAO] }
+ *         area_id: { type: integer, nullable: true }
  *         ativo: { type: boolean }
  *     Erro:
  *       type: object
@@ -178,6 +184,41 @@ router.post('/login', loginUser);
  */
 router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUser);
 router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
+
+/**
+ * @openapi
+ * /users/me/password:
+ *   put:
+ *     summary: Trocar a própria senha (primeiro acesso ou rotina)
+ *     description: Exige a senha atual (a temporária, no primeiro acesso) e encerra a obrigação de troca. Erros de senha respondem 400, nunca 401. É a única rota liberada para quem ainda está com a senha temporária; todas as outras respondem 403 com code PASSWORD_CHANGE_REQUIRED até a troca.
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [senha_atual, senha_nova]
+ *             properties:
+ *               senha_atual:
+ *                 type: string
+ *               senha_nova:
+ *                 type: string
+ *                 minLength: 8
+ *                 maxLength: 72
+ *     responses:
+ *       '200':
+ *         description: Senha alterada
+ *       '400':
+ *         description: Dados inválidos, senha atual incorreta ou nova senha igual à atual
+ *       '401':
+ *         description: Não autenticado
+ */
+// Única rota liberada para quem ainda está com a senha temporária
+router.put('/me/password', authMiddlewareAllowPendingPassword, changeOwnPassword);
 
 /**
  * @openapi

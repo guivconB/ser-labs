@@ -237,6 +237,7 @@ router.get('/:id/pap', authMiddleware, downloadPap);
  *       '401': { description: Usuário não autenticado }
  *       '403': { description: Sem autorização para a reserva ou área }
  *       '404': { description: PAP não encontrado }
+ */
 
 /**
  * @openapi

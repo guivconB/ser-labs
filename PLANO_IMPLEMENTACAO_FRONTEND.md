@@ -39,7 +39,7 @@ Fonte do design: arquivo Figma **SERLabs** (`hkyr3BQVO4FBNuNOPr52YV`), páginas 
 | --- | ------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | A1  | Splash / Intro     | `Pag_Intro` (89:266)            | Logo SERLABS + "Sistema de Agendamento de Laboratórios" sobre fundo em degradê azul→amarelo com esferas decorativas         |
 | A2  | Intro com botões   | `Pag_Intro Button` (92:273)     | A mesma intro com dois botões: **Entrar** e **Técnico** (ambos levam ao login único; o redirecionamento ocorre pelo perfil) |
-| A3  | Login              | `Pag_Entrar` (92:289)           | Card "Entrar": link "Primeira vez?", Email, Senha, "Esqueci a senha" e botão de envio                                       |
+| A3  | Login              | `Pag_Entrar` (92:289)           | Card "Entrar": Email, Senha, "Esqueci a senha" e botão de envio                                       |
 | A4  | Registro – passo 1 | `Pag_Registrar Pt.1` (110:133)  | _(Descontinuado no fluxo público)_ Formulário de cadastro reaproveitado na aba Usuários da Coordenação                      |
 | A5  | Registro – passo 2 | `Pag_Registrar Pt.2` (113:135)  | _(Descontinuado no fluxo público)_                                                                                          |
 | A6  | Registro – passo 3 | `Pag_Registrar Final` (113:160) | _(Descontinuado no fluxo público)_                                                                                          |

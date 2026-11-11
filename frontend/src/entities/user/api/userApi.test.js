@@ -1,6 +1,7 @@
 import { del, get, post, put } from '@/shared/api';
 import {
   USERS_ENDPOINT,
+  changeOwnPassword,
   createUser,
   deactivateUser,
   getUser,
@@ -162,5 +163,17 @@ describe('userApi (HTTP backend)', () => {
 
     expect(del).toHaveBeenCalledWith(`${USERS_ENDPOINT}/5`);
     expect(result).toEqual(mockData);
+  });
+
+  it('changeOwnPassword chama put /api/users/me/password com as duas senhas', async () => {
+    put.mockResolvedValue({ message: 'Senha alterada com sucesso' });
+
+    const result = await changeOwnPassword({ senha_atual: 'temp', senha_nova: 'nova-senha-1' });
+
+    expect(put).toHaveBeenCalledWith(`${USERS_ENDPOINT}/me/password`, {
+      senha_atual: 'temp',
+      senha_nova: 'nova-senha-1',
+    });
+    expect(result).toEqual({ message: 'Senha alterada com sucesso' });
   });
 });

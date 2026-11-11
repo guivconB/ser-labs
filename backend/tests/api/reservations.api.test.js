@@ -122,6 +122,26 @@ describe('API /api/reservations', () => {
       expect(createArguments.docente_id).not.toBe(body.docente_id);
     });
 
+    it('aceita pap_codigo sem arquivo no multipart', async () => {
+      reservationModel.create.mockResolvedValue(reserva);
+
+      const response = await request(app)
+        .post('/api/reservations')
+        .set('Authorization', bearer(docente))
+        .field('laboratorio_id', '7')
+        .field('curso', 'Enfermagem')
+        .field('disciplina', 'Anatomia')
+        .field('qtd_alunos', '25')
+        .field('pap_codigo', 'PAP-1')
+        .field('horarios', JSON.stringify([blocoFuturo()]))
+        .expect(201);
+
+      expect(response.body.data).toEqual(reserva);
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ pap: { codigo: 'PAP-1', descricao: null } }),
+      );
+    });
+
     it('exige autenticação para criar reserva', async () => {
       await request(app).post('/api/reservations').send(dadosValidos).expect(401);
       expect(reservationModel.create).not.toHaveBeenCalled();

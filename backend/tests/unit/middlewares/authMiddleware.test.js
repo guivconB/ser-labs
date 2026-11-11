@@ -7,9 +7,20 @@ jest.unstable_mockModule('../../../src/services/userServices.js', () => ({
   validateActiveUser: jest.fn(),
 }));
 const userServices = await import('../../../src/services/userServices.js');
-const { authMiddleware } = await import('../../../src/middlewares/authMiddleware.js');
+const { authMiddleware, authMiddlewareAllowPendingPassword } =
+  await import('../../../src/middlewares/authMiddleware.js');
 
-async function run(authorization, activeUser = { id: 7, perfil: 'TECNICO', area_id: 2, ativo: 1 }) {
+async function run(
+  authorization,
+  activeUser = {
+    id: 7,
+    perfil: 'TECNICO',
+    area_id: 2,
+    ativo: 1,
+    must_change_password: 0,
+  },
+  middleware = authMiddleware,
+) {
   if (activeUser instanceof Error) {
     userServices.validateActiveUser.mockRejectedValue(activeUser);
   } else {
@@ -19,7 +30,7 @@ async function run(authorization, activeUser = { id: 7, perfil: 'TECNICO', area_
   const res = createRes();
   const next = jest.fn();
 
-  await authMiddleware(req, res, next);
+  await middleware(req, res, next);
 
   return { req, res, next };
 }
@@ -42,7 +53,49 @@ describe('authMiddleware', () => {
 
     expect(result.next).toHaveBeenCalledTimes(1);
     expect(result.res.status).not.toHaveBeenCalled();
-    expect(result.req.user).toMatchObject({ id: 7, perfil: 'TECNICO', area_id: 2 });
+    expect(result.req.user).toMatchObject({
+      id: 7,
+      perfil: 'TECNICO',
+      area_id: 2,
+      must_change_password: false,
+    });
+  });
+
+  describe('senha temporária (must_change_password)', () => {
+    const PENDENTE = { id: 7, perfil: 'TECNICO', ativo: 1, must_change_password: 1 };
+    const auth = `Bearer ${tokenFor({ id: 7, perfil: 'TECNICO' })}`;
+
+    it('responde 403 com code PASSWORD_CHANGE_REQUIRED nas rotas comuns', async () => {
+      const { res, next } = await run(auth, PENDENTE);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        error: 'Defina sua senha para continuar',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    });
+
+    it('libera a rota que aceita senha pendente e informa o flag em req.user', async () => {
+      const { req, res, next } = await run(auth, PENDENTE, authMiddlewareAllowPendingPassword);
+
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(req.user).toMatchObject({ id: 7, must_change_password: true });
+    });
+
+    it('conta sem senha pendente passa normalmente', async () => {
+      const { req, next } = await run(auth, { ...PENDENTE, must_change_password: 0 });
+
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(req.user.must_change_password).toBe(false);
+    });
+
+    it('ainda rejeita conta inativa mesmo na rota que aceita senha pendente', async () => {
+      const result = await run(auth, null, authMiddlewareAllowPendingPassword);
+
+      expectRejected(result, 401, 'Token inválido ou usuário inativo');
+    });
   });
 
   it('rejeita token válido de conta desativada', async () => {

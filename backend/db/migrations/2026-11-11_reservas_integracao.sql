@@ -11,6 +11,9 @@ ALTER TABLE paps
   ADD COLUMN tamanho_bytes INT UNSIGNED NULL,
   ADD COLUMN conteudo LONGBLOB NULL;
 
+ALTER TABLE paps
+  MODIFY codigo VARCHAR(30) NULL;
+
 CREATE TABLE turmas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   docente_id INT UNSIGNED NOT NULL,
@@ -30,6 +33,10 @@ CREATE TABLE turmas (
   INDEX idx_turmas_docente (docente_id, ativo)
 );
 
+UPDATE areas
+SET antecedencia_max_dias = 15
+WHERE codigo = 'TI';
+
 UPDATE reservas r
 JOIN laboratorios l ON l.id = r.laboratorio_id
 JOIN areas a ON a.id = l.area_id
@@ -45,4 +52,4 @@ SET rb.ativo = TRUE
 WHERE r.status IN ('PENDENTE', 'APROVADA');
 
 ALTER TABLE reserva_blocos
-  ADD INDEX idx_reserva_blocos_laboratorio_data (laboratorio_id, data);
+  MODIFY ativo BOOLEAN NOT NULL DEFAULT TRUE;

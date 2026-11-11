@@ -1,0 +1,74 @@
+.agendar-lab-modal__container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.agendar-lab-modal__step-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.agendar-lab-modal__step-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text-strong);
+}
+
+.agendar-lab-modal__step-title:focus {
+  outline: none;
+}
+
+.agendar-lab-modal__validation-alert {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-status-busy-bg);
+  color: var(--color-status-busy-text);
+  border: 1px solid var(--color-status-busy);
+  font-size: 14px;
+}
+
+.agendar-lab-modal__validation-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.agendar-lab-modal__step-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+}
+
+.agendar-lab-modal__placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px 24px;
+  border: 1.5px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  gap: 8px;
+}
+
+.agendar-lab-modal__placeholder-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+}
+
+.agendar-lab-modal__placeholder-text {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.agendar-lab-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
