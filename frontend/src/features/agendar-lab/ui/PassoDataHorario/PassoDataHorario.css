@@ -2,17 +2,21 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
+  width: 100%;
 }
 
 .passo-data-horario__split {
   display: grid;
   grid-template-columns: 1fr;
   gap: 24px;
+  min-width: 0;
+  width: 100%;
 }
 
-@media (min-width: 820px) {
+@media (min-width: 768px) {
   .passo-data-horario__split {
-    grid-template-columns: 320px 1fr;
+    grid-template-columns: 320px minmax(0, 1fr);
   }
 }
 
@@ -70,22 +74,22 @@
 }
 
 .seletor-data__legend-dot--free {
-  background-color: var(--color-status-free, #76f086);
+  background-color: var(--color-status-free);
 }
 
 .seletor-data__legend-dot--pending {
-  background-color: var(--color-status-pending, #e8f076);
+  background-color: var(--color-status-pending);
 }
 
 .seletor-data__legend-dot--busy {
-  background-color: var(--color-status-busy, #ff8383);
+  background-color: var(--color-status-busy);
 }
 
 .seletor-data__legend-badge {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: var(--color-brand-deep, #2f5bb7);
+  background-color: var(--color-brand-deep);
 }
 
 .seletor-data__calendar-wrap {
@@ -349,6 +353,13 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: 24px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .painel-data-horario__title {
@@ -359,8 +370,8 @@
 }
 
 .painel-data-horario__subtitle {
-  margin: 0 0 6px 0;
-  font-size: 13px;
+  margin: 0 0 8px 0;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -370,6 +381,7 @@
 .painel-data-horario__section {
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 
 .painel-data-horario__legend-list,
@@ -381,7 +393,7 @@
   flex-direction: column;
   gap: 8px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.5;
   color: var(--color-text);
 }
 
@@ -400,20 +412,20 @@
 }
 
 .painel-data-horario__dot--free {
-  background-color: var(--color-status-free, #76f086);
+  background-color: var(--color-status-free);
 }
 
 .painel-data-horario__dot--pending {
-  background-color: var(--color-status-pending, #e8f076);
+  background-color: var(--color-status-pending);
 }
 
 .painel-data-horario__dot--busy {
-  background-color: var(--color-status-busy, #ff8383);
+  background-color: var(--color-status-busy);
 }
 
 .painel-data-horario__text {
   margin: 0;
   font-size: 13px;
   color: var(--color-text-muted);
-  line-height: 1.4;
+  line-height: 1.5;
 }

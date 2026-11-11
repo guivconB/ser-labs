@@ -502,7 +502,7 @@ export function AgendarLabModal({
           confirmarDescarteAberto ? () => setConfirmarDescarteAberto(false) : handleTentativaFechar
         }
         title="Agendar laboratório"
-        size="lg"
+        size="xl"
         aside={asideContent}
         footer={footerContent}
         initialFocusRef={tituloPassoRef}

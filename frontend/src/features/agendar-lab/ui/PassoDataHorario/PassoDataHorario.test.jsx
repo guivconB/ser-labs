@@ -102,13 +102,15 @@ describe('PassoDataHorario (W6, W7)', () => {
       />,
     );
 
-    const btn = document.querySelector(`[data-iso="${dataAlem15Dias}"]`);
-    if (btn) {
-      expect(btn).not.toBeDisabled();
-    }
+    await waitFor(() => {
+      const btn = document.querySelector(`[data-iso="${dataAlem15Dias}"]`);
+      if (btn) {
+        expect(btn).not.toBeDisabled();
+      }
+    });
   });
 
-  it('renderiza SeletorHorarios com data por extenso e TimeRangePicker para cada grupo', () => {
+  it('renderiza SeletorHorarios com data por extenso e TimeRangePicker para cada grupo', async () => {
     const dataValida = isoDateFromToday(6);
     render(
       <PassoDataHorario
@@ -138,7 +140,9 @@ describe('PassoDataHorario (W6, W7)', () => {
       />,
     );
 
-    expect(screen.getByText(/Horários para /i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText(/Horários para /i)).toBeInTheDocument();
+    });
     expect(screen.getByText('Grupo 1 · 35 alunos')).toBeInTheDocument();
     expect(screen.getByText('Grupo 2 · 35 alunos')).toBeInTheDocument();
     expect(screen.getAllByText('Sugerido').length).toBe(2);

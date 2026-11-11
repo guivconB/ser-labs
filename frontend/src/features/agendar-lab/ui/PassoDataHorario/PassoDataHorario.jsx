@@ -53,18 +53,6 @@ export function PassoDataHorario({
         </div>
       )}
 
-      {erros?.data && (
-        <div className="agendar-lab-modal__validation-alert" role="alert">
-          {erros.data}
-        </div>
-      )}
-
-      {erros?.grupos && (
-        <div className="agendar-lab-modal__validation-alert" role="alert">
-          {erros.grupos}
-        </div>
-      )}
-
       <div className="passo-data-horario__split">
         {/* Lado Esquerdo: Calendário */}
         <SeletorData rascunho={rascunho} onChange={onChange} dispatch={dispatch} agora={agora} />
