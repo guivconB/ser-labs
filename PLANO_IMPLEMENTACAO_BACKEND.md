@@ -161,3 +161,5 @@ No `package.json` do backend, configure o comando:
 1. Seguir este setup e garantir que o `npm run dev` inicie o servidor na porta 3000 e conecte com sucesso ao MySQL (via Docker).
 2. Garantir que a rota `/api-docs` já esteja abrindo a tela inicial visual do Swagger.
 3. Submeter um Pull Request (PR) contendo essa inicialização com o arquivo `.env.example` incluído, para validação da Liderança!
+
+> **Próximos passos:** o setup acima já está pronto. O que falta implementar no backend está no [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md).
