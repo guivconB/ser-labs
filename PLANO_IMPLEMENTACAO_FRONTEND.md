@@ -1,13 +1,13 @@
 # 🎨 Plano de Implementação: Frontend do SERLabs
 
 Documento vivo com o mapa das telas do Figma, as decisões de produto, o que já foi feito e o que falta.
-Última atualização: **10/11/2026**.
+Última atualização: **11/11/2026**.
 
 > **Documentos complementares:**
 >
 > - Subtasks das demais telas (wizard, aula, aprovação, técnico, coordenação, inventário, header e loading): [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md).
-> - Estudo de viabilidade, contratos e arquitetura do Wizard: [`ESTUDO_WIZARD_AGENDAMENTO.md`](./ESTUDO_WIZARD_AGENDAMENTO.md).
 > - Backend de reservas, divergências D1–D12 e fases de integração: [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO_RESERVAS.md).
+> - O que ainda falta no backend: [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md).
 
 Fonte do design: arquivo Figma **SERLabs** (`hkyr3BQVO4FBNuNOPr52YV`), páginas **Prototype**, **Design System** e **Componentes**. O design system de verdade está no frame **`A4 - 1` (332:139)** da página Design System (o arquivo não possui variáveis de tokens cadastradas). Os IDs entre parênteses são os `node-id` do Figma: para abrir um frame, troque `:` por `-` na URL (ex.: `?node-id=92-289`).
 
@@ -105,27 +105,14 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 
 ---
 
-## 3. Branches
+## 3. Branches e PRs
 
-| Branch                                   | Conteúdo                                                                                     | Situação                          |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------- |
-| `docs/decisoes-wizard`                   | Decisões da PO (09 e 10/11), `ESTUDO_WIZARD_AGENDAMENTO.md` e `PLANO_INTEGRACAO_RESERVAS.md` | ✅ Mergeada na `develop` (PR #51) |
-| `feat/laboratorios-reativacao`           | Reativação de laboratório e erro 500 centralizado (JPablo)                                   | ✅ Mergeada na `develop` (PR #15) |
-| `feat/reservation`                       | Módulo de reservas oficial no backend (`/api/reservations`)                                  | ✅ Mergeada na `develop` (PR #14) |
-| `feat/dashboard-base`                    | **Bloco A do dashboard** (seção 5): sessão, permissões, mocks e rotas por perfil             | ✅ Mergeada na `develop` (PR #12) |
-| `feat/-telas-de-cadastro`                | Login (A3), Registro, Esqueci a senha, `AuthLayout`, UI kit inicial                          | ✅ Mergeada na `develop` (PR #7)  |
-| `feat/laboratorios`                      | `GET/POST/PUT/DELETE /api/laboratorios` e `GET /api/areas`, com testes                       | ✅ Mergeada na `develop` (PR #10) |
-| `docs/docker-banco-de-dados`             | Guia de banco e docker (`BANCO_DE_DADOS.md`)                                                 | ✅ Mergeada na `develop` (PR #11) |
-| `feat/painel-tecnico`                    | Painel ao vivo, grade e dashboard dos laboratórios, abas da Coordenação (blocos D, E e F)    | ✅ Mergeada na `develop` (PR #43) |
-| `refactor/reservas-handler-central`      | Controllers de reservas passam a usar o handler central de erros (JPablo)                    | ✅ Mergeada na `develop` (PR #56) |
-| `feat/ui-timepicker-switch`              | `Switch` (U16) e `TimeRangePicker` (U13)                                                     | ✅ Mergeada na `develop` (PR #52) |
-| `feat/reserva-regras`                    | Mocks/APIs de área, turma, laboratório, disponibilidade e regras                             | ✅ Mergeada na `develop` (PR #53) |
-| `feat/gestao-usuarios`                   | Aba Usuários da Coordenação (R2–R4), `ConfirmDialog` (U4), `http.js`                         | ✅ Mergeada na `develop` (PR #54) |
-| `feat/usuarios-perfis-v2`                | Perfis de usuário no backend: só o próprio usuário ou a Coordenação lê `GET /users/:id`      | ✅ Mergeada na `develop` (PR #58) |
-| `feat/ui-stepper-calendar`               | `Stepper` (U5) e `Calendar` (U12)                                                            | 🟢 PR #55 em revisão (aprovado)   |
-| `feat/ui-file-upload`                    | `FileUpload` (U17), para o anexo da PAP                                                      | 🟡 PR #57 em revisão              |
-| `feat/wizard-casca`                      | Wizard "Agendar Lab" (W1–W9), que usa Stepper, Calendar, TimeRangePicker e FileUpload        | 🟡 PR #59 em revisão              |
-| `feature/prototype-dashboard` (só local) | Protótipo antigo de calendário e gráficos (`recharts`, `lucide-react`)                       | Só referência descartável         |
+**Tudo o que foi planejado até aqui já está na `develop`** (PRs #3 a #64): o dashboard dos três perfis, a gestão de usuários, o Wizard "Agendar Lab" (PR #59) e os componentes compartilhados U1, U3 a U6, U8 a U10, U12, U13, U16 e U17 (faltam U2, U7, U11, U14 e U15). O histórico de cada PR está no GitHub.
+
+Ainda em andamento (11/11/2026):
+
+- PR #62, `feat/emails-transacionais` (JPablo): e-mails de reserva e redefinição de senha por link.
+- `feat/notificacoes-email-reservas` (Geovana): outbox de notificações de reservas, ainda sem PR.
 
 ---
 
@@ -208,13 +195,13 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Todas as subtas
 
 | Item                                  | Para quem                                       | Status / observação                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Intro (A2)**                        | Bom exercício para quem está começando no front | TODO. **Guia passo a passo: [`TAREFA_TELA_INTRO.md`](./TAREFA_TELA_INTRO.md)**. Tela estática: fundo, símbolo do logo, título, subtítulo e botões Entrar/Técnico levando para `/login`. As imagens do Figma já estão em `frontend/src/shared/assets/brand/`. Complexidade baixa (meio dia a 1 dia). Vai substituir a página provisória de `/`                                                                                                                                                 |
+| **Intro (A2)**                        | —                                               | ✅ **Feita** (PR #50). Tela estática com fundo, símbolo do logo, título, subtítulo e botões Entrar/Técnico levando para `/login`                                                                                                                                                 |
 | **Loading (A7) com animação do logo** | —                                               | TODO. O Figma **não tem keyframes** (o movimento não está especificado). O `Logo.jsx` já desenha as 7 esferas como `<circle>` separados, e isso permite animar cada uma. Níveis: 1) logo inteiro pulsando ou girando (~2h); 2) cada esfera com movimento próprio só com CSS (0,5 a 1 dia, **recomendado**); 3) logo "viajando" da Intro para o Loading (1 a 2 dias, com biblioteca). Respeitar `prefers-reduced-motion`. **Antes:** pedir vídeo/GIF ou descrição do movimento a quem desenhou |
 | **Fila de aprovação de agendamentos** | Técnico e Coordenação                           | TODO. **Sem tela no Figma**, precisa de desenho. Os dados mock já existem: `getReservasPendentes()`. Aprovar/rejeitar com justificativa (tabela `aprovacoes`)                                                                                                                                                                                                                                                                                                                                 |
 | **Painel da Coordenação**             | Coordenação                                     | Gestão de usuários **feita** (PR `feat/gestao-usuarios`, 10/11/2026). Relatórios gerenciais: TODO, **sem tela no Figma**                                                                                                                                                                                                                                                                                                                                                                      |
 | **Reporte de avarias** (sem QR Code)  | A definir                                       | Backlog, **não garantido**: depende de conversa com a equipe de inventário da instituição. A tabela `ocorrencias` existe no banco                                                                                                                                                                                                                                                                                                                                                             |
 | **Metas**                             | Técnico/Coordenação (nunca Docente)             | **Stand-by**: o time ainda discute se vai existir. Não produzir                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Wizard "Agendar Lab"                  | Docente                                         | **Em andamento** (10/11/2026). Base pronta (Stepper, Calendar, TimeRangePicker, regras e mocks). Plano de execução e lacunas do backend em [`ESTUDO_WIZARD_AGENDAMENTO.md`](./ESTUDO_WIZARD_AGENDAMENTO.md); especificação na seção 3.2 do [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md)                                                                                                                                                                                             |
+| Wizard "Agendar Lab"                  | Docente                                         | ✅ **Feito** (PR #59), com o limite de blocos de 50 min em Saúde validado no backend (PR #64). Especificação na seção 3.2 do [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md) e contrato com o backend em [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO_RESERVAS.md)                                                                                                                                                                                             |
 | Começar / Finalizar aula e feedback   | Docente                                         | Depois do bloco C                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Solicitação de troca de horário       | Docente                                         | Depois do wizard                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Integração com o backend              | Todos                                           | Depois das telas: trocar o corpo das funções em `entities/*/api` pelas chamadas reais (seção 7)                                                                                                                                                                                                                                                                                                                                                                                               |

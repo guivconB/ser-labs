@@ -1,8 +1,8 @@
 # 🧩 Plano de subtasks: telas do SERLabs
 
 Complemento do [`PLANO_IMPLEMENTACAO_FRONTEND.md`](./PLANO_IMPLEMENTACAO_FRONTEND.md). Lá ficam as decisões de produto (seção 0), o mapa do Figma e o dashboard (blocos A–F). **Aqui** ficam as subtasks de todas as outras telas.
-Investigação feita em **03/11/2026** sobre a `develop` (`e550bea`, já com o PR #12 do `feat/dashboard-base`). **Atualizado em 10/11/2026**: status dos componentes (seção 2), Wizard completo W1–W9 (3.2), gestão de usuários (3.8) e backend de permissões RBAC.
-Plano de execução do Wizard (arquitetura e contratos entre agentes): [`ESTUDO_WIZARD_AGENDAMENTO.md`](./ESTUDO_WIZARD_AGENDAMENTO.md). Integração das reservas com o backend: [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO_RESERVAS.md).
+Investigação feita em **03/11/2026** sobre a `develop` (`e550bea`, já com o PR #12 do `feat/dashboard-base`). **Atualizado em 11/11/2026**: status dos componentes (seção 2), Wizard completo W1–W9 (3.2), gestão de usuários (3.8) e backend de permissões RBAC.
+Integração das reservas com o backend: [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO_RESERVAS.md).
 
 **Regras deste documento**
 
@@ -38,11 +38,11 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 
 | Tela                                            | Frame(s) e node-id(s)                                                                                                                                       | Perfis                         |                      Figma                      | Front hoje                                                                                    | Backend hoje                                                                                                                                                 | Status                                                           |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | :---------------------------------------------: | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Intro                                           | `Pag_Intro Button` 92:273                                                                                                                                   | Público                        |                       ✅                        | Página provisória em `/`                                                                      | —                                                                                                                                                            | Planejada no guia `TAREFA_TELA_INTRO.md` (na `develop` (PR #13)) |
+| Intro                                           | `Pag_Intro Button` 92:273                                                                                                                                   | Público                        |                       ✅                        | ✅ Feita (PR #50)                                                                      | —                                                                                                                                                            | Feita (PR #50) |
 | Login / Registro / Esqueci a senha              | 92:289, 110:133, 113:135, 113:160                                                                                                                           | Público                        |                       ✅                        | Pronto (PR #7)                                                                                | Login pronto; `/register` não existe                                                                                                                         | Feito (bloco A)                                                  |
 | **Loading**                                     | `Pag_Loading` 98:358                                                                                                                                        | Todos                          |                🟡 sem keyframes                 | Não existe (`Logo.jsx` tem as 7 esferas em `<circle>`)                                        | —                                                                                                                                                            | Seção 3.1                                                        |
-| Painel do Docente                               | `Pag_Principal` 98:378, 263:863, 300:1583, 263:1499                                                                                                         | Docente                        |                       ✅                        | Placeholder                                                                                   | Não há rota de reservas                                                                                                                                      | Planejado (blocos B, C)                                          |
-| **Wizard Agendar Lab** (4 passos + confirmação) | 195:212, 201:723, 201:923, 217:337, 235:160, 314:588, 306:1835, 457:1578, `Frame 88` 455:226, peças 339:442, 339:553, 201:554, 314:118                      | Docente                        |  🟡 sem PAP, sem confirmação, sem multi-datas   | **Implementado** (W1–W9 em PR #59 `feat/wizard-casca`); regras e mocks mergeados na `develop` (PR #53); `TimeRangePicker`/`Switch` mergeados (PR #52); `FileUpload` em PR #57 | `POST /api/reservations` na `develop` (PR #14); `GET /api/areas` e `/api/laboratorios` (PR #10); erros tratados centralmente (PR #56) | Seção 3.2 + [estudo](./ESTUDO_WIZARD_AGENDAMENTO.md)             |
+| Painel do Docente                               | `Pag_Principal` 98:378, 263:863, 300:1583, 263:1499                                                                                                         | Docente                        |                       ✅                        | ✅ Pronto (PR #41, ajustes no PR #46)                                                          | `GET /api/reservations/mine` na `develop`                                                                                                                                      | Planejado (blocos B, C)                                          |
+| **Wizard Agendar Lab** (4 passos + confirmação) | 195:212, 201:723, 201:923, 217:337, 235:160, 314:588, 306:1835, 457:1578, `Frame 88` 455:226, peças 339:442, 339:553, 201:554, 314:118                      | Docente                        |  🟡 sem PAP, sem confirmação, sem multi-datas   | **Implementado** (W1–W9, PR #59); regras e mocks mergeados na `develop` (PR #53); `TimeRangePicker`/`Switch` mergeados (PR #52); `FileUpload` mergeado (PR #57) | `POST /api/reservations` na `develop` (PR #14); `GET /api/areas` e `/api/laboratorios` (PR #10); erros tratados centralmente (PR #56) | Seção 3.2             |
 | **Começar / Finalizar aula**                    | 263:235 (Começar), 263:1175 (Finalizar), 263:1499 (Começar em verde)                                                                                        | Docente                        |                       ✅                        | Não existe                                                                                    | Não existe                                                                                                                                                   | Seção 3.3                                                        |
 | **Modal de feedback**                           | 300:202, 300:907, chips `Frame 247` 358:190                                                                                                                 | Docente                        |                       ✅                        | Não existe                                                                                    | Sem tabela                                                                                                                                                   | Seção 3.3                                                        |
 | **Ver detalhes da reserva**                     | Só o botão (`Frame 241` 358:127). Ticket compacto antigo: `Group 4–9` 166:192…166:297                                                                       | Docente (e Técnico na fila)    |                       ❌                        | Não existe                                                                                    | Não existe                                                                                                                                                   | Seção 3.4                                                        |
@@ -63,9 +63,7 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 
 ## 2. Componentes compartilhados (`shared/ui`)
 
-**Já existe em `frontend/src/shared/ui`** (10/11/2026): `Button` com variantes (U1), `Modal` (U3), `ConfirmDialog` (U4), `Toast` + `useToast` (U8), `TextArea` (U10), `SegmentedControl` (U6), `State` com `EmptyState`/`ErrorState` (U9), `Card`, `Carousel`, `Field` (`TextField`, `SelectField`), `SectionHeader`, `Logo`, `Switch` (U16) e `TimeRangePicker` (U13, com suporte a múltiplos turnos e rolagem de roda).
-
-**Em PR (10/11/2026), prontos para merge:** `Stepper` (U5) e `Calendar` (U12) em `feat/ui-stepper-calendar` (PR #55); `FileUpload` (U17, com drag and drop acessível) em `feat/ui-file-upload` (PR #57); fluxo completo do Wizard (W1–W9) em `feat/wizard-casca` (PR #59).
+**Já existe em `frontend/src/shared/ui`** (11/11/2026): `Button` com variantes (U1), `Modal` (U3), `ConfirmDialog` (U4), `Toast` + `useToast` (U8), `TextArea` (U10), `SegmentedControl` (U6), `State` com `EmptyState`/`ErrorState` (U9), `Card`, `Carousel`, `Field` (`TextField`, `SelectField`), `SectionHeader`, `Logo`, `Switch` (U16), `TimeRangePicker` (U13, com suporte a múltiplos turnos e rolagem de roda), `Stepper` (U5), `Calendar` (U12) e `FileUpload` (U17, com drag and drop acessível).
 
 **Falta:** U2, U7, U11, U14 e U15.
 
@@ -138,7 +136,7 @@ Em todos: respeitar `prefers-reduced-motion` (mostrar o símbolo parado com text
 
 **Objetivo:** o Docente pede um laboratório em passos, num modal aberto pelo card "+ Agendar Lab" (C3). O pedido nasce **PENDENTE** e vai para a fila de aprovação (3.7).
 
-> **Como construir:** ver [`ESTUDO_WIZARD_AGENDAMENTO.md`](./ESTUDO_WIZARD_AGENDAMENTO.md) (10/11/2026): pastas, contrato do rascunho e dos passos, horários por turno, divergências do backend e as duas rodadas de agentes. **Status:** W2 e W5 feitos (PR `feat/reserva-regras`); W1, W3, W4, W6, W7, W8, W9 e U17 na Rodada 1/2 do estudo.
+> **Status (11/11/2026):** o Wizard está implementado (W1–W9, PR #59), com o limite de blocos de 50 min em Saúde validado no backend (PR #64). O contrato com o backend está em [`PLANO_INTEGRACAO_RESERVAS.md`](./PLANO_INTEGRACAO_RESERVAS.md).
 
 > **Decisões da PO (09/11/2026)** — valem mais que o Figma e que o restante desta seção onde houver conflito.
 >
@@ -258,10 +256,10 @@ O mock de `criarReserva` deve validar as mesmas regras (72 h, 15 dias, conflito 
 
 **O que estas decisões pedem do backend** (para o time do backend; o front segue com mocks enquanto isso)
 
-- `areas`: seed de TI com `antecedencia_max_dias = 15`.
-- `paps`: guardar o **arquivo** em vez de `codigo` (caminho/URL, nome original, tipo, tamanho e data de envio); upload multipart com limite de tipo e de tamanho; rota autenticada para o Técnico e a Coordenação visualizarem.
-- `turmas`: tabela nova (campos na seção 3.12) com `docente_id` (**um docente por turma**), CRUD `/api/turmas` só para a Coordenação, `GET /api/turmas/minhas` para o Docente e `reservas.turma_id`.
-- `reservas`: aceitar **uma data** por pedido no MVP e um horário próprio para cada grupo (`reserva_blocos` já comporta isso), com 5 min de buffer entre os grupos e blocos de 50 min colados dentro de cada grupo em Saúde. Hoje o `POST /api/reservations` (PR #14) recebe um horário só e **replica sozinho** para cada grupo em sequência, e o PAP como código: detalhes e contrato proposto na seção 5 do [estudo](./ESTUDO_WIZARD_AGENDAMENTO.md).
+- ✅ `areas`: seed de TI com `antecedencia_max_dias = 15`.
+- ✅ `paps`: guardar o **arquivo** em vez de `codigo` (caminho/URL, nome original, tipo, tamanho e data de envio); upload multipart com limite de tipo e de tamanho; rota autenticada para o Técnico e a Coordenação visualizarem.
+- ✅ `turmas`: tabela com `docente_id` (**um docente por turma**), CRUD `/api/turmas` só para a Coordenação e `GET /api/turmas/minhas` para o Docente. **Falta** `reservas.turma_id`: hoje o front envia os dados da turma escolhida.
+- ✅ `reservas`: o `POST /api/reservations` aceita `horarios[]` com `grupo` explícito (em todos os horários ou em nenhum) e, em Saúde, valida blocos de 50 min colados (PR #64). Regra do MVP: **uma data** por pedido e 5 min de buffer entre os grupos.
 - `usuarios`: `area_id` obrigatória para Técnico e nula para os outros perfis; a fila de aprovação do Técnico filtra pela área dele.
 - `laboratorios.foto_url` quando houver as fotos.
 
@@ -649,7 +647,7 @@ Os blocos B e C do plano vêm antes de tudo: quase toda tela depende do `AppShel
 
 As telas sem Figma (Q, R, I, H, X) podem ser **desenhadas em paralelo** às fases 1–4, para estarem prontas na fase 5.
 
-> **Situação em 10/11/2026:** fases 0 e 1 concluídas; W2, W5, R2–R4 e os componentes U4, U5, U6, U12, U13 e U16 adiantados. As fases 2–4 do Wizard seguem as duas rodadas do [estudo](./ESTUDO_WIZARD_AGENDAMENTO.md), seção 7.
+> **Situação em 11/11/2026:** as fases 0 a 3 estão concluídas (componentes, mocks, regras e Wizard, PRs #52 a #59) e o backend de reservas já foi ajustado (PRs #63 e #64). Falta ligar as listas e a fila de aprovação ao backend real.
 
 **Arquivos que geram conflito (combinar antes ou deixar uma pessoa só)**
 
@@ -669,7 +667,7 @@ As telas sem Figma (Q, R, I, H, X) podem ser **desenhadas em paralelo** às fase
 
 ## 5. Subtasks boas para iniciante
 
-Dá para fazer com um guia passo a passo no formato do `TAREFA_TELA_INTRO.md`. Ordem da mais fácil para a menos fácil:
+Dá para fazer com um guia passo a passo, como foi feito na tela de Intro (PR #13). Ordem da mais fácil para a menos fácil:
 
 | #            | Subtask                        | Por que é boa                                   | O que pratica                               |
 | ------------ | ------------------------------ | ----------------------------------------------- | ------------------------------------------- |
@@ -714,7 +712,7 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 
 **Gerais**
 
-- **Q-G1.** ✅ **Resolvida (PR #13).** ~~O `TAREFA_TELA_INTRO.md` e as imagens `shared/assets/brand/*.svg` estão **só na branch `docs/guia-tela-intro`** (sem PR). A seção 6 do plano aponta para o guia como se ele estivesse na `develop`. Vai abrir o PR?~~
+- **Q-G1.** ✅ **Resolvida (PR #13).** ~~O guia da tela de Intro e as imagens `shared/assets/brand/*.svg` estão **só na branch `docs/guia-tela-intro`** (sem PR). A seção 6 do plano aponta para o guia como se ele estivesse na `develop`. Vai abrir o PR?~~
 - **Q-G2.** ✅ **Resolvida (PR #12).** ~~A seção 3 do plano diz que o `feat/dashboard-base` está "em andamento, sem PR", mas ele já foi mergeado (PR #12). Atualizar.~~
 - ~~**Q-G3.**~~ ✅ **Resolvida (10/11):** o backend gera um código curto (`SAU-2026-00042`); até lá, `#id`.
 - **Q-G4.** Biblioteca de gráficos para P4 e R1: usar `recharts` (como no protótipo antigo) ou fazer em SVG/CSS?

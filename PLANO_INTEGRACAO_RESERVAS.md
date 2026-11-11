@@ -1,81 +1,35 @@
 # 🔌 Plano de integração: reservas (backend PR #14) ↔ front-end
 
-> Estudo feito em **10/11/2026** sobre a `develop` em `d53e2a1` (merge do PR #14, `feat/reservation`), mais a varredura de todas as branches locais e remotas.
+> Estudo de 10/11/2026, **atualizado em 11/11/2026** sobre a `develop` em `0117509` (PRs #63 e #64 já mergeados).
 > Complementa o [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md) (seção 3.2, Wizard, e 3.7, Fila de aprovação). Onde houver conflito com as **decisões da PO de 09/11/2026**, valem as decisões da PO.
 
 ---
 
-## 0. Resumo (veredito)
+## 0. Resumo (veredito, 11/11/2026)
 
-**É viável, mas não dá para ligar tudo de uma vez.**
+**O backend de reservas está praticamente pronto. O que falta é ligar o front às rotas reais.**
 
-| O quê | Situação | Pode integrar já? |
+| O quê | Backend | Front |
 |---|---|---|
-| Criar reserva (`POST`) | Backend pronto | ✅ Sim, com adaptações (turma, PAP e grupos, ver §3) |
-| Aprovar / rejeitar / cancelar (`PATCH`) | Backend pronto | ✅ Sim |
-| Ver uma reserva (`GET /:id`) | Pronto, mas sem horários, nome do lab e nome do docente | 🟡 Parcial |
-| "Minhas reservas" do Docente (painel e histórico) | **Não existe** no #14 (existe no PR #44, ver §2) | ❌ Bloqueado |
-| Fila de pendentes do Técnico | `GET /` existe, mas sem filtro, sem JOIN e sem horários | 🟡 Parcial |
-| Disponibilidade do laboratório (calendário e timeline do Wizard) | **Não existe** | ❌ Bloqueado |
-| Turmas (passo 1 do Wizard) | Tabela `turmas` **não existe** | 🟡 Ponte possível (§3) |
-| PAP como arquivo (decisão da PO) | Backend espera `{ codigo, descricao }` | 🟡 Precisa de decisão (§3) |
-
-**A tela de agendamento (Wizard "Agendar Lab") ainda não existe no front.** As peças estão espalhadas em 4 branches não mergeadas (§1). O Wizard entra neste plano como Fase 3.
+| Criar reserva (`POST /api/reservations`) | ✅ Pronto (PRs #14, #63 e #64) | ✅ O Wizard (PR #59) chama o backend com `VITE_USE_MOCKS=false` |
+| Aprovar / rejeitar / cancelar (`PATCH`) | ✅ Pronto | ⏳ Falta a fila de aprovação e o `patch` no `http.js` |
+| "Minhas reservas" do Docente | ✅ `GET /api/reservations/mine` | ⏳ `getMinhasReservas` e `getHistorico` ainda são só mock |
+| Fila de pendentes do Técnico | ✅ `GET /api/reservations` (filtrada pela área do Técnico) | ⏳ Só mock |
+| Disponibilidade (calendário e timeline) | ✅ `GET /api/laboratorios/:id/disponibilidade` | ⏳ `disponibilidadeApi` ainda é só mock |
+| Turmas (passo 1 do Wizard) | ✅ Tabela `turmas` e `/api/turmas` | ⏳ `turmaApi` ainda é só mock |
+| PAP como arquivo | ✅ Upload e `GET /api/reservations/:id/pap` | ✅ `FileUpload` (U17) |
 
 ---
 
-## 1. Varredura das branches
+## 1. Branches e PRs
 
-### 1.1 Branches com trabalho e situação atual (atualizado em 10/11/2026)
-
-| Branch | Onde está | Situação / PR | O que tem | Relevância para reservas |
-|---|---|---|---|---|
-| `feat/reserva-regras` | local + remota | ✅ **Mergeado (PR #53)** | Mocks e APIs de `area`, `turma`, `laboratorio` e **disponibilidade** (mês e dia); `regras.js` com `diaPermitido`, `gerarBlocos`, `temConflito`, `fracionar`, `validarReserva` + 282 testes | ⭐ Base de regras e disponibilidade |
-| `feat/ui-timepicker-switch` | local + remota | ✅ **Mergeado (PR #52)** | `TimeRangePicker` (com rolagem de roda e múltiplos horários) e `Switch` (U13, U16) | ⭐ Seletor de horários do Wizard |
-| `feat/gestao-usuarios` | local + remota | ✅ **Mergeado (PR #54)** | Gestão de usuários da Coordenação + `http.js` (`get`, `put`, `del`) + `ConfirmDialog` | ⭐ Infra de requisições e diálogos |
-| `docs/decisoes-wizard` | local + remota | ✅ **Mergeado (PR #51)** | Decisões da PO no `PLANO_SUBTASKS_TELAS.md` | ⭐ Especificação oficial |
-| `refactor/reservas-handler-central` | local + remota | ✅ **Mergeado (PR #56)** | Erros 500 e operacionais de reservas delegados ao handler central de erros | ⭐ Estabilidade e tratamento padronizado |
-| `feat/usuarios-perfis-v2` | local + remota | ✅ **Mergeado (PR #58)** | Perfis e permissões RBAC de usuários alinhados no backend com testes Jest | ⭐ Controle de acesso de perfis |
-| `feat/ui-file-upload` | local + remota | 🟡 **Em PR #57 (Aberto)** | Componente `FileUpload` (U17) acessível com drag and drop para anexos de PAP | ⭐ Obrigatório no passo de Saúde |
-| `feat/ui-stepper-calendar` | local + remota | 🟡 **Em PR #55 (Aberto)** | `Stepper` e `Calendar` mensal acessível (U5, U12) | ⭐ Passos e calendário do Wizard |
-| `feat/wizard-casca` | local + remota | 🟡 **Em PR #59 (Aberto)** | Casca e fluxo completo do Wizard (W1–W9) com Turma, Lab/PAP, Data/Horário e Revisão | ⭐ Fluxo principal de agendamento |
-| `docs/backlog-backend-figma` | remota | 🟡 **Em PR #45 (Aberto)** | `BACKLOG_BACKEND.md` | Média. Lista campos e rotas futuras |
-| `feat/laboratorios-reativacao` | remota | ✅ **Mergeado (PR #15)** | `PATCH /api/laboratorios/:id/reativar` e erros 500 pelo handler central | Concluído |
-
-### 1.2 Limpeza sugerida
-
-Todas as outras branches locais marcadas como `[gone]` já foram mergeadas e podem ser apagadas. Os worktrees estão limpos (sem alteração pendente).
-
-```bash
-git branch -d docs/atualiza-planos docs/guia-execucao-local docs/guia-tela-intro docs/subtasks-telas feat/-telas-de-cadastro feat/T17-modelagem-banco feat/dashboard-base feat/dashboard-painel feat/painel-tecnico feat/reservation feat/ui-button-textarea feat/ui-modal-toast fix/ajustes-pr-8 fix/painel-docente-review fix/usuarios-auth intro-tela backend-develop-training
-```
-
-`backend-develop` e `feature/prototype-dashboard` têm commits fora da `develop`; só apague com `-D` se tiver certeza de que não quer mais.
+Todas as branches deste plano já foram mergeadas na `develop` (PRs #14, #51 a #59, #61, #63 e #64). Em aberto: o PR #62 (`feat/emails-transacionais`, JPablo) e a branch `feat/notificacoes-email-reservas` (Geovana, sem PR). O histórico de cada PR está no GitHub.
 
 ---
 
-## 2. 🔴 Decisão urgente: dois módulos de reservas no backend
+## 2. Dois módulos de reservas: resolvido
 
-O PR #14 (mergeado) e o PR #44 (aberto) implementam reservas **em paralelo**, com arquivos, rotas e regras diferentes:
-
-| | PR #14 (na `develop`) | PR #44 (aberto) |
-|---|---|---|
-| Rota base | `/api/reservations` | `/api/reservas` |
-| Arquivos | `reservationController/Model/Routes/Services.js` | `reservaController/Model/Routes/Services.js` |
-| Criar | Docente, Técnico e Coordenação; vários horários; grupos em sequência automática | Só Docente; `hora_inicio` + datas; grupos em blocos de 50 min |
-| Listar do Docente | ❌ | ✅ `GET /mine?periodo=` com JOIN (docente, lab, área, blocos, PAP) |
-| Pendentes | `GET /` (tudo, sem JOIN) | ✅ `GET /pendentes` com JOIN |
-| Decidir | `PATCH /:id/approve` e `/:id/reject` (revalida conflito) | `POST /:id/decisao` |
-| Cancelar | ✅ `PATCH /:id/cancel` | ❌ |
-| Extra | — | Status ao vivo e relatórios |
-
-Se o #44 for mergeado como está, a API fica com **duas formas de criar e decidir reservas**, com regras diferentes.
-
-**Recomendação:** o #14 é a base (validação mais completa, transação com `FOR UPDATE`, revalidação de conflito na aprovação e mais testes). Pedir à Geovana para **rebasear o #44 sobre a `develop`** e:
-1. Remover do #44 o `POST /` e o `POST /:id/decisao`.
-2. Levar as **leituras** do #44 (`/mine`, `/pendentes` com JOIN, status ao vivo, relatórios) para o módulo `reservation*` do #14, na rota `/api/reservations`.
-
-No front, **a rota oficial passa a ser `/api/reservations`**. Os comentários em `reservaApi.js` que dizem `/api/reservas` devem ser corrigidos.
+O #14 e o #44 implementavam reservas em paralelo (`/api/reservations` e `/api/reservas`). A decisão foi manter o **#14 como base** e levar as leituras (`/mine` e as listagens) para o módulo dele. A parte de usuários do #44 entrou pelos PRs #58 e #61, e o resto foi descartado. Hoje existe **um só módulo**, em `/api/reservations`.
 
 ---
 
@@ -104,20 +58,22 @@ No front, **a rota oficial passa a ser `/api/reservations`**. Os comentários em
 
 | # | Tema | Backend (#14) | Front / PO | Impacto | Proposta |
 |---|---|---|---|---|---|
-| D1 | **Grupos (fracionamento)** | Calcula `ceil(qtd/35)` grupos e os coloca **em sequência automática**, com 5 min entre eles. **Ignora** o `grupo` enviado: se o front mandar 1 horário por grupo, cada um vira N grupos (duplica) | PO (Q-W10): **o Docente escolhe o horário de cada grupo** | 🔴 Bloqueia o passo 3b como especificado | **Backend:** quando os horários vierem com `grupo`, usar como estão (sem fracionar de novo), validando buffer e lotação. **Decidido (10/11):** o front sugere a sequência automática e o Docente pode mudar cada grupo. **Ponte até o backend mudar:** se o Docente manteve a sequência sugerida, o front manda 1 horário (o do grupo 1); se mudou algum grupo, o envio real espera o B4 |
-| D2 | **PAP** | Objeto `{ codigo, descricao }` | PO (Q-W1, Q-W12): **arquivo** JPG/PNG/PDF até 5 MB | 🔴 Bloqueia Saúde com PAP real | **Backend:** upload multipart (`POST /api/reservations` multipart, ou rota separada `POST /api/reservations/:id/pap`) e rota autenticada para ver o arquivo. **Decidido (10/11):** arquivo obrigatório + campo opcional "Código ou título da PAP". **Ponte até o upload existir:** o front manda `pap: { codigo }` com o código digitado (obrigatório no envio real enquanto não houver upload) |
-| D3 | **Turma** | Não há `turmas` nem `turma_id`; recebe `curso`, `disciplina`, `qtd_alunos` soltos | PO (Q-W2): passo 1 lista as turmas cadastradas | 🟡 Não bloqueia | **Ponte:** o front continua com o mock de turmas e envia `curso`, `disciplina` e `qtd_alunos` da turma escolhida. Quando existir `turmas`, troca por `turma_id` dentro de `criarReserva` |
-| D4 | **Quantidade de alunos** | `qtd_alunos` obrigatório | PO (Q-W11): o pedido **não tem campo** de quantidade | 🟢 Resolvido pela ponte do D3 | Enviar `turma.qtd_alunos` |
-| D5 | **Antecedência máxima em TI** | Seed com `antecedencia_max_dias = NULL` (sem limite) | PO (Q-W9): 15 dias também em TI | 🟢 Front é mais restritivo, não quebra | **Backend:** ajustar o seed de TI para 15 |
-| D6 | **Bloco de 50 min (Saúde)** | `duracao_bloco_min` não é lido nem validado | Front anda em blocos de 50 min | 🟢 Front garante | **Backend:** validar (evita pedido fora do bloco por API) |
-| D7 | **Conflito na criação** | Só checa conflito **ao aprovar**; na criação o Docente consegue pedir um horário já aprovado para outro | Front espera erro já no envio | 🟡 Experiência ruim | **Backend:** checar conflito com `APROVADA` no `POST` e responder `409`. Front checa antes pela disponibilidade |
-| D8 | **Justificativa na rejeição** | Opcional | Plano: obrigatória | 🟢 | Front exige; backend pode exigir depois |
-| D9 | **Código do agendamento** | Não existe `reservas.codigo` | Card e sucesso mostram código | 🟢 | Front mostra `#id` até existir |
+| D1 | **Grupos (fracionamento)** | Calcula `ceil(qtd/35)` grupos e os coloca **em sequência automática**, com 5 min entre eles. **Ignora** o `grupo` enviado: se o front mandar 1 horário por grupo, cada um vira N grupos (duplica) | PO (Q-W10): **o Docente escolhe o horário de cada grupo** | 🔴 Bloqueia o passo 3b como especificado | **Backend:** quando os horários vierem com `grupo`, usar como estão (sem fracionar de novo), validando buffer e lotação. **Decidido (10/11):** o front sugere a sequência automática e o Docente pode mudar cada grupo. **Ponte até o backend mudar:** se o Docente manteve a sequência sugerida, o front manda 1 horário (o do grupo 1); se mudou algum grupo, o envio real espera o B4 **✅ Resolvido (PR #63).** |
+| D2 | **PAP** | Objeto `{ codigo, descricao }` | PO (Q-W1, Q-W12): **arquivo** JPG/PNG/PDF até 5 MB | 🔴 Bloqueia Saúde com PAP real | **Backend:** upload multipart (`POST /api/reservations` multipart, ou rota separada `POST /api/reservations/:id/pap`) e rota autenticada para ver o arquivo. **Decidido (10/11):** arquivo obrigatório + campo opcional "Código ou título da PAP". **Ponte até o upload existir:** o front manda `pap: { codigo }` com o código digitado (obrigatório no envio real enquanto não houver upload) **✅ Resolvido (PR #63).** |
+| D3 | **Turma** | Não há `turmas` nem `turma_id`; recebe `curso`, `disciplina`, `qtd_alunos` soltos | PO (Q-W2): passo 1 lista as turmas cadastradas | 🟡 Não bloqueia | **Ponte:** o front continua com o mock de turmas e envia `curso`, `disciplina` e `qtd_alunos` da turma escolhida. Quando existir `turmas`, troca por `turma_id` dentro de `criarReserva` **🟡 Parcial:** tabela e rotas prontas; falta `reservas.turma_id`. |
+| D4 | **Quantidade de alunos** | `qtd_alunos` obrigatório | PO (Q-W11): o pedido **não tem campo** de quantidade | 🟢 Resolvido pela ponte do D3 | Enviar `turma.qtd_alunos` **✅ Resolvido (a quantidade vem da turma).** |
+| D5 | **Antecedência máxima em TI** | Seed com `antecedencia_max_dias = NULL` (sem limite) | PO (Q-W9): 15 dias também em TI | 🟢 Front é mais restritivo, não quebra | **Backend:** ajustar o seed de TI para 15 **✅ Resolvido (PR #63).** |
+| D6 | **Bloco de 50 min (Saúde)** | `duracao_bloco_min` não é lido nem validado | Front anda em blocos de 50 min | 🟢 Front garante | **Backend:** validar (evita pedido fora do bloco por API) **✅ Resolvido (PR #64).** |
+| D7 | **Conflito na criação** | Só checa conflito **ao aprovar**; na criação o Docente consegue pedir um horário já aprovado para outro | Front espera erro já no envio | 🟡 Experiência ruim | **Backend:** checar conflito com `APROVADA` no `POST` e responder `409`. Front checa antes pela disponibilidade **✅ Resolvido (PR #63).** |
+| D8 | **Justificativa na rejeição** | Opcional | Plano: obrigatória | 🟢 | Front exige; backend pode exigir depois **⏳ Pendente.** |
+| D9 | **Código do agendamento** | Não existe `reservas.codigo` | Card e sucesso mostram código | 🟢 | Front mostra `#id` até existir **✅ Resolvido (PR #63).** |
 | D10 | **Códigos de erro** | `400` e `409` | Plano de telas fala em `422` | 🟢 | Mocks do front passam a usar `400`/`409`, iguais ao backend |
-| D11 | **Fuso horário** | `luxon` com `zone: 'local'`; nenhum `TZ` configurado | 72 h contadas no horário de Sergipe | 🟡 Pode errar 3 h em container UTC | Definir `TZ=America/Maceio` no backend/Docker |
-| D12 | **Técnico só da sua área** | Aprova qualquer reserva | PO (Q-Q1): só a área dele | 🟡 | **Backend:** filtrar e checar `usuarios.area_id` em listar/aprovar/rejeitar |
+| D11 | **Fuso horário** | `luxon` com `zone: 'local'`; nenhum `TZ` configurado | 72 h contadas no horário de Sergipe | 🟡 Pode errar 3 h em container UTC | Definir `TZ=America/Maceio` no backend/Docker **✅ Resolvido (TZ no `env.js` e no `docker-compose.yml`).** |
+| D12 | **Técnico só da sua área** | Aprova qualquer reserva | PO (Q-Q1): só a área dele | 🟡 | **Backend:** filtrar e checar `usuarios.area_id` em listar/aprovar/rejeitar **✅ Resolvido (PR #63).** |
 
-### 3.3 Rotas que faltam no backend (ordem de prioridade)
+### 3.3 Rotas do backend (situação em 11/11/2026)
+
+> Já existem: `GET /api/reservations/mine`, `GET /api/laboratorios/:id/disponibilidade`, `GET /api/reservations/:id/pap` e `/api/turmas`. Confira no Swagger se as listagens (`GET /api/reservations` e `GET /:id`) já trazem o JOIN com `horarios[]` e os nomes que a tabela abaixo pede.
 
 | Prioridade | Rota | Para qual tela | Observação |
 |:---:|---|---|---|
@@ -132,12 +88,12 @@ No front, **a rota oficial passa a ser `/api/reservations`**. Os comentários em
 
 ## 4. Estado do front na `develop`
 
-- `entities/reserva/api/reservaApi.js`: `getMinhasReservas`, `getHistorico`, `getReservasPendentes`, **só com mock** (não olham `env.useMocks`).
-- `entities/reserva/ui/ReservaCard.jsx` e `model/labels.js`: card e rótulos de status prontos. O card espera **uma linha por bloco** (`data`, `hora_inicio`, `hora_fim`, `laboratorio: { id, nome, area_codigo }`, `docente_nome`, `codigo`).
-- `shared/api/http.js`: **só `post`** (o `get`, `put` e `del` estão em `feat/gestao-usuarios`). Falta `patch`.
-- `shared/config/env.js`: `VITE_USE_MOCKS=false` liga o backend real, mas só login e registro respeitam a flag hoje.
-- `pages/painel-docente`: o card **"+ Agendar Lab"** abre um **modal placeholder**. Não há Wizard.
-- Não há `Stepper`, `Calendar`, `TimeRangePicker`, `FileUpload` nem fila de aprovação na `develop`.
+- `entities/reserva/api/reservaApi.js`: `criarReserva` chama `POST /api/reservations` quando `VITE_USE_MOCKS=false`. `getMinhasReservas`, `getHistorico` e `getReservasPendentes` ainda são **só mock**.
+- `disponibilidadeApi` e `turmaApi`: só mock, embora o backend já tenha as rotas.
+- `areaApi` e `userApi` já respeitam a flag e usam o backend real.
+- `shared/api/http.js`: tem `get`, `post`, `put` e `del`. **Falta `patch`**, necessário para aprovar, rejeitar e cancelar.
+- O card `ReservaCard` espera **uma linha por bloco** (`data`, `hora_inicio`, `hora_fim`, `laboratorio: { id, nome, area_codigo }`, `docente_nome`, `codigo`).
+- O Wizard "Agendar Lab" está implementado (PR #59). Ainda não há a fila de aprovação.
 
 ---
 
@@ -145,13 +101,17 @@ No front, **a rota oficial passa a ser `/api/reservations`**. Os comentários em
 
 ### Fase 0 — Juntar as peças na `develop` (front, 1 dia)
 
+**Situação (11/11/2026):** ✅ concluída. Todos os PRs de componentes, mocks e decisões estão na `develop`.
+
 | # | Tarefa | Branch | Observação |
 |---|---|---|---|
 | F0.1 | Push de `feat/ui-timepicker-switch` e `docs/decisoes-wizard` e abrir os PRs | locais | Estão só na sua máquina |
 | F0.2 | Atualizar com a `develop` e mergear, nesta ordem: `docs/decisoes-wizard` → `feat/gestao-usuarios` (traz o `http.js`) → `feat/ui-stepper-calendar` → `feat/ui-timepicker-switch` → `feat/reserva-regras` | todas estão 8 commits atrás | Possíveis conflitos: `entities/laboratorio/api/laboratorioApi.js` e `laboratorios.mock.js` (reserva-regras × develop), `shared/api/index.js` (gestao-usuarios) |
-| F0.3 | Apagar as branches `[gone]` (§1.2) | — | — |
+| F0.3 | Apagar as branches já mergeadas | — | Feito em 11/11/2026 |
 
 ### Fase 1 — Alinhar o backend (time do backend, em paralelo com as fases 2 e 3)
+
+**Situação (11/11/2026):** ✅ quase toda concluída (PRs #14, #63 e #64): `/mine`, disponibilidade, grupos explícitos, conflito no `POST`, TI com 15 dias, bloco de 50 min, `TZ`, PAP em arquivo e `turmas`. **Pendente:** `reservas.turma_id` e justificativa obrigatória na rejeição (D8).
 
 | # | Tarefa | Bloqueia |
 |---|---|---|
@@ -166,6 +126,8 @@ No front, **a rota oficial passa a ser `/api/reservations`**. Os comentários em
 Os itens B1, B2, B3 e B4 viram issues para o backend; os outros podem entrar no `BACKLOG_BACKEND.md` (PR #45).
 
 ### Fase 2 — Camada de integração no front (pode começar logo após a Fase 0)
+
+**Situação (11/11/2026):** 🟡 parcial. `criarReserva` já fala com o backend real; as leituras, a disponibilidade e as turmas ainda são só mock, e falta o `patch` no `http.js`.
 
 Regra: **a tela nunca sabe se está em mock ou no backend.** Cada função da `entities/*/api` decide pela `env.useMocks`, e um adaptador converte a resposta do backend para o formato que as telas já usam.
 
@@ -195,6 +157,8 @@ Montagem do corpo do `POST` a partir do rascunho do Wizard:
 
 ### Fase 3 — Tela de agendamento: Wizard "Agendar Lab" (front)
 
+**Situação (11/11/2026):** ✅ concluída (PR #59, com ajustes de blocos de 50 min no #64).
+
 Especificação completa no `PLANO_SUBTASKS_TELAS.md` (seção 3.2, branch `docs/decisoes-wizard`). Situação de cada peça:
 
 | # | Subtask | Situação | Onde |
@@ -219,6 +183,8 @@ Assim que W8 estiver pronto, **o Docente já cria reservas reais** (com `VITE_US
 
 ### Fase 4 — Ligar as listas (depende de B2 e B6)
 
+**Situação (11/11/2026):** ⏳ pendente. O backend já está pronto; falta ligar as listas e criar a fila de aprovação.
+
 | # | Tarefa |
 |---|---|
 | L1 | Painel do Docente e Histórico com `GET /mine` (via I4); botão **Cancelar** no detalhe da reserva (`ConfirmDialog` + `PATCH /:id/cancel`) |
@@ -227,6 +193,8 @@ Assim que W8 estiver pronto, **o Docente já cria reservas reais** (com `VITE_US
 | L4 | Novo card "Pendente" aparece no carrossel depois do envio (recarregar a lista) |
 
 ### Fase 5 — Virar a chave
+
+**Situação (11/11/2026):** ⏳ pendente.
 
 - Testar de ponta a ponta com `VITE_USE_MOCKS=false`: Docente cria (TI e Saúde) → Técnico vê na fila → aprova → aparece aprovada no painel do Docente → Docente cancela.
 - Casos de erro: menos de 72 h, além de 15 dias, conflito na aprovação, laboratório inativo, sem token (401), Docente abrindo reserva de outro (403).
@@ -255,7 +223,5 @@ Assim que W8 estiver pronto, **o Docente já cria reservas reais** (com `VITE_US
 | Arquivo | Quem mexe | Como evitar |
 |---|---|---|
 | `entities/reserva/api/reservaApi.js` | I3, I4, W8, L1, L2 | Uma função nova por PR; não reformatar |
-| `entities/reserva/index.js` | reserva-regras, I2, I3 | Mergear `feat/reserva-regras` antes de começar a Fase 2 |
-| `shared/api/http.js` | gestao-usuarios, I1 | Mergear `feat/gestao-usuarios` antes do I1 |
+| `shared/api/http.js` | I1 (adicionar `patch`) | Um PR só, pequeno |
 | `pages/painel-docente/PainelDocentePage.jsx` | W1, L1, L4 | W1 só troca o placeholder pelo `<AgendarLabModal>` |
-| `backend/src/app.js` e `reservation*` | #44, B2–B6 | Resolver o §2 antes de qualquer rota nova |
