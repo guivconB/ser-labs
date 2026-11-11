@@ -270,3 +270,10 @@ export function mockDeactivateUser(id, { delay } = {}) {
     getDelayConfig(delay),
   );
 }
+
+export function mockChangeOwnPassword({ senha_atual, senha_nova }, { delay } = {}) {
+  if (!senha_atual || !senha_nova) {
+    return mockError('senha_atual e senha_nova são obrigatórias', 400, getDelayConfig(delay));
+  }
+  return mockResponse({ message: 'Senha alterada com sucesso' }, getDelayConfig(delay));
+}

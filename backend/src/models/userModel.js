@@ -17,6 +17,7 @@ const PUBLIC_COLUMNS = `
 
 const DIRECTORY_COLUMNS = 'id, nome, email, matricula, perfil, area_id, ativo';
 
+// Toda conta criada aqui nasce com senha temporária, então exige troca no primeiro acesso.
 export async function create({
   nome,
   email,
@@ -30,8 +31,8 @@ export async function create({
 }) {
   const sql = `
     INSERT INTO usuarios
-      (nome, email, senha_hash, matricula, perfil, curso_vinculado, setor, turno, area_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (nome, email, senha_hash, matricula, perfil, curso_vinculado, setor, turno, area_id, must_change_password)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
   `;
 
   const result = await query(sql, [
@@ -79,6 +80,22 @@ export async function findByPerfil(perfil) {
   const sql = `SELECT ${PUBLIC_COLUMNS} FROM usuarios WHERE perfil = ? ORDER BY id`;
 
   return await query(sql, [perfil]);
+}
+
+export async function findPasswordHashById(id) {
+  const results = await query('SELECT senha_hash FROM usuarios WHERE id = ? LIMIT 1', [id]);
+
+  return results.length > 0 ? results[0].senha_hash : null;
+}
+
+// Grava a nova senha e encerra a obrigação de troca do primeiro acesso
+export async function updatePasswordById(id, senha_hash) {
+  const result = await query(
+    'UPDATE usuarios SET senha_hash = ?, must_change_password = FALSE WHERE id = ? AND ativo = TRUE',
+    [senha_hash, id],
+  );
+
+  return result.affectedRows > 0;
 }
 
 export async function updateById(id, { nome, email }) {

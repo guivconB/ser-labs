@@ -1,11 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SESSION_EXPIRED_EVENT } from '@/shared/api';
-import { getToken, saveSession } from '@/shared/lib';
+import { changeOwnPassword } from '@/entities/user';
+import { getToken, getUser, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { loginUser } from '@/features/login/api/loginUser.js';
 import App from './App.jsx';
 
 jest.mock('@/features/login/api/loginUser.js');
+jest.mock('@/entities/user', () => ({
+  ...jest.requireActual('@/entities/user'),
+  changeOwnPassword: jest.fn(),
+}));
 
 const USERS = {
   DOCENTE: { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' },
@@ -74,6 +79,73 @@ describe('App (rotas)', () => {
   it('renderiza a página 404 em rotas inexistentes', () => {
     renderAt('/rota-que-nao-existe');
     expect(screen.getByRole('heading', { name: /404/i })).toBeInTheDocument();
+  });
+
+  describe('primeiro acesso (senha temporária)', () => {
+    function loginComSenhaTemporaria() {
+      const user = { ...USERS.TECNICO, must_change_password: true };
+      saveSession({ token: makeToken({ id: user.id, perfil: user.perfil }), user });
+    }
+
+    it('manda quem tem senha temporária para "/trocar-senha", mesmo pedindo o painel', () => {
+      loginComSenhaTemporaria();
+      renderAt('/painel/tecnico');
+
+      expect(screen.getByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/trocar-senha');
+    });
+
+    it('quem já trocou a senha ainda pode abrir a tela de troca voluntariamente', () => {
+      loginAs('TECNICO');
+      renderAt('/trocar-senha');
+      expect(screen.getByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
+    });
+
+    it('depois de trocar a senha, vai para o painel do perfil', async () => {
+      changeOwnPassword.mockResolvedValue({ message: 'ok' });
+      loginComSenhaTemporaria();
+      renderAt('/trocar-senha');
+
+      fireEvent.change(screen.getByLabelText('Senha temporária'), {
+        target: { value: 'temp-123' },
+      });
+      fireEvent.change(screen.getByLabelText('Nova senha'), {
+        target: { value: 'senha-nova-123' },
+      });
+      fireEvent.change(screen.getByLabelText('Confirmar nova senha'), {
+        target: { value: 'senha-nova-123' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
+
+      await waitFor(() => expect(window.location.pathname).toBe('/painel/tecnico'));
+      expect(getUser().must_change_password).toBe(false);
+    });
+
+    it('Sair encerra a sessão e volta ao login', () => {
+      loginComSenhaTemporaria();
+      renderAt('/trocar-senha');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+
+      expect(getToken()).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    });
+
+    it('no login com senha temporária, vai para a troca de senha', async () => {
+      loginUser.mockResolvedValue({
+        token: makeToken({ id: 3, perfil: 'TECNICO' }),
+        user: { ...USERS.TECNICO, must_change_password: true },
+      });
+      renderAt('/login');
+
+      fireEvent.change(screen.getByLabelText('Email'), {
+        target: { value: 'carla@serlabs.edu.br' },
+      });
+      fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'temp-123' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+      expect(await screen.findByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
+    });
   });
 
   describe('painel', () => {

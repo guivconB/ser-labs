@@ -18,6 +18,10 @@ export function LoginPage() {
     const { user } = signIn(loginResponse);
     // Volta para a página que a pessoa tentou abrir antes do login, se houver
     const from = location.state?.from;
+    if (user.must_change_password) {
+      navigate(ROUTES.TROCAR_SENHA, { replace: true });
+      return;
+    }
     navigate(from?.startsWith(ROUTES.PAINEL) ? from : getHomePath(user.perfil), { replace: true });
   }
 

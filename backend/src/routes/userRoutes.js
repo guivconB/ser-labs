@@ -3,6 +3,7 @@ import express from 'express';
 import {
   createUser,
   loginUser,
+  changeOwnPassword,
   listUsers,
   getUser,
   updateUser,
@@ -180,6 +181,40 @@ router.post('/login', loginUser);
  */
 router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUser);
 router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
+
+/**
+ * @openapi
+ * /users/me/password:
+ *   put:
+ *     summary: Trocar a própria senha (primeiro acesso ou rotina)
+ *     description: Exige a senha atual (a temporária, no primeiro acesso) e encerra a obrigação de troca. Erros de senha respondem 400, nunca 401.
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [senha_atual, senha_nova]
+ *             properties:
+ *               senha_atual:
+ *                 type: string
+ *               senha_nova:
+ *                 type: string
+ *                 minLength: 8
+ *                 maxLength: 72
+ *     responses:
+ *       '200':
+ *         description: Senha alterada
+ *       '400':
+ *         description: Dados inválidos, senha atual incorreta ou nova senha igual à atual
+ *       '401':
+ *         description: Não autenticado
+ */
+router.put('/me/password', authMiddleware, changeOwnPassword);
 
 /**
  * @openapi

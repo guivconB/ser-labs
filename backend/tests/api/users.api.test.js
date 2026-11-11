@@ -15,6 +15,8 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findPasswordHashById: jest.fn(),
+  updatePasswordById: jest.fn(),
 }));
 
 const userModel = await import('../../src/models/userModel.js');
@@ -409,6 +411,50 @@ describe('API /api/users', () => {
       userModel.deactivateById.mockRejectedValue(new Error('boom'));
 
       await desativar(9).expect(500);
+    });
+  });
+
+  describe('PUT /me/password', () => {
+    const SENHA = 'senha-correta-123';
+    const trocar = (body, claims = DOCENTE) =>
+      request(app).put('/api/users/me/password').set('Authorization', bearer(claims)).send(body);
+
+    it('troca a própria senha usando a senha atual', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash(SENHA, 4));
+      userModel.updatePasswordById.mockResolvedValue(true);
+
+      const res = await trocar({ senha_atual: SENHA, senha_nova: 'nova-senha-456' }).expect(200);
+
+      expect(res.body).toEqual({ message: 'Senha alterada com sucesso' });
+      expect(userModel.updatePasswordById).toHaveBeenCalledWith(DOCENTE.id, expect.any(String));
+      expect(userModel.findPasswordHashById).toHaveBeenCalledWith(DOCENTE.id);
+    });
+
+    it('responde 400 (nunca 401) para senha atual incorreta', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash(SENHA, 4));
+
+      const res = await trocar({ senha_atual: 'errada', senha_nova: 'nova-senha-456' }).expect(400);
+
+      expect(res.body).toEqual({ error: 'Senha atual incorreta' });
+      expect(userModel.updatePasswordById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sem corpo', undefined],
+      ['sem senha nova', { senha_atual: SENHA }],
+      ['com senha nova curta', { senha_atual: SENHA, senha_nova: 'curta' }],
+      ['com senha nova longa demais', { senha_atual: SENHA, senha_nova: 'x'.repeat(73) }],
+      ['com tipos inválidos', { senha_atual: 123, senha_nova: ['abc'] }],
+    ])('responde 400 %s', async (_caso, body) => {
+      await trocar(body).expect(400);
+      expect(userModel.findPasswordHashById).not.toHaveBeenCalled();
+    });
+
+    it('responde 401 sem token', async () => {
+      await request(app)
+        .put('/api/users/me/password')
+        .send({ senha_atual: SENHA, senha_nova: 'nova-senha-456' })
+        .expect(401);
     });
   });
 });

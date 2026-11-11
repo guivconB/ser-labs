@@ -13,6 +13,8 @@ jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findPasswordHashById: jest.fn(),
+  updatePasswordById: jest.fn(),
 }));
 
 const userModel = await import('../../../src/models/userModel.js');
@@ -74,7 +76,18 @@ describe('userServices', () => {
         nome: 'Maria Souza',
         email: 'maria@faculdade.edu.br',
         perfil: 'COORDENACAO',
+        must_change_password: false,
       });
+    });
+
+    it('sinaliza must_change_password quando a conta ainda usa a senha temporária', async () => {
+      userModel.findByEmail.mockResolvedValue(
+        buildUserRow({ senha_hash: senhaHash, must_change_password: 1 }),
+      );
+
+      const result = await userService.loginUser({ email: 'x@y.com', senha: SENHA });
+
+      expect(result.user.must_change_password).toBe(true);
     });
 
     it('não coloca senha_hash nem no token nem na resposta', async () => {
@@ -153,5 +166,50 @@ describe('userServices', () => {
   it('expõe os mesmos valores dos ENUMs do schema.sql', () => {
     expect(userService.PERFIS).toEqual(['DOCENTE', 'TECNICO', 'COORDENACAO']);
     expect(userService.TURNOS).toEqual(['MANHA', 'TARDE', 'NOITE']);
+  });
+
+  describe('changePassword', () => {
+    beforeEach(() => {
+      userModel.findPasswordHashById.mockReset();
+      userModel.updatePasswordById.mockReset();
+    });
+
+    it('grava o hash bcrypt da nova senha quando a atual confere', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(senhaHash);
+      userModel.updatePasswordById.mockResolvedValue(true);
+
+      await userService.changePassword(5, { senha_atual: SENHA, senha_nova: 'nova-senha-456' });
+
+      const [id, novoHash] = userModel.updatePasswordById.mock.calls[0];
+      expect(id).toBe(5);
+      expect(novoHash).not.toBe('nova-senha-456');
+      await expect(bcrypt.compare('nova-senha-456', novoHash)).resolves.toBe(true);
+    });
+
+    it('rejeita senha atual incorreta sem gravar nada', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(senhaHash);
+
+      await expect(
+        userService.changePassword(5, { senha_atual: 'errada', senha_nova: 'nova-senha-456' }),
+      ).rejects.toThrow('Senha atual incorreta');
+      expect(userModel.updatePasswordById).not.toHaveBeenCalled();
+    });
+
+    it('rejeita usuário inexistente como senha atual incorreta', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(null);
+
+      await expect(
+        userService.changePassword(99, { senha_atual: SENHA, senha_nova: 'nova-senha-456' }),
+      ).rejects.toBeInstanceOf(userService.SenhaInvalidaError);
+    });
+
+    it('rejeita nova senha igual à atual', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(senhaHash);
+
+      await expect(
+        userService.changePassword(5, { senha_atual: SENHA, senha_nova: SENHA }),
+      ).rejects.toThrow('diferente da senha atual');
+      expect(userModel.updatePasswordById).not.toHaveBeenCalled();
+    });
   });
 });

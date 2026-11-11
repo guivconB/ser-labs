@@ -6,6 +6,8 @@ export const ROUTES = Object.freeze({
   LOGIN_SESSAO_EXPIRADA: '/login?expirado=true',
   ESQUECI_SENHA: '/esqueci-senha',
   REGISTRAR: '/registrar',
+  // Primeiro acesso: obrigatório enquanto a senha for a temporária
+  TROCAR_SENHA: '/trocar-senha',
   PAINEL: '/painel',
   PAINEL_DOCENTE: '/painel/docente',
   PAINEL_TECNICO: '/painel/tecnico',

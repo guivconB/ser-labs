@@ -1,5 +1,6 @@
 export {
   USERS_ENDPOINT,
+  changeOwnPassword,
   createUser,
   deactivateUser,
   getUser,

@@ -146,6 +146,7 @@ npm run dev
 
 #### ✅ Checklist de homologação E2E (modo real)
 
+0. **Banco já existente?** Rode `backend/db/migrations/2026-11-11_usuarios_must_change_password.sql` (o `schema.sql` só roda na criação do volume).
 1. Suba o MySQL (`docker compose up -d`) e o backend (`npm run dev` em `backend/`).
 2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
 3. Entre com a Coordenação seed: `coordenacao@serlabs.edu.br` / `coordenacao123`.
@@ -153,7 +154,8 @@ npm run dev
 5. Crie um **Técnico** escolhendo área e turno; copie a **senha temporária** exibida.
 6. Edite o nome e o e-mail do usuário recém-criado.
 7. Desative o usuário pela tabela. Em outra janela anônima, entre com ele antes de desativar e, depois, repita qualquer ação: a próxima requisição deve responder 401 e o app volta para `/login?expirado=true` com o aviso de sessão expirada.
-8. Confirme que `/registrar` mostra o aviso de que o acesso é liberado pela Coordenação.
+8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
+9. Confirme que `/registrar` mostra o aviso de que o acesso é liberado pela Coordenação.
 
 ---
 

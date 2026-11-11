@@ -7,6 +7,7 @@ import { PainelDocentePage } from '@/pages/painel-docente';
 import { PainelLaboratorioPage } from '@/pages/painel-laboratorio';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
 import { RegisterPage } from '@/pages/register';
+import { TrocarSenhaPage } from '@/pages/trocar-senha';
 import { ROUTES } from '@/shared/config/routes.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelRedirect, ProtectedRoute, PublicOnlyRoute } from './routes/ProtectedRoute.jsx';
@@ -22,6 +23,10 @@ function App() {
               <Route path={ROUTES.LOGIN} element={<LoginPage />} />
               <Route path={ROUTES.ESQUECI_SENHA} element={<ForgotPasswordPage />} />
               <Route path={ROUTES.REGISTRAR} element={<RegisterPage />} />
+            </Route>
+
+            <Route element={<ProtectedRoute allowPendingPassword />}>
+              <Route path={ROUTES.TROCAR_SENHA} element={<TrocarSenhaPage />} />
             </Route>
 
             <Route element={<ProtectedRoute />}>

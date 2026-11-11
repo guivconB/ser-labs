@@ -22,6 +22,16 @@ export function SessionProvider({ children }) {
     setSession(null);
   }, []);
 
+  // Depois de trocar a senha temporária, libera o acesso ao restante do app
+  const completePasswordChange = useCallback(() => {
+    setSession((current) => {
+      if (!current) return current;
+      const next = { ...current, user: { ...current.user, must_change_password: false } };
+      storeSession(next);
+      return next;
+    });
+  }, []);
+
   // Recebe a resposta do login ({ token, user }) e inicia a sessão
   const signIn = useCallback(({ token, user }) => {
     const next = createSession(token, user);
@@ -66,8 +76,9 @@ export function SessionProvider({ children }) {
       sessionExpired,
       signIn,
       signOut,
+      completePasswordChange,
     }),
-    [session, sessionExpired, signIn, signOut],
+    [session, sessionExpired, signIn, signOut, completePasswordChange],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

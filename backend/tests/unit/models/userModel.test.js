@@ -86,6 +86,36 @@ describe('userModel', () => {
     });
   });
 
+  it('create marca a conta para trocar a senha temporária no primeiro acesso', async () => {
+    query.mockResolvedValueOnce({ insertId: 1 }).mockResolvedValueOnce([buildUser()]);
+
+    await userModel.create({ nome: 'N', email: 'e', senha_hash: 'h', perfil: 'DOCENTE' });
+
+    expect(sqlDaChamada(0)).toMatch(/must_change_password\)\s+VALUES \(.*TRUE\)/s);
+  });
+
+  it('updatePasswordById troca o hash e zera must_change_password', async () => {
+    query.mockResolvedValue({ affectedRows: 1 });
+
+    await expect(userModel.updatePasswordById(7, 'novo-hash')).resolves.toBe(true);
+
+    expect(sqlDaChamada()).toMatch(/SET senha_hash = \?, must_change_password = FALSE/);
+    expect(paramsDaChamada()).toEqual(['novo-hash', 7]);
+  });
+
+  it('updatePasswordById devolve false quando nenhuma conta ativa é atualizada', async () => {
+    query.mockResolvedValue({ affectedRows: 0 });
+
+    await expect(userModel.updatePasswordById(7, 'h')).resolves.toBe(false);
+  });
+
+  it('findPasswordHashById devolve o hash ou null', async () => {
+    query.mockResolvedValueOnce([{ senha_hash: 'abc' }]).mockResolvedValueOnce([]);
+
+    await expect(userModel.findPasswordHashById(1)).resolves.toBe('abc');
+    await expect(userModel.findPasswordHashById(2)).resolves.toBeNull();
+  });
+
   it('findAll devolve todas as linhas', async () => {
     const rows = [buildUser({ id: 1 }), buildUser({ id: 2 })];
     query.mockResolvedValue(rows);
