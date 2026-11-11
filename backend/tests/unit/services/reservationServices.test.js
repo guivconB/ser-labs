@@ -19,6 +19,7 @@ const HEALTH_RULES = {
   antecedencia_min_horas: 72,
   antecedencia_max_dias: 15,
   lotacao_padrao: 35,
+  duracao_bloco_min: 50,
   buffer_min: 5,
   max_datas_por_reserva: 10,
 };
@@ -27,6 +28,7 @@ const TI_RULES = {
   codigo: 'TI',
   antecedencia_max_dias: null,
   lotacao_padrao: null,
+  duracao_bloco_min: null,
 };
 
 function blockAt(date, start = date.toFormat('HH:mm'), end = null) {
@@ -131,6 +133,42 @@ describe('reservationServices', () => {
       ).not.toThrow();
     });
 
+    it('aceita em Saúde horários com blocos de 50 min colados (50, 100 e 150 min)', () => {
+      const date = today.plus({ days: 5 });
+      for (const fim of ['19:20', '20:10', '21:00']) {
+        expect(() =>
+          reservationService.validateReservationTimes(
+            [blockAt(date, '18:30', fim)],
+            HEALTH_RULES,
+            now,
+          ),
+        ).not.toThrow();
+      }
+    });
+
+    it.each([
+      ['menor que um bloco', '19:00'],
+      ['entre dois blocos', '19:40'],
+    ])('rejeita em Saúde horário %s', (_cenario, fim) => {
+      expect(() =>
+        reservationService.validateReservationTimes(
+          [blockAt(today.plus({ days: 5 }), '18:30', fim)],
+          HEALTH_RULES,
+          now,
+        ),
+      ).toThrow('duração múltipla de 50 minutos');
+    });
+
+    it('não exige blocos em TI (duração livre)', () => {
+      expect(() =>
+        reservationService.validateReservationTimes(
+          [blockAt(today.plus({ days: 5 }), '18:30', '19:40')],
+          TI_RULES,
+          now,
+        ),
+      ).not.toThrow();
+    });
+
     it.each([
       ['lista ausente', undefined],
       ['lista vazia', []],
@@ -193,6 +231,44 @@ describe('reservationServices', () => {
         ],
       }),
     );
+  });
+
+  it('replica em sequência um horário de Saúde com 2 blocos colados', async () => {
+    const date = DateTime.now().plus({ days: 5 }).startOf('day');
+    await reservationService.createReservation(
+      createData({ qtd_alunos: 60, horarios: [blockAt(date, '13:00', '14:40')] }),
+    );
+
+    expect(reservationModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        horarios: [
+          expect.objectContaining({ grupo: 1, hora_inicio: '13:00', hora_fim: '14:40' }),
+          expect.objectContaining({ grupo: 2, hora_inicio: '14:45', hora_fim: '16:25' }),
+        ],
+      }),
+    );
+  });
+
+  it('aceita grupos explícitos de Saúde com 2 blocos colados cada', async () => {
+    const date = DateTime.now().plus({ days: 5 }).startOf('day');
+    const horarios = [
+      { ...blockAt(date, '13:00', '14:40'), grupo: 1, qtd_alunos: 30 },
+      { ...blockAt(date, '15:00', '16:40'), grupo: 2, qtd_alunos: 30 },
+    ];
+
+    await reservationService.createReservation(createData({ qtd_alunos: 60, horarios }));
+
+    expect(reservationModel.create).toHaveBeenCalledWith(expect.objectContaining({ horarios }));
+  });
+
+  it('rejeita horário de Saúde fora dos blocos de 50 min sem gravar', async () => {
+    const date = DateTime.now().plus({ days: 5 }).startOf('day');
+    await expect(
+      reservationService.createReservation(
+        createData({ horarios: [blockAt(date, '13:00', '14:00')] }),
+      ),
+    ).rejects.toThrow('duração múltipla de 50 minutos');
+    expect(reservationModel.create).not.toHaveBeenCalled();
   });
 
   it('rejeita horários extras que colidem com o fracionamento de grupos', async () => {

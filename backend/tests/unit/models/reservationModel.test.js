@@ -26,6 +26,7 @@ const rules = {
   antecedencia_min_horas: 72,
   antecedencia_max_dias: 15,
   lotacao_padrao: 35,
+  duracao_bloco_min: 50,
   buffer_min: 5,
   max_datas_por_reserva: 10,
 };
@@ -64,6 +65,8 @@ describe('reservationModel', () => {
 
     await expect(reservationModel.getLaboratoryRules(7)).resolves.toEqual(rules);
     expect(query.mock.calls[0][0]).toMatch(/JOIN areas a ON a\.id = l\.area_id/);
+    // Sem este campo a validação dos blocos de 50 min de Saúde não roda
+    expect(query.mock.calls[0][0]).toMatch(/a\.duracao_bloco_min/);
     expect(query).toHaveBeenCalledWith(expect.stringContaining('WHERE l.id = ?'), [7]);
   });
 
