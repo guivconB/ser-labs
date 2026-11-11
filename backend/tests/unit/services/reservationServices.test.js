@@ -59,8 +59,8 @@ describe('reservationServices', () => {
   });
 
   describe('validateReservationTimes', () => {
-    const now = new Date(2026, 0, 1, 10, 0, 0);
-    const today = DateTime.fromJSDate(now);
+    const now = DateTime.fromISO('2026-01-01T10:00:00', { zone: 'America/Maceio' }).toJSDate();
+    const today = DateTime.fromJSDate(now, { zone: 'America/Maceio' });
 
     it('permite horário exatamente 72 horas à frente', () => {
       expect(() =>

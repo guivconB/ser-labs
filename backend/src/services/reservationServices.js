@@ -107,9 +107,10 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
     throw invalidReservation('Informe ao menos um horário para a reserva');
   }
 
+  const referenceNow = DateTime.fromJSDate(now).setZone('America/Maceio');
   const minimumNoticeHours = Number(rules.antecedencia_min_horas);
-  const minimumStart = DateTime.fromJSDate(now).plus({ hours: minimumNoticeHours });
-  const today = DateTime.fromJSDate(now).startOf('day');
+  const minimumStart = referenceNow.plus({ hours: minimumNoticeHours });
+  const today = referenceNow.startOf('day');
   const maxDate =
     rules.antecedencia_max_dias == null
       ? null
