@@ -6,7 +6,6 @@ import { LoginPage } from '@/pages/login';
 import { PainelDocentePage } from '@/pages/painel-docente';
 import { PainelLaboratorioPage } from '@/pages/painel-laboratorio';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
-import { RegisterPage } from '@/pages/register';
 import { TrocarSenhaPage } from '@/pages/trocar-senha';
 import { ROUTES } from '@/shared/config/routes.js';
 import { ToastProvider } from '@/shared/ui/Toast';
@@ -22,7 +21,6 @@ function App() {
               <Route path={ROUTES.INTRO} element={<IntroPage />} />
               <Route path={ROUTES.LOGIN} element={<LoginPage />} />
               <Route path={ROUTES.ESQUECI_SENHA} element={<ForgotPasswordPage />} />
-              <Route path={ROUTES.REGISTRAR} element={<RegisterPage />} />
             </Route>
 
             <Route element={<ProtectedRoute allowPendingPassword />}>

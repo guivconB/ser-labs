@@ -28,7 +28,6 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <LoginForm
-        registerPath={ROUTES.REGISTRAR}
         forgotPasswordPath={ROUTES.ESQUECI_SENHA}
         onLoggedIn={handleLoggedIn}
         notice={sessaoExpirada ? MENSAGEM_SESSAO_EXPIRADA : undefined}

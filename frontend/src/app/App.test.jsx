@@ -39,11 +39,9 @@ describe('App (rotas)', () => {
     expect(screen.getByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
   });
 
-  it('em "/registrar" avisa que o acesso é liberado pela Coordenação', () => {
+  it('não existe cadastro público: "/registrar" cai na página 404', () => {
     renderAt('/registrar');
-    expect(screen.getByRole('heading', { name: 'Primeiro acesso' })).toBeInTheDocument();
-    expect(screen.getByText(/exclusivamente pela/)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /404/i })).toBeInTheDocument();
   });
 
   it('mostra o aviso de sessão expirada em "/login?expirado=true"', () => {

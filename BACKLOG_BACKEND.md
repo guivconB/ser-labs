@@ -14,7 +14,7 @@ O que ainda falta no backend do SERLabs e as decisões de arquitetura já discut
 ## 1. Pendências na `develop`
 
 - [ ] **`GET /api/users/:id` aberto para qualquer usuário logado.** Em [`userRoutes.js`](./backend/src/routes/userRoutes.js), a rota só exige `authMiddleware`, então um docente lê os dados de qualquer usuário trocando o id. Deve liberar só o próprio usuário e a Coordenação. _(O PR #44 já corrige; se ele for dividido, a correção vai no PR de usuários.)_
-- [ ] **Remover o auto-cadastro público do frontend.** Decisão de 10/11: o auto-registro foi **descontinuado** e só a Coordenação cadastra contas (`POST /api/users`, já existe e é protegido). O código ainda não acompanhou:
+- [x] **Remover o auto-cadastro público do frontend.** _(Feito: rota `/registrar`, link "Primeira vez?", `RegisterForm` e `registerUser.js` removidos.)_ Decisão de 10/11: o auto-registro foi **descontinuado** e só a Coordenação cadastra contas (`POST /api/users`, já existe e é protegido). O código ainda não acompanhou:
   - o [`App.jsx`](./frontend/src/app/App.jsx) ainda expõe `ROUTES.REGISTRAR` com a `RegisterPage`;
   - o `features/register/api/registerUser.js` chama `/api/users/register`, um endpoint que nunca existiu no backend;
   - o `LoginForm` ainda tem o link "Primeira vez?" para essa rota.

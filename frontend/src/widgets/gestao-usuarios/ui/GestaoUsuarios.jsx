@@ -7,7 +7,7 @@ import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
-import { AREAS_PADRAO, criarLookupAreas } from './areas.js';
+import { criarLookupAreas } from './areas.js';
 import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
 import { UsuarioModal } from './UsuarioModal.jsx';
 import './GestaoUsuarios.css';
@@ -40,8 +40,9 @@ export function GestaoUsuarios() {
   const [erro, setErro] = useState(null);
   const [tentativa, setTentativa] = useState(0);
 
-  // Áreas: começa com o padrão local e é substituído pelo retorno de getAreas()
-  const [areas, setAreas] = useState(AREAS_PADRAO);
+  // Áreas vindas de getAreas(); se falhar, o cadastro de Técnico avisa (sem ids supostos)
+  const [areas, setAreas] = useState([]);
+  const [areasErro, setAreasErro] = useState(false);
   const { getArea, formatArea } = useMemo(() => criarLookupAreas(areas), [areas]);
 
   // Filtros
@@ -73,10 +74,16 @@ export function GestaoUsuarios() {
 
     getAreas()
       .then((lista) => {
-        if (!cancelado && Array.isArray(lista) && lista.length > 0) setAreas(lista);
+        if (cancelado) return;
+        if (Array.isArray(lista) && lista.length > 0) {
+          setAreas(lista);
+          setAreasErro(false);
+        } else {
+          setAreasErro(true);
+        }
       })
       .catch(() => {
-        // Mantém as áreas padrão se a requisição falhar
+        if (!cancelado) setAreasErro(true);
       });
 
     return () => {
@@ -544,6 +551,7 @@ export function GestaoUsuarios() {
         onClose={() => setModalUsuarioAberto(false)}
         usuario={usuarioEmEdicao}
         areas={areas}
+        areasErro={areasErro}
         onSuccess={handleSucessoUsuario}
       />
 

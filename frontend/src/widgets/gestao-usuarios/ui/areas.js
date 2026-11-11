@@ -1,15 +1,11 @@
-// Áreas padrão usadas como fallback enquanto GET /api/areas não responde (ou se falhar).
-export const AREAS_PADRAO = [
-  { id: 1, codigo: 'SAUDE', nome: 'Saúde' },
-  { id: 2, codigo: 'TI', nome: 'Tecnologia da Informação' },
-];
-
-export function montarOpcoesArea(areas = AREAS_PADRAO) {
+// As áreas vêm sempre de GET /api/areas (getAreas). Não há lista de reserva com ids fixos:
+// se a busca falhar, o cadastro de Técnico avisa em vez de supor ids que podem não existir.
+export function montarOpcoesArea(areas = []) {
   return areas.map((area) => ({ value: String(area.id), label: area.nome }));
 }
 
 // Cria as funções de consulta sobre a lista de áreas vigente.
-export function criarLookupAreas(areas = AREAS_PADRAO) {
+export function criarLookupAreas(areas = []) {
   const porId = new Map(areas.map((area) => [Number(area.id), area]));
 
   function getArea(areaId) {

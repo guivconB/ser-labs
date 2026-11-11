@@ -5,7 +5,10 @@ import { Button } from '@/shared/ui/Button';
 import { SelectField, TextField } from '@/shared/ui/Field';
 import { Modal } from '@/shared/ui/Modal';
 import { useToast } from '@/shared/ui/Toast';
-import { AREAS_PADRAO, montarOpcoesArea } from './areas.js';
+import { montarOpcoesArea } from './areas.js';
+
+const MENSAGEM_AREAS_INDISPONIVEIS =
+  'Não foi possível carregar as áreas. Feche e abra o cadastro de novo.';
 
 const OPCOES_PERFIL = [
   { value: 'DOCENTE', label: 'Docente' },
@@ -24,6 +27,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function UsuarioFormContent({
   usuario,
   areas,
+  areasErro,
   onClose,
   onSuccess,
   setLoadingParent,
@@ -255,8 +259,8 @@ function UsuarioFormContent({
                   options={montarOpcoesArea(areas)}
                   value={areaId}
                   onChange={(e) => setAreaId(e.target.value)}
-                  error={erros.areaId}
-                  disabled={loadingParent}
+                  error={erros.areaId ?? (areasErro ? MENSAGEM_AREAS_INDISPONIVEIS : undefined)}
+                  disabled={loadingParent || areasErro}
                   required
                 />
               </>
@@ -280,7 +284,7 @@ function UsuarioFormContent({
   );
 }
 
-export function UsuarioModal({ open, onClose, usuario, areas = AREAS_PADRAO, onSuccess }) {
+export function UsuarioModal({ open, onClose, usuario, areas = [], areasErro = false, onSuccess }) {
   const [loading, setLoading] = useState(false);
   const isEdit = Boolean(usuario);
 
@@ -308,6 +312,7 @@ export function UsuarioModal({ open, onClose, usuario, areas = AREAS_PADRAO, onS
         key={usuario?.id ?? 'novo'}
         usuario={usuario}
         areas={areas}
+        areasErro={areasErro}
         onClose={onClose}
         onSuccess={onSuccess}
         loadingParent={loading}

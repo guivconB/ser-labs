@@ -5,7 +5,6 @@ export const ROUTES = Object.freeze({
   // Login depois de a sessão ser encerrada pelo backend (token expirado ou conta inativada)
   LOGIN_SESSAO_EXPIRADA: '/login?expirado=true',
   ESQUECI_SENHA: '/esqueci-senha',
-  REGISTRAR: '/registrar',
   // Primeiro acesso: obrigatório enquanto a senha for a temporária
   TROCAR_SENHA: '/trocar-senha',
   PAINEL: '/painel',
