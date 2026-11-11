@@ -135,7 +135,25 @@ npm run dev
 > - Docente: `docente@serlabs.edu.br` / `docente123`
 > - Técnico: `tecnico@serlabs.edu.br` / `tecnico123`
 >
-> Para logar no backend real, crie `frontend/.env.local` com `VITE_USE_MOCKS=false` e reinicie o `npm run dev` (veja `frontend/.env.example`). Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
+> **🔌 Modo real (sem mocks):** com o backend rodando (`npm run dev` em `backend/`, porta 3000, MySQL no ar), use no frontend:
+>
+> ```powershell
+> cd frontend
+> npm run dev:real   # equivale a VITE_USE_MOCKS=false (arquivo frontend/.env.real)
+> ```
+>
+> O Vite encaminha `/api` para `http://localhost:3000` (veja `frontend/vite.config.js`). Alternativa: `frontend/.env.local` com `VITE_USE_MOCKS=false` e `npm run dev`. Para voltar aos mocks, use `npm run dev` sem `.env.local`. Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
+
+#### ✅ Checklist de homologação E2E (modo real)
+
+1. Suba o MySQL (`docker compose up -d`) e o backend (`npm run dev` em `backend/`).
+2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
+3. Entre com a Coordenação seed: `coordenacao@serlabs.edu.br` / `coordenacao123`.
+4. Abra a aba **Usuários**: a lista vem do banco, com a **Área** e a tag **Matrícula** preenchidas.
+5. Crie um **Técnico** escolhendo área e turno; copie a **senha temporária** exibida.
+6. Edite o nome e o e-mail do usuário recém-criado.
+7. Desative o usuário pela tabela. Em outra janela anônima, entre com ele antes de desativar e, depois, repita qualquer ação: a próxima requisição deve responder 401 e o app volta para `/login?expirado=true` com o aviso de sessão expirada.
+8. Confirme que `/registrar` mostra o aviso de que o acesso é liberado pela Coordenação.
 
 ---
 

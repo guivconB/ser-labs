@@ -5,7 +5,7 @@ import { TextField } from '@/shared/ui/Field';
 import { useLoginForm } from '../model/useLoginForm.js';
 import './LoginForm.css';
 
-export function LoginForm({ registerPath, forgotPasswordPath, onLoggedIn }) {
+export function LoginForm({ registerPath, forgotPasswordPath, onLoggedIn, notice }) {
   const { submitting, submitError, getFieldProps, submit } = useLoginForm({
     onSuccess: onLoggedIn,
   });
@@ -20,6 +20,12 @@ export function LoginForm({ registerPath, forgotPasswordPath, onLoggedIn }) {
       <header className="login__header">
         <h1 className="login__title">Entrar</h1>
       </header>
+
+      {notice && (
+        <p className="login__notice" role="status">
+          {notice}
+        </p>
+      )}
 
       <Link to={registerPath} className="login__register-link">
         Primeira vez?

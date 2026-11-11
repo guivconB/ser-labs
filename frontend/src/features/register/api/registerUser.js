@@ -1,7 +1,8 @@
 import { mockResponse, post } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
 
-// ATENÇÃO: o backend ainda não tem cadastro público. Hoje só existe POST /api/users
+// ATENÇÃO: o backend ainda não tem cadastro público (a tela /registrar mostra um aviso no lugar
+// do formulário; veja AUTOCADASTRO_HABILITADO em pages/register). Hoje só existe POST /api/users
 // (restrito à Coordenação, sem senha e sem código da instituição). O contrato combinado é
 // POST /api/users/register; falta o time de backend implementá-lo.
 export const REGISTER_ENDPOINT = '/api/users/register';

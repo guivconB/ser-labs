@@ -1,4 +1,13 @@
-import { getToken } from '@/shared/lib';
+import { clearSession, getToken } from '@/shared/lib';
+
+// Disparado quando o backend recusa o token (expirado ou conta inativada).
+// O App escuta este evento para zerar a sessão em memória e voltar ao login.
+export const SESSION_EXPIRED_EVENT = 'serlabs:session-expired';
+
+// No login, 401 significa só "email ou senha inválidos": quem trata é o formulário.
+function isAuthRoute(path) {
+  return path.includes('/login');
+}
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -32,6 +41,11 @@ async function request(method, path, body) {
   }
 
   const data = await response.json().catch(() => null);
+
+  if (response.status === 401 && token && !isAuthRoute(path)) {
+    clearSession();
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
 
   if (!response.ok) {
     throw new ApiError(

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SESSION_EXPIRED_EVENT } from '@/shared/api';
 import { SessionContext } from './SessionContext.js';
 import {
   clearStoredSession,
@@ -13,6 +14,8 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 export function SessionProvider({ children }) {
   const [session, setSession] = useState(readStoredSession);
+  // true quando o backend recusou o token (expirado ou conta inativada)
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   const signOut = useCallback(() => {
     clearStoredSession();
@@ -29,6 +32,7 @@ export function SessionProvider({ children }) {
 
     storeSession(next);
     setSession(next);
+    setSessionExpired(false);
     return next;
   }, []);
 
@@ -43,15 +47,27 @@ export function SessionProvider({ children }) {
     return () => clearTimeout(timeoutId);
   }, [session, signOut]);
 
+  // O cliente HTTP já limpou o armazenamento; aqui zera a sessão em memória
+  useEffect(() => {
+    function handleExpired() {
+      setSession(null);
+      setSessionExpired(true);
+    }
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+  }, []);
+
   const value = useMemo(
     () => ({
       user: session?.user ?? null,
       token: session?.token ?? null,
       isAuthenticated: Boolean(session),
+      sessionExpired,
       signIn,
       signOut,
     }),
-    [session, signIn, signOut],
+    [session, sessionExpired, signIn, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -20,6 +20,16 @@ function fill(label, value) {
 describe('LoginForm', () => {
   beforeEach(() => jest.resetAllMocks());
 
+  it('mostra o aviso informativo quando recebe notice', () => {
+    renderForm({ notice: 'Sua sessão expirou.' });
+    expect(screen.getByRole('status')).toHaveTextContent('Sua sessão expirou.');
+  });
+
+  it('não mostra aviso por padrão', () => {
+    renderForm();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('mostra o título e os links de apoio', () => {
     renderForm();
     expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();

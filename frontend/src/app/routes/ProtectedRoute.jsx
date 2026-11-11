@@ -5,11 +5,17 @@ import { ROUTES } from '@/shared/config/routes.js';
 // Sem login: manda para /login e lembra a página pedida.
 // Logado, mas sem a permissão: manda para o painel do próprio perfil.
 export function ProtectedRoute({ permissao }) {
-  const { user, isAuthenticated } = useSession();
+  const { user, isAuthenticated, sessionExpired } = useSession();
   const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to={ROUTES.LOGIN} replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate
+        to={sessionExpired ? ROUTES.LOGIN_SESSAO_EXPIRADA : ROUTES.LOGIN}
+        replace
+        state={{ from: location.pathname }}
+      />
+    );
   }
 
   if (permissao && !hasPermission(user.perfil, permissao)) {

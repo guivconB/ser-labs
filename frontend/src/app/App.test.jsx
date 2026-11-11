@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { SESSION_EXPIRED_EVENT } from '@/shared/api';
 import { getToken, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { loginUser } from '@/features/login/api/loginUser.js';
@@ -33,9 +34,31 @@ describe('App (rotas)', () => {
     expect(screen.getByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
   });
 
-  it('renderiza a página de cadastro em "/registrar"', () => {
+  it('em "/registrar" avisa que o acesso é liberado pela Coordenação', () => {
     renderAt('/registrar');
-    expect(screen.getByRole('heading', { name: 'Registrar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Primeiro acesso' })).toBeInTheDocument();
+    expect(screen.getByText(/exclusivamente pela/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  });
+
+  it('mostra o aviso de sessão expirada em "/login?expirado=true"', () => {
+    renderAt('/login?expirado=true');
+    expect(screen.getByText(/sessão expirou ou a conta foi inativada/)).toBeInTheDocument();
+  });
+
+  it('um 401 numa rota protegida encerra a sessão e volta ao login com aviso', () => {
+    loginAs('COORDENACAO');
+    renderAt('/painel/tecnico');
+    expect(getToken()).not.toBeNull();
+
+    act(() => {
+      window.localStorage.clear();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    });
+
+    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    expect(window.location.pathname + window.location.search).toBe('/login?expirado=true');
+    expect(screen.getByText(/Faça login novamente/)).toBeInTheDocument();
   });
 
   it('renderiza a página de login em "/login"', () => {
