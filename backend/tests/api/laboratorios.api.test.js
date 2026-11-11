@@ -17,13 +17,24 @@ jest.unstable_mockModule('../../src/models/areaModel.js', () => ({
   findAll: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../src/models/userModel.js', () => ({ findActiveById: jest.fn() }));
+
 const laboratorioModel = await import('../../src/models/laboratorioModel.js');
 const areaModel = await import('../../src/models/areaModel.js');
+const userModel = await import('../../src/models/userModel.js');
 const { default: app } = await import('../../src/app.js');
 
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
 const TECNICO = { id: 2, perfil: 'TECNICO' };
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
+
+beforeEach(() => {
+  userModel.findActiveById.mockImplementation(async (id) => ({
+    id,
+    perfil: { 1: 'COORDENACAO', 2: 'TECNICO', 3: 'DOCENTE' }[id],
+    ativo: 1,
+  }));
+});
 
 const NOVO = { area_id: 1, nome: 'Laboratório de Anatomia', capacidade: 35 };
 

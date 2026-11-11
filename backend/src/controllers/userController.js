@@ -4,6 +4,16 @@ function isValidUserId(id) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
+function userSummary(user) {
+  return {
+    id: user.id,
+    nome: user.nome,
+    email: user.email,
+    perfil: user.perfil,
+    ativo: Boolean(Number(user.ativo)),
+  };
+}
+
 export async function createUser(req, res, next) {
   try {
     const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
@@ -99,7 +109,7 @@ export async function listUsers(req, res) {
 
   return res.status(200).json({
     message: 'Lista de usuários retornada com sucesso',
-    data: users,
+    data: users.map(userSummary),
   });
 }
 
@@ -112,6 +122,10 @@ export async function getUser(req, res) {
     });
   }
 
+  if (Number(req.user.id) !== userId && req.user.perfil !== 'COORDENACAO') {
+    return res.status(403).json({ error: 'Acesso não autorizado' });
+  }
+
   const user = await userService.getUserById(userId);
 
   if (!user) {
@@ -119,6 +133,8 @@ export async function getUser(req, res) {
       error: 'Usuário não encontrado',
     });
   }
+
+  user.ativo = Boolean(Number(user.ativo));
 
   return res.status(200).json({
     message: 'Usuário encontrado com sucesso',
@@ -156,6 +172,8 @@ export async function updateUser(req, res, next) {
       nome,
       email,
     });
+
+    user.ativo = Boolean(Number(user.ativo));
 
     return res.status(200).json({
       message: 'Usuário atualizado com sucesso',

@@ -1,6 +1,12 @@
+import { jest } from '@jest/globals';
 import request from 'supertest';
-import app from '../../src/app.js';
-import swaggerSpec from '../../src/docs/swaggerConfig.js';
+
+jest.unstable_mockModule('../../src/models/userModel.js', () => ({
+  findActiveById: jest.fn(),
+}));
+
+const { default: app } = await import('../../src/app.js');
+const { default: swaggerSpec } = await import('../../src/docs/swaggerConfig.js');
 
 describe('API: rotas gerais', () => {
   it('GET /api/hello responde que a API está no ar', async () => {
