@@ -139,7 +139,7 @@ npm run dev
 >
 > ```powershell
 > cd frontend
-> npm run dev:real   # equivale a VITE_USE_MOCKS=false (arquivo frontend/.env.real)
+> npm run dev:real   # equivale a VITE_USE_MOCKS=false (definido no vite.config.js, sem arquivo .env)
 > ```
 >
 > O Vite encaminha `/api` para `http://localhost:3000` (veja `frontend/vite.config.js`). Alternativa: `frontend/.env.local` com `VITE_USE_MOCKS=false` e `npm run dev`. Para voltar aos mocks, use `npm run dev` sem `.env.local`. Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
