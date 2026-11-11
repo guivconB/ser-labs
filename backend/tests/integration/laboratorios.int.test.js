@@ -55,7 +55,7 @@ describe('Integração: laboratórios com MySQL real', () => {
           duracao_bloco_min: 50,
           buffer_min: 5,
         }),
-        expect.objectContaining({ id: TI, codigo: 'TI', antecedencia_max_dias: null }),
+        expect.objectContaining({ id: TI, codigo: 'TI', antecedencia_max_dias: 15 }),
       ]),
     );
   });

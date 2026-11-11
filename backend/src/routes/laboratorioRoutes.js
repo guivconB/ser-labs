@@ -7,12 +7,76 @@ import {
   updateLaboratorio,
   deleteLaboratorio,
   reactivateLaboratorio,
+  getDisponibilidade,
 } from '../controllers/laboratorioController.js';
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
+
+/**
+ * @openapi
+ * /laboratorios/{id}/disponibilidade:
+ *   get:
+ *     summary: Disponibilidade de um laboratório
+ *     tags: [Laboratórios]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *       - in: query
+ *         name: mes
+ *         schema: { type: string, example: '2026-11' }
+ *       - in: query
+ *         name: data
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       '200':
+ *         description: >
+ *           Com `data`, lista os blocos ocupados do dia (reservas PENDENTE e APROVADA).
+ *           Com `mes`, devolve cada dia do mês com o status dos turnos
+ *           (LIVRE, QUASE_OCUPADO ou OCUPADO).
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   oneOf:
+ *                     - type: array
+ *                       description: Modo diário (?data=AAAA-MM-DD)
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id: { type: integer }
+ *                           reserva_id: { type: integer }
+ *                           codigo: { type: string, nullable: true, example: SAU-2026-00042 }
+ *                           status: { type: string, enum: [PENDENTE, APROVADA] }
+ *                           data: { type: string, format: date, example: '2026-11-20' }
+ *                           hora_inicio: { type: string, example: '18:30' }
+ *                           hora_fim: { type: string, example: '20:10' }
+ *                           grupo: { type: integer }
+ *                           qtd_alunos: { type: integer, nullable: true }
+ *                           docente_id: { type: integer }
+ *                           docente_nome: { type: string }
+ *                           disciplina: { type: string, nullable: true }
+ *                     - type: array
+ *                       description: Modo mensal (?mes=AAAA-MM)
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           data: { type: string, format: date }
+ *                           turnos:
+ *                             type: object
+ *                             properties:
+ *                               MANHA: { type: string, enum: [LIVRE, QUASE_OCUPADO, OCUPADO] }
+ *                               TARDE: { type: string, enum: [LIVRE, QUASE_OCUPADO, OCUPADO] }
+ *                               NOITE: { type: string, enum: [LIVRE, QUASE_OCUPADO, OCUPADO] }
+ *       '400': { description: Informe mes ou data em formato válido }
+ *       '404': { description: Laboratório não encontrado }
+ */
 
 /**
  * @openapi
@@ -230,6 +294,7 @@ router.get('/', authMiddleware, listLaboratorios);
  *         description: Laboratório não encontrado ou já desativado
  */
 router.get('/:id', authMiddleware, getLaboratorio);
+router.get('/:id/disponibilidade', authMiddleware, getDisponibilidade);
 router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
 router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
 

@@ -87,6 +87,7 @@ describe('API: rotas gerais', () => {
     expect(swaggerSpec.paths['/reservations']).toHaveProperty('post');
     expect(swaggerSpec.paths['/reservations']).toHaveProperty('get');
     expect(swaggerSpec.paths['/reservations/{id}']).toHaveProperty('get');
+    expect(swaggerSpec.paths['/reservations/{id}/pap']).toHaveProperty('get');
     expect(swaggerSpec.paths['/reservations/{id}/approve']).toHaveProperty('patch');
     expect(swaggerSpec.paths['/reservations/{id}/reject']).toHaveProperty('patch');
     expect(swaggerSpec.paths['/reservations/{id}/cancel']).toHaveProperty('patch');

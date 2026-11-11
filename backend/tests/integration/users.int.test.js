@@ -81,9 +81,22 @@ describe('Integração: usuários com MySQL real', () => {
     expect(linha).toMatchObject({ ativo: 1, area_id: 1 });
 
     // 3. A docente entra com a senha temporária e respeita as permissões do perfil
-    const tokenDocente = await tokenDe({ email: email('docente'), senha: tempPassword });
+    const tokenDocenteTemporario = await tokenDe({
+      email: email('docente'),
+      senha: tempPassword,
+    });
+    const authTemporario = { Authorization: `Bearer ${tokenDocenteTemporario}` };
+    await request(app).get('/api/users').set(authTemporario).expect(403);
+    await request(app)
+      .put('/api/users/me/password')
+      .set(authTemporario)
+      .send({ senha_atual: tempPassword, senha_nova: 'NovaSenha123!' })
+      .expect(200);
+    const tokenDocente = await tokenDe({
+      email: email('docente'),
+      senha: 'NovaSenha123!',
+    });
     const auth = { Authorization: `Bearer ${tokenDocente}` };
-    await request(app).get('/api/users').set(auth).expect(403);
     const propria = await request(app).get(`/api/users/${id}`).set(auth).expect(200);
     expect(propria.body.data).toMatchObject({
       id,
@@ -132,7 +145,7 @@ describe('Integração: usuários com MySQL real', () => {
     // 6. Desativação: some o acesso, mas o registro continua no banco
     await comoCoordenacao(request(app).delete(`/api/users/${id}`)).expect(200);
     await comoCoordenacao(request(app).delete(`/api/users/${id}`)).expect(404);
-    await login({ email: email('docente.nova'), senha: tempPassword }).then((res) =>
+    await login({ email: email('docente.nova'), senha: 'NovaSenha123!' }).then((res) =>
       expect(res.status).toBe(401),
     );
     const [desativado] = await query('SELECT ativo FROM usuarios WHERE id = ?', [id]);
@@ -151,7 +164,16 @@ describe('Integração: usuários com MySQL real', () => {
     expect(cadastro.status).toBe(201);
 
     const { id } = cadastro.body.data;
-    const token = await tokenDe({ email: dados.email, senha: cadastro.body.tempPassword });
+    const tokenTemporario = await tokenDe({
+      email: dados.email,
+      senha: cadastro.body.tempPassword,
+    });
+    await request(app)
+      .put('/api/users/me/password')
+      .set('Authorization', 'Bearer ' + tokenTemporario)
+      .send({ senha_atual: cadastro.body.tempPassword, senha_nova: 'NovaSenha123!' })
+      .expect(200);
+    const token = await tokenDe({ email: dados.email, senha: 'NovaSenha123!' });
     const perfil = await request(app)
       .get('/api/users/' + id)
       .set('Authorization', 'Bearer ' + token)

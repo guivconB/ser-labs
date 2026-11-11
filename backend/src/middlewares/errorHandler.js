@@ -25,6 +25,16 @@ export function errorHandler(err, req, res, next) {
     return res.status(400).json({ error: 'JSON malformado no corpo da requisição.' });
   }
 
+  if (err?.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'O arquivo PAP deve ter no máximo 5 MB' });
+  }
+  if (err?.code === 'LIMIT_UNEXPECTED_FILE' || err?.message === 'Unexpected field') {
+    return res.status(400).json({ error: 'Campo de arquivo PAP inválido' });
+  }
+  if (err?.name === 'MulterError' || err?.message === 'File type not allowed') {
+    return res.status(400).json({ error: 'PAP deve ser um arquivo JPG, PNG ou PDF' });
+  }
+
   const status = statusDoErro(err);
 
   if (status < 500) {

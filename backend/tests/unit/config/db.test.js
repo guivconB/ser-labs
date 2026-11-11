@@ -41,6 +41,7 @@ describe('config/db', () => {
         user: process.env.DB_USER,
         password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME,
+        dateStrings: ['DATE'],
       }),
     );
   });
@@ -122,5 +123,22 @@ describe('config/db', () => {
     expect(connection.rollback).toHaveBeenCalledTimes(1);
     expect(connection.release).toHaveBeenCalledTimes(1);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it('preserva o erro original e registra falha no rollback', async () => {
+    createPool.mockReturnValue(pool);
+    pool.getConnection.mockResolvedValue(connection);
+    const { withTransaction } = await importDb();
+    const error = new Error('falha na mutação');
+    const rollbackError = new Error('falha no rollback');
+    const work = jest.fn().mockRejectedValue(error);
+    connection.rollback.mockRejectedValueOnce(rollbackError);
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(withTransaction(work)).rejects.toBe(error);
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith('Falha ao reverter a transação do banco:', rollbackError);
   });
 });

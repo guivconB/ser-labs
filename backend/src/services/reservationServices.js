@@ -31,7 +31,7 @@ function parseLocalDateTime(date, time) {
 
   const normalizedTime = time.length === 5 ? `${time}:00` : time;
   const value = DateTime.fromFormat(`${date} ${normalizedTime}`, 'yyyy-MM-dd HH:mm:ss', {
-    zone: 'local',
+    zone: 'America/Maceio',
   });
 
   return value.isValid ? value : null;
@@ -55,12 +55,40 @@ function normalizePap(pap, required) {
   }
 
   const codigo = validateOptionalText(pap.codigo, 'codigo do PAP', 30);
-  if (!codigo) throw invalidReservation('Informe o codigo do PAP');
+  if (required && !pap.conteudo && !codigo)
+    throw invalidReservation('Informe o arquivo ou codigo do PAP');
+  if (required && pap.require_arquivo && !pap.conteudo) {
+    throw invalidReservation('Informe o arquivo do PAP');
+  }
+  if (
+    pap.conteudo &&
+    (!['image/jpeg', 'image/png', 'application/pdf'].includes(pap.mime_type) ||
+      pap.tamanho_bytes > 5 * 1024 * 1024 ||
+      !hasValidPapSignature(pap.conteudo, pap.mime_type))
+  ) {
+    throw invalidReservation('O arquivo PAP deve ser JPG, PNG ou PDF com até 5 MB');
+  }
+
+  function hasValidPapSignature(content, mimeType) {
+    if (!Buffer.isBuffer(content)) return false;
+    if (mimeType === 'application/pdf') return content.subarray(0, 5).toString() === '%PDF-';
+    if (mimeType === 'image/png') {
+      return content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    }
+    return content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff;
+  }
   if (pap.descricao != null && typeof pap.descricao !== 'string') {
     throw invalidReservation('descricao do PAP inválida');
   }
 
-  return { codigo, descricao: pap.descricao?.trim() || null };
+  return {
+    codigo,
+    descricao: pap.descricao?.trim() || null,
+    nome_arquivo: pap.nome_arquivo,
+    mime_type: pap.mime_type,
+    tamanho_bytes: pap.tamanho_bytes,
+    conteudo: pap.conteudo,
+  };
 }
 
 function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules) {
@@ -91,9 +119,10 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
     throw invalidReservation('Informe ao menos um horário para a reserva');
   }
 
+  const referenceNow = DateTime.fromJSDate(now).setZone('America/Maceio');
   const minimumNoticeHours = Number(rules.antecedencia_min_horas);
-  const minimumStart = DateTime.fromJSDate(now).plus({ hours: minimumNoticeHours });
-  const today = DateTime.fromJSDate(now).startOf('day');
+  const minimumStart = referenceNow.plus({ hours: minimumNoticeHours });
+  const today = referenceNow.startOf('day');
   const maxDate =
     rules.antecedencia_max_dias == null
       ? null
@@ -135,7 +164,15 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
 
     if (maxDate && start.startOf('day') > maxDate) {
       throw invalidReservation(
-        `Laboratórios de Saúde aceitam reservas com no máximo ${rules.antecedencia_max_dias} dias de antecedência`,
+        `Laboratórios desta área aceitam reservas com no máximo ${rules.antecedencia_max_dias} dias de antecedência`,
+      );
+    }
+
+    // Em Saúde, um horário é feito de blocos de 50 min colados (18:30–20:10 = 2 blocos).
+    const blockDuration = Number(rules.duracao_bloco_min);
+    if (blockDuration > 0 && end.diff(start, 'minutes').minutes % blockDuration !== 0) {
+      throw invalidReservation(
+        `Cada horário deve ter duração múltipla de ${blockDuration} minutos (blocos de ${blockDuration} minutos colados)`,
       );
     }
 
@@ -170,33 +207,68 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
     throw invalidReservation('O buffer da área está inválido');
   }
 
-  const groupCount = capacity === null ? 1 : Math.ceil(qtdAlunos / capacity);
-  const bufferSeconds = bufferMinutes * 60;
-
-  const blocks = horarios.flatMap((horario) => {
-    const start = parseLocalDateTime(horario.data, horario.hora_inicio);
-    const end = parseLocalDateTime(horario.data, horario.hora_fim);
-    const durationSeconds = end.diff(start, 'seconds').seconds;
-    const useSeconds = horario.hora_inicio.length > 5 || horario.hora_fim.length > 5;
-
-    return Array.from({ length: groupCount }, (_, index) => {
-      const offsetSeconds = index * (durationSeconds + bufferSeconds);
-      const groupStart = start.plus({ seconds: offsetSeconds });
-      const groupEnd = groupStart.plus({ seconds: durationSeconds });
-      if (groupEnd.toISODate() !== horario.data) {
-        throw invalidReservation('A divisão em grupos ultrapassa o limite do dia');
+  const hasExplicitGroups = horarios.some((horario) => horario.grupo != null);
+  if (hasExplicitGroups && horarios.some((horario) => horario.grupo == null)) {
+    throw invalidReservation('Informe grupo em todos os horários ou em nenhum');
+  }
+  let blocks;
+  if (hasExplicitGroups) {
+    const groups = new Set();
+    blocks = horarios.map((horario) => {
+      if (groups.has(horario.grupo)) {
+        throw invalidReservation('Não pode haver grupos repetidos na reserva');
       }
-
+      groups.add(horario.grupo);
+      if (!Number.isSafeInteger(horario.qtd_alunos) || horario.qtd_alunos < 1) {
+        throw invalidReservation('Informe a quantidade de alunos de cada grupo');
+      }
+      if (capacity !== null && horario.qtd_alunos > capacity) {
+        throw invalidReservation('A quantidade do grupo excede a lotação do laboratório');
+      }
       return {
-        data: horario.data,
-        hora_inicio: groupStart.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
-        hora_fim: groupEnd.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
-        grupo: index + 1,
-        qtd_alunos:
-          capacity === null ? qtdAlunos : Math.min(capacity, qtdAlunos - index * capacity),
+        ...horario,
       };
     });
-  });
+    if (blocks.reduce((sum, block) => sum + block.qtd_alunos, 0) !== qtdAlunos) {
+      throw invalidReservation(
+        'A soma das quantidades dos grupos deve corresponder ao total de alunos',
+      );
+    }
+    const sortedGroups = [...groups].sort((left, right) => left - right);
+    if (sortedGroups.some((group, index) => group !== index + 1)) {
+      throw invalidReservation('Os grupos explícitos devem ser sequenciais a partir de 1');
+    }
+  } else {
+    const groupCount = capacity === null ? 1 : Math.ceil(qtdAlunos / capacity);
+    const bufferSeconds = bufferMinutes * 60;
+
+    blocks = horarios.flatMap((horario) => {
+      const start = parseLocalDateTime(horario.data, horario.hora_inicio);
+      const end = parseLocalDateTime(horario.data, horario.hora_fim);
+      const durationSeconds = end.diff(start, 'seconds').seconds;
+      const useSeconds = horario.hora_inicio.length > 5 || horario.hora_fim.length > 5;
+
+      return Array.from({ length: groupCount }, (_, index) => {
+        const offsetSeconds = index * (durationSeconds + bufferSeconds);
+        const groupStart = start.plus({ seconds: offsetSeconds });
+        const groupEnd = groupStart.plus({ seconds: durationSeconds });
+        if (groupEnd.toISODate() !== horario.data) {
+          throw invalidReservation('A divisão em grupos ultrapassa o limite do dia');
+        }
+
+        return {
+          data: horario.data,
+          hora_inicio: groupStart.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
+          hora_fim: groupEnd.toFormat(useSeconds ? 'HH:mm:ss' : 'HH:mm'),
+          grupo: index + 1,
+          qtd_alunos:
+            capacity === null ? qtdAlunos : Math.min(capacity, qtdAlunos - index * capacity),
+        };
+      });
+    });
+  }
+
+  const bufferSeconds = bufferMinutes * 60;
 
   const blocksByDate = new Map();
   for (const block of blocks) {
@@ -271,8 +343,8 @@ export async function createReservation({
   });
 }
 
-export async function getReservations() {
-  return await reservationModel.findAll();
+export async function getReservations(filters = {}) {
+  return await reservationModel.findAll(filters);
 }
 
 export async function getReservationById(id) {
@@ -280,10 +352,17 @@ export async function getReservationById(id) {
 }
 
 export async function approveReservation(id, user, justification = null) {
+  if (user.perfil === 'TECNICO' && user.area_id == null) {
+    const error = new Error('Técnico sem área atribuída');
+    error.code = 'RESERVATION_FORBIDDEN';
+    throw error;
+  }
   const actorId = Number(user.id);
-
   return await withTransaction(async (connection) => {
-    const approved = await reservationModel.approveById(connection, id, actorId, justification);
+    const args = [connection, id, actorId, justification];
+    if (user.perfil === 'TECNICO') args.push(user.area_id);
+    const approved = await reservationModel.approveById(...args);
+
     if (approved) {
       await notificationOutboxModel.insert(
         connection,
@@ -296,10 +375,17 @@ export async function approveReservation(id, user, justification = null) {
 }
 
 export async function rejectReservation(id, user, justification = null) {
+  if (user.perfil === 'TECNICO' && user.area_id == null) {
+    const error = new Error('Técnico sem área atribuída');
+    error.code = 'RESERVATION_FORBIDDEN';
+    throw error;
+  }
   const actorId = Number(user.id);
-
   return await withTransaction(async (connection) => {
-    const rejected = await reservationModel.rejectById(connection, id, actorId, justification);
+    const args = [connection, id, actorId, justification];
+    if (user.perfil === 'TECNICO') args.push(user.area_id);
+    const rejected = await reservationModel.rejectById(...args);
+
     if (rejected) {
       await notificationOutboxModel.insert(
         connection,
@@ -311,14 +397,22 @@ export async function rejectReservation(id, user, justification = null) {
   });
 }
 
-export async function cancelReservation(id, user) {
+export async function cancelReservation(id, user, now = null) {
+  if (user.perfil === 'TECNICO' && user.area_id == null) {
+    const error = new Error('Técnico sem área atribuída');
+    error.code = 'RESERVATION_FORBIDDEN';
+    throw error;
+  }
+  const options = {
+    usuarioId: Number(user.id),
+    perfil: user.perfil,
+  };
+  if (user.perfil === 'TECNICO') options.areaId = user.area_id;
+  if (now != null) options.now = now;
   const actorId = Number(user.id);
-
   return await withTransaction(async (connection) => {
-    const cancelled = await reservationModel.cancelById(connection, id, {
-      usuarioId: actorId,
-      perfil: user.perfil,
-    });
+    const cancelled = await reservationModel.cancelById(connection, id, options);
+
     if (cancelled) {
       await notificationOutboxModel.insert(
         connection,
@@ -329,3 +423,18 @@ export async function cancelReservation(id, user) {
     return cancelled;
   });
 }
+
+export async function getMine(docenteId, periodo = 'proximas', now = null) {
+  if (!['proximas', 'historico'].includes(periodo)) {
+    const error = new Error('periodo deve ser proximas ou historico');
+    error.code = 'INVALID_RESERVATION';
+    throw error;
+  }
+  return await reservationModel.findMine(
+    docenteId,
+    periodo,
+    now ?? DateTime.now().setZone('America/Maceio'),
+  );
+}
+
+export const getPapFile = (id) => reservationModel.findPapFile(id);

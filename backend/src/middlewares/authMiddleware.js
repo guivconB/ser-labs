@@ -54,6 +54,7 @@ function createAuthMiddleware({ allowPendingPassword = false } = {}) {
         ...decoded,
         id: Number(user.id),
         perfil: user.perfil,
+        area_id: user.area_id,
         must_change_password: mustChangePassword,
       };
       return next();
