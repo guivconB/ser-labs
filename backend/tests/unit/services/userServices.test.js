@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { jest } from '@jest/globals';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -15,7 +16,19 @@ jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   deactivateById: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../../src/models/passwordResetModel.js', () => ({
+  createToken: jest.fn(),
+  hasRecentToken: jest.fn(),
+  resetPasswordWithToken: jest.fn(),
+}));
+
+jest.unstable_mockModule('../../../src/services/emailService.js', () => ({
+  dispararEmail: jest.fn(),
+}));
+
 const userModel = await import('../../../src/models/userModel.js');
+const passwordResetModel = await import('../../../src/models/passwordResetModel.js');
+const { dispararEmail } = await import('../../../src/services/emailService.js');
 const userService = await import('../../../src/services/userServices.js');
 
 const SENHA = 'senha-correta-123';
@@ -153,5 +166,118 @@ describe('userServices', () => {
   it('expõe os mesmos valores dos ENUMs do schema.sql', () => {
     expect(userService.PERFIS).toEqual(['DOCENTE', 'TECNICO', 'COORDENACAO']);
     expect(userService.TURNOS).toEqual(['MANHA', 'TARDE', 'NOITE']);
+  });
+
+  describe('requestPasswordReset', () => {
+    const sha256 = (valor) => createHash('sha256').update(valor).digest('hex');
+
+    afterEach(() => {
+      delete process.env.FRONTEND_URL;
+    });
+
+    it('gera o token, grava só o hash e envia o link por email', async () => {
+      userModel.findByEmail.mockResolvedValue(buildUserRow({ id: 7 }));
+      passwordResetModel.hasRecentToken.mockResolvedValue(false);
+
+      await expect(
+        userService.requestPasswordReset('maria@faculdade.edu.br'),
+      ).resolves.toBeUndefined();
+
+      const [mensagem] = dispararEmail.mock.calls[0];
+      expect(mensagem).toMatchObject({
+        para: 'maria@faculdade.edu.br',
+        tipo: 'redefinir-senha',
+        dados: { nome: 'Maria Souza', validadeMin: 60 },
+      });
+
+      const link = new URL(mensagem.dados.link);
+      const token = link.searchParams.get('token');
+      expect(`${link.origin}${link.pathname}`).toBe('http://localhost:5173/redefinir-senha');
+      expect(token.length).toBeGreaterThanOrEqual(43);
+
+      // O banco recebe o hash, nunca o token que foi para o email.
+      expect(passwordResetModel.createToken).toHaveBeenCalledWith(7, sha256(token), 60);
+    });
+
+    it('monta o link com o FRONTEND_URL configurado, sem barra duplicada', async () => {
+      process.env.FRONTEND_URL = 'https://serlabs.exemplo.br/';
+      userModel.findByEmail.mockResolvedValue(buildUserRow());
+      passwordResetModel.hasRecentToken.mockResolvedValue(false);
+
+      await userService.requestPasswordReset('maria@faculdade.edu.br');
+
+      expect(dispararEmail.mock.calls[0][0].dados.link).toMatch(
+        /^https:\/\/serlabs\.exemplo\.br\/redefinir-senha\?token=/,
+      );
+    });
+
+    it('gera um token diferente a cada pedido', async () => {
+      userModel.findByEmail.mockResolvedValue(buildUserRow());
+      passwordResetModel.hasRecentToken.mockResolvedValue(false);
+
+      await userService.requestPasswordReset('maria@faculdade.edu.br');
+      await userService.requestPasswordReset('maria@faculdade.edu.br');
+
+      const [a, b] = passwordResetModel.createToken.mock.calls.map(([, hash]) => hash);
+      expect(a).not.toBe(b);
+    });
+
+    it.each([
+      ['email não cadastrado', null],
+      ['usuário desativado', buildUserRow({ ativo: 0 })],
+    ])('não gera token nem envia email: %s', async (_caso, user) => {
+      userModel.findByEmail.mockResolvedValue(user);
+
+      await expect(userService.requestPasswordReset('x@x.com')).resolves.toBeUndefined();
+
+      expect(passwordResetModel.createToken).not.toHaveBeenCalled();
+      expect(dispararEmail).not.toHaveBeenCalled();
+    });
+
+    it('ignora pedidos repetidos em sequência do mesmo usuário', async () => {
+      userModel.findByEmail.mockResolvedValue(buildUserRow({ id: 7 }));
+      passwordResetModel.hasRecentToken.mockResolvedValue(true);
+
+      await userService.requestPasswordReset('maria@faculdade.edu.br');
+
+      expect(passwordResetModel.hasRecentToken).toHaveBeenCalledWith(7, 60);
+      expect(passwordResetModel.createToken).not.toHaveBeenCalled();
+      expect(dispararEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resetPassword', () => {
+    const sha256 = (valor) => createHash('sha256').update(valor).digest('hex');
+
+    it('troca a senha pelo hash bcrypt da nova e avisa o usuário por email', async () => {
+      passwordResetModel.resetPasswordWithToken.mockResolvedValue({
+        id: 7,
+        nome: 'Maria Souza',
+        email: 'maria@faculdade.edu.br',
+      });
+
+      await userService.resetPassword({ token: 'token-do-link', novaSenha: 'nova-senha-123' });
+
+      const [tokenHash, senhaHash] = passwordResetModel.resetPasswordWithToken.mock.calls[0];
+      expect(tokenHash).toBe(sha256('token-do-link'));
+      await expect(bcrypt.compare('nova-senha-123', senhaHash)).resolves.toBe(true);
+      expect(dispararEmail).toHaveBeenCalledWith({
+        para: 'maria@faculdade.edu.br',
+        tipo: 'senha-alterada',
+        dados: { nome: 'Maria Souza' },
+      });
+    });
+
+    it('recusa token inválido, expirado ou já usado, sem enviar email', async () => {
+      passwordResetModel.resetPasswordWithToken.mockResolvedValue(null);
+
+      await expect(
+        userService.resetPassword({ token: 'token-velho', novaSenha: 'nova-senha-123' }),
+      ).rejects.toMatchObject({
+        code: 'INVALID_RESET_TOKEN',
+        message: 'Link de redefinição inválido ou expirado',
+      });
+      expect(dispararEmail).not.toHaveBeenCalled();
+    });
   });
 });

@@ -33,6 +33,19 @@ CREATE TABLE usuarios (
   FOREIGN KEY (area_id) REFERENCES areas(id)
 );
 
+-- "Esqueci a senha": cada pedido gera um token de uso único enviado por email.
+-- Só o hash (SHA-256) é guardado; o token em si existe apenas no link.
+CREATE TABLE tokens_redefinicao_senha (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expira_em DATETIME NOT NULL,
+  usado_em DATETIME NULL,                                -- preenchido ao usar ou ao ser substituído por um pedido novo
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_usuario (usuario_id, criado_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
 CREATE TABLE laboratorios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   area_id TINYINT UNSIGNED NOT NULL,

@@ -9,6 +9,7 @@ jest.unstable_mockModule('../../src/models/reservationModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findNotificationDataById: jest.fn(),
   getLaboratoryRules: jest.fn(),
   rejectById: jest.fn(),
 }));

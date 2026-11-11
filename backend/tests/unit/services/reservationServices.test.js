@@ -2,12 +2,21 @@ import { jest } from '@jest/globals';
 import { DateTime } from 'luxon';
 
 jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
+  approveById: jest.fn(),
   cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findNotificationDataById: jest.fn(),
   getLaboratoryRules: jest.fn(),
+  rejectById: jest.fn(),
 }));
+
+jest.unstable_mockModule('../../../src/services/emailService.js', () => ({
+  dispararEmail: jest.fn(),
+}));
+
+const { dispararEmail } = await import('../../../src/services/emailService.js');
 
 const reservationModel = await import('../../../src/models/reservationModel.js');
 const reservationService = await import('../../../src/services/reservationServices.js');
@@ -276,5 +285,110 @@ describe('reservationServices', () => {
       code: 'LABORATORY_INACTIVE',
     });
     expect(reservationModel.create).not.toHaveBeenCalled();
+  });
+
+  describe('emails para o docente', () => {
+    const dadosDoEmail = {
+      id: 8,
+      docente_id: 3,
+      docente_nome: 'Maria Souza',
+      docente_email: 'maria@faculdade.edu.br',
+      laboratorio_nome: 'Laboratório de Anatomia',
+      blocos: [],
+    };
+    const tecnico = { id: 4, perfil: 'TECNICO' };
+    const docente = { id: 3, perfil: 'DOCENTE' };
+
+    beforeEach(() => {
+      reservationModel.findNotificationDataById.mockResolvedValue(dadosDoEmail);
+    });
+
+    it('avisa que a solicitação foi recebida ao criar a reserva', async () => {
+      await reservationService.createReservation(createData());
+
+      expect(reservationModel.findNotificationDataById).toHaveBeenCalledWith(8);
+      expect(dispararEmail).toHaveBeenCalledWith({
+        para: 'maria@faculdade.edu.br',
+        tipo: 'reserva-recebida',
+        dados: dadosDoEmail,
+      });
+    });
+
+    it('confirma o agendamento quando a reserva é aprovada', async () => {
+      reservationModel.approveById.mockResolvedValue(true);
+
+      await expect(reservationService.approveReservation(8, tecnico, 'ok')).resolves.toBe(true);
+
+      expect(reservationModel.approveById).toHaveBeenCalledWith(8, 4, 'ok');
+      expect(dispararEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ para: dadosDoEmail.docente_email, tipo: 'reserva-aprovada' }),
+      );
+    });
+
+    it('avisa da rejeição', async () => {
+      reservationModel.rejectById.mockResolvedValue(true);
+
+      await expect(reservationService.rejectReservation(8, tecnico, 'sem vaga')).resolves.toBe(
+        true,
+      );
+
+      expect(dispararEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ tipo: 'reserva-rejeitada' }),
+      );
+    });
+
+    it('não envia nada quando a reserva não existe', async () => {
+      reservationModel.approveById.mockResolvedValue(false);
+      reservationModel.rejectById.mockResolvedValue(false);
+      reservationModel.cancelById.mockResolvedValue(false);
+
+      await reservationService.approveReservation(99, tecnico);
+      await reservationService.rejectReservation(99, tecnico);
+      await reservationService.cancelReservation(99, tecnico);
+
+      expect(reservationModel.findNotificationDataById).not.toHaveBeenCalled();
+      expect(dispararEmail).not.toHaveBeenCalled();
+    });
+
+    it('avisa o docente quando outra pessoa cancela a reserva dele', async () => {
+      reservationModel.cancelById.mockResolvedValue(true);
+
+      await expect(reservationService.cancelReservation(8, tecnico)).resolves.toBe(true);
+
+      expect(dispararEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ tipo: 'reserva-cancelada' }),
+      );
+    });
+
+    it('não avisa o docente quando é ele mesmo quem cancela', async () => {
+      reservationModel.cancelById.mockResolvedValue(true);
+
+      await expect(reservationService.cancelReservation(8, docente)).resolves.toBe(true);
+
+      expect(dispararEmail).not.toHaveBeenCalled();
+    });
+
+    it('não envia quando os dados do docente não são encontrados', async () => {
+      reservationModel.findNotificationDataById.mockResolvedValue(null);
+      reservationModel.approveById.mockResolvedValue(true);
+
+      await expect(reservationService.approveReservation(8, tecnico)).resolves.toBe(true);
+
+      expect(dispararEmail).not.toHaveBeenCalled();
+    });
+
+    it('conclui a operação mesmo se a preparação do email falhar', async () => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      reservationModel.findNotificationDataById.mockRejectedValue(new Error('banco fora do ar'));
+      reservationModel.approveById.mockResolvedValue(true);
+
+      await expect(reservationService.approveReservation(8, tecnico)).resolves.toBe(true);
+
+      expect(dispararEmail).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('reserva-aprovada'),
+        expect.any(Error),
+      );
+    });
   });
 });

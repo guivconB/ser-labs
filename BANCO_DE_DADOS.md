@@ -382,7 +382,7 @@ O backend usa o `backend/.env`. Com `DB_PORT=3308` lá, nada mais precisa mudar.
 
 ## 🌱 8. O `schema.sql` e o volume de dados
 
-O arquivo `backend/db/schema.sql` cria as 10 tabelas (`areas`, `usuarios`, `laboratorios`, `bancadas`, `equipamentos`, `reservas`, `paps`, `reserva_blocos`, `aprovacoes`, `ocorrencias`) e insere os dados iniciais (áreas e o usuário da Coordenação).
+O arquivo `backend/db/schema.sql` cria as 11 tabelas (`areas`, `usuarios`, `tokens_redefinicao_senha`, `laboratorios`, `bancadas`, `equipamentos`, `reservas`, `paps`, `reserva_blocos`, `aprovacoes`, `ocorrencias`) e insere os dados iniciais (áreas e o usuário da Coordenação).
 
 Ele é montado no container em `/docker-entrypoint-initdb.d/01-schema.sql`. A imagem oficial do MySQL executa os arquivos dessa pasta **uma única vez: quando o volume de dados está vazio**, ou seja, na primeira inicialização.
 
@@ -398,7 +398,11 @@ Consequências:
 "SHOW TABLES;" | docker exec -i serlabs-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -t -u$MYSQL_USER serlabs_db'
 ```
 
-O esperado é uma lista com as 10 tabelas.
+O esperado é uma lista com as 11 tabelas.
+
+### Se falta só uma tabela nova (ex.: `tokens_redefinicao_senha`)
+
+Quando o `schema.sql` ganha uma tabela e o seu banco local já existia, ela não aparece sozinha. Sem apagar nada, copie o `CREATE TABLE` da tabela nova do `backend/db/schema.sql` e rode no Workbench/DBeaver (seção 7). Sem a tabela `tokens_redefinicao_senha`, as rotas de "esqueci a senha" respondem 500.
 
 ### Se o `serlabs_db` existe mas está vazio (sem tabelas)
 

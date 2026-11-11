@@ -317,4 +317,36 @@ describe('reservationModel', () => {
     expect(query).toHaveBeenNthCalledWith(2, expect.any(String), [8]);
     expect(query).toHaveBeenNthCalledWith(3, expect.any(String), [99]);
   });
+
+  describe('findNotificationDataById', () => {
+    it('junta reserva, docente, laboratório, justificativa e blocos formatados', async () => {
+      const linha = {
+        id: 8,
+        docente_id: 3,
+        docente_nome: 'Maria Souza',
+        docente_email: 'maria@faculdade.edu.br',
+        laboratorio_nome: 'Laboratório de Anatomia',
+        justificativa: null,
+      };
+      const blocos = [{ data: '2026-12-01', hora_inicio: '10:00', hora_fim: '10:50', grupo: 1 }];
+      query.mockResolvedValueOnce([linha]).mockResolvedValueOnce(blocos);
+
+      await expect(reservationModel.findNotificationDataById(8)).resolves.toEqual({
+        ...linha,
+        blocos,
+      });
+
+      expect(query.mock.calls[0][0]).toMatch(/JOIN usuarios u ON u\.id = r\.docente_id/);
+      expect(query.mock.calls[0][1]).toEqual([8]);
+      expect(query.mock.calls[1][0]).toMatch(/FROM reserva_blocos/);
+      expect(query.mock.calls[1][1]).toEqual([8]);
+    });
+
+    it('devolve null quando a reserva não existe, sem buscar os blocos', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(reservationModel.findNotificationDataById(99)).resolves.toBeNull();
+      expect(query).toHaveBeenCalledTimes(1);
+    });
+  });
 });

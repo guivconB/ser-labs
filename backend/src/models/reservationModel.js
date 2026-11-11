@@ -273,6 +273,55 @@ export async function findById(id) {
   return rows[0] ?? null;
 }
 
+// Dados que os emails da reserva precisam: quem avisar, onde e quando.
+// As datas e horas já saem formatadas como texto para não dependerem do fuso do driver.
+export async function findNotificationDataById(id) {
+  const rows = await query(
+    `
+      SELECT
+        r.id,
+        r.status,
+        r.docente_id,
+        r.curso,
+        r.disciplina,
+        u.nome AS docente_nome,
+        u.email AS docente_email,
+        l.nome AS laboratorio_nome,
+        l.localizacao AS laboratorio_localizacao,
+        (
+          SELECT ap.justificativa
+          FROM aprovacoes ap
+          WHERE ap.reserva_id = r.id
+          ORDER BY ap.id DESC
+          LIMIT 1
+        ) AS justificativa
+      FROM reservas r
+      JOIN usuarios u ON u.id = r.docente_id
+      JOIN laboratorios l ON l.id = r.laboratorio_id
+      WHERE r.id = ?
+    `,
+    [id],
+  );
+
+  if (rows.length === 0) return null;
+
+  const blocos = await query(
+    `
+      SELECT
+        DATE_FORMAT(data, '%Y-%m-%d') AS data,
+        TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio,
+        TIME_FORMAT(hora_fim, '%H:%i') AS hora_fim,
+        grupo
+      FROM reserva_blocos
+      WHERE reserva_id = ?
+      ORDER BY data, hora_inicio, grupo
+    `,
+    [id],
+  );
+
+  return { ...rows[0], blocos };
+}
+
 export async function cancelById(id, { usuarioId, perfil }) {
   const connection = await pool.getConnection();
   const canCancelAny = perfil === 'TECNICO' || perfil === 'COORDENACAO';

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import app from '../../src/app.js';
 import pool, { query } from '../../src/config/db.js';
+import { findNotificationDataById } from '../../src/models/reservationModel.js';
 import { tokenFor } from '../helpers/auth.js';
 import { assertIsTestDatabase } from '../setup/testDb.js';
 
@@ -145,5 +146,30 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
       decisao: 'REJEITADA',
       justificativa: 'Solicitação rejeitada no teste',
     });
+  });
+
+  it('reúne os dados do email da reserva: docente, laboratório, blocos e justificativa', async () => {
+    const id = await createReservation('15:00', '15:50', 36);
+    await asCoordenador(request(app).patch(`/api/reservations/${id}/reject`))
+      .send({ justificativa: 'Laboratório em manutenção' })
+      .expect(200);
+
+    await expect(findNotificationDataById(id)).resolves.toEqual({
+      id,
+      status: 'REJEITADA',
+      docente_id: docenteId,
+      curso: 'Enfermagem',
+      disciplina: 'Anatomia',
+      docente_nome: 'Docente reserva integração',
+      docente_email: emailDocente,
+      laboratorio_nome: nomeLaboratorio,
+      laboratorio_localizacao: null,
+      justificativa: 'Laboratório em manutenção',
+      blocos: [
+        { data: futureDate(), hora_inicio: '15:00', hora_fim: '15:50', grupo: 1 },
+        { data: futureDate(), hora_inicio: '15:55', hora_fim: '16:45', grupo: 2 },
+      ],
+    });
+    await expect(findNotificationDataById(4_000_000_000)).resolves.toBeNull();
   });
 });

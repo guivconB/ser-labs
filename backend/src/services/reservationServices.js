@@ -1,5 +1,22 @@
 import { DateTime } from 'luxon';
 import * as reservationModel from '../models/reservationModel.js';
+import { dispararEmail } from './emailService.js';
+
+// Avisa o docente por email sobre o que aconteceu com a reserva. Nunca lança: quando chega
+// aqui a operação já foi gravada, e um problema no aviso não pode transformá-la em erro.
+// `autorId` é quem fez a ação: se for o próprio docente, ele não precisa ser avisado.
+async function notificarDocente(reservaId, tipo, autorId = null) {
+  try {
+    const dados = await reservationModel.findNotificationDataById(reservaId);
+
+    if (!dados?.docente_email) return;
+    if (autorId !== null && Number(dados.docente_id) === Number(autorId)) return;
+
+    dispararEmail({ para: dados.docente_email, tipo, dados });
+  } catch (error) {
+    console.error(`Falha ao preparar o email "${tipo}" da reserva ${reservaId}:`, error);
+  }
+}
 
 function invalidReservation(message) {
   const error = new Error(message);
@@ -240,7 +257,7 @@ export async function createReservation({
   const fields = validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules);
   validateReservationTimes(horarios, rules);
 
-  return await reservationModel.create({
+  const reservation = await reservationModel.create({
     docente_id,
     laboratorio_id,
     ...fields,
@@ -248,6 +265,9 @@ export async function createReservation({
     observacao: observacao ?? null,
     horarios: createReservationBlocks(horarios, rules, qtd_alunos),
   });
+
+  await notificarDocente(reservation.id, 'reserva-recebida');
+  return reservation;
 }
 
 export async function getReservations() {
@@ -259,16 +279,25 @@ export async function getReservationById(id) {
 }
 
 export async function approveReservation(id, user, justification = null) {
-  return await reservationModel.approveById(id, Number(user.id), justification);
+  const approved = await reservationModel.approveById(id, Number(user.id), justification);
+
+  if (approved) await notificarDocente(id, 'reserva-aprovada');
+  return approved;
 }
 
 export async function rejectReservation(id, user, justification = null) {
-  return await reservationModel.rejectById(id, Number(user.id), justification);
+  const rejected = await reservationModel.rejectById(id, Number(user.id), justification);
+
+  if (rejected) await notificarDocente(id, 'reserva-rejeitada');
+  return rejected;
 }
 
 export async function cancelReservation(id, user) {
-  return await reservationModel.cancelById(id, {
+  const cancelled = await reservationModel.cancelById(id, {
     usuarioId: Number(user.id),
     perfil: user.perfil,
   });
+
+  if (cancelled) await notificarDocente(id, 'reserva-cancelada', user.id);
+  return cancelled;
 }
