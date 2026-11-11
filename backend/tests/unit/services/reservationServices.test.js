@@ -1,14 +1,28 @@
 import { jest } from '@jest/globals';
 import { DateTime } from 'luxon';
 
+const connection = {};
+
+jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  withTransaction: jest.fn(),
+}));
+
+jest.unstable_mockModule('../../../src/models/notificationOutboxModel.js', () => ({
+  insert: jest.fn(),
+}));
+
 jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
+  approveById: jest.fn(),
   cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
   getLaboratoryRules: jest.fn(),
+  rejectById: jest.fn(),
 }));
 
+const db = await import('../../../src/config/db.js');
+const notificationOutboxModel = await import('../../../src/models/notificationOutboxModel.js');
 const reservationModel = await import('../../../src/models/reservationModel.js');
 const reservationService = await import('../../../src/services/reservationServices.js');
 
@@ -53,8 +67,12 @@ function createData(overrides = {}) {
 
 describe('reservationServices', () => {
   beforeEach(() => {
+    db.withTransaction.mockImplementation((callback) => callback(connection));
     reservationModel.getLaboratoryRules.mockResolvedValue(HEALTH_RULES);
     reservationModel.create.mockResolvedValue({ id: 8 });
+    reservationModel.approveById.mockResolvedValue(true);
+    reservationModel.rejectById.mockResolvedValue(true);
+    reservationModel.cancelById.mockResolvedValue(true);
   });
 
   describe('validateReservationTimes', () => {
@@ -149,6 +167,7 @@ describe('reservationServices', () => {
 
     expect(reservationModel.getLaboratoryRules).toHaveBeenCalledWith(7);
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         pap: data.pap,
         horarios: [
@@ -157,6 +176,53 @@ describe('reservationServices', () => {
         ],
       }),
     );
+    expect(notificationOutboxModel.insert).toHaveBeenCalledWith(
+      connection,
+      expect.objectContaining({
+        event_type: 'RESERVATION_REQUESTED',
+        reservation_id: 8,
+        actor_id: 3,
+        idempotency_key: 'reservation:8:reservation_requested',
+      }),
+    );
+  });
+
+  it('grava eventos de aprovação, rejeição e cancelamento na mesma conexão', async () => {
+    await reservationService.approveReservation(8, { id: 4 }, null);
+    await reservationService.rejectReservation(9, { id: 5 }, 'Conflito de horário');
+    await reservationService.cancelReservation(10, { id: 3, perfil: 'DOCENTE' });
+
+    expect(reservationModel.approveById).toHaveBeenCalledWith(connection, 8, 4, null);
+    expect(reservationModel.rejectById).toHaveBeenCalledWith(
+      connection,
+      9,
+      5,
+      'Conflito de horário',
+    );
+    expect(reservationModel.cancelById).toHaveBeenCalledWith(connection, 10, {
+      usuarioId: 3,
+      perfil: 'DOCENTE',
+    });
+    expect(notificationOutboxModel.insert.mock.calls.map(([, event]) => event.event_type)).toEqual([
+      'RESERVATION_APPROVED',
+      'RESERVATION_REJECTED',
+      'RESERVATION_CANCELLED',
+    ]);
+    expect(notificationOutboxModel.insert.mock.calls[1][1].payload).toEqual({
+      justification: 'Conflito de horário',
+    });
+    expect(
+      notificationOutboxModel.insert.mock.calls.every(
+        ([usedConnection]) => usedConnection === connection,
+      ),
+    ).toBe(true);
+  });
+
+  it('não grava evento se a mutação não encontrou uma transição aplicável', async () => {
+    reservationModel.approveById.mockResolvedValue(false);
+
+    await expect(reservationService.approveReservation(99, { id: 4 })).resolves.toBe(false);
+    expect(notificationOutboxModel.insert).not.toHaveBeenCalled();
   });
 
   it('agenda grupos sequencialmente com o buffer entre eles', async () => {
@@ -169,6 +235,7 @@ describe('reservationServices', () => {
     );
 
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         horarios: [
           expect.objectContaining({
@@ -232,6 +299,7 @@ describe('reservationServices', () => {
     await reservationService.createReservation(data);
 
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         curso: 'Enfermagem',
         disciplina: null,
@@ -259,6 +327,7 @@ describe('reservationServices', () => {
     );
 
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         horarios: [expect.objectContaining({ grupo: 1, qtd_alunos: 40 })],
       }),

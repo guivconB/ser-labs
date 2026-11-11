@@ -1,5 +1,17 @@
 import { DateTime } from 'luxon';
+import { withTransaction } from '../config/db.js';
+import * as notificationOutboxModel from '../models/notificationOutboxModel.js';
 import * as reservationModel from '../models/reservationModel.js';
+
+function reservationEvent(eventType, reservationId, actorId, payload = {}) {
+  return {
+    event_type: eventType,
+    reservation_id: reservationId,
+    actor_id: actorId,
+    idempotency_key: `reservation:${reservationId}:${eventType.toLowerCase()}`,
+    payload,
+  };
+}
 
 function invalidReservation(message) {
   const error = new Error(message);
@@ -240,13 +252,22 @@ export async function createReservation({
   const fields = validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules);
   validateReservationTimes(horarios, rules);
 
-  return await reservationModel.create({
-    docente_id,
-    laboratorio_id,
-    ...fields,
-    qtd_alunos,
-    observacao: observacao ?? null,
-    horarios: createReservationBlocks(horarios, rules, qtd_alunos),
+  return await withTransaction(async (connection) => {
+    const reservation = await reservationModel.create(connection, {
+      docente_id,
+      laboratorio_id,
+      ...fields,
+      qtd_alunos,
+      observacao: observacao ?? null,
+      horarios: createReservationBlocks(horarios, rules, qtd_alunos),
+    });
+
+    await notificationOutboxModel.insert(
+      connection,
+      reservationEvent('RESERVATION_REQUESTED', reservation.id, docente_id),
+    );
+
+    return reservation;
   });
 }
 
@@ -259,16 +280,52 @@ export async function getReservationById(id) {
 }
 
 export async function approveReservation(id, user, justification = null) {
-  return await reservationModel.approveById(id, Number(user.id), justification);
+  const actorId = Number(user.id);
+
+  return await withTransaction(async (connection) => {
+    const approved = await reservationModel.approveById(connection, id, actorId, justification);
+    if (approved) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_APPROVED', id, actorId),
+      );
+    }
+
+    return approved;
+  });
 }
 
 export async function rejectReservation(id, user, justification = null) {
-  return await reservationModel.rejectById(id, Number(user.id), justification);
+  const actorId = Number(user.id);
+
+  return await withTransaction(async (connection) => {
+    const rejected = await reservationModel.rejectById(connection, id, actorId, justification);
+    if (rejected) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_REJECTED', id, actorId, { justification }),
+      );
+    }
+
+    return rejected;
+  });
 }
 
 export async function cancelReservation(id, user) {
-  return await reservationModel.cancelById(id, {
-    usuarioId: Number(user.id),
-    perfil: user.perfil,
+  const actorId = Number(user.id);
+
+  return await withTransaction(async (connection) => {
+    const cancelled = await reservationModel.cancelById(connection, id, {
+      usuarioId: actorId,
+      perfil: user.perfil,
+    });
+    if (cancelled) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_CANCELLED', id, actorId),
+      );
+    }
+
+    return cancelled;
   });
 }

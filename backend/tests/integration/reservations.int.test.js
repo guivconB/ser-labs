@@ -69,6 +69,10 @@ beforeAll(async () => {
 afterAll(async () => {
   if (reservationIds.length > 0) {
     const placeholders = reservationIds.map(() => '?').join(', ');
+    await query(
+      `DELETE FROM notification_outbox WHERE reservation_id IN (${placeholders})`,
+      reservationIds,
+    );
     await query(`DELETE FROM aprovacoes WHERE reserva_id IN (${placeholders})`, reservationIds);
     await query(`DELETE FROM reservas WHERE id IN (${placeholders})`, reservationIds);
   }
@@ -87,6 +91,13 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
     );
 
     expect(rows[0].status).toBe('PENDENTE');
+    const requestedEvents = await query(
+      "SELECT event_type, actor_id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_REQUESTED'",
+      [firstId],
+    );
+    expect(requestedEvents).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_REQUESTED', actor_id: docenteId }),
+    ]);
     expect(blocks).toEqual([
       expect.objectContaining({
         grupo: 1,
@@ -116,6 +127,13 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
     blocks = await query('SELECT ativo FROM reserva_blocos WHERE reserva_id = ?', [firstId]);
     expect(rows[0].status).toBe('APROVADA');
     expect(blocks.map((block) => block.ativo)).toEqual([1, 1, 1]);
+    const approvedEvents = await query(
+      "SELECT event_type, actor_id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_APPROVED'",
+      [firstId],
+    );
+    expect(approvedEvents).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_APPROVED', actor_id: coordenadorId }),
+    ]);
 
     const conflictingId = await createReservation('08:54', '09:00');
     await asCoordenador(request(app).patch(`/api/reservations/${conflictingId}/approve`)).expect(
@@ -126,6 +144,11 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
     blocks = await query('SELECT ativo FROM reserva_blocos WHERE reserva_id = ?', [conflictingId]);
     expect(rows[0].status).toBe('PENDENTE');
     expect(blocks.map((block) => block.ativo)).toEqual([0, 0]);
+    const failedApprovalEvents = await query(
+      "SELECT id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_APPROVED'",
+      [conflictingId],
+    );
+    expect(failedApprovalEvents).toHaveLength(0);
 
     const rejectedId = await createReservation('13:00', '14:00');
     await asCoordenador(request(app).patch(`/api/reservations/${rejectedId}/reject`))
@@ -145,5 +168,30 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
       decisao: 'REJEITADA',
       justificativa: 'Solicitação rejeitada no teste',
     });
+    const rejectedEvents = await query(
+      "SELECT event_type, actor_id, payload FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_REJECTED'",
+      [rejectedId],
+    );
+    expect(rejectedEvents).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_REJECTED', actor_id: coordenadorId }),
+    ]);
+    const rejectionPayload =
+      typeof rejectedEvents[0].payload === 'string'
+        ? JSON.parse(rejectedEvents[0].payload)
+        : rejectedEvents[0].payload;
+    expect(rejectionPayload).toEqual({ justification: 'Solicitação rejeitada no teste' });
+  });
+
+  it('registra o cancelamento na mesma transação da reserva', async () => {
+    const reservationId = await createReservation('15:00', '16:00');
+    await asDocente(request(app).patch(`/api/reservations/${reservationId}/cancel`)).expect(200);
+
+    const rows = await query(
+      "SELECT event_type, actor_id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_CANCELLED'",
+      [reservationId],
+    );
+    expect(rows).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_CANCELLED', actor_id: docenteId }),
+    ]);
   });
 });

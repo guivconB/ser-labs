@@ -3,6 +3,17 @@ import request from 'supertest';
 import { bearer } from '../helpers/auth.js';
 import { mysqlError } from '../helpers/factories.js';
 
+const connection = {};
+
+jest.unstable_mockModule('../../src/config/db.js', () => ({
+  query: jest.fn(),
+  withTransaction: jest.fn(),
+}));
+
+jest.unstable_mockModule('../../src/models/notificationOutboxModel.js', () => ({
+  insert: jest.fn(),
+}));
+
 jest.unstable_mockModule('../../src/models/reservationModel.js', () => ({
   approveById: jest.fn(),
   cancelById: jest.fn(),
@@ -17,6 +28,7 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
 }));
 
+const db = await import('../../src/config/db.js');
 const reservationModel = await import('../../src/models/reservationModel.js');
 const userModel = await import('../../src/models/userModel.js');
 const { default: app } = await import('../../src/app.js');
@@ -70,6 +82,7 @@ function silenciarLogDeErro() {
 
 describe('API /api/reservations', () => {
   beforeEach(() => {
+    db.withTransaction.mockImplementation((callback) => callback(connection));
     reservationModel.getLaboratoryRules.mockResolvedValue(rules);
     userModel.findActiveById.mockImplementation(async (id) => {
       const usuario = {
@@ -108,6 +121,7 @@ describe('API /api/reservations', () => {
       expect(response.body.data).toEqual(reserva);
       expect(response.body.data.area).toBe('SAUDE');
       expect(reservationModel.create).toHaveBeenCalledWith(
+        connection,
         expect.objectContaining({
           docente_id: docente.id,
           laboratorio_id: 7,
@@ -115,7 +129,7 @@ describe('API /api/reservations', () => {
           pap: { codigo: 'PAP-1', descricao: null },
         }),
       );
-      const createArguments = reservationModel.create.mock.calls[0][0];
+      const createArguments = reservationModel.create.mock.calls[0][1];
       expect(createArguments).not.toHaveProperty('status');
       expect(createArguments).not.toHaveProperty('criado_em');
       expect(createArguments.docente_id).not.toBe(body.docente_id);
@@ -263,7 +277,7 @@ describe('API /api/reservations', () => {
         .expect(200);
 
       expect(response.body).toEqual({ message: 'Reserva cancelada com sucesso' });
-      expect(reservationModel.cancelById).toHaveBeenCalledWith(21, {
+      expect(reservationModel.cancelById).toHaveBeenCalledWith(expect.any(Object), 21, {
         usuarioId: docente.id,
         perfil: docente.perfil,
       });
@@ -326,6 +340,7 @@ describe('API /api/reservations', () => {
 
       expect(response.body).toEqual({ message: 'Reserva aprovada com sucesso' });
       expect(reservationModel.approveById).toHaveBeenCalledWith(
+        expect.any(Object),
         21,
         tecnico.id,
         'Documentação conferida',
@@ -398,6 +413,7 @@ describe('API /api/reservations', () => {
 
       expect(response.body).toEqual({ message: 'Reserva rejeitada com sucesso' });
       expect(reservationModel.rejectById).toHaveBeenCalledWith(
+        expect.any(Object),
         21,
         coordenacao.id,
         'Falta autorização',
