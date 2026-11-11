@@ -141,6 +141,33 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
     });
   });
 
+  it('aceita Saúde com blocos de 50 min colados, recusa fora do bloco e mostra o status na disponibilidade', async () => {
+    const id = await createReservation('18:30', '20:10', 20);
+
+    const foraDoBloco = await asDocente(request(app).post('/api/reservations'))
+      .send(payload('20:30', '21:30', 20))
+      .expect(400);
+    expect(foraDoBloco.body.error).toMatch(/múltipla de 50 minutos/);
+
+    const disponibilidade = await asDocente(
+      request(app)
+        .get(`/api/laboratorios/${laboratorioId}/disponibilidade`)
+        .query({ data: futureDate() }),
+    ).expect(200);
+
+    expect(disponibilidade.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          reserva_id: id,
+          hora_inicio: '18:30',
+          hora_fim: '20:10',
+          status: 'PENDENTE',
+          codigo: expect.stringMatching(/^SAU-\d{4}-\d{5}$/),
+        }),
+      ]),
+    );
+  });
+
   it('aplica o buffer técnico no conflito e lista o bloco em /mine', async () => {
     const firstId = await createReservation('11:00', '11:50', 25);
 

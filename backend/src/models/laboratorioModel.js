@@ -108,7 +108,8 @@ export async function availability(id, { mes, data }) {
     `SELECT rb.id, rb.reserva_id, rb.data,
       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
       TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,
-      rb.grupo, rb.qtd_alunos, r.docente_id, u.nome AS docente_nome, r.disciplina
+      rb.grupo, rb.qtd_alunos, r.status, r.codigo, r.docente_id, u.nome AS docente_nome,
+      r.disciplina
      FROM reserva_blocos rb
      JOIN reservas r ON r.id = rb.reserva_id
      JOIN usuarios u ON u.id = r.docente_id

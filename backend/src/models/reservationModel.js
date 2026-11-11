@@ -10,6 +10,7 @@ const LABORATORY_RULES_SELECT = `
     a.antecedencia_min_horas,
     a.antecedencia_max_dias,
     a.lotacao_padrao,
+    a.duracao_bloco_min,
     a.buffer_min,
     a.max_datas_por_reserva
   FROM laboratorios l

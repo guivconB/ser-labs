@@ -156,9 +156,12 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
       );
     }
 
+    // Em Saúde, um horário é feito de blocos de 50 min colados (18:30–20:10 = 2 blocos).
     const blockDuration = Number(rules.duracao_bloco_min);
-    if (blockDuration > 0 && end.diff(start, 'minutes').minutes !== blockDuration) {
-      throw invalidReservation(`Cada bloco deve ter duração de ${blockDuration} minutos`);
+    if (blockDuration > 0 && end.diff(start, 'minutes').minutes % blockDuration !== 0) {
+      throw invalidReservation(
+        `Cada horário deve ter duração múltipla de ${blockDuration} minutos (blocos de ${blockDuration} minutos colados)`,
+      );
     }
 
     uniqueDates.add(horario.data);
