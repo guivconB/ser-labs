@@ -139,6 +139,9 @@ describe('API mockada de reservas', () => {
 
   describe('criarReserva (Modo Backend Real)', () => {
     const originalFetch = globalThis.fetch;
+    const AREA_SAUDE_REAL = { id: 1, codigo: 'SAUDE', lotacao_padrao: 35, buffer_min: 5 };
+    const AREA_TI_REAL = { id: 2, codigo: 'TI', lotacao_padrao: null, buffer_min: 5 };
+    const TURMA_REAL = { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 35 };
 
     afterEach(() => {
       globalThis.fetch = originalFetch;
@@ -156,6 +159,7 @@ describe('API mockada de reservas', () => {
       const res = await criarReserva(
         {
           laboratorio_id: 4,
+          area: AREA_SAUDE_REAL,
           turma: {
             id: 2,
             curso: 'Enfermagem',
@@ -198,6 +202,9 @@ describe('API mockada de reservas', () => {
         criarReserva(
           {
             laboratorio_id: 4,
+            area: AREA_SAUDE_REAL,
+            turma: TURMA_REAL,
+            pap_codigo: 'PAP-1',
             horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
           },
           { useMocks: false },
@@ -221,6 +228,7 @@ describe('API mockada de reservas', () => {
       await criarReserva(
         {
           laboratorio_id: 4,
+          area: AREA_SAUDE_REAL,
           turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 30 },
           pap: fakeFile,
           horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
@@ -234,7 +242,7 @@ describe('API mockada de reservas', () => {
       expect(bodyEnviado.pap.codigo).toBe('procedimento_pratico_semiologi'.slice(0, 30));
     });
 
-    it('em Saúde com turma fracionada (>35 alunos), envia apenas o primeiro horário base ao backend', async () => {
+    it('em Saúde com grupos na sequência sugerida, envia só o horário do grupo 1 (o backend replica)', async () => {
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
         status: 201,
@@ -244,6 +252,7 @@ describe('API mockada de reservas', () => {
       await criarReserva(
         {
           laboratorio: { id: 4, area_codigo: 'SAUDE' },
+          area: AREA_SAUDE_REAL,
           turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 70 },
           pap_codigo: 'PAP-01',
           horarios: [
@@ -259,6 +268,69 @@ describe('API mockada de reservas', () => {
       expect(bodyEnviado.horarios).toEqual([
         { data: '2026-11-20', hora_inicio: '08:00', hora_fim: '09:40' },
       ]);
+    });
+
+    it('bloqueia o envio quando o Docente mudou o horário de um grupo fora da sequência', async () => {
+      globalThis.fetch = jest.fn();
+
+      await expect(
+        criarReserva(
+          {
+            laboratorio: { id: 4, area_codigo: 'SAUDE' },
+            area: AREA_SAUDE_REAL,
+            turma: { ...TURMA_REAL, qtd_alunos: 70 },
+            pap_codigo: 'PAP-01',
+            horarios: [
+              { data: '2026-11-20', hora_inicio: '08:00', hora_fim: '09:40', grupo: 1 },
+              { data: '2026-11-20', hora_inicio: '13:00', hora_fim: '14:40', grupo: 2 },
+            ],
+          },
+          { useMocks: false },
+        ),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringMatching(/só aceita os grupos em sequência/i),
+      });
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
+
+    it('não consulta mocks: sem turma ou área no pedido, recusa sem chamar o backend', async () => {
+      globalThis.fetch = jest.fn();
+
+      await expect(
+        criarReserva(
+          {
+            laboratorio_id: 4,
+            turma_id: 2,
+            horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
+          },
+          { useMocks: false },
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
+
+    it('em TI não envia PAP', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: async () => ({ data: { id: 999 } }),
+      });
+
+      await criarReserva(
+        {
+          laboratorio_id: 7,
+          area: AREA_TI_REAL,
+          turma: TURMA_REAL,
+          pap_codigo: 'IGNORADO',
+          horarios: [{ data: '2026-11-20', hora_inicio: '19:00', hora_fim: '20:30' }],
+        },
+        { useMocks: false },
+      );
+
+      const bodyEnviado = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
+      expect(bodyEnviado.pap).toBeNull();
+      expect(bodyEnviado.qtd_alunos).toBe(35);
     });
   });
 });

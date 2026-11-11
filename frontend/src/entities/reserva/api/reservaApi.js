@@ -1,11 +1,11 @@
 import { MOCK_AREAS } from '@/entities/area/api/areas.mock.js';
 import { MOCK_LABORATORIOS } from '@/entities/laboratorio';
 import { MOCK_TURMAS } from '@/entities/turma/api/turmas.mock.js';
-import { mockError, mockResponse, post } from '@/shared/api';
+import { ApiError, mockError, mockResponse, post } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
 import { getUser } from '@/shared/lib';
 import { isoDateFromToday } from '@/shared/lib/date.js';
-import { validarReserva } from '../model/regras.js';
+import { timeToMinutes, validarReserva } from '../model/regras.js';
 import { buildMockDisponibilidadeDia } from './disponibilidade.mock.js';
 import { buildMockReservas, registrarReservaMock, resetMockReservas } from './reservas.mock.js';
 
@@ -46,6 +46,86 @@ function coletarOcupadosDoDia(laboratorioId, dataISO) {
     );
 
   return [...daGrade, ...dasReservas];
+}
+
+function erroDeEnvio(mensagem) {
+  return new ApiError(mensagem, 400);
+}
+
+function nomeDoArquivoPap(pap) {
+  if (pap instanceof File) return pap.name;
+  if (pap?.arquivo instanceof File) return pap.arquivo.name;
+  return pap?.name || null;
+}
+
+// Os grupos seguem a sequência que o backend do PR #14 gera sozinho?
+// (mesma duração do grupo 1, cada um começando buffer_min depois do fim do anterior)
+function gruposEmSequenciaAutomatica(horarios, bufferMin) {
+  const [primeiro] = horarios;
+  const inicio1 = timeToMinutes(primeiro.hora_inicio);
+  const duracao = timeToMinutes(primeiro.hora_fim) - inicio1;
+  return horarios.every((h, index) => {
+    const esperadoInicio = inicio1 + index * (duracao + bufferMin);
+    return (
+      (h.data ?? primeiro.data) === primeiro.data &&
+      timeToMinutes(h.hora_inicio) === esperadoInicio &&
+      timeToMinutes(h.hora_fim) === esperadoInicio + duracao
+    );
+  });
+}
+
+/**
+ * Monta o corpo do POST /api/reservations no contrato atual do backend (PR #14), só com os
+ * dados que o Wizard já tem no rascunho (sem consultar mocks).
+ *
+ * Pontes até o backend alinhar com as decisões da PO (PLANO_INTEGRACAO_RESERVAS.md, D1–D4):
+ * - D3/D4: curso, disciplina e qtd_alunos saem da turma escolhida.
+ * - D2: o arquivo da PAP ainda não sobe; vai pap.codigo (o código digitado ou o nome do arquivo).
+ * - D1: o backend replica os grupos em sequência a partir de um horário. Se o Docente manteve a
+ *   sequência sugerida, mandamos só o grupo 1. Se mudou algum grupo, o envio é bloqueado com
+ *   mensagem (enviar só o grupo 1 gravaria horários diferentes dos escolhidos).
+ */
+export function montarPayloadBackend(dadosReserva, horarios) {
+  const { turma, laboratorio, area } = dadosReserva;
+  const laboratorioId = dadosReserva.laboratorio_id ?? laboratorio?.id;
+
+  if (!turma || !laboratorioId || !area) {
+    throw erroDeEnvio('Dados da turma, do laboratório ou da área ausentes no pedido.');
+  }
+  if (horarios.length === 0) {
+    throw erroDeEnvio('Informe ao menos um horário para a reserva.');
+  }
+
+  let horariosEnviados = horarios;
+  if (horarios.length > 1) {
+    const bufferMin = Number(area.buffer_min ?? 0);
+    if (!gruposEmSequenciaAutomatica(horarios, bufferMin)) {
+      throw erroDeEnvio(
+        `Por enquanto o servidor só aceita os grupos em sequência, cada um começando ${bufferMin} minutos depois do anterior. Volte ao passo de horário e use os horários sugeridos.`,
+      );
+    }
+    horariosEnviados = [horarios[0]];
+  }
+
+  const ehSaude = area.codigo === 'SAUDE';
+  const nomeArquivo = nomeDoArquivoPap(dadosReserva.pap);
+  const codigoPap = (dadosReserva.pap_codigo || nomeArquivo?.replace(/\.[^/.]+$/, '') || '')
+    .trim()
+    .slice(0, 30);
+
+  return {
+    laboratorio_id: laboratorioId,
+    curso: turma.curso ?? null,
+    disciplina: turma.disciplina ?? null,
+    qtd_alunos: turma.qtd_alunos ?? null,
+    observacao: dadosReserva.observacao || null,
+    pap: ehSaude && codigoPap ? { codigo: codigoPap } : null,
+    horarios: horariosEnviados.map((h) => ({
+      data: h.data ?? dadosReserva.data,
+      hora_inicio: h.hora_inicio,
+      hora_fim: h.hora_fim,
+    })),
+  };
 }
 
 // GET /api/reservas?docente=me&periodo=proximas  (ainda não existe no backend)
@@ -97,68 +177,7 @@ export async function criarReserva(dadosReserva, opcoes = {}) {
       : [];
 
   if (!deveUsarMocks(opcoes)) {
-    const turmaRef =
-      dadosReserva.turma || MOCK_TURMAS.find((t) => t.id === Number(dadosReserva.turma_id)) || null;
-
-    const curso = turmaRef?.curso || dadosReserva.curso || null;
-    const disciplina = turmaRef?.disciplina || dadosReserva.disciplina || null;
-    const qtdAlunos = turmaRef?.qtd_alunos ?? dadosReserva.qtd_alunos ?? null;
-
-    const labId = dadosReserva.laboratorio_id ?? dadosReserva.laboratorio?.id;
-    const labRef =
-      dadosReserva.laboratorio ||
-      (labId != null ? MOCK_LABORATORIOS.find((l) => l.id === Number(labId)) : null) ||
-      null;
-    const areaRef =
-      dadosReserva.area ||
-      (labRef
-        ? MOCK_AREAS.find((a) => a.id === labRef.area_id || a.codigo === labRef.area_codigo)
-        : null) ||
-      null;
-
-    const nomeArquivoPap =
-      dadosReserva.pap instanceof File
-        ? dadosReserva.pap.name
-        : dadosReserva.pap?.arquivo instanceof File
-          ? dadosReserva.pap.arquivo.name
-          : dadosReserva.pap?.name || null;
-
-    const codigoBase = dadosReserva.pap_codigo || nomeArquivoPap?.replace(/\.[^/.]+$/, '') || 'PAP';
-    const codigoFormatado = String(codigoBase).trim().slice(0, 30);
-
-    const papPayload =
-      dadosReserva.pap_codigo || nomeArquivoPap
-        ? {
-            codigo: codigoFormatado,
-            ...(nomeArquivoPap ? { nome_arquivo: nomeArquivoPap } : {}),
-          }
-        : null;
-
-    const ehSaude =
-      areaRef?.codigo === 'SAUDE' ||
-      dadosReserva.area_codigo === 'SAUDE' ||
-      labRef?.area_codigo === 'SAUDE';
-    const lotacaoPadrao = areaRef?.lotacao_padrao ?? 35;
-    const precisaFracionarNoBackend = ehSaude && qtdAlunos && qtdAlunos > lotacaoPadrao;
-
-    // Se a turma é fracionada em Saúde, o backend (createReservationBlocks) calcula os
-    // blocos/grupos sequenciais com o buffer a partir do primeiro horário base.
-    const horariosBase =
-      precisaFracionarNoBackend && horarios.length > 1 ? [horarios[0]] : horarios;
-
-    const payload = {
-      laboratorio_id: labId,
-      curso,
-      disciplina,
-      qtd_alunos: qtdAlunos,
-      observacao: dadosReserva.observacao || null,
-      pap: papPayload,
-      horarios: horariosBase.map((h) => ({
-        data: h.data ?? dadosReserva.data,
-        hora_inicio: h.hora_inicio,
-        hora_fim: h.hora_fim,
-      })),
-    };
+    const payload = montarPayloadBackend(dadosReserva, horarios);
     const response = await post('/api/reservations', payload);
     return response?.data ?? response;
   }
