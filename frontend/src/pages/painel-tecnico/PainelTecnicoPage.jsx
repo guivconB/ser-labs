@@ -4,6 +4,7 @@ import { useSession } from '@/entities/user';
 import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
 import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
+import { RelatoriosOcupacao } from '@/widgets/relatorios-ocupacao';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import { EmptyState } from '@/shared/ui/State';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
@@ -30,13 +31,7 @@ const PAINEIS = {
       descricao="Aqui o Técnico vai aprovar ou rejeitar os pedidos de agendamento."
     />
   ),
-  relatorios: () => (
-    <EmConstrucao
-      id="titulo-relatorios"
-      titulo="Relatórios"
-      descricao="Aqui a Coordenação vai acompanhar os relatórios de ocupação dos laboratórios."
-    />
-  ),
+  relatorios: () => <RelatoriosOcupacao />,
   usuarios: () => <GestaoUsuarios />,
 };
 

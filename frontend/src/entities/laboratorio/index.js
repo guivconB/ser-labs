@@ -3,6 +3,9 @@ export {
   getLaboratorio,
   getLaboratorios,
   getStatusAoVivo,
+  criarLaboratorio,
+  atualizarLaboratorio,
+  excluirLaboratorio,
 } from './api/laboratorioApi.js';
 export { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './api/laboratorios.mock.js';
 export {

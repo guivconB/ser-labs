@@ -6,8 +6,19 @@ import { saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelTecnicoPage } from './PainelTecnicoPage.jsx';
+import { getRelatorioOcupacao } from '@/entities/relatorio';
 
 jest.mock('@/entities/laboratorio/api/laboratorioApi.js');
+jest.mock('@/entities/relatorio', () => ({
+  getRelatorioOcupacao: jest.fn(() =>
+    Promise.resolve({
+      ocupacaoGeral: { percentual: 72, saude: 78, tecnologia: 64 },
+      horasReservadas: 486,
+      docentesTop: [{ nome: 'Profa. Marina Costa', horas: 84 }],
+      horariosPico: [{ horario: '18:30 - 20:10', solicitacoes: 38 }],
+    }),
+  ),
+}));
 
 const USERS = {
   TECNICO: { id: 3, nome: 'Carla Técnica', perfil: 'TECNICO' },
@@ -48,6 +59,12 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
     jest.resetAllMocks();
     getStatusAoVivo.mockResolvedValue([{ ...LAB, status: { situacao: 'LIVRE' } }]);
     getLaboratorios.mockResolvedValue([LAB]);
+    getRelatorioOcupacao.mockResolvedValue({
+      ocupacaoGeral: { percentual: 72, saude: 78, tecnologia: 64 },
+      horasReservadas: 486,
+      docentesTop: [{ nome: 'Profa. Marina Costa', horas: 84 }],
+      horariosPico: [{ horario: '18:30 - 20:10', solicitacoes: 38 }],
+    });
   });
 
   describe('como Técnico', () => {
@@ -117,12 +134,12 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
       ]);
     });
 
-    it('abre as áreas extras (ainda em construção)', () => {
+    it('abre as áreas extras', async () => {
       renderComo('COORDENACAO');
 
       fireEvent.click(screen.getByRole('tab', { name: 'Relatórios' }));
       expect(screen.getByRole('heading', { name: 'Relatórios' })).toBeInTheDocument();
-      expect(screen.getByText('Em construção')).toBeInTheDocument();
+      expect(await screen.findByText('Taxa de ocupação geral')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('tab', { name: 'Usuários' }));
       expect(screen.getByRole('heading', { name: 'Usuários' })).toBeInTheDocument();

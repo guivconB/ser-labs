@@ -23,6 +23,23 @@
   text-decoration: none;
 }
 
+.laboratorio-modal__form {
+  display: grid;
+  gap: 16px;
+}
+
+.laboratorio-modal__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.laboratorio-modal__actions .ui-button--danger {
+  margin-right: auto;
+}
+
 .grade-laboratorios__link:hover {
   background: var(--color-chip);
 }
