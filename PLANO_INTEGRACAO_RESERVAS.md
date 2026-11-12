@@ -1,29 +1,39 @@
 # 🔌 Plano de integração: reservas (backend PR #14) ↔ front-end
 
-> Estudo de 10/11/2026, **atualizado em 11/11/2026** sobre a `develop` em `0117509` (PRs #63 e #64 já mergeados).
+> Estudo de 10/11/2026, **atualizado em 12/11/2026** sobre a `develop` em `99932b3` (PRs #63, #64 e #65 já mergeados).
 > Complementa o [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md) (seção 3.2, Wizard, e 3.7, Fila de aprovação). Onde houver conflito com as **decisões da PO de 09/11/2026**, valem as decisões da PO.
 
 ---
 
-## 0. Resumo (veredito, 11/11/2026)
+## 0. Resumo (veredito, 12/11/2026)
 
-**O backend de reservas está praticamente pronto. O que falta é ligar o front às rotas reais.**
+**O backend de reservas está pronto na `develop`. A ligação do front está em PRs abertos (#67 e #68), que ainda vão ser combinados com a entrega do colega responsável pelas tarefas de front (Laboratórios, Aprovações e Minha conta).** Nada disso está na `develop` ainda, então o modo real (`VITE_USE_MOCKS=false`) ainda não funciona de ponta a ponta.
 
-| O quê | Backend | Front |
+| O quê | Backend (`develop`) | Front |
 |---|---|---|
-| Criar reserva (`POST /api/reservations`) | ✅ Pronto (PRs #14, #63 e #64) | ✅ O Wizard (PR #59) chama o backend com `VITE_USE_MOCKS=false` |
-| Aprovar / rejeitar / cancelar (`PATCH`) | ✅ Pronto | ⏳ Falta a fila de aprovação e o `patch` no `http.js` |
-| "Minhas reservas" do Docente | ✅ `GET /api/reservations/mine` | ⏳ `getMinhasReservas` e `getHistorico` ainda são só mock |
-| Fila de pendentes do Técnico | ✅ `GET /api/reservations` (filtrada pela área do Técnico) | ⏳ Só mock |
-| Disponibilidade (calendário e timeline) | ✅ `GET /api/laboratorios/:id/disponibilidade` | ⏳ `disponibilidadeApi` ainda é só mock |
-| Turmas (passo 1 do Wizard) | ✅ Tabela `turmas` e `/api/turmas` | ⏳ `turmaApi` ainda é só mock |
-| PAP como arquivo | ✅ Upload e `GET /api/reservations/:id/pap` | ✅ `FileUpload` (U17) |
+| Criar reserva (`POST /api/reservations`) | ✅ Pronto (PRs #14, #63 e #64): grupos explícitos, blocos de 50 min colados em Saúde, PAP como arquivo (`pap_arquivo`, multipart) | 🟡 Wizard (PR #59) envia JSON com um horário só e a PAP como código. Falta mandar os grupos explícitos e o arquivo |
+| Aprovar / rejeitar / cancelar (`PATCH /:id/approve`, `/reject`, `/cancel`) | ✅ Pronto | 🟡 PR #68 (fila, modal de decisão e cancelamento no detalhe), em revisão |
+| "Minhas reservas" do Docente | ✅ `GET /api/reservations/mine?periodo=` | 🟡 PR #68, em revisão |
+| Fila de pendentes do Técnico / Coordenação | ✅ `GET /api/reservations?status=PENDENTE` (o Técnico só recebe a área dele) | 🟡 PR #68, em revisão |
+| Ver detalhes e baixar a PAP | ✅ `GET /api/reservations/:id` e `/:id/pap` | 🟡 PR #68, em revisão |
+| Disponibilidade (calendário e timeline) | ✅ `GET /api/laboratorios/:id/disponibilidade?mes=` / `?data=` | 🟡 PR #68 liga ao backend real |
+| Turmas (passo 1 do Wizard) | ✅ Tabela `turmas`, `GET /api/turmas/minhas` e CRUD da Coordenação | 🟡 PR #68 liga `getMinhasTurmas` ao backend real. Não existe tela de gestão de turmas |
+| Gestão de laboratórios | ✅ CRUD, desativar (`DELETE`) e reativar (`PATCH /:id/reativar`) | 🟡 PR #67, ainda com mock na listagem e `area_codigo` no lugar de `area_id` |
+| Minha conta | ✅ `GET /api/users/:id` e `PUT /api/users/me/password` | ⏳ Não começou (com o colega) |
+| Começar / Finalizar aula e Feedback | ❌ Sem tabela nem rota (seção 2 do `BACKLOG_BACKEND.md`) | 🟡 Só interface no PR #68 |
+| Relatórios de ocupação | ❌ Sem rota | 🟡 Só interface com mock no PR #67 |
+| Dados para testar o modo real | 🟡 Seed de homologação em `feat/seed-homologacao` (`npm run db:seed`) | — |
 
 ---
 
 ## 1. Branches e PRs
 
-Todas as branches deste plano já foram mergeadas na `develop` (PRs #14, #51 a #59, #61, #63 e #64). Em aberto: o PR #62 (`feat/emails-transacionais`, JPablo) e a branch `feat/notificacoes-email-reservas` (Geovana, sem PR). O histórico de cada PR está no GitHub.
+Situação em 12/11/2026:
+- **PR #68** (`feat/integracao-reservas-fila-aprovacao`): fila de aprovação, painel do Docente com `/mine`, detalhe com cancelamento e download da PAP, turmas e disponibilidade reais, e a interface de Começar/Finalizar aula com feedback (sem backend). Vai ser comparado e combinado com a versão do colega das tarefas de front.
+- **PR #67** (`guivconb-feat-relatorios-gestao-laboratorios`): gestão de laboratórios (criar, editar, desativar) e a aba Relatórios. Também vai ser combinado com a versão do colega.
+- **Minha conta:** sem PR; o colega das tarefas de front vai entregar.
+- **PR #62** (`feat/emails-transacionais`) e **PR #66** (`feat/notificacoes-email-reservas`): os dois tratam de e-mails de reserva. O autor do #62 vai unificar os dois.
+- **`feat/seed-homologacao`:** seed de homologação (contas de teste, laboratórios e turmas) e correção dos acentos dos dados iniciais do `schema.sql`.
 
 ---
 
@@ -127,7 +137,7 @@ Os itens B1, B2, B3 e B4 viram issues para o backend; os outros podem entrar no 
 
 ### Fase 2 — Camada de integração no front (pode começar logo após a Fase 0)
 
-**Situação (11/11/2026):** 🟡 parcial. `criarReserva` já fala com o backend real; as leituras, a disponibilidade e as turmas ainda são só mock, e falta o `patch` no `http.js`.
+**Situação (12/11/2026):** 🟡 parcial na `develop`: `criarReserva` já fala com o backend real; as leituras, a disponibilidade e as turmas ainda são só mock, e falta o `patch` no `http.js`. O PR #68 (em revisão) faz I1, I3, I4 e a parte de disponibilidade e turmas de I5. `getLaboratorios` continua mock nos dois PRs.
 
 Regra: **a tela nunca sabe se está em mock ou no backend.** Cada função da `entities/*/api` decide pela `env.useMocks`, e um adaptador converte a resposta do backend para o formato que as telas já usam.
 
@@ -164,41 +174,49 @@ Especificação completa no `PLANO_SUBTASKS_TELAS.md` (seção 3.2, branch `docs
 | # | Subtask | Situação | Onde |
 |---|---|:---:|---|
 | U3 | `Modal` | ✅ | `develop` |
-| U5 / U12 | `Stepper` / `Calendar` | ✅ | `feat/ui-stepper-calendar` |
-| U13 | `TimeRangePicker` | ✅ | `feat/ui-timepicker-switch` (só local) |
-| U17 | `FileUpload` (PAP) | ❌ | — |
-| W2 | Mocks de áreas, turmas, laboratório | ✅ | `feat/reserva-regras` |
-| W5 | Disponibilidade + `regras.js` com testes | ✅ | `feat/reserva-regras` |
-| W1 | Casca: `features/agendar-lab`, `Modal` + `Stepper` (4 barras), `useReducer` do rascunho | ❌ | Substitui o placeholder do painel do Docente |
-| W3 | Passo 1 — Turma | ❌ | Usa `getMinhasTurmas` (mock até B7) |
-| W4 | Passo 2 — Laboratório + PAP (Saúde) | ❌ | `getAreas` e `getLaboratorios` já reais (I5) |
-| W6 | Passo 3a — Data (esferas por turno) | ❌ | Mock até B3 |
-| W7 | Passo 3b — Horário por grupo + timeline | ❌ | Mock até B3; ponte D1 até B4 |
-| W8 | Passo 4 — Revisão, envio e sucesso | ❌ | `criarReserva` real (I3) |
-| W9 | Testes do fluxo | ❌ | — |
+| U5 / U12 | `Stepper` / `Calendar` | ✅ | `develop` (PR #55) |
+| U13 | `TimeRangePicker` | ✅ | `develop` (PR #52) |
+| U17 | `FileUpload` (PAP) | ✅ | `develop` (PR #57) |
+| W2 | Mocks de áreas, turmas, laboratório | ✅ | `develop` (PR #53) |
+| W5 | Disponibilidade + `regras.js` com testes | ✅ | `develop` (PR #53) |
+| W1 | Casca: `features/agendar-lab`, `Modal` + `Stepper` (4 barras), `useReducer` do rascunho | ✅ | `develop` (PR #59) |
+| W3 | Passo 1 — Turma | ✅ | `develop` (PR #59); turmas reais no PR #68 |
+| W4 | Passo 2 — Laboratório + PAP (Saúde) | ✅ | `develop` (PR #59) |
+| W6 | Passo 3a — Data (esferas por turno) | ✅ | `develop` (PR #59); disponibilidade real no PR #68 |
+| W7 | Passo 3b — Horário por grupo + timeline | ✅ | `develop` (PR #59); disponibilidade real no PR #68 |
+| W8 | Passo 4 — Revisão, envio e sucesso | 🟡 | `develop` (PR #59). Ainda usa a ponte D1 (manda só o grupo 1) e a PAP como código |
+| W9 | Testes do fluxo | ✅ | `develop` (PR #59) |
+| W10 | Envio completo: grupos explícitos (`horarios[]` com `grupo` e `qtd_alunos`, blocos de 50 min colados em Saúde) e PAP como arquivo (`multipart`, campo `pap_arquivo`) | ⏳ | O backend já aceita desde os PRs #63 e #64 |
 
-Ordem com duas pessoas: **P1:** W1 → W3 → W4 (+ U17) → W8 · **P2:** I1 → I2 → I3 → W6 → W7 → W9.
-
-Assim que W8 estiver pronto, **o Docente já cria reservas reais** (com `VITE_USE_MOCKS=false`), mesmo que calendário e timeline ainda usem mock de disponibilidade.
+Com o W8 atual, **o Docente já cria reservas reais** (com `VITE_USE_MOCKS=false`), desde que use os horários sugeridos para os grupos. O W10 tira essa trava.
 
 ### Fase 4 — Ligar as listas (depende de B2 e B6)
 
-**Situação (11/11/2026):** ⏳ pendente. O backend já está pronto; falta ligar as listas e criar a fila de aprovação.
+**Situação (12/11/2026):** 🟡 em PR (#68), aguardando a versão do colega das tarefas de front para combinar.
 
-| # | Tarefa |
-|---|---|
-| L1 | Painel do Docente e Histórico com `GET /mine` (via I4); botão **Cancelar** no detalhe da reserva (`ConfirmDialog` + `PATCH /:id/cancel`) |
-| L2 | Fila de aprovação (Q1–Q4 do plano de telas): lista com `GET /api/reservations?status=PENDENTE`, modal com Aprovar / Rejeitar (justificativa obrigatória), tratamento do `409` de conflito |
-| L3 | Ver detalhes (V1/V2) com `GET /:id` |
-| L4 | Novo card "Pendente" aparece no carrossel depois do envio (recarregar a lista) |
+| # | Tarefa | Status |
+|---|---|:---:|
+| L1 | Painel do Docente e Histórico com `GET /mine` (via I4); botão **Cancelar** no detalhe da reserva (`ConfirmDialog` + `PATCH /:id/cancel`) | 🟡 PR #68 |
+| L2 | Fila de aprovação (Q1–Q4 do plano de telas): lista com `GET /api/reservations?status=PENDENTE`, modal com Aprovar / Rejeitar (justificativa obrigatória), tratamento do `409` de conflito | 🟡 PR #68 (só lista pendentes; falta o filtro Aprovadas/Rejeitadas/Canceladas) |
+| L3 | Ver detalhes (V1/V2) com `GET /:id` (`ReservaDetalhesModal`) | 🟡 PR #68 |
+| L4 | Novo card "Pendente" aparece no carrossel depois do envio (recarregar a lista) | 🟡 PR #68 |
 
-### Fase 5 — Virar a chave
+Pontos a resolver ao combinar o #68:
+- `iniciarAula`, `finalizarAula` e `enviarFeedback` chamam rotas que não existem e, ao receber 404, devolvem o mock. No modo real o Docente vê "Aula concluída" sem nada ser gravado. Enquanto não houver backend, esses botões precisam ficar escondidos (ou "em breve") no modo real.
+- O `findMine` do backend passou a devolver `bloco_qtd_alunos` (alunos do bloco) e `qtd_alunos` (total da reserva). É uma mudança de contrato.
 
-**Situação (11/11/2026):** ⏳ pendente.
+### Fase 5 — Virar a chave e Homologação E2E
 
-- Testar de ponta a ponta com `VITE_USE_MOCKS=false`: Docente cria (TI e Saúde) → Técnico vê na fila → aprova → aparece aprovada no painel do Docente → Docente cancela.
-- Casos de erro: menos de 72 h, além de 15 dias, conflito na aprovação, laboratório inativo, sem token (401), Docente abrindo reserva de outro (403).
-- Atualizar `COMO_RODAR.md` com o passo da flag e os usuários de teste.
+**Situação (12/11/2026):** ⏳ depende do merge do seed de homologação e das versões combinadas do #67, do #68 e de Minha conta.
+
+- Subir o ambiente completo: `docker compose up -d`, `npm run db:seed` e `npm run dev` em `backend/`, e `npm run dev:real` em `frontend/`.
+- Roteiro (contas do seed, veja `COMO_RODAR.md`):
+  1. Docente (`docente@`) agenda pelo Wizard, em TI e em Saúde (com PAP), inclusive uma turma de 70 alunos (2 grupos).
+  2. Técnico de Saúde (`tecnico@`) vê só os pedidos de Saúde na fila, baixa a PAP, aprova um e rejeita outro com justificativa. Dois pedidos no mesmo horário: aprovar o segundo dá 409.
+  3. Docente vê o status atualizado, abre o detalhe e cancela (aprovada só até 24 h antes).
+  4. `docente2@` tenta abrir uma reserva do `docente@` (403).
+  5. Casos de erro: menos de 72 h, mais de 15 dias, horário fora dos blocos de 50 min em Saúde, laboratório inativo, sessão expirada (401).
+- Começar/Finalizar aula, feedback e relatórios ficam fora até existir backend.
 
 ---
 
