@@ -2,21 +2,58 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
-import { resetMockReservas } from '@/entities/reserva/api/reservaApi.js';
 import { SessionProvider } from '@/entities/user';
 import { PASSOS } from '@/features/agendar-lab';
-import { env } from '@/shared/config/env.js';
 import { saveSession } from '@/shared/lib';
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelDocentePage } from './PainelDocentePage.jsx';
 
-jest.mock('@/shared/config/env.js', () => ({
-  env: { useMocks: true, dev: true },
-}));
-
 const DOCENTE = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' };
+
+const RESERVAS_PROXIMAS_DEFAULT = [
+  {
+    id: 101,
+    bloco_id: 101,
+    codigo: 'FFB172730402',
+    status: 'APROVADA',
+    situacao_aula: 'NAO_INICIADA',
+    laboratorio: { id: 6, nome: 'Farmacotécnica', area_codigo: 'SAUDE' },
+    data: isoDateFromToday(0),
+    hora_inicio: '14:30',
+    hora_fim: '15:20',
+    disciplina: 'Banco de Dados',
+    periodo_turma: '6º A',
+  },
+];
+
+const RESERVAS_HISTORICO_DEFAULT = [
+  {
+    id: 99,
+    bloco_id: 99,
+    codigo: 'ANA172730387',
+    status: 'REJEITADA',
+    laboratorio: { id: 1, nome: 'Anatomia 1', area_codigo: 'SAUDE' },
+    data: '2026-10-01',
+    hora_inicio: '08:00',
+    hora_fim: '09:40',
+    disciplina: 'Anatomia Humana',
+    periodo_turma: '1º A',
+  },
+  {
+    id: 98,
+    bloco_id: 98,
+    codigo: 'FFB172730390',
+    status: 'APROVADA',
+    laboratorio: { id: 2, nome: 'Farmacotécnica 2', area_codigo: 'SAUDE' },
+    data: '2026-09-15',
+    hora_inicio: '10:00',
+    hora_fim: '11:40',
+    disciplina: 'Farmacologia',
+    periodo_turma: '2º B',
+  },
+];
 
 function renderPainelDocente(locationState) {
   saveSession({ token: makeToken({ id: DOCENTE.id, perfil: DOCENTE.perfil }), user: DOCENTE });
@@ -33,13 +70,26 @@ function renderPainelDocente(locationState) {
 
 describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
   const originalPasso0Componente = PASSOS[0].Componente;
-  const originalCriarReserva = reservaApi.criarReserva;
 
   beforeEach(() => {
     window.localStorage.clear();
-    resetMockReservas();
     PASSOS[0].Componente = originalPasso0Componente;
     jest.restoreAllMocks();
+
+    jest.spyOn(reservaApi, 'getMinhasReservas').mockResolvedValue([...RESERVAS_PROXIMAS_DEFAULT]);
+    jest.spyOn(reservaApi, 'getHistorico').mockResolvedValue([...RESERVAS_HISTORICO_DEFAULT]);
+    jest
+      .spyOn(reservaApi, 'iniciarAula')
+      .mockResolvedValue({ bloco_id: 101, situacao_aula: 'EM_ANDAMENTO' });
+    jest
+      .spyOn(reservaApi, 'finalizarAula')
+      .mockResolvedValue({ bloco_id: 101, situacao_aula: 'FINALIZADA' });
+    jest
+      .spyOn(reservaApi, 'enviarFeedback')
+      .mockResolvedValue({ id: 1, reserva_bloco_id: 101, nota: 5 });
+    jest
+      .spyOn(reservaApi, 'cancelarReserva')
+      .mockResolvedValue({ message: 'Reserva cancelada com sucesso' });
   });
 
   afterEach(() => {
@@ -167,8 +217,27 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     };
 
     const spyMinhasReservas = jest.spyOn(reservaApi, 'getMinhasReservas');
-    jest.spyOn(reservaApi, 'criarReserva').mockImplementation((dados, opcoes) => {
-      return originalCriarReserva(dados, { ...opcoes, useMocks: true });
+    spyMinhasReservas.mockResolvedValueOnce([...RESERVAS_PROXIMAS_DEFAULT]).mockResolvedValueOnce([
+      ...RESERVAS_PROXIMAS_DEFAULT,
+      {
+        id: 42,
+        bloco_id: 42,
+        codigo: 'SAU-2026-00042',
+        status: 'PENDENTE',
+        situacao_aula: 'NAO_INICIADA',
+        laboratorio: { id: 4, nome: 'Enfermagem 1', area_codigo: 'SAUDE' },
+        data: dataFutura,
+        hora_inicio: '14:00',
+        hora_fim: '15:40',
+        disciplina: 'Semiologia',
+        periodo_turma: '3º',
+      },
+    ]);
+
+    jest.spyOn(reservaApi, 'criarReserva').mockResolvedValueOnce({
+      id: 42,
+      codigo: 'SAU-2026-00042',
+      status: 'PENDENTE',
     });
 
     renderPainelDocente();
@@ -328,80 +397,6 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     });
   });
 
-  it('no modo real (env.useMocks: false), executa o ciclo completo de aula e feedback simulado', async () => {
-    env.useMocks = false;
-    try {
-      const spyIniciar = jest
-        .spyOn(reservaApi, 'iniciarAula')
-        .mockResolvedValue({ bloco_id: 101, situacao_aula: 'EM_ANDAMENTO' });
-      const spyFinalizar = jest
-        .spyOn(reservaApi, 'finalizarAula')
-        .mockResolvedValue({ bloco_id: 101, situacao_aula: 'FINALIZADA' });
-      const spyFeedback = jest
-        .spyOn(reservaApi, 'enviarFeedback')
-        .mockResolvedValue({ id: 1, reserva_bloco_id: 101, nota: 5 });
-
-      jest.spyOn(reservaApi, 'getMinhasReservas').mockResolvedValue([
-        {
-          id: 101,
-          bloco_id: 101,
-          codigo: 'FFB172730402',
-          status: 'APROVADA',
-          situacao_aula: 'NAO_INICIADA',
-          laboratorio: { id: 6, nome: 'Farmacotécnica', area_codigo: 'SAUDE' },
-          data: isoDateFromToday(0),
-          hora_inicio: '14:30',
-          hora_fim: '15:20',
-          disciplina: 'Banco de Dados',
-          periodo_turma: '6º A',
-        },
-      ]);
-      jest.spyOn(reservaApi, 'getHistorico').mockResolvedValue([]);
-
-      renderPainelDocente();
-      await screen.findByRole('heading', { name: 'Meus Laboratórios' });
-
-      // Inicia a aula
-      const btnComecar = screen.getByRole('button', { name: 'Começar aula' });
-      fireEvent.click(btnComecar);
-
-      await waitFor(() => {
-        expect(spyIniciar).toHaveBeenCalledWith(101);
-        expect(screen.getByText('Em andamento')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Finalizar aula' })).toBeInTheDocument();
-      });
-
-      // Finaliza a aula
-      fireEvent.click(screen.getByRole('button', { name: 'Finalizar aula' }));
-
-      await waitFor(() => {
-        expect(spyFinalizar).toHaveBeenCalledWith(101);
-        expect(screen.getByRole('dialog', { name: 'Deixar feedback' })).toBeInTheDocument();
-      });
-
-      // Envia feedback
-      fireEvent.click(screen.getByRole('radio', { name: 'Excelente' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }));
-
-      await waitFor(() => {
-        expect(spyFeedback).toHaveBeenCalledWith({
-          reservaId: 101,
-          reservaBlocoId: 101,
-          nota: 5,
-          comentario: null,
-        });
-      });
-
-      // Conclui modal
-      fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
-      await waitFor(() => {
-        expect(screen.getByText('Aula concluída')).toBeInTheDocument();
-      });
-    } finally {
-      env.useMocks = true;
-    }
-  });
-
   it('exibe erro ao tentar iniciar aula duplicada (409) e recarrega lista', async () => {
     const erro409 = new Error('Esta aula já foi iniciada.');
     erro409.status = 409;
@@ -426,7 +421,6 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     jest.spyOn(reservaApi, 'finalizarAula').mockRejectedValue(erro409);
     const spyGetMinhas = jest.spyOn(reservaApi, 'getMinhasReservas');
 
-    // Inicializa direto como em andamento
     jest.spyOn(reservaApi, 'getMinhasReservas').mockResolvedValue([
       {
         id: 101,

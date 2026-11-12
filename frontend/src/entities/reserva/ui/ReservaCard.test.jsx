@@ -1,11 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { env } from '@/shared/config/env.js';
 import { isoDateFromToday } from '@/shared/lib';
 import { ReservaCard } from './ReservaCard.jsx';
-
-jest.mock('@/shared/config/env.js', () => ({
-  env: { useMocks: true, dev: true },
-}));
 
 const RESERVA_EXEMPLO = {
   id: 101,
@@ -204,7 +199,7 @@ describe('ReservaCard (Bloco C1)', () => {
   });
 
   describe('Ações de aula (Começar / Finalizar)', () => {
-    it('em modo mock, exibe botão "Começar aula" para reserva aprovada de hoje e chama onComecarAula', () => {
+    it('exibe botão "Começar aula" para reserva aprovada de hoje e chama onComecarAula', () => {
       const onComecar = jest.fn();
       render(<ReservaCard reserva={RESERVA_EXEMPLO} variant="proxima" onComecarAula={onComecar} />);
 
@@ -214,7 +209,7 @@ describe('ReservaCard (Bloco C1)', () => {
       expect(onComecar).toHaveBeenCalledWith(RESERVA_EXEMPLO);
     });
 
-    it('em modo mock com aula EM_ANDAMENTO, exibe badge "Em andamento" e botão "Finalizar aula"', () => {
+    it('com aula EM_ANDAMENTO, exibe badge "Em andamento" e botão "Finalizar aula"', () => {
       const onFinalizar = jest.fn();
       render(
         <ReservaCard
@@ -233,7 +228,7 @@ describe('ReservaCard (Bloco C1)', () => {
       );
     });
 
-    it('em modo mock com aula FINALIZADA, exibe badge "Aula concluída"', () => {
+    it('com aula FINALIZADA, exibe badge "Aula concluída"', () => {
       render(
         <ReservaCard
           reserva={{ ...RESERVA_EXEMPLO, situacao_aula: 'FINALIZADA' }}
@@ -244,24 +239,6 @@ describe('ReservaCard (Bloco C1)', () => {
 
       expect(screen.getByText('Aula concluída')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
-    });
-
-    it('em modo real (useMocks: false), botões de aula aparecem normalmente para reservas aprovadas de hoje', () => {
-      env.useMocks = false;
-      try {
-        render(
-          <ReservaCard
-            reserva={RESERVA_EXEMPLO}
-            variant="proxima"
-            onComecarAula={jest.fn()}
-            onFinalizarAula={jest.fn()}
-          />,
-        );
-
-        expect(screen.getByRole('button', { name: 'Começar aula' })).toBeInTheDocument();
-      } finally {
-        env.useMocks = true;
-      }
     });
   });
 });
