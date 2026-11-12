@@ -34,12 +34,46 @@ const router = express.Router();
  *   get:
  *     summary: Reservas do docente autenticado
  *     tags: [Reservas]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: query
  *         name: periodo
  *         schema: { type: string, enum: [proximas, historico], default: proximas }
  *     responses:
- *       '200': { description: Uma linha por bloco reservado }
+ *       '200':
+ *         description: Uma linha por bloco reservado do docente
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id: { type: integer, description: 'ID da reserva' }
+ *                       codigo: { type: string, example: 'SAU-2026-00042' }
+ *                       status: { type: string, enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA] }
+ *                       docente_id: { type: integer }
+ *                       curso: { type: string, nullable: true }
+ *                       disciplina: { type: string, nullable: true }
+ *                       qtd_alunos: { type: integer, description: 'Qtd total de alunos da reserva' }
+ *                       observacao: { type: string, nullable: true }
+ *                       bloco_id: { type: integer, description: 'ID do bloco de reserva' }
+ *                       data: { type: string, format: date }
+ *                       hora_inicio: { type: string, example: '13:00' }
+ *                       hora_fim: { type: string, example: '14:40' }
+ *                       grupo: { type: integer }
+ *                       bloco_qtd_alunos: { type: integer, description: 'Qtd de alunos do bloco' }
+ *                       laboratorio_id: { type: integer }
+ *                       laboratorio_nome: { type: string }
+ *                       area_id: { type: integer }
+ *                       area: { type: string, enum: [SAUDE, TI] }
+ *                       area_nome: { type: string }
+ *                       docente_nome: { type: string }
+ *                       pap_codigo: { type: string, nullable: true }
  */
 
 /**

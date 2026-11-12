@@ -32,7 +32,7 @@ const rules = {
 };
 
 describe('reservationModel', () => {
-  it('filtra minhas reservas usando o agora recebido pelo Node', async () => {
+  it('filtra minhas reservas usando o agora recebido pelo Node e projeta campos detalhados de reserva e bloco', async () => {
     query.mockResolvedValue([]);
 
     await reservationModel.findMine(
@@ -41,8 +41,16 @@ describe('reservationModel', () => {
       DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Maceio' }),
     );
 
-    expect(query.mock.calls[0][0]).toMatch(/TIMESTAMP\(rb\.data, rb\.hora_fim\) >= \?/);
-    expect(query.mock.calls[0][0]).not.toMatch(/NOW\(\)/);
+    const sql = query.mock.calls[0][0];
+    expect(sql).toMatch(/TIMESTAMP\(rb\.data, rb\.hora_fim\) >= \?/);
+    expect(sql).not.toMatch(/NOW\(\)/);
+    expect(sql).toMatch(/rb\.id AS bloco_id/);
+    expect(sql).toMatch(/r\.curso/);
+    expect(sql).toMatch(/r\.disciplina/);
+    expect(sql).toMatch(/r\.qtd_alunos/);
+    expect(sql).toMatch(/rb\.qtd_alunos AS bloco_qtd_alunos/);
+    expect(sql).toMatch(/p\.codigo AS pap_codigo/);
+    expect(sql).toMatch(/LEFT JOIN paps p ON p\.reserva_id = r\.id/);
     expect(query.mock.calls[0][1]).toEqual([3, '2026-11-11 12:00:00']);
   });
 
