@@ -425,6 +425,25 @@ docker compose up -d      # cria volume novo e roda o schema.sql
 
 O MySQL leva alguns segundos para rodar o script na primeira subida. Acompanhe com `docker compose logs db -f` até ver `ready for connections`.
 
+### Migrations: atualizar um banco que já existe (sem perder os dados)
+
+O `schema.sql` só roda quando o volume é criado. Quando um PR muda o schema, ele também traz um arquivo em `backend/db/migrations/`, com a data no nome, para quem **já tem o banco de pé**. Você tem duas saídas:
+
+- **Resetar** (seção acima): mais simples, mas apaga os dados locais.
+- **Aplicar as migrations**, na ordem dos nomes dos arquivos, que mantém os dados.
+
+Antes de aplicar, faça um backup (por exemplo, com o _Data Export_ do Workbench). Depois, para cada arquivo ainda não aplicado:
+
+```powershell
+Get-Content backend/db/migrations/2026-11-11_reservas_integracao.sql | docker exec -i serlabs-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER serlabs_db'
+```
+
+Regras:
+
+- Migration é para banco criado **antes** da mudança. Num volume novo o `schema.sql` já traz tudo, e rodar a migration de novo dá erro de coluna duplicada.
+- Cada arquivo roda **uma vez**. Se der erro no meio, volte o backup em vez de repetir.
+- Quem altera o `schema.sql` cria a migration correspondente no mesmo PR e avisa o time (veja as regras de PR no [`ONBOARDING.md`](./ONBOARDING.md)).
+
 ---
 
 ## 🔍 9. Roteiro de diagnóstico passo a passo

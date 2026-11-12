@@ -3,6 +3,7 @@ import { PERMISSOES, SessionProvider } from '@/entities/user';
 import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { IntroPage } from '@/pages/intro';
 import { LoginPage } from '@/pages/login';
+import { MinhaContaPage } from '@/pages/minha-conta';
 import { PainelDocentePage } from '@/pages/painel-docente';
 import { PainelLaboratorioPage } from '@/pages/painel-laboratorio';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
@@ -29,6 +30,7 @@ function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path={ROUTES.PAINEL} element={<PainelRedirect />} />
+              <Route path={ROUTES.MINHA_CONTA} element={<MinhaContaPage />} />
             </Route>
             <Route element={<ProtectedRoute permissao={PERMISSOES.SOLICITAR_AGENDAMENTO} />}>
               <Route path={ROUTES.PAINEL_DOCENTE} element={<PainelDocentePage />} />

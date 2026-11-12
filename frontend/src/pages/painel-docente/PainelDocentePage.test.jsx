@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
 import { resetMockReservas } from '@/entities/reserva/api/reservaApi.js';
 import { SessionProvider } from '@/entities/user';
@@ -12,12 +13,14 @@ import { PainelDocentePage } from './PainelDocentePage.jsx';
 
 const DOCENTE = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' };
 
-function renderPainelDocente() {
+function renderPainelDocente(locationState) {
   saveSession({ token: makeToken({ id: DOCENTE.id, perfil: DOCENTE.perfil }), user: DOCENTE });
   return render(
     <ToastProvider>
       <SessionProvider>
-        <PainelDocentePage />
+        <MemoryRouter initialEntries={[{ pathname: '/painel/docente', state: locationState }]}>
+          <PainelDocentePage />
+        </MemoryRouter>
       </SessionProvider>
     </ToastProvider>,
   );
@@ -62,6 +65,19 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Meus Laboratórios' }));
     expect(screen.getByRole('heading', { name: 'Meus Laboratórios' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Histórico' })).not.toBeInTheDocument();
+  });
+
+  it('abre na aba pedida em location.state (vindo da página Minha conta)', async () => {
+    renderPainelDocente({ tab: 'historico' });
+
+    expect(await screen.findByRole('heading', { name: 'Histórico' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('ignora uma aba pedida que o perfil não tem', async () => {
+    renderPainelDocente({ tab: 'usuarios' });
+
+    expect(await screen.findByRole('heading', { name: 'Meus Laboratórios' })).toBeInTheDocument();
   });
 
   it('abre o modal real de "+ Agendar Lab" com Stepper e fecha pelo botão Cancelar', async () => {

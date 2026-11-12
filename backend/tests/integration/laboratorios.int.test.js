@@ -55,7 +55,7 @@ describe('Integração: laboratórios com MySQL real', () => {
           duracao_bloco_min: 50,
           buffer_min: 5,
         }),
-        expect.objectContaining({ id: TI, codigo: 'TI', antecedencia_max_dias: null }),
+        expect.objectContaining({ id: TI, codigo: 'TI', antecedencia_max_dias: 15 }),
       ]),
     );
   });
@@ -83,6 +83,7 @@ describe('Integração: laboratórios com MySQL real', () => {
     const busca = await autenticado(request(app).get(`/api/laboratorios/${id}`));
     expect(busca.status).toBe(200);
     expect(busca.body.data.nome).toBe(nome('Anatomia'));
+    expect(busca.body.data.equipamentos).toEqual([]);
 
     // 3. Edita a capacidade (mesma área)
     const editar = (dados) =>

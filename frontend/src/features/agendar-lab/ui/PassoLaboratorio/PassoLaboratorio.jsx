@@ -44,10 +44,17 @@ export function PassoLaboratorio({ rascunho, onChange, dispatch, erros }) {
     };
   }, []);
 
+  const areaAtual = useMemo(() => {
+    return areas.find((a) => a.codigo === areaCodigo) || rascunho?.area || null;
+  }, [areas, areaCodigo, rascunho?.area]);
+
+  // O backend filtra laboratórios por area_id (não por código): o id vem da lista de áreas.
+  const areaIdAtual = areaAtual?.id ?? null;
+
   useEffect(() => {
-    if (!areaCodigo) return undefined;
+    if (areaIdAtual === null) return undefined;
     let ativo = true;
-    getLaboratorios({ area_codigo: areaCodigo, ativo: true })
+    getLaboratorios({ area_id: areaIdAtual, ativo: true })
       .then((data) => {
         if (!ativo) return;
         setLaboratorios(Array.isArray(data) ? data : []);
@@ -61,11 +68,7 @@ export function PassoLaboratorio({ rascunho, onChange, dispatch, erros }) {
     return () => {
       ativo = false;
     };
-  }, [areaCodigo]);
-
-  const areaAtual = useMemo(() => {
-    return areas.find((a) => a.codigo === areaCodigo) || rascunho?.area || null;
-  }, [areas, areaCodigo, rascunho?.area]);
+  }, [areaIdAtual]);
 
   const opcoesSegmentedArea = useMemo(() => {
     return areas.map((a) => ({

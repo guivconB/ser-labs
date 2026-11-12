@@ -147,12 +147,12 @@ describe('userModel', () => {
     });
   });
 
-  it('findActiveById consulta só id, perfil, estado ativo e troca de senha pendente', async () => {
-    const row = { id: 3, perfil: 'DOCENTE', ativo: 1, must_change_password: 0 };
+  it('findActiveById consulta área e troca de senha pendente sem expor senha', async () => {
+    const row = { id: 3, perfil: 'TECNICO', area_id: 2, ativo: 1, must_change_password: 0 };
     query.mockResolvedValue([row]);
     await expect(userModel.findActiveById(3)).resolves.toBe(row);
     expect(sqlDaChamada()).toMatch(
-      /SELECT id, perfil, ativo, must_change_password FROM usuarios WHERE id = \? LIMIT 1/,
+      /SELECT id, perfil, area_id, ativo, must_change_password FROM usuarios WHERE id = \? LIMIT 1/,
     );
     expect(sqlDaChamada()).not.toMatch(/senha_hash/);
     expect(paramsDaChamada()).toEqual([3]);

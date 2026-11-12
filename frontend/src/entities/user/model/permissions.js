@@ -21,6 +21,7 @@ export const PERMISSOES = Object.freeze({
   // Só Coordenação
   VER_RELATORIOS: 'ver_relatorios',
   GERENCIAR_USUARIOS: 'gerenciar_usuarios',
+  EXCLUIR_LABORATORIO: 'excluir_laboratorio', // desativar e reativar laboratórios
 });
 
 // Textos para exibir as permissões na tela
@@ -35,6 +36,7 @@ export const PERMISSAO_LABEL = Object.freeze({
   [PERMISSOES.GERENCIAR_LABORATORIOS]: 'Gerenciar laboratórios',
   [PERMISSOES.VER_RELATORIOS]: 'Relatórios gerenciais',
   [PERMISSOES.GERENCIAR_USUARIOS]: 'Gerenciar usuários',
+  [PERMISSOES.EXCLUIR_LABORATORIO]: 'Desativar e reativar laboratórios',
 });
 
 const P = PERMISSOES;
@@ -48,7 +50,12 @@ const DO_TECNICO = [
   P.GERENCIAR_LABORATORIOS,
 ];
 // A Coordenação tem todos os privilégios do Técnico e mais os dela
-const DA_COORDENACAO = [...DO_TECNICO, P.VER_RELATORIOS, P.GERENCIAR_USUARIOS];
+const DA_COORDENACAO = [
+  ...DO_TECNICO,
+  P.VER_RELATORIOS,
+  P.GERENCIAR_USUARIOS,
+  P.EXCLUIR_LABORATORIO,
+];
 
 const PERMISSOES_POR_PERFIL = Object.freeze({
   [PERFIS.DOCENTE]: new Set(DO_DOCENTE),

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { SessionProvider } from '@/entities/user';
 import { getToken, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
@@ -10,14 +11,21 @@ const USERS = {
   COORDENACAO: { id: 1, nome: 'Coordenação Geral', perfil: 'COORDENACAO' },
 };
 
+function LocalAtual() {
+  return <p data-testid="local">{useLocation().pathname}</p>;
+}
+
 function renderShellWithPerfil(perfil, props = {}) {
   const user = USERS[perfil];
   saveSession({ token: makeToken({ id: user.id, perfil }), user });
   return render(
     <SessionProvider>
-      <AppShell titulo="Painel Teste" {...props}>
-        {({ activeTab }) => <div data-testid="active-tab">{activeTab}</div>}
-      </AppShell>
+      <MemoryRouter initialEntries={['/painel/docente']}>
+        <AppShell titulo="Painel Teste" {...props}>
+          {({ activeTab }) => <div data-testid="active-tab">{activeTab}</div>}
+        </AppShell>
+        <LocalAtual />
+      </MemoryRouter>
     </SessionProvider>,
   );
 }
@@ -84,16 +92,27 @@ describe('AppShell (Bloco B)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('abre o menu do perfil, exibe Configurações e permite sair da conta', () => {
+  it('abre o menu do perfil e permite sair da conta', () => {
     renderShellWithPerfil('DOCENTE');
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
     expect(screen.getByRole('menu', { name: /Opções do perfil/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Configurações' }));
-    expect(screen.getByRole('status')).toHaveTextContent(/configurações da conta/i);
-
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sair da conta' }));
     expect(getToken()).toBeNull();
   });
+
+  it.each(['DOCENTE', 'TECNICO', 'COORDENACAO'])(
+    'o item Configurações do menu do perfil leva a /minha-conta (%s) e fecha o menu',
+    (perfil) => {
+      renderShellWithPerfil(perfil);
+      expect(screen.getByTestId('local')).toHaveTextContent('/painel/docente');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Configurações' }));
+
+      expect(screen.getByTestId('local')).toHaveTextContent('/minha-conta');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    },
+  );
 });

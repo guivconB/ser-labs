@@ -13,6 +13,7 @@ const STATUS_POR_CODIGO = {
   RESERVATION_NOT_PENDING: 409,
   RESERVATION_TIME_CONFLICT: 409,
   RESERVATION_NOT_CANCELLABLE: 409,
+  RESERVATION_CANCEL_DEADLINE: 409,
 };
 
 // Constraints do MySQL que só fazem sentido na criação: as mensagens falam dos dados enviados
@@ -59,8 +60,35 @@ function getJustification(req, res) {
 
 export async function createReservation(req, res, next) {
   try {
-    const { laboratorio_id, curso, disciplina, qtd_alunos, observacao, pap, horarios } =
-      req.body ?? {};
+    const body = req.body ?? {};
+    const { laboratorio_id, curso, disciplina, qtd_alunos, observacao } = body;
+    let pap;
+    try {
+      pap = body.pap
+        ? typeof body.pap === 'string'
+          ? JSON.parse(body.pap)
+          : body.pap
+        : req.file || body.pap_codigo
+          ? { codigo: body.pap_codigo }
+          : undefined;
+    } catch {
+      return res.status(400).json({ error: 'pap deve ser um JSON válido' });
+    }
+    if (req.file) {
+      pap = {
+        ...(pap ?? {}),
+        nome_arquivo: req.file.originalname,
+        mime_type: req.file.mimetype,
+        tamanho_bytes: req.file.size,
+        conteudo: req.file.buffer,
+      };
+    }
+    let horarios;
+    try {
+      horarios = typeof body.horarios === 'string' ? JSON.parse(body.horarios) : body.horarios;
+    } catch {
+      return res.status(400).json({ error: 'horarios deve ser um JSON válido' });
+    }
     const docenteId = Number(req.user.id);
     const laboratorioId = Number(laboratorio_id);
     const quantidadeAlunos =
@@ -100,8 +128,31 @@ export async function createReservation(req, res, next) {
   }
 }
 
-export async function listReservations(_req, res) {
-  const reservations = await reservationService.getReservations();
+export async function listReservations(req, res) {
+  if (req.user.perfil === 'TECNICO' && req.user.area_id == null) {
+    return res.status(403).json({ error: 'Técnico sem área atribuída' });
+  }
+  const { status, area, laboratorio_id, data } = req.query;
+  if (status && !['PENDENTE', 'APROVADA', 'REJEITADA', 'CANCELADA'].includes(status)) {
+    return res.status(400).json({ error: 'status inválido' });
+  }
+  if (area && !['SAUDE', 'TI'].includes(area)) {
+    return res.status(400).json({ error: 'area inválida' });
+  }
+  if (laboratorio_id && !isValidReservationId(Number(laboratorio_id))) {
+    return res.status(400).json({ error: 'laboratorio_id inválido' });
+  }
+  if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+    return res.status(400).json({ error: 'data deve estar no formato AAAA-MM-DD' });
+  }
+  const filters = {
+    status,
+    area,
+    laboratorio_id: laboratorio_id ? Number(laboratorio_id) : undefined,
+    data,
+    area_id: req.user.perfil === 'TECNICO' ? req.user.area_id : undefined,
+  };
+  const reservations = await reservationService.getReservations(filters);
 
   return res.status(200).json({
     message: 'Lista de reservas retornada com sucesso',
@@ -109,11 +160,51 @@ export async function listReservations(_req, res) {
   });
 }
 
+export async function listMine(req, res, next) {
+  try {
+    const reservations = await reservationService.getMine(Number(req.user.id), req.query.periodo);
+    return res.status(200).json({
+      message: 'Minhas reservas retornadas com sucesso',
+      data: reservations,
+    });
+  } catch (error) {
+    return respondWithReservationError(res, error) ?? next(error);
+  }
+}
+
+export async function downloadPap(req, res) {
+  const reservationId = Number(req.params.id);
+  if (!isValidReservationId(reservationId)) {
+    return res.status(400).json({ error: 'ID da reserva inválido' });
+  }
+  if (req.user.perfil === 'TECNICO' && req.user.area_id == null) {
+    return res.status(403).json({ error: 'Técnico sem área atribuída' });
+  }
+  const pap = await reservationService.getPapFile(reservationId);
+  if (!pap) return res.status(404).json({ error: 'PAP não encontrado' });
+  if (req.user.perfil === 'DOCENTE' && Number(pap.docente_id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: 'Você não pode visualizar esta PAP' });
+  }
+  if (
+    req.user.perfil === 'TECNICO' &&
+    req.user.area_id != null &&
+    Number(pap.area_id) !== Number(req.user.area_id)
+  ) {
+    return res.status(403).json({ error: 'Você só pode visualizar PAPs da sua área' });
+  }
+  res.type(pap.mime_type);
+  if (pap.nome_arquivo) res.attachment(pap.nome_arquivo);
+  return res.send(pap.conteudo);
+}
+
 export async function getReservation(req, res) {
   const reservationId = Number(req.params.id);
 
   if (!isValidReservationId(reservationId)) {
     return res.status(400).json({ error: 'ID da reserva inválido' });
+  }
+  if (req.user.perfil === 'TECNICO' && req.user.area_id == null) {
+    return res.status(403).json({ error: 'Técnico sem área atribuída' });
   }
 
   const reservation = await reservationService.getReservationById(reservationId);
@@ -123,6 +214,13 @@ export async function getReservation(req, res) {
   }
 
   const isStaff = ['TECNICO', 'COORDENACAO'].includes(req.user.perfil);
+  if (
+    req.user.perfil === 'TECNICO' &&
+    req.user.area_id != null &&
+    Number(reservation.area_id) !== Number(req.user.area_id)
+  ) {
+    return res.status(403).json({ error: 'Você só pode visualizar reservas da sua área' });
+  }
   if (!isStaff && Number(reservation.docente_id) !== Number(req.user.id)) {
     return res.status(403).json({ error: 'Você não pode visualizar esta reserva' });
   }

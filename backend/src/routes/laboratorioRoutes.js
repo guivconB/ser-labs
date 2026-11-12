@@ -7,12 +7,78 @@ import {
   updateLaboratorio,
   deleteLaboratorio,
   reactivateLaboratorio,
+  getDisponibilidade,
+  getStatusAoVivo,
+  getDashboard,
 } from '../controllers/laboratorioController.js';
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
+
+/**
+ * @openapi
+ * /laboratorios/{id}/disponibilidade:
+ *   get:
+ *     summary: Disponibilidade de um laboratório
+ *     tags: [Laboratórios]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *       - in: query
+ *         name: mes
+ *         schema: { type: string, example: '2026-11' }
+ *       - in: query
+ *         name: data
+ *         schema: { type: string, format: date }
+ *     responses:
+ *       '200':
+ *         description: >
+ *           Com `data`, lista os blocos ocupados do dia (reservas PENDENTE e APROVADA).
+ *           Com `mes`, devolve cada dia do mês com o status dos turnos
+ *           (LIVRE, QUASE_OCUPADO ou OCUPADO).
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   oneOf:
+ *                     - type: array
+ *                       description: Modo diário (?data=AAAA-MM-DD)
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id: { type: integer }
+ *                           reserva_id: { type: integer }
+ *                           codigo: { type: string, nullable: true, example: SAU-2026-00042 }
+ *                           status: { type: string, enum: [PENDENTE, APROVADA] }
+ *                           data: { type: string, format: date, example: '2026-11-20' }
+ *                           hora_inicio: { type: string, example: '18:30' }
+ *                           hora_fim: { type: string, example: '20:10' }
+ *                           grupo: { type: integer }
+ *                           qtd_alunos: { type: integer, nullable: true }
+ *                           docente_id: { type: integer }
+ *                           docente_nome: { type: string }
+ *                           disciplina: { type: string, nullable: true }
+ *                     - type: array
+ *                       description: Modo mensal (?mes=AAAA-MM)
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           data: { type: string, format: date }
+ *                           turnos:
+ *                             type: object
+ *                             properties:
+ *                               MANHA: { type: string, enum: [LIVRE, QUASE_OCUPADO, OCUPADO] }
+ *                               TARDE: { type: string, enum: [LIVRE, QUASE_OCUPADO, OCUPADO] }
+ *                               NOITE: { type: string, enum: [LIVRE, QUASE_OCUPADO, OCUPADO] }
+ *       '400': { description: Informe mes ou data em formato válido }
+ *       '404': { description: Laboratório não encontrado }
+ */
 
 /**
  * @openapi
@@ -46,6 +112,23 @@ const router = express.Router();
  *           nullable: true
  *         ativo:
  *           type: boolean
+ *     Equipamento:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: integer
+ *         nome:
+ *           type: string
+ *           example: Projetor Multimídia
+ *         descricao:
+ *           type: string
+ *           nullable: true
+ *         quantidade:
+ *           type: integer
+ *           example: 1
+ *         estado:
+ *           type: string
+ *           enum: [OPERACIONAL, EM_MANUTENCAO]
  *     LaboratorioInput:
  *       allOf:
  *         - $ref: '#/components/schemas/LaboratorioCampos'
@@ -149,6 +232,29 @@ router.get('/', authMiddleware, listLaboratorios);
 
 /**
  * @openapi
+ * /laboratorios/status-ao-vivo:
+ *   get:
+ *     summary: Status em tempo real dos laboratórios ativos (Técnico ou Coordenação)
+ *     tags: [Laboratórios]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Situação atual (EM_AULA ou LIVRE) de cada laboratório ativo
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ */
+router.get(
+  '/status-ao-vivo',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  getStatusAoVivo,
+);
+
+/**
+ * @openapi
  * /laboratorios/{id}:
  *   parameters:
  *     - in: path
@@ -165,14 +271,21 @@ router.get('/', authMiddleware, listLaboratorios);
  *       - bearerAuth: []
  *     responses:
  *       '200':
- *         description: Laboratório encontrado
+ *         description: Laboratório encontrado, com os equipamentos (sem os inativos)
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
  *                 data:
- *                   $ref: '#/components/schemas/Laboratorio'
+ *                   allOf:
+ *                     - $ref: '#/components/schemas/Laboratorio'
+ *                     - type: object
+ *                       properties:
+ *                         equipamentos:
+ *                           type: array
+ *                           items:
+ *                             $ref: '#/components/schemas/Equipamento'
  *       '400':
  *         description: ID inválido
  *       '401':
@@ -230,6 +343,45 @@ router.get('/', authMiddleware, listLaboratorios);
  *         description: Laboratório não encontrado ou já desativado
  */
 router.get('/:id', authMiddleware, getLaboratorio);
+router.get('/:id/disponibilidade', authMiddleware, getDisponibilidade);
+
+/**
+ * @openapi
+ * /laboratorios/{id}/dashboard:
+ *   get:
+ *     summary: Dashboard de métricas de um laboratório (Técnico ou Coordenação)
+ *     tags: [Laboratórios]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *       - in: query
+ *         name: periodo
+ *         schema:
+ *           type: string
+ *           enum: [DIA, SEMANA, MES]
+ *           default: SEMANA
+ *     responses:
+ *       '200':
+ *         description: Métricas do laboratório no período e agendamentos da semana
+ *       '400':
+ *         description: ID ou período inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Laboratório não encontrado
+ */
+router.get(
+  '/:id/dashboard',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  getDashboard,
+);
 router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
 router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
 

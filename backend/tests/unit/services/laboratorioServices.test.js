@@ -1,12 +1,21 @@
 import { jest } from '@jest/globals';
+import { DateTime } from 'luxon';
 
 jest.unstable_mockModule('../../../src/models/laboratorioModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findEquipamentos: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
   reactivateById: jest.fn(),
+  availability: jest.fn(),
+  availabilityRules: jest.fn(),
+  findLiveStatus: jest.fn(),
+  countAgendamentosPeriodo: jest.fn(),
+  findProfessoresFrequentes: jest.fn(),
+  findHorariosMaisSolicitados: jest.fn(),
+  findAgendamentosSemana: jest.fn(),
 }));
 
 const laboratorioModel = await import('../../../src/models/laboratorioModel.js');
@@ -194,6 +203,12 @@ describe('laboratorioServices', () => {
       expect(laboratorioModel.findById).toHaveBeenCalledWith(3);
     });
 
+    it('getEquipamentosDoLaboratorio', async () => {
+      laboratorioModel.findEquipamentos.mockResolvedValue([]);
+      await expect(service.getEquipamentosDoLaboratorio(3)).resolves.toEqual([]);
+      expect(laboratorioModel.findEquipamentos).toHaveBeenCalledWith(3);
+    });
+
     it('updateLaboratorio', async () => {
       laboratorioModel.updateById.mockResolvedValue('atualizado');
       await expect(service.updateLaboratorio(3, VALIDO)).resolves.toBe('atualizado');
@@ -220,6 +235,154 @@ describe('laboratorioServices', () => {
 
       await expect(service.reactivateLaboratorio(3)).resolves.toBeNull();
       expect(laboratorioModel.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('parsePeriodoDashboard e calcularIntervaloPeriodo', () => {
+    it.each([
+      [undefined, { periodo: 'SEMANA' }],
+      ['', { periodo: 'SEMANA' }],
+      ['dia', { periodo: 'DIA' }],
+      ['SEMANA', { periodo: 'SEMANA' }],
+      ['mes', { periodo: 'MES' }],
+    ])('parsePeriodoDashboard(%j) -> %j', (entrada, esperado) => {
+      expect(service.parsePeriodoDashboard(entrada)).toEqual(esperado);
+    });
+
+    it('rejeita período inválido', () => {
+      expect(service.parsePeriodoDashboard('ANO')).toEqual({
+        error: 'periodo deve ser DIA, SEMANA ou MES',
+      });
+    });
+
+    it('calcula intervalos de DIA, SEMANA e MES em America/Maceio', () => {
+      const ref = DateTime.fromISO('2026-11-12T10:00:00', { zone: 'America/Maceio' });
+
+      expect(service.calcularIntervaloPeriodo('DIA', ref)).toEqual({
+        inicio: '2026-11-12',
+        fim: '2026-11-12',
+        inicioSemana: '2026-11-09',
+        fimSemana: '2026-11-14',
+      });
+
+      expect(service.calcularIntervaloPeriodo('SEMANA', ref)).toEqual({
+        inicio: '2026-11-09',
+        fim: '2026-11-14',
+        inicioSemana: '2026-11-09',
+        fimSemana: '2026-11-14',
+      });
+
+      expect(service.calcularIntervaloPeriodo('MES', ref)).toEqual({
+        inicio: '2026-11-01',
+        fim: '2026-11-30',
+        inicioSemana: '2026-11-09',
+        fimSemana: '2026-11-14',
+      });
+    });
+  });
+
+  describe('getStatusAoVivo', () => {
+    it('classifica laboratórios EM_AULA e LIVRE', async () => {
+      laboratorioModel.findLiveStatus.mockResolvedValue([
+        {
+          laboratorio_id: 1,
+          docente: 'Prof. Diego',
+          disciplina: 'Banco de Dados',
+          hora_inicio: '18:30',
+          hora_fim: '20:10',
+          proxima_reserva: '20:15',
+        },
+        {
+          laboratorio_id: 2,
+          docente: null,
+          disciplina: null,
+          hora_inicio: null,
+          hora_fim: null,
+          proxima_reserva: null,
+        },
+      ]);
+
+      await expect(service.getStatusAoVivo()).resolves.toEqual([
+        {
+          laboratorio_id: 1,
+          situacao: 'EM_AULA',
+          docente: 'Prof. Diego',
+          disciplina: 'Banco de Dados',
+          hora_inicio: '18:30',
+          hora_fim: '20:10',
+          proxima_reserva: '20:15',
+        },
+        {
+          laboratorio_id: 2,
+          situacao: 'LIVRE',
+          docente: null,
+          disciplina: null,
+          hora_inicio: null,
+          hora_fim: null,
+          proxima_reserva: null,
+        },
+      ]);
+    });
+  });
+
+  describe('getDashboardLaboratorio', () => {
+    it('retorna null quando o laboratório não existe', async () => {
+      laboratorioModel.findById.mockResolvedValue(null);
+      await expect(service.getDashboardLaboratorio(99, 'SEMANA')).resolves.toBeNull();
+    });
+
+    it('agrega métricas do laboratório e agendamentos da semana', async () => {
+      const ref = DateTime.fromISO('2026-11-12T10:00:00', { zone: 'America/Maceio' });
+      laboratorioModel.findById.mockResolvedValue({
+        id: 5,
+        nome: 'Anatomia 1',
+        localizacao: 'Sala 701',
+        area_codigo: 'SAUDE',
+      });
+      laboratorioModel.countAgendamentosPeriodo.mockResolvedValue(4);
+      laboratorioModel.findProfessoresFrequentes.mockResolvedValue([
+        { docente_id: 3, docente_nome: 'Profa. Marina', total: '3' },
+      ]);
+      laboratorioModel.findHorariosMaisSolicitados.mockResolvedValue([
+        { hora_inicio: '18:30:00', total: '2' },
+      ]);
+      laboratorioModel.findAgendamentosSemana.mockResolvedValue([
+        {
+          reserva_id: 11,
+          data: '2026-11-12',
+          hora_inicio: '18:30:00',
+          hora_fim: '20:10:00',
+          docente_nome: 'Profa. Marina',
+          disciplina: 'Anatomia',
+          status: 'APROVADA',
+        },
+      ]);
+
+      const result = await service.getDashboardLaboratorio(5, 'SEMANA', ref);
+
+      expect(result).toEqual({
+        laboratorio: {
+          id: 5,
+          nome: 'Anatomia 1',
+          localizacao: 'Sala 701',
+          area_codigo: 'SAUDE',
+        },
+        periodo: 'SEMANA',
+        total_agendamentos: 4,
+        professores_frequentes: [{ docente_id: 3, docente_nome: 'Profa. Marina', total: 3 }],
+        horarios_mais_solicitados: [{ hora_inicio: '18:30', total: 2 }],
+        agendamentos_semana: [
+          {
+            reserva_id: 11,
+            data: '2026-11-12',
+            hora_inicio: '18:30',
+            hora_fim: '20:10',
+            docente_nome: 'Profa. Marina',
+            disciplina: 'Anatomia',
+            status: 'APROVADA',
+          },
+        ],
+      });
     });
   });
 });

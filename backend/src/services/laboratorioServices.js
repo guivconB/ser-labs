@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import * as laboratorioModel from '../models/laboratorioModel.js';
 
 // Limites das colunas em laboratorios (schema.sql)
@@ -124,6 +125,10 @@ export async function getLaboratorioById(id) {
   return await laboratorioModel.findById(id);
 }
 
+export async function getEquipamentosDoLaboratorio(id) {
+  return await laboratorioModel.findEquipamentos(id);
+}
+
 export async function updateLaboratorio(id, data) {
   return await laboratorioModel.updateById(id, data);
 }
@@ -138,4 +143,117 @@ export async function reactivateLaboratorio(id) {
   if (!reactivated) return null;
 
   return await laboratorioModel.findById(id);
+}
+
+export async function getDisponibilidade(id, filtros) {
+  const laboratorio = await laboratorioModel.findById(id);
+  if (!laboratorio) return null;
+  return await laboratorioModel.availability(id, filtros);
+}
+
+export const getRegrasDisponibilidade = (id) => laboratorioModel.availabilityRules(id);
+
+const PERIODOS_DASHBOARD = ['DIA', 'SEMANA', 'MES'];
+
+export function parsePeriodoDashboard(periodo) {
+  if (periodo === undefined || periodo === null || String(periodo).trim() === '') {
+    return { periodo: 'SEMANA' };
+  }
+
+  const normalizado = String(periodo).trim().toUpperCase();
+  if (!PERIODOS_DASHBOARD.includes(normalizado)) {
+    return { error: 'periodo deve ser DIA, SEMANA ou MES' };
+  }
+
+  return { periodo: normalizado };
+}
+
+export function calcularIntervaloPeriodo(periodo = 'SEMANA', now = null) {
+  const referencia = (now ?? DateTime.now()).setZone('America/Maceio');
+  const inicioSemanaDt = referencia.startOf('week');
+  const fimSemanaDt = inicioSemanaDt.plus({ days: 5 });
+
+  const inicioSemana = inicioSemanaDt.toFormat('yyyy-MM-dd');
+  const fimSemana = fimSemanaDt.toFormat('yyyy-MM-dd');
+
+  if (periodo === 'DIA') {
+    const hoje = referencia.toFormat('yyyy-MM-dd');
+    return { inicio: hoje, fim: hoje, inicioSemana, fimSemana };
+  }
+
+  if (periodo === 'MES') {
+    return {
+      inicio: referencia.startOf('month').toFormat('yyyy-MM-dd'),
+      fim: referencia.endOf('month').toFormat('yyyy-MM-dd'),
+      inicioSemana,
+      fimSemana,
+    };
+  }
+
+  return {
+    inicio: inicioSemana,
+    fim: fimSemana,
+    inicioSemana,
+    fimSemana,
+  };
+}
+
+export async function getStatusAoVivo() {
+  const rows = await laboratorioModel.findLiveStatus();
+
+  return rows.map((row) => {
+    const emAula = Boolean(row.hora_inicio && row.hora_fim);
+    return {
+      laboratorio_id: row.laboratorio_id,
+      situacao: emAula ? 'EM_AULA' : 'LIVRE',
+      docente: emAula ? (row.docente ?? null) : null,
+      disciplina: emAula ? (row.disciplina ?? null) : null,
+      hora_inicio: emAula ? row.hora_inicio : null,
+      hora_fim: emAula ? row.hora_fim : null,
+      proxima_reserva: row.proxima_reserva ?? null,
+    };
+  });
+}
+
+export async function getDashboardLaboratorio(id, periodo = 'SEMANA', now = null) {
+  const laboratorio = await laboratorioModel.findById(id);
+  if (!laboratorio) return null;
+
+  const { inicio, fim, inicioSemana, fimSemana } = calcularIntervaloPeriodo(periodo, now);
+
+  const [totalAgendamentos, professoresRows, horariosRows, semanaRows] = await Promise.all([
+    laboratorioModel.countAgendamentosPeriodo(id, { inicio, fim }),
+    laboratorioModel.findProfessoresFrequentes(id, { inicio, fim }),
+    laboratorioModel.findHorariosMaisSolicitados(id, { inicio, fim }),
+    laboratorioModel.findAgendamentosSemana(id, { inicioSemana, fimSemana }),
+  ]);
+
+  return {
+    laboratorio: {
+      id: laboratorio.id,
+      nome: laboratorio.nome,
+      localizacao: laboratorio.localizacao,
+      area_codigo: laboratorio.area_codigo,
+    },
+    periodo,
+    total_agendamentos: Number(totalAgendamentos) || 0,
+    professores_frequentes: professoresRows.map((item) => ({
+      docente_id: item.docente_id,
+      docente_nome: item.docente_nome,
+      total: Number(item.total) || 0,
+    })),
+    horarios_mais_solicitados: horariosRows.map((item) => ({
+      hora_inicio: String(item.hora_inicio).slice(0, 5),
+      total: Number(item.total) || 0,
+    })),
+    agendamentos_semana: semanaRows.map((item) => ({
+      reserva_id: item.reserva_id,
+      data: String(item.data).slice(0, 10),
+      hora_inicio: String(item.hora_inicio).slice(0, 5),
+      hora_fim: String(item.hora_fim).slice(0, 5),
+      docente_nome: item.docente_nome,
+      disciplina: item.disciplina,
+      status: item.status,
+    })),
+  };
 }

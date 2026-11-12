@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SESSION_EXPIRED_EVENT } from '@/shared/api';
-import { changeOwnPassword } from '@/entities/user';
+import { changeOwnPassword, getMeuPerfil } from '@/entities/user';
 import { getToken, getUser, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { loginUser } from '@/features/login/api/loginUser.js';
@@ -10,6 +10,7 @@ jest.mock('@/features/login/api/loginUser.js');
 jest.mock('@/entities/user', () => ({
   ...jest.requireActual('@/entities/user'),
   changeOwnPassword: jest.fn(),
+  getMeuPerfil: jest.fn(),
 }));
 
 const USERS = {
@@ -244,6 +245,62 @@ describe('App (rotas)', () => {
 
       expect(await screen.findByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/painel/tecnico');
+    });
+  });
+
+  describe('minha conta', () => {
+    let currentUser;
+
+    beforeEach(() => {
+      getMeuPerfil.mockImplementation(() => Promise.resolve({ ...currentUser, ativo: true }));
+    });
+
+    it('sem login, manda para o login', () => {
+      renderAt('/minha-conta');
+      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/login');
+    });
+
+    it('com senha temporária, manda para a troca de senha do primeiro acesso', () => {
+      const user = { ...USERS.DOCENTE, must_change_password: true };
+      saveSession({ token: makeToken({ id: user.id, perfil: user.perfil }), user });
+      renderAt('/minha-conta');
+
+      expect(screen.getByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/trocar-senha');
+    });
+
+    it.each(['DOCENTE', 'TECNICO', 'COORDENACAO'])(
+      'o item Configurações do menu abre "Minha conta" para %s',
+      async (perfil) => {
+        currentUser = { ...USERS[perfil], email: 'conta@serlabs.edu.br' };
+        loginAs(perfil);
+        renderAt('/painel');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Configurações' }));
+
+        expect(window.location.pathname).toBe('/minha-conta');
+        expect(screen.getByRole('heading', { level: 1, name: 'Minha conta' })).toBeInTheDocument();
+        expect(await screen.findByText('conta@serlabs.edu.br')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Alterar senha' })).toBeInTheDocument();
+      },
+    );
+
+    it('uma aba do header leva de volta ao painel do perfil', async () => {
+      currentUser = { ...USERS.COORDENACAO, email: 'coord@serlabs.edu.br' };
+      loginAs('COORDENACAO');
+      renderAt('/minha-conta');
+      await screen.findByText('coord@serlabs.edu.br');
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Laboratórios' }));
+
+      expect(window.location.pathname).toBe('/painel/tecnico');
+      expect(screen.getByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Laboratórios' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
     });
   });
 });

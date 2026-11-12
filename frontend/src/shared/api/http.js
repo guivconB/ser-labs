@@ -71,6 +71,10 @@ export async function put(path, body) {
   return request('PUT', path, body);
 }
 
+export async function patch(path, body) {
+  return request('PATCH', path, body);
+}
+
 export async function del(path) {
   return request('DELETE', path);
 }

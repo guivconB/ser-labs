@@ -8,9 +8,12 @@ jest.unstable_mockModule('../../src/models/laboratorioModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findEquipamentos: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
   reactivateById: jest.fn(),
+  availability: jest.fn(),
+  availabilityRules: jest.fn(),
 }));
 
 jest.unstable_mockModule('../../src/models/areaModel.js', () => ({
@@ -77,6 +80,92 @@ describe('API /api/areas', () => {
 });
 
 describe('API /api/laboratorios', () => {
+  describe('GET /:id/disponibilidade', () => {
+    it('retorna datas ISO e horários HH:MM no modo diário', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio({ id: 7 }));
+      laboratorioModel.availability.mockResolvedValue([
+        {
+          id: 10,
+          reserva_id: 3,
+          data: '2026-11-20',
+          hora_inicio: '09:00',
+          hora_fim: '09:50',
+          grupo: 1,
+          qtd_alunos: 20,
+          docente_id: 4,
+          docente_nome: 'Docente',
+          disciplina: 'Anatomia',
+        },
+      ]);
+      laboratorioModel.availabilityRules.mockResolvedValue({
+        duracao_bloco_min: 50,
+        buffer_min: 5,
+      });
+
+      const res = await request(app)
+        .get('/api/laboratorios/7/disponibilidade')
+        .query({ data: '2026-11-20' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(200);
+
+      expect(res.body.data[0]).toMatchObject({
+        data: '2026-11-20',
+        hora_inicio: '09:00',
+        hora_fim: '09:50',
+      });
+    });
+
+    it('rejeita mês inexistente e laboratório inexistente', async () => {
+      await request(app)
+        .get('/api/laboratorios/7/disponibilidade')
+        .query({ mes: '2026-13' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(400);
+
+      laboratorioModel.findById.mockResolvedValue(null);
+      await request(app)
+        .get('/api/laboratorios/999/disponibilidade')
+        .query({ data: '2026-11-20' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(404);
+    });
+
+    it('classifica o mês em LIVRE, QUASE_OCUPADO e OCUPADO', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio({ id: 7 }));
+      laboratorioModel.availabilityRules.mockResolvedValue({
+        duracao_bloco_min: 50,
+        buffer_min: 5,
+      });
+      laboratorioModel.availability.mockResolvedValue([
+        {
+          data: '2026-11-01',
+          hora_inicio: '07:30',
+          hora_fim: '09:00',
+        },
+        {
+          data: '2026-11-02',
+          hora_inicio: '07:30',
+          hora_fim: '11:00',
+        },
+        {
+          data: '2026-11-03',
+          hora_inicio: '07:30',
+          hora_fim: '12:40',
+        },
+      ]);
+
+      const res = await request(app)
+        .get('/api/laboratorios/7/disponibilidade')
+        .query({ mes: '2026-11' })
+        .set('Authorization', bearer(DOCENTE))
+        .expect(200);
+
+      expect(res.body.data[0].turnos.MANHA).toBe('LIVRE');
+      expect(res.body.data[1].turnos.MANHA).toBe('QUASE_OCUPADO');
+      expect(res.body.data[2].turnos.MANHA).toBe('OCUPADO');
+    });
+  });
+
   describe('POST /', () => {
     const criar = (body, claims = TECNICO) =>
       request(app).post('/api/laboratorios').set('Authorization', bearer(claims)).send(body);
@@ -206,14 +295,36 @@ describe('API /api/laboratorios', () => {
     const buscar = (id) =>
       request(app).get(`/api/laboratorios/${id}`).set('Authorization', bearer(DOCENTE));
 
-    it('devolve o laboratório', async () => {
+    it('devolve o laboratório com a lista de equipamentos', async () => {
       const lab = buildLaboratorio();
+      const equipamentos = [
+        { id: 1, nome: 'Projetor', descricao: null, quantidade: 1, estado: 'OPERACIONAL' },
+      ];
       laboratorioModel.findById.mockResolvedValue(lab);
+      laboratorioModel.findEquipamentos.mockResolvedValue(equipamentos);
 
       const res = await buscar(5).expect(200);
 
-      expect(res.body.data).toEqual(lab);
+      expect(res.body.data).toEqual({ ...lab, equipamentos });
       expect(laboratorioModel.findById).toHaveBeenCalledWith(5);
+      expect(laboratorioModel.findEquipamentos).toHaveBeenCalledWith(5);
+    });
+
+    it('laboratório sem equipamentos devolve lista vazia', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio());
+      laboratorioModel.findEquipamentos.mockResolvedValue([]);
+
+      const res = await buscar(5).expect(200);
+
+      expect(res.body.data.equipamentos).toEqual([]);
+    });
+
+    it('não busca equipamentos quando o laboratório não existe', async () => {
+      laboratorioModel.findById.mockResolvedValue(null);
+
+      await buscar(999).expect(404);
+
+      expect(laboratorioModel.findEquipamentos).not.toHaveBeenCalled();
     });
 
     it.each(['abc', '0', '-1', '1.5'])('responde 400 com id "%s"', async (id) => {
@@ -242,13 +353,14 @@ describe('API /api/laboratorios', () => {
     ])('%s vê o laboratório inativo', async (_perfil, usuario) => {
       const lab = buildLaboratorio({ ativo: false });
       laboratorioModel.findById.mockResolvedValue(lab);
+      laboratorioModel.findEquipamentos.mockResolvedValue([]);
 
       const res = await request(app)
         .get('/api/laboratorios/5')
         .set('Authorization', bearer(usuario))
         .expect(200);
 
-      expect(res.body.data).toEqual(lab);
+      expect(res.body.data).toEqual({ ...lab, equipamentos: [] });
     });
 
     it('responde 500 quando o banco falha', async () => {

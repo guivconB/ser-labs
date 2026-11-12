@@ -37,14 +37,6 @@ Copy-Item backend/.env.example backend/.env
 
 > **Nota:** Os valores padrões dentro do `.env.example` já coincidem perfeitamente com os do Docker Compose (`DB_USER=serlabs_user`, `DB_PASSWORD=serlabs_password`, `DB_PORT=3306`, `DB_NAME=serlabs_db`). Não é necessário alterar nada para rodar localmente.
 
-### Emails (opcional)
-
-O backend envia emails de reserva (solicitação recebida, aprovada, rejeitada, cancelada) e de redefinição de senha. **Para rodar localmente não precisa configurar nada:** com `SMTP_HOST` vazio no `backend/.env`, nenhum email sai da sua máquina e o conteúdo aparece no terminal do backend (inclusive o link de "esqueci a senha", que dá para copiar de lá).
-
-Para enviar de verdade, preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do provedor (Gmail, Outlook, Mailtrap, Brevo...). `FRONTEND_URL` é o endereço usado nos links dos emails.
-
-Os modelos ficam em `backend/src/emails`: `layout.js` é o padrão visual de todos os emails e cada arquivo de `templates/` é um email. Para criar um novo, adicione o arquivo e registre em `backend/src/emails/index.js`.
-
 > **⚠️ Tem MySQL instalado no Windows?** Então a porta `3306` já está ocupada por ele. Antes de subir o banco, troque para `DB_PORT=3308` **nos dois arquivos** (`.env` e `backend/.env`). Não use `3307`, que é do banco de testes. Explicação completa no [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
 
 ---
@@ -95,6 +87,35 @@ docker compose up -d
   ```
   Na coluna de portas, `0.0.0.0:3308->3306/tcp` quer dizer que o banco está na porta **3308** do seu PC. É essa porta que você usa no Workbench/DBeaver.
 - Para conectar com Workbench ou DBeaver, rodar SQL de dentro do container ou entender o que o Docker está fazendo, veja o [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md).
+
+#### 🌱 Dados de teste para o modo real (seed de homologação)
+
+O `schema.sql` só cria a conta da Coordenação. Para testar o sistema de ponta a ponta com o backend real (Docente agenda, Técnico aprova), carregue o seed com o banco no ar e o `backend/.env` configurado:
+
+```powershell
+cd backend
+npm run db:seed
+```
+
+Ele cria, sem apagar nem duplicar nada (pode rodar quantas vezes quiser):
+
+| Conta | Senha | Para quê |
+|---|---|---|
+| `docente@serlabs.edu.br` | `docente123` | Docente com 6 turmas ativas (Saúde e TI, de 30 a 71 alunos) e 1 inativa |
+| `docente2@serlabs.edu.br` | `docente123` | Outro Docente, para testar o 403 ao abrir reserva alheia |
+| `tecnico@serlabs.edu.br` | `tecnico123` | Técnico de Saúde (só vê e decide reservas de Saúde) |
+| `tecnico.ti@serlabs.edu.br` | `tecnico123` | Técnico de TI |
+
+Também cria 8 laboratórios (6 de Saúde e 2 de TI). As contas são as mesmas do modo mock, então o login é igual nos dois modos. O arquivo é [`backend/db/seeds/homologacao.sql`](./backend/db/seeds/homologacao.sql). **Não rode em produção** (o comando se recusa com `NODE_ENV=production`).
+
+> **Banco criado antes de 12/11/2026?** Os nomes "Saúde", "Tecnologia da Informação" e "Coordenação Geral" foram gravados com acento quebrado (`SaÃºde`). Corrija com a migration abaixo (funciona no PowerShell, não apaga dados):
+>
+> ```powershell
+> docker cp backend/db/migrations/2026-11-12_corrige_acentos_dados_iniciais.sql serlabs-mysql:/tmp/migration.sql
+> docker exec serlabs-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER serlabs_db < /tmp/migration.sql'
+> ```
+>
+> O mesmo comando serve para as outras migrations de `backend/db/migrations/`, trocando o nome do arquivo.
 
 ---
 
@@ -154,9 +175,12 @@ npm run dev
 
 #### ✅ Checklist de homologação E2E (modo real)
 
-0. **Banco já existente?** Rode `backend/db/migrations/2026-11-11_usuarios_must_change_password.sql` e `backend/db/migrations/2026-11-11_tokens_redefinicao_senha.sql` (o `schema.sql` só roda na criação do volume).
-1. Suba o MySQL (`docker compose up -d`) e o backend (`npm run dev` em `backend/`).
+0. **Banco já existente?** Aplique as migrations pendentes em `backend/db/migrations/`, em ordem de nome (o `schema.sql` só roda na criação do volume).
+1. Suba o MySQL (`docker compose up -d`), carregue os dados de teste (`npm run db:seed` em `backend/`, veja "Dados de teste para o modo real" no Passo 1) e suba o backend (`npm run dev` em `backend/`).
+   > As contas `docente@`, `docente2@`, `tecnico@` e `tecnico.ti@`, os laboratórios e as turmas **só existem no banco depois do seed** (branch `feat/seed-homologacao`, ainda em PR). Sem ele, só a Coordenação entra, e o Wizard do Docente não mostra turmas.
 2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
+
+##### A. Gestão de Usuários (Coordenação)
 3. Entre com a Coordenação seed: `coordenacao@serlabs.edu.br` / `coordenacao123`.
 4. Abra a aba **Usuários**: a lista vem do banco, com a **Área** e a tag **Matrícula** preenchidas.
 5. Crie um **Técnico** escolhendo área e turno; copie a **senha temporária** exibida.
@@ -164,6 +188,22 @@ npm run dev
 7. Desative o usuário pela tabela. Em outra janela anônima, entre com ele antes de desativar e, depois, repita qualquer ação: a próxima requisição deve responder 401 e o app volta para `/login?expirado=true` com o aviso de sessão expirada.
 8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. O bloqueio também vale no backend: com o token dessa conta, qualquer outra rota da API (ex.: `GET /api/users`) responde 403 com `code: PASSWORD_CHANGE_REQUIRED`; só `PUT /api/users/me/password` funciona. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
 9. Confirme que `/registrar` cai na página 404 e que a tela de login não tem mais o link "Primeira vez?" (não existe cadastro público).
+
+##### B. Agendamento pelo Wizard (Docente) — já funciona na `develop`
+10. Entre como **Docente** (`docente@serlabs.edu.br` / `docente123`).
+11. Em **Meus Laboratórios**, clique em `+ Agendar Lab` e envie um pedido de TI (turma `CC040NNA`) e outro de Saúde (turma `FAR060NNA`, informando a PAP). Use os horários sugeridos para os grupos: a `develop` ainda manda só o grupo 1 e a PAP como código.
+12. Confira no banco (`SELECT codigo, status FROM reservas`) que os pedidos foram gravados como `PENDENTE`, com código `TI-AAAA-NNNNN` / `SAU-AAAA-NNNNN`.
+
+##### C. Aprovação, painel do Docente e laboratórios — quando os PRs de front entrarem
+Estes passos dependem dos PRs #67 e #68, e de Minha conta, que vão ser combinados com a entrega do colega das tarefas de front:
+13. **Técnico de Saúde** (`tecnico@` / `tecnico123`): a aba **Aprovações** lista só os pedidos de Saúde. Baixe a PAP, aprove um pedido e rejeite outro com justificativa. Com dois pedidos no mesmo horário, aprovar o segundo deve dar 409.
+14. **Técnico de TI** (`tecnico.ti@`): vê só os pedidos de TI.
+15. **Docente**: o carrossel mostra o status atualizado; em **Detalhes**, cancele uma reserva (aprovada só até 24 h antes do início).
+16. **Outro Docente** (`docente2@`): abrir uma reserva do `docente@` deve dar 403.
+17. **Coordenação**, aba **Laboratórios**: criar, editar, desativar e reativar um laboratório; um nome repetido na mesma área deve dar 409.
+18. **Minha conta** (todos os perfis): ver os próprios dados e trocar a senha; errar a senha atual não pode deslogar.
+
+Começar/Finalizar aula, feedback e relatórios ainda não têm backend: ficam fora da homologação.
 
 ---
 

@@ -79,7 +79,7 @@ afterAll(async () => {
 });
 
 describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
-  it('só bloqueia o horário ao aprovar e registra rejeições sem ativar blocos', async () => {
+  it('bloqueia o horário enquanto pendente e registra rejeições sem manter blocos ativos', async () => {
     const firstId = await createReservation('08:00', '08:50', 80);
     let rows = await query('SELECT status FROM reservas WHERE id = ?', [firstId]);
     let blocks = await query(
@@ -94,21 +94,21 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
         qtd_alunos: 35,
         hora_inicio: '08:00:00',
         hora_fim: '08:50:00',
-        ativo: 0,
+        ativo: 1,
       }),
       expect.objectContaining({
         grupo: 2,
         qtd_alunos: 35,
         hora_inicio: '08:55:00',
         hora_fim: '09:45:00',
-        ativo: 0,
+        ativo: 1,
       }),
       expect.objectContaining({
         grupo: 3,
         qtd_alunos: 10,
         hora_inicio: '09:50:00',
         hora_fim: '10:40:00',
-        ativo: 0,
+        ativo: 1,
       }),
     ]);
 
@@ -118,17 +118,11 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
     expect(rows[0].status).toBe('APROVADA');
     expect(blocks.map((block) => block.ativo)).toEqual([1, 1, 1]);
 
-    const conflictingId = await createReservation('08:54', '09:00');
-    await asCoordenador(request(app).patch(`/api/reservations/${conflictingId}/approve`)).expect(
-      409,
-    );
+    await asDocente(request(app).post('/api/reservations'))
+      .send(payload('08:50', '09:40'))
+      .expect(409);
 
-    rows = await query('SELECT status FROM reservas WHERE id = ?', [conflictingId]);
-    blocks = await query('SELECT ativo FROM reserva_blocos WHERE reserva_id = ?', [conflictingId]);
-    expect(rows[0].status).toBe('PENDENTE');
-    expect(blocks.map((block) => block.ativo)).toEqual([0, 0]);
-
-    const rejectedId = await createReservation('13:00', '14:00');
+    const rejectedId = await createReservation('13:00', '13:50');
     await asCoordenador(request(app).patch(`/api/reservations/${rejectedId}/reject`))
       .send({ justificativa: 'Solicitação rejeitada no teste' })
       .expect(200);
@@ -171,5 +165,60 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
       ],
     });
     await expect(findNotificationDataById(4_000_000_000)).resolves.toBeNull();
+  });
+
+  it('aceita Saúde com blocos de 50 min colados, recusa fora do bloco e mostra o status na disponibilidade', async () => {
+    const id = await createReservation('18:30', '20:10', 20);
+
+    const foraDoBloco = await asDocente(request(app).post('/api/reservations'))
+      .send(payload('20:30', '21:30', 20))
+      .expect(400);
+    expect(foraDoBloco.body.error).toMatch(/múltipla de 50 minutos/);
+
+    const disponibilidade = await asDocente(
+      request(app)
+        .get(`/api/laboratorios/${laboratorioId}/disponibilidade`)
+        .query({ data: futureDate() }),
+    ).expect(200);
+
+    expect(disponibilidade.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          reserva_id: id,
+          hora_inicio: '18:30',
+          hora_fim: '20:10',
+          status: 'PENDENTE',
+          codigo: expect.stringMatching(/^SAU-\d{4}-\d{5}$/),
+        }),
+      ]),
+    );
+  });
+
+  it('aplica o buffer técnico no conflito e lista o bloco em /mine', async () => {
+    const firstId = await createReservation('11:00', '11:50', 25);
+
+    await asDocente(request(app).post('/api/reservations'))
+      .send(payload('11:54', '12:44'))
+      .expect(409);
+
+    const secondId = await createReservation('11:55', '12:45', 25);
+    const response = await asDocente(
+      request(app).get('/api/reservations/mine').query({ periodo: 'proximas' }),
+    ).expect(200);
+
+    expect(response.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: firstId,
+          laboratorio_id: laboratorioId,
+          status: 'PENDENTE',
+        }),
+        expect.objectContaining({
+          id: secondId,
+          laboratorio_id: laboratorioId,
+          status: 'PENDENTE',
+        }),
+      ]),
+    );
   });
 });

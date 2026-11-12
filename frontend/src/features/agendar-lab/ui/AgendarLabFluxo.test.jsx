@@ -124,8 +124,8 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
     jest.spyOn(turmaApi, 'getMinhasTurmas').mockResolvedValue([TURMA_TI, TURMA_SAUDE_GRANDE]);
     jest.spyOn(areaApi, 'getAreas').mockResolvedValue([AREA_SAUDE, AREA_TI]);
     jest.spyOn(labApi, 'getLaboratorios').mockImplementation(async (params) => {
-      if (params?.area_codigo === 'TI') return [LAB_TI];
-      if (params?.area_codigo === 'SAUDE') return [LAB_SAUDE];
+      if (params?.area_id === AREA_TI.id) return [LAB_TI];
+      if (params?.area_id === AREA_SAUDE.id) return [LAB_SAUDE];
       return [LAB_TI, LAB_SAUDE];
     });
     jest.spyOn(labApi, 'getLaboratorio').mockImplementation(async (id) => {

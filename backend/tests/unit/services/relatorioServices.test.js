@@ -1,0 +1,203 @@
+import { jest } from '@jest/globals';
+import { DateTime } from 'luxon';
+
+jest.unstable_mockModule('../../../src/models/relatorioModel.js', () => ({
+  getHorasPorArea: jest.fn(),
+  getDocentesTop: jest.fn(),
+  getHorariosPico: jest.fn(),
+  getContagemPorStatus: jest.fn(),
+  getTempoMedioAprovacao: jest.fn(),
+  getDadosExportacao: jest.fn(),
+}));
+
+const relatorioModel = await import('../../../src/models/relatorioModel.js');
+const relatorioService = await import('../../../src/services/relatorioServices.js');
+
+describe('relatorioServices', () => {
+  describe('parseFiltrosRelatorio', () => {
+    it('usa o mês atual de America/Maceio e area_codigo nulo por padrão', () => {
+      const now = DateTime.fromISO('2026-11-12T10:00:00', { zone: 'America/Maceio' });
+      expect(relatorioService.parseFiltrosRelatorio({}, now)).toEqual({
+        filtros: { area_codigo: null, mes_ano: '2026-11' },
+      });
+    });
+
+    it.each([
+      [
+        { area_codigo: 'saude', mes_ano: '2026-10' },
+        { area_codigo: 'SAUDE', mes_ano: '2026-10' },
+      ],
+      [
+        { area_codigo: 'TI', mes_ano: '2026-11' },
+        { area_codigo: 'TI', mes_ano: '2026-11' },
+      ],
+      [
+        { area: 'SAUDE', mes_ano: '2026-11' },
+        { area_codigo: 'SAUDE', mes_ano: '2026-11' },
+      ],
+      [
+        { area_codigo: 'TODAS', mes_ano: '2026-11' },
+        { area_codigo: null, mes_ano: '2026-11' },
+      ],
+      [
+        { area_codigo: '  ', mes_ano: '2026-11' },
+        { area_codigo: null, mes_ano: '2026-11' },
+      ],
+    ])('normaliza filtros válidos: %j', (query, esperado) => {
+      expect(relatorioService.parseFiltrosRelatorio(query)).toEqual({ filtros: esperado });
+    });
+
+    it.each([
+      [{ area_codigo: 'OUTRA' }, 'area_codigo deve ser SAUDE ou TI'],
+      [{ mes_ano: '2026-13' }, 'mes_ano deve estar no formato AAAA-MM'],
+      [{ mes_ano: '11-2026' }, 'mes_ano deve estar no formato AAAA-MM'],
+    ])('rejeita filtros inválidos: %j', (query, error) => {
+      expect(relatorioService.parseFiltrosRelatorio(query)).toEqual({ error });
+    });
+  });
+
+  describe('getRelatorioOcupacao', () => {
+    beforeEach(() => {
+      relatorioModel.getHorasPorArea.mockResolvedValue([
+        { area_codigo: 'SAUDE', total_laboratorios: 2, horas_reservadas: 160 },
+        { area_codigo: 'TI', total_laboratorios: 1, horas_reservadas: 120 },
+      ]);
+      relatorioModel.getDocentesTop.mockResolvedValue([
+        { nome: 'Profa. Marina Costa', horas: '84.2' },
+        { nome: 'Prof. Diego Santos', horas: 72 },
+      ]);
+      relatorioModel.getHorariosPico.mockResolvedValue([
+        { horario: '18:30 - 20:10', solicitacoes: '38' },
+      ]);
+    });
+
+    it('calcula ocupação geral, saúde e tecnologia para todas as áreas', async () => {
+      const result = await relatorioService.getRelatorioOcupacao({
+        area_codigo: null,
+        mes_ano: '2026-11',
+      });
+
+      expect(result).toEqual({
+        ocupacaoGeral: {
+          percentual: 58,
+          saude: 50,
+          tecnologia: 75,
+        },
+        horasReservadas: 280,
+        docentesTop: [
+          { nome: 'Profa. Marina Costa', horas: 84 },
+          { nome: 'Prof. Diego Santos', horas: 72 },
+        ],
+        horariosPico: [{ horario: '18:30 - 20:10', solicitacoes: 38 }],
+      });
+    });
+
+    it('filtra horasReservadas e percentual por SAUDE e TI', async () => {
+      const saude = await relatorioService.getRelatorioOcupacao({
+        area_codigo: 'SAUDE',
+        mes_ano: '2026-11',
+      });
+      expect(saude.ocupacaoGeral.percentual).toBe(50);
+      expect(saude.horasReservadas).toBe(160);
+
+      const ti = await relatorioService.getRelatorioOcupacao({
+        area_codigo: 'TI',
+        mes_ano: '2026-11',
+      });
+      expect(ti.ocupacaoGeral.percentual).toBe(75);
+      expect(ti.horasReservadas).toBe(120);
+    });
+
+    it('retorna 0% quando não há laboratórios ativos', async () => {
+      relatorioModel.getHorasPorArea.mockResolvedValue([]);
+      relatorioModel.getDocentesTop.mockResolvedValue([]);
+      relatorioModel.getHorariosPico.mockResolvedValue([]);
+
+      const result = await relatorioService.getRelatorioOcupacao({ mes_ano: '2026-11' });
+
+      expect(result).toEqual({
+        ocupacaoGeral: { percentual: 0, saude: 0, tecnologia: 0 },
+        horasReservadas: 0,
+        docentesTop: [],
+        horariosPico: [],
+      });
+    });
+  });
+
+  describe('getMetricas', () => {
+    it('calcula taxas de aprovação e rejeição e tempo médio', async () => {
+      relatorioModel.getContagemPorStatus.mockResolvedValue([
+        { status: 'APROVADA', total: 6 },
+        { status: 'REJEITADA', total: 2 },
+        { status: 'PENDENTE', total: 1 },
+        { status: 'CANCELADA', total: 1 },
+      ]);
+      relatorioModel.getTempoMedioAprovacao.mockResolvedValue('4.56');
+
+      const result = await relatorioService.getMetricas({
+        area_codigo: 'SAUDE',
+        mes_ano: '2026-11',
+      });
+
+      expect(result).toEqual({
+        porStatus: {
+          APROVADA: 6,
+          PENDENTE: 1,
+          REJEITADA: 2,
+          CANCELADA: 1,
+        },
+        taxaAprovacao: 60,
+        taxaRejeicao: 20,
+        tempoMedioAprovacaoHoras: 4.6,
+      });
+    });
+
+    it('retorna zeros quando não há solicitações no período', async () => {
+      relatorioModel.getContagemPorStatus.mockResolvedValue([]);
+      relatorioModel.getTempoMedioAprovacao.mockResolvedValue(null);
+
+      const result = await relatorioService.getMetricas({ mes_ano: '2026-11' });
+
+      expect(result).toEqual({
+        porStatus: { APROVADA: 0, PENDENTE: 0, REJEITADA: 0, CANCELADA: 0 },
+        taxaAprovacao: 0,
+        taxaRejeicao: 0,
+        tempoMedioAprovacaoHoras: 0,
+      });
+    });
+  });
+
+  describe('gerarCsvRelatorio', () => {
+    it('gera CSV com BOM UTF-8, cabeçalho e campos escapados com ponto e vírgula', async () => {
+      relatorioModel.getDadosExportacao.mockResolvedValue([
+        {
+          codigo: 'SAU-2026-00001',
+          data: '2026-11-20',
+          hora_inicio: '18:30',
+          hora_fim: '20:10',
+          laboratorio: 'Anatomia 1',
+          area: 'SAUDE',
+          docente: 'Profa. Marina Costa',
+          curso: 'Enfermagem',
+          disciplina: 'Anatomia; Básica',
+          qtd_alunos: 30,
+          status: 'APROVADA',
+          criado_em: '2026-11-10 14:00:00',
+          decisao: 'APROVADA',
+          justificativa: 'Aprovado "ok"',
+        },
+      ]);
+
+      const csv = await relatorioService.gerarCsvRelatorio({ mes_ano: '2026-11' });
+
+      expect(csv.startsWith('\uFEFF')).toBe(true);
+      const linhas = csv.slice(1).split('\n');
+      expect(linhas[0]).toBe(
+        'Codigo;Data;HoraInicio;HoraFim;Laboratorio;Area;Docente;Curso;Disciplina;QtdAlunos;Status;CriadoEm;Decisao;Justificativa',
+      );
+      expect(linhas[1]).toBe(
+        'SAU-2026-00001;2026-11-20;18:30;20:10;Anatomia 1;SAUDE;Profa. Marina Costa;Enfermagem;"Anatomia; Básica";30;APROVADA;2026-11-10 14:00:00;APROVADA;"Aprovado ""ok"""',
+      );
+    });
+  });
+});

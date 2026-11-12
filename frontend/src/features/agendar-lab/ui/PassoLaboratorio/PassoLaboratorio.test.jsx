@@ -53,8 +53,8 @@ describe('PassoLaboratorio (W4)', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     jest.spyOn(areaApi, 'getAreas').mockResolvedValue([AREA_SAUDE, AREA_TI]);
-    jest.spyOn(labApi, 'getLaboratorios').mockImplementation(async ({ area_codigo }) => {
-      if (area_codigo === 'TI') return [LAB_TI];
+    jest.spyOn(labApi, 'getLaboratorios').mockImplementation(async ({ area_id }) => {
+      if (area_id === AREA_TI.id) return [LAB_TI];
       return [LAB_ENFERMAGEM];
     });
     jest.spyOn(labApi, 'getLaboratorio').mockImplementation(async (id) => {
@@ -72,6 +72,24 @@ describe('PassoLaboratorio (W4)', () => {
     const select = await screen.findByLabelText('Selecione o laboratório');
     expect(select).toBeInTheDocument();
     expect(screen.getByText(/Enfermagem 1 \(até 35 pessoas\)/i)).toBeInTheDocument();
+  });
+
+  it('busca os laboratórios pelo area_id da área (o backend não filtra por código)', async () => {
+    render(<PassoLaboratorio rascunho={{ area: AREA_SAUDE, laboratorio: null }} />);
+    await screen.findByLabelText('Selecione o laboratório');
+
+    expect(labApi.getLaboratorios).toHaveBeenCalledWith({ area_id: AREA_SAUDE.id, ativo: true });
+    expect(labApi.getLaboratorios).not.toHaveBeenCalledWith(
+      expect.objectContaining({ area_codigo: expect.anything() }),
+    );
+  });
+
+  it('sem rascunho de área, espera as áreas carregarem e usa o id da área padrão (Saúde)', async () => {
+    render(<PassoLaboratorio rascunho={{ laboratorio: null }} />);
+
+    expect(await screen.findByText(/Enfermagem 1 \(até 35 pessoas\)/i)).toBeInTheDocument();
+    expect(labApi.getLaboratorios).toHaveBeenCalledTimes(1);
+    expect(labApi.getLaboratorios).toHaveBeenCalledWith({ area_id: 1, ativo: true });
   });
 
   it('mudar para TI altera a área, limpa o lab selecionado e chama onChange', async () => {
@@ -209,5 +227,18 @@ describe('PassoLaboratorio (W4)', () => {
     expect(screen.getByText(/Comporta até/i)).toBeInTheDocument();
     expect(screen.getByText('Manequim Adulto')).toBeInTheDocument();
     expect(screen.getByText(/4 un\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/OPERACIONAL/)).not.toBeInTheDocument();
+  });
+
+  it('PainelLaboratorio avisa quando um equipamento está em manutenção', () => {
+    const laboratorio = {
+      ...LAB_ENFERMAGEM,
+      equipamentos: [{ id: 3, nome: 'Bancada', quantidade: 2, estado: 'EM_MANUTENCAO' }],
+    };
+
+    render(<PainelLaboratorio rascunho={{ area: AREA_SAUDE, laboratorio }} />);
+
+    expect(screen.getByText('Bancada')).toBeInTheDocument();
+    expect(screen.getByText(/Em manutenção/)).toBeInTheDocument();
   });
 });
