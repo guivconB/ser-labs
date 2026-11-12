@@ -22,7 +22,7 @@
 }
 
 .reserva-detalhes__rotulo {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-muted, #666666);
 }
@@ -35,7 +35,7 @@
 
 .reserva-detalhes__codigo-val {
   font-family: monospace;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-brand-deep, #003366);
   background: var(--color-chip, #e6f0fa);
@@ -44,7 +44,7 @@
 }
 
 .reserva-detalhes__btn-copiar {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-primary, #0066cc);
   background: none;
@@ -62,7 +62,7 @@
 
 .reserva-detalhes__area-chip {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 600;
   border-radius: var(--radius-pill, 9999px);
   text-transform: uppercase;
@@ -80,7 +80,7 @@
 
 .reserva-detalhes__status {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 600;
   border-radius: var(--radius-pill, 9999px);
 }
@@ -132,7 +132,7 @@
 }
 
 .reserva-detalhes__label {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -140,18 +140,18 @@
 }
 
 .reserva-detalhes__valor {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text, #111827);
 }
 
 .reserva-detalhes__valor--destaque {
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-font-scale, 1));
   color: var(--color-brand-deep, #003366);
 }
 
 .reserva-detalhes__sub {
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted, #4b5563);
 }
 
@@ -169,7 +169,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-primary, #0066cc);
   background: var(--color-chip, #e6f0fa);
@@ -192,7 +192,7 @@
 
 .reserva-detalhes__secao-titulo {
   margin: 0 0 8px 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-muted, #475569);
 }
@@ -210,7 +210,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
 }
 
 .reserva-detalhes__grupo-num {
@@ -223,7 +223,7 @@
 }
 
 .reserva-detalhes__grupo-qtd {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted, #64748b);
 }
 
@@ -236,7 +236,7 @@
 
 .reserva-detalhes__observacao-texto {
   margin: 4px 0 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-style: italic;
   color: #92400e;
 }
@@ -257,7 +257,7 @@
 
 .reserva-detalhes__justificativa--rejeitada .reserva-detalhes__justificativa-texto {
   margin: 4px 0 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   color: #881337;
   font-weight: 500;
 }
@@ -273,7 +273,7 @@
 
 .reserva-detalhes__justificativa--aprovada .reserva-detalhes__justificativa-texto {
   margin: 4px 0 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   color: #14532d;
 }
 
@@ -286,7 +286,7 @@
 
 .reserva-detalhes__feedback-texto {
   margin: 4px 0 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   color: #115e59;
 }
 

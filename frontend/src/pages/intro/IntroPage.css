@@ -65,7 +65,7 @@
 
 .intro__titulo {
   color: var(--color-text-strong);
-  font-size: 96px;
+  font-size: calc(96px * var(--a11y-font-scale, 1));
   font-weight: 500;
   line-height: normal;
   letter-spacing: 0.1em;
@@ -74,7 +74,7 @@
 .intro__subtitulo {
   margin-top: 13px;
   color: #000;
-  font-size: 32px;
+  font-size: calc(32px * var(--a11y-font-scale, 1));
   font-weight: 400;
   line-height: normal;
 }
@@ -125,11 +125,11 @@
   }
 
   .intro__titulo {
-    font-size: 48px;
+    font-size: calc(48px * var(--a11y-font-scale, 1));
   }
 
   .intro__subtitulo {
-    font-size: 18px;
+    font-size: calc(18px * var(--a11y-font-scale, 1));
   }
 
   .intro__bolhas--esquerda,

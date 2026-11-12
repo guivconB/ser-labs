@@ -13,7 +13,7 @@
 
 .ui-time-range-picker__label {
   padding: 0 4px;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 500;
   color: var(--color-text);
 }
@@ -56,26 +56,26 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 22px;
+  font-size: calc(22px * var(--a11y-font-scale, 1));
   font-weight: 600;
   line-height: 1.2;
   color: var(--color-text-strong);
 }
 
 .ui-time-range-picker__chip-arrow {
-  font-size: 18px;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
 .ui-time-range-picker__chip-placeholder {
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-font-scale, 1));
   font-weight: 500;
   color: var(--color-text-muted);
 }
 
 .ui-time-range-picker__error {
   padding: 0 4px;
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   color: var(--color-error);
 }
 
@@ -111,7 +111,7 @@
 }
 
 .ui-time-range-picker__section-header {
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-muted);
   text-transform: uppercase;
@@ -127,14 +127,14 @@
 }
 
 .ui-time-range-picker__colon {
-  font-size: 20px;
+  font-size: calc(20px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text-muted);
   user-select: none;
 }
 
 .ui-time-range-picker__divider {
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
   user-select: none;
   padding-top: 18px;
@@ -178,7 +178,7 @@
   width: 100%;
   height: 36px;
   min-height: 36px;
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-font-scale, 1));
   font-weight: 500;
   color: var(--color-text-muted);
   opacity: 0.6;
@@ -194,7 +194,7 @@
 }
 
 .ui-time-wheel__option--selected {
-  font-size: 20px;
+  font-size: calc(20px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text-strong);
   opacity: 1;
@@ -203,7 +203,7 @@
 
 .ui-time-range-picker__validation-error {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 500;
   color: var(--color-error);
   text-align: center;

@@ -68,13 +68,24 @@ describe('AppShell (Bloco B)', () => {
     ]);
   });
 
-  it('permite alternar entre as abas do header', () => {
+  it('permite alternar entre as abas do header por clique e pelas setas do teclado', () => {
     renderShellWithPerfil('DOCENTE');
 
+    expect(screen.getByRole('link', { name: 'Pular para o conteúdo principal' })).toHaveAttribute(
+      'href',
+      '#main-content',
+    );
     expect(screen.getByTestId('active-tab')).toHaveTextContent('meus-labs');
-    fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+    const tabMeusLabs = screen.getByRole('tab', { name: 'Meus Laboratórios' });
+    const tabHistorico = screen.getByRole('tab', { name: 'Histórico' });
+
+    fireEvent.click(tabHistorico);
     expect(screen.getByTestId('active-tab')).toHaveTextContent('historico');
-    expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true');
+    expect(tabHistorico).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(tabHistorico, { key: 'ArrowLeft' });
+    expect(screen.getByTestId('active-tab')).toHaveTextContent('meus-labs');
+    expect(tabMeusLabs).toHaveFocus();
   });
 
   it('abre dropdowns de informações, mensagens, notificações e perfil e fecha com Escape', () => {

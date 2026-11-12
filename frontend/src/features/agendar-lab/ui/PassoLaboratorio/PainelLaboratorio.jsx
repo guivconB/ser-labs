@@ -68,7 +68,11 @@ export function PainelLaboratorio({ rascunho }) {
 
       <div className="painel-lab__media">
         {laboratorio.foto_url ? (
-          <img src={laboratorio.foto_url} alt={laboratorio.nome} className="painel-lab__photo" />
+          <img
+            src={laboratorio.foto_url}
+            alt={`Foto do laboratório ${laboratorio.nome}`}
+            className="painel-lab__photo"
+          />
         ) : (
           <div
             className={`painel-lab__icon-box ${isSaude ? 'painel-lab__icon-box--saude' : 'painel-lab__icon-box--ti'}`}

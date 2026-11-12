@@ -334,7 +334,7 @@ export function FilaAprovacoes() {
         )}
 
         {reservas && (
-          <div className="fila-aprovacoes__contador">
+          <div className="fila-aprovacoes__contador" aria-live="polite">
             <span className="fila-aprovacoes__badge-contador">
               {reservasFiltradas.length}{' '}
               {reservasFiltradas.length === 1 ? 'solicitação' : 'solicitações'}

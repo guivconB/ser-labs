@@ -330,11 +330,11 @@ export function PainelDocentePage() {
               <table className="painel-docente__table">
                 <thead>
                   <tr>
-                    <th>Código</th>
-                    <th>Laboratório</th>
-                    <th>Disciplina / Turma</th>
-                    <th>Data e Hora</th>
-                    <th>Status</th>
+                    <th scope="col">Código</th>
+                    <th scope="col">Laboratório</th>
+                    <th scope="col">Disciplina / Turma</th>
+                    <th scope="col">Data e Hora</th>
+                    <th scope="col">Status</th>
                   </tr>
                 </thead>
                 <tbody>

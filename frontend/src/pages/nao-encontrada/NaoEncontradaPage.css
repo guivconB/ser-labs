@@ -8,7 +8,7 @@
 
 .nao-encontrada__title {
   padding-top: 48px;
-  font-size: 26px;
+  font-size: calc(26px * var(--a11y-font-scale, 1));
   font-weight: 600;
   line-height: 1.3;
   color: var(--color-text, #1e293b);
@@ -18,7 +18,7 @@
 .nao-encontrada__text {
   margin-top: 20px;
   margin-bottom: 32px;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 400;
   line-height: 1.5;
   color: var(--color-text-muted, #64748b);

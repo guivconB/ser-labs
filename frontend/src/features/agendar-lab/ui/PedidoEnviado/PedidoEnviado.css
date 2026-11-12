@@ -19,7 +19,7 @@
 }
 
 .pedido-enviado__title {
-  font-size: 24px;
+  font-size: calc(24px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text-strong);
   margin: 0;
@@ -31,7 +31,7 @@
 
 .pedido-enviado__message {
   max-width: 440px;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   line-height: 1.5;
   color: var(--color-text-muted);
 }
@@ -57,12 +57,12 @@
 }
 
 .pedido-enviado__code-label {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
 .pedido-enviado__code-value {
-  font-size: 18px;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-brand-deep);
 }
@@ -74,7 +74,7 @@
   border-radius: var(--radius-pill);
   background: var(--color-status-pending-bg);
   color: var(--color-status-pending-text);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 700;
 }
 

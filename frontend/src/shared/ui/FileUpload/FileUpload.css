@@ -13,7 +13,7 @@
 
 .ui-file-upload__label {
   padding: 0 4px;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 500;
   color: var(--color-text);
 }
@@ -24,7 +24,7 @@
 
 .ui-file-upload__hint {
   padding: 0 4px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 400;
   color: var(--color-text-muted);
 }
@@ -77,7 +77,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
@@ -129,7 +129,7 @@
 }
 
 .ui-file-upload__filename {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 500;
   color: var(--color-text);
   overflow: hidden;
@@ -138,7 +138,7 @@
 }
 
 .ui-file-upload__filesize {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
@@ -151,7 +151,7 @@
 
 .ui-file-upload__error {
   padding: 0 4px;
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 400;
   color: var(--color-error);
 }

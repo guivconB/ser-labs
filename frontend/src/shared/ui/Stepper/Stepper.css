@@ -63,7 +63,7 @@
 }
 
 .ui-stepper__label {
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 500;
   color: var(--color-text-muted);
   text-align: center;

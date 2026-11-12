@@ -56,7 +56,7 @@
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -146,7 +146,7 @@
   border-radius: var(--radius-pill);
   background: var(--color-brand-deep);
   color: #ffffff;
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 700;
 }
 
@@ -158,12 +158,12 @@
 }
 
 .app-shell__profile-name {
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 600;
 }
 
 .app-shell__profile-role {
-  font-size: 11px;
+  font-size: calc(11px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
@@ -186,13 +186,13 @@
 }
 
 .app-shell__dropdown-title {
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   font-weight: 700;
   margin-bottom: 8px;
 }
 
 .app-shell__dropdown-text {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   line-height: 1.5;
   color: var(--color-text-muted);
 }
@@ -204,11 +204,11 @@
   padding: 8px 16px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--color-border);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
 }
 
 .app-shell__dropdown-header span {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
@@ -221,7 +221,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 500;
   text-align: left;
   cursor: pointer;

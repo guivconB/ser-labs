@@ -12,6 +12,7 @@ import { RedefinirSenhaPage } from '@/pages/redefinir-senha';
 import { SemPermissaoPage } from '@/pages/sem-permissao';
 import { TrocarSenhaPage } from '@/pages/trocar-senha';
 import { ROUTES } from '@/shared/config/routes.js';
+import { AccessibilityWidget } from '@/shared/ui/AccessibilityWidget';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelRedirect, ProtectedRoute, PublicOnlyRoute } from './routes/ProtectedRoute.jsx';
 
@@ -52,6 +53,7 @@ function App() {
             <Route path={ROUTES.SEM_PERMISSAO} element={<SemPermissaoPage />} />
             <Route path="*" element={<NaoEncontradaPage />} />
           </Routes>
+          <AccessibilityWidget />
         </BrowserRouter>
       </ToastProvider>
     </SessionProvider>

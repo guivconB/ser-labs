@@ -303,7 +303,7 @@ export function GestaoTurmas() {
       </div>
 
       {turmas && (
-        <div className="gestao-turmas__info-barra">
+        <div className="gestao-turmas__info-barra" aria-live="polite">
           <span className="gestao-turmas__contador">
             {turmasFiltradas.length}{' '}
             {turmasFiltradas.length === 1 ? 'turma encontrada' : 'turmas encontradas'}

@@ -17,7 +17,7 @@
 }
 
 .passo-turma__field-label {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-strong);
 }
@@ -30,14 +30,14 @@
 
 .painel-turma__title {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text-strong);
 }
 
 .painel-turma__hint {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
   line-height: 1.4;
 }
@@ -56,7 +56,7 @@
 }
 
 .painel-turma__item dt {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -64,13 +64,13 @@
 
 .painel-turma__item dd {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text);
 }
 
 .painel-turma__subtext {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 400;
   color: var(--color-text-muted);
 }
