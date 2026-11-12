@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PERFIL_LABEL, PERMISSOES, hasPermission, useSession } from '@/entities/user';
+import { ROUTES } from '@/shared/config/routes.js';
 
 function getInitials(nome = '') {
   const parts = String(nome).trim().split(/\s+/).filter(Boolean);
@@ -10,12 +12,11 @@ function getInitials(nome = '') {
 
 export function HeaderActions() {
   const { user, signOut } = useSession();
+  const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
-  const [configNotice, setConfigNotice] = useState(false);
   const containerRef = useRef(null);
 
   const toggleMenu = (menuName) => {
-    setConfigNotice(false);
     setOpenMenu((prev) => (prev === menuName ? null : menuName));
   };
 
@@ -25,14 +26,12 @@ export function HeaderActions() {
     function handleClickOutside(event) {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
         setOpenMenu(null);
-        setConfigNotice(false);
       }
     }
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setOpenMenu(null);
-        setConfigNotice(false);
       }
     }
 
@@ -50,6 +49,11 @@ export function HeaderActions() {
   const canVerNotificacoes = hasPermission(user.perfil, PERMISSOES.VER_NOTIFICACOES);
   const canVerConfiguracoes = hasPermission(user.perfil, PERMISSOES.VER_CONFIGURACOES);
   const perfilLabel = PERFIL_LABEL[user.perfil] ?? user.perfil;
+
+  const abrirMinhaConta = () => {
+    setOpenMenu(null);
+    navigate(ROUTES.MINHA_CONTA);
+  };
 
   return (
     <div className="app-shell__actions" ref={containerRef}>
@@ -202,16 +206,10 @@ export function HeaderActions() {
                 type="button"
                 role="menuitem"
                 className="app-shell__menu-item"
-                onClick={() => setConfigNotice((prev) => !prev)}
+                onClick={abrirMinhaConta}
               >
                 Configurações
               </button>
-            )}
-
-            {configNotice && (
-              <p className="app-shell__dropdown-notice" role="status">
-                Painel de configurações da conta disponível em breve.
-              </p>
             )}
 
             <button
