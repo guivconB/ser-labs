@@ -89,6 +89,32 @@ describe('relatorioApi', () => {
       expect(res.taxaAprovacao).toBe(100);
     });
 
+    it('getMetricas normaliza porStatus com chaves em maiúsculo vindas do backend', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          porStatus: { APROVADA: 12, PENDENTE: 3, REJEITADA: 2, CANCELADA: 1 },
+          taxaAprovacao: 85.7,
+          taxaRejeicao: 14.3,
+          tempoMedioAprovacaoHoras: 2.1,
+        }),
+      });
+
+      const res = await getMetricas(
+        { area_codigo: 'SAUDE', mes_ano: '2026-11' },
+        { useMocks: false },
+      );
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/relatorios/metricas?area_codigo=SAUDE&mes_ano=2026-11'),
+        expect.any(Object),
+      );
+      expect(res.porStatus.APROVADA).toBe(12);
+      expect(res.porStatus.aprovadas).toBe(12);
+      expect(res.porStatus.REJEITADA).toBe(2);
+      expect(res.porStatus.rejeitadas).toBe(2);
+    });
+
     it('exportarRelatorio busca em /api/relatorios/exportar com getBlob e dispara download', async () => {
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,

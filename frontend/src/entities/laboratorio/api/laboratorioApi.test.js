@@ -1,4 +1,5 @@
 import { ApiError } from '@/shared/api';
+import { env } from '@/shared/config/env.js';
 import { MOCK_LABORATORIOS } from './laboratorios.mock.js';
 import {
   atualizarLaboratorio,
@@ -238,10 +239,76 @@ describe('API de laboratórios (backend real)', () => {
       await expect(reativarLaboratorio(7)).rejects.toMatchObject({ status: 403 });
     });
   });
+
+  describe('getStatusAoVivo', () => {
+    it('busca laboratórios ativos e status ao vivo em paralelo e vincula o status por laboratorio_id', async () => {
+      const labAtivo = { ...LAB, id: 7 };
+      const labSemStatus = { ...LAB, id: 8, nome: 'Informática LAB 01' };
+      const statusLab7 = {
+        laboratorio_id: 7,
+        situacao: 'EM_AULA',
+        docente: 'Prof. Diego',
+        disciplina: 'Anatomia Humana',
+        hora_inicio: '18:30',
+        hora_fim: '20:10',
+        proxima_reserva: '20:15',
+      };
+
+      window.fetch
+        .mockResolvedValueOnce(respostaOk({ data: [labAtivo, labSemStatus] }))
+        .mockResolvedValueOnce(respostaOk({ data: [statusLab7] }));
+
+      const resultado = await getStatusAoVivo();
+
+      expect(window.fetch).toHaveBeenCalledTimes(2);
+      expect(window.fetch.mock.calls[0][0]).toBe('/api/laboratorios?ativo=true');
+      expect(window.fetch.mock.calls[1][0]).toBe('/api/laboratorios/status-ao-vivo');
+      expect(resultado).toEqual([
+        { ...labAtivo, status: statusLab7 },
+        { ...labSemStatus, status: { situacao: 'LIVRE' } },
+      ]);
+    });
+  });
+
+  describe('getDashboardLaboratorio', () => {
+    it('chama GET /api/laboratorios/:id/dashboard?periodo=... e devolve os dados', async () => {
+      const payload = {
+        laboratorio: { id: 7, nome: 'Anatomia 1', localizacao: 'Bloco B', area_codigo: 'SAUDE' },
+        periodo: 'MES',
+        total_agendamentos: 14,
+        professores_frequentes: [{ docente_id: 2, docente_nome: 'Prof. Diego', total: 8 }],
+        horarios_mais_solicitados: [{ hora_inicio: '18:30', total: 6 }],
+        agendamentos_semana: [],
+      };
+      window.fetch.mockResolvedValue(respostaOk({ data: payload }));
+
+      const dashboard = await getDashboardLaboratorio(7, 'MES');
+
+      const { url, opcoes } = chamada();
+      expect(url).toBe('/api/laboratorios/7/dashboard?periodo=MES');
+      expect(opcoes.method).toBe('GET');
+      expect(dashboard).toEqual(payload);
+    });
+
+    it('usa SEMANA como período padrão quando omitido', async () => {
+      window.fetch.mockResolvedValue(respostaOk({ laboratorio: { id: 7 }, total_agendamentos: 3 }));
+
+      await getDashboardLaboratorio(7);
+
+      expect(chamada().url).toBe('/api/laboratorios/7/dashboard?periodo=SEMANA');
+    });
+  });
 });
 
-// Estas duas ainda não têm backend: seguem com dados de exemplo.
-describe('Painel ao vivo e Dashboard (ainda mockados)', () => {
+describe('Painel ao vivo e Dashboard (modo mock)', () => {
+  beforeEach(() => {
+    env.useMocks = true;
+  });
+
+  afterEach(() => {
+    env.useMocks = false;
+  });
+
   it('painel ao vivo: todo laboratório vem com a situação atual', async () => {
     const aoVivo = await getStatusAoVivo();
 

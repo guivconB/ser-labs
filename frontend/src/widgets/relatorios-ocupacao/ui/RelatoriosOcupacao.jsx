@@ -131,8 +131,10 @@ export function RelatoriosOcupacao() {
                   <span>Taxa de aprovação</span>
                   <strong>{metricas.taxaAprovacao ?? 0}%</strong>
                   <small>
-                    {metricas.porStatus?.aprovadas ?? 0} aprovadas de{' '}
-                    {(metricas.porStatus?.aprovadas ?? 0) + (metricas.porStatus?.rejeitadas ?? 0)}
+                    {metricas.porStatus?.APROVADA ?? metricas.porStatus?.aprovadas ?? 0} aprovadas
+                    de{' '}
+                    {(metricas.porStatus?.APROVADA ?? metricas.porStatus?.aprovadas ?? 0) +
+                      (metricas.porStatus?.REJEITADA ?? metricas.porStatus?.rejeitadas ?? 0)}
                   </small>
                 </article>
 
