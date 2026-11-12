@@ -131,3 +131,122 @@ export async function availabilityRules(id) {
   );
   return rows[0] ?? null;
 }
+
+export async function findLiveStatus() {
+  const sql = `
+    SELECT
+      l.id AS laboratorio_id,
+      l.nome,
+      l.localizacao,
+      a.codigo AS area_codigo,
+      u_atual.nome AS docente,
+      r_atual.disciplina AS disciplina,
+      TIME_FORMAT(rb_atual.hora_inicio, '%H:%i') AS hora_inicio,
+      TIME_FORMAT(rb_atual.hora_fim, '%H:%i') AS hora_fim,
+      (
+        SELECT TIME_FORMAT(MIN(rb_prox.hora_inicio), '%H:%i')
+        FROM reserva_blocos rb_prox
+        JOIN reservas r_prox ON r_prox.id = rb_prox.reserva_id
+        WHERE rb_prox.laboratorio_id = l.id
+          AND rb_prox.ativo = TRUE
+          AND r_prox.status = 'APROVADA'
+          AND rb_prox.data = CURDATE()
+          AND rb_prox.hora_inicio > CURTIME()
+      ) AS proxima_reserva
+    FROM laboratorios l
+    JOIN areas a ON a.id = l.area_id
+    LEFT JOIN reserva_blocos rb_atual ON rb_atual.id = (
+      SELECT rb1.id
+      FROM reserva_blocos rb1
+      JOIN reservas r1 ON r1.id = rb1.reserva_id
+      WHERE rb1.laboratorio_id = l.id
+        AND rb1.ativo = TRUE
+        AND r1.status = 'APROVADA'
+        AND rb1.data = CURDATE()
+        AND rb1.hora_inicio <= CURTIME()
+        AND rb1.hora_fim > CURTIME()
+      ORDER BY rb1.hora_inicio ASC, rb1.id ASC
+      LIMIT 1
+    )
+    LEFT JOIN reservas r_atual ON r_atual.id = rb_atual.reserva_id
+    LEFT JOIN usuarios u_atual ON u_atual.id = r_atual.docente_id
+    WHERE l.ativo = TRUE
+    ORDER BY l.area_id, l.nome
+  `;
+
+  return await query(sql);
+}
+
+export async function countAgendamentosPeriodo(id, { inicio, fim }) {
+  const rows = await query(
+    `SELECT COUNT(*) AS total
+     FROM reserva_blocos rb
+     JOIN reservas r ON r.id = rb.reserva_id
+     WHERE rb.laboratorio_id = ?
+       AND r.status IN ('PENDENTE', 'APROVADA')
+       AND rb.ativo = TRUE
+       AND rb.data BETWEEN ? AND ?`,
+    [id, inicio, fim],
+  );
+  return Number(rows[0]?.total) || 0;
+}
+
+export async function findProfessoresFrequentes(id, { inicio, fim }) {
+  return await query(
+    `SELECT
+       u.id AS docente_id,
+       u.nome AS docente_nome,
+       COUNT(*) AS total
+     FROM reserva_blocos rb
+     JOIN reservas r ON r.id = rb.reserva_id
+     JOIN usuarios u ON u.id = r.docente_id
+     WHERE rb.laboratorio_id = ?
+       AND r.status IN ('PENDENTE', 'APROVADA')
+       AND rb.ativo = TRUE
+       AND rb.data BETWEEN ? AND ?
+     GROUP BY u.id, u.nome
+     ORDER BY total DESC, u.nome ASC
+     LIMIT 5`,
+    [id, inicio, fim],
+  );
+}
+
+export async function findHorariosMaisSolicitados(id, { inicio, fim }) {
+  return await query(
+    `SELECT
+       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
+       COUNT(*) AS total
+     FROM reserva_blocos rb
+     JOIN reservas r ON r.id = rb.reserva_id
+     WHERE rb.laboratorio_id = ?
+       AND r.status IN ('PENDENTE', 'APROVADA')
+       AND rb.ativo = TRUE
+       AND rb.data BETWEEN ? AND ?
+     GROUP BY TIME_FORMAT(rb.hora_inicio, '%H:%i')
+     ORDER BY total DESC, hora_inicio ASC
+     LIMIT 5`,
+    [id, inicio, fim],
+  );
+}
+
+export async function findAgendamentosSemana(id, { inicioSemana, fimSemana }) {
+  return await query(
+    `SELECT
+       r.id AS reserva_id,
+       DATE_FORMAT(rb.data, '%Y-%m-%d') AS data,
+       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
+       TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,
+       u.nome AS docente_nome,
+       r.disciplina AS disciplina,
+       r.status AS status
+     FROM reserva_blocos rb
+     JOIN reservas r ON r.id = rb.reserva_id
+     JOIN usuarios u ON u.id = r.docente_id
+     WHERE rb.laboratorio_id = ?
+       AND r.status IN ('PENDENTE', 'APROVADA')
+       AND rb.ativo = TRUE
+       AND rb.data BETWEEN ? AND ?
+     ORDER BY rb.data ASC, rb.hora_inicio ASC, r.id ASC`,
+    [id, inicioSemana, fimSemana],
+  );
+}

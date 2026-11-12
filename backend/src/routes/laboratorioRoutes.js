@@ -8,6 +8,8 @@ import {
   deleteLaboratorio,
   reactivateLaboratorio,
   getDisponibilidade,
+  getStatusAoVivo,
+  getDashboard,
 } from '../controllers/laboratorioController.js';
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
@@ -213,6 +215,29 @@ router.get('/', authMiddleware, listLaboratorios);
 
 /**
  * @openapi
+ * /laboratorios/status-ao-vivo:
+ *   get:
+ *     summary: Status em tempo real dos laboratórios ativos (Técnico ou Coordenação)
+ *     tags: [Laboratórios]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Situação atual (EM_AULA ou LIVRE) de cada laboratório ativo
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ */
+router.get(
+  '/status-ao-vivo',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  getStatusAoVivo,
+);
+
+/**
+ * @openapi
  * /laboratorios/{id}:
  *   parameters:
  *     - in: path
@@ -295,6 +320,44 @@ router.get('/', authMiddleware, listLaboratorios);
  */
 router.get('/:id', authMiddleware, getLaboratorio);
 router.get('/:id/disponibilidade', authMiddleware, getDisponibilidade);
+
+/**
+ * @openapi
+ * /laboratorios/{id}/dashboard:
+ *   get:
+ *     summary: Dashboard de métricas de um laboratório (Técnico ou Coordenação)
+ *     tags: [Laboratórios]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *       - in: query
+ *         name: periodo
+ *         schema:
+ *           type: string
+ *           enum: [DIA, SEMANA, MES]
+ *           default: SEMANA
+ *     responses:
+ *       '200':
+ *         description: Métricas do laboratório no período e agendamentos da semana
+ *       '400':
+ *         description: ID ou período inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Laboratório não encontrado
+ */
+router.get(
+  '/:id/dashboard',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  getDashboard,
+);
 router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
 router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
 
