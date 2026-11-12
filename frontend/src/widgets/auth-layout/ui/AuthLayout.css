@@ -25,3 +25,28 @@
     position: static;
   }
 }
+
+/* Na tela de login o rodapé fica na mesma linha da logo do SERLabs, no canto oposto */
+.auth-layout__footer {
+  position: absolute;
+  right: 56px;
+  bottom: 44px;
+  padding: 0;
+  border-top: 0;
+  background: transparent;
+}
+
+@media (max-width: 720px) {
+  .auth-layout__footer {
+    position: static;
+  }
+}
+
+/* Em telas médias não cabe na mesma linha da logo: o rodapé desce e centraliza */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .auth-layout__footer {
+    right: 0;
+    left: 0;
+    bottom: 8px;
+  }
+}

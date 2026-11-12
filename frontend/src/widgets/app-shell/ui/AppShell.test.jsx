@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { SessionProvider } from '@/entities/user';
 import { getToken, saveSession } from '@/shared/lib';
@@ -33,6 +33,16 @@ function renderShellWithPerfil(perfil, props = {}) {
 describe('AppShell (Bloco B)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+  });
+
+  it('mostra a logo da instituição no cabeçalho e no rodapé', () => {
+    renderShellWithPerfil('DOCENTE');
+
+    const cabecalho = screen.getByRole('banner');
+    expect(within(cabecalho).getByRole('img', { name: 'UNINASSAU' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('contentinfo')).getByRole('img', { name: 'UNINASSAU' }),
+    ).toBeInTheDocument();
   });
 
   it('exibe apenas as abas do Docente (Meus Laboratórios e Histórico)', () => {
