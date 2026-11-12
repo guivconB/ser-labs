@@ -29,18 +29,49 @@ const LAB_01 = { id: 1, nome: 'Informática LAB 01', area_codigo: 'TI' };
 
 let reservasCriadasEmMemoria = [];
 let statusOverrides = new Map();
+let situacaoAulaOverrides = new Map();
+let feedbackStore = new Map();
 let sequenciaCodigo = 42;
 let ultimoIdGerado = 0;
 
 export function resetMockReservas() {
   reservasCriadasEmMemoria = [];
   statusOverrides = new Map();
+  situacaoAulaOverrides = new Map();
+  feedbackStore = new Map();
   sequenciaCodigo = 42;
   ultimoIdGerado = 0;
 }
 
 export function atualizarStatusReservaMock(id, novoStatus, justificativa = null) {
   statusOverrides.set(Number(id), { status: novoStatus, justificativa });
+}
+
+export function iniciarAulaMock(id) {
+  const agora = new Date().toISOString();
+  situacaoAulaOverrides.set(Number(id), {
+    situacao_aula: 'EM_ANDAMENTO',
+    iniciado_em: agora,
+  });
+  return { id: Number(id), situacao_aula: 'EM_ANDAMENTO', iniciado_em: agora };
+}
+
+export function finalizarAulaMock(id) {
+  const atual = situacaoAulaOverrides.get(Number(id)) || {};
+  const agora = new Date().toISOString();
+  situacaoAulaOverrides.set(Number(id), {
+    ...atual,
+    situacao_aula: 'FINALIZADA',
+    finalizado_em: agora,
+  });
+  return { id: Number(id), situacao_aula: 'FINALIZADA', finalizado_em: agora };
+}
+
+export function enviarFeedbackMock(id, { nota, comentario }) {
+  const agora = new Date().toISOString();
+  const feedback = { nota: Number(nota), comentario: comentario || null, criado_em: agora };
+  feedbackStore.set(Number(id), feedback);
+  return { id: Number(id), ...feedback };
 }
 
 export function registrarReservaMock({
@@ -227,12 +258,28 @@ function buildBaseMockReservas() {
 export function buildMockReservas() {
   const todas = [...buildBaseMockReservas(), ...reservasCriadasEmMemoria];
   return todas.map((r) => {
-    const override = statusOverrides.get(Number(r.id));
-    if (!override) return r;
-    return {
+    const id = Number(r.id);
+    const override = statusOverrides.get(id);
+    const aulaOverride = situacaoAulaOverrides.get(id);
+    const feedback = feedbackStore.get(id) ?? null;
+
+    const item = {
       ...r,
-      status: override.status,
-      justificativa: override.justificativa,
+      situacao_aula: 'NAO_INICIADA',
+      feedback,
     };
+
+    if (override) {
+      item.status = override.status;
+      item.justificativa = override.justificativa;
+    }
+
+    if (aulaOverride) {
+      item.situacao_aula = aulaOverride.situacao_aula;
+      item.iniciado_em = aulaOverride.iniciado_em;
+      item.finalizado_em = aulaOverride.finalizado_em;
+    }
+
+    return item;
   });
 }

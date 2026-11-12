@@ -197,4 +197,120 @@ describe('ReservaCard (Bloco C1)', () => {
       clearTimeoutSpy.mockRestore();
     });
   });
+
+  describe('Fluxo Começar / Finalizar aula (K1)', () => {
+    it('exibe botão "Começar aula" quando aprovada, data de hoje e handler informado', () => {
+      const onComecar = jest.fn();
+      render(
+        <ReservaCard
+          reserva={RESERVA_EXEMPLO}
+          variant="proxima"
+          onComecarAula={onComecar}
+          onFinalizarAula={jest.fn()}
+        />,
+      );
+
+      const btnComecar = screen.getByRole('button', { name: 'Começar aula' });
+      expect(btnComecar).toBeInTheDocument();
+
+      fireEvent.click(btnComecar);
+      expect(onComecar).toHaveBeenCalledWith(RESERVA_EXEMPLO);
+    });
+
+    it('exibe botão "Finalizar aula" e badge "Em andamento" quando situacao_aula for EM_ANDAMENTO', () => {
+      const onFinalizar = jest.fn();
+      const reservaEmAndamento = {
+        ...RESERVA_EXEMPLO,
+        situacao_aula: 'EM_ANDAMENTO',
+      };
+
+      render(
+        <ReservaCard
+          reserva={reservaEmAndamento}
+          variant="proxima"
+          onComecarAula={jest.fn()}
+          onFinalizarAula={onFinalizar}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
+      expect(screen.getByText('Em andamento')).toBeInTheDocument();
+
+      const btnFinalizar = screen.getByRole('button', { name: 'Finalizar aula' });
+      expect(btnFinalizar).toBeInTheDocument();
+
+      fireEvent.click(btnFinalizar);
+      expect(onFinalizar).toHaveBeenCalledWith(reservaEmAndamento);
+    });
+
+    it('exibe badge "Aula concluída" quando situacao_aula for FINALIZADA', () => {
+      const reservaFinalizada = {
+        ...RESERVA_EXEMPLO,
+        situacao_aula: 'FINALIZADA',
+      };
+
+      render(
+        <ReservaCard
+          reserva={reservaFinalizada}
+          variant="proxima"
+          onComecarAula={jest.fn()}
+          onFinalizarAula={jest.fn()}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
+      expect(screen.getByText('Aula concluída')).toBeInTheDocument();
+    });
+
+    it('não exibe ações de aula se a reserva for de outro dia (ex.: amanhã)', () => {
+      const reservaAmanha = {
+        ...RESERVA_EXEMPLO,
+        data: isoDateFromToday(1),
+      };
+
+      render(
+        <ReservaCard
+          reserva={reservaAmanha}
+          variant="proxima"
+          onComecarAula={jest.fn()}
+          onFinalizarAula={jest.fn()}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
+    });
+
+    it('não exibe ações de aula se a reserva não estiver aprovada (ex.: pendente)', () => {
+      const reservaPendente = {
+        ...RESERVA_EXEMPLO,
+        status: 'PENDENTE',
+      };
+
+      render(
+        <ReservaCard
+          reserva={reservaPendente}
+          variant="proxima"
+          onComecarAula={jest.fn()}
+          onFinalizarAula={jest.fn()}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
+    });
+
+    it('não exibe ações de aula se variant for historico', () => {
+      render(
+        <ReservaCard
+          reserva={RESERVA_EXEMPLO}
+          variant="historico"
+          onComecarAula={jest.fn()}
+          onFinalizarAula={jest.fn()}
+        />,
+      );
+
+      expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
+    });
+  });
 });

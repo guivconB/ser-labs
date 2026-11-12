@@ -10,6 +10,9 @@ import { buildMockDisponibilidadeDia } from './disponibilidade.mock.js';
 import {
   atualizarStatusReservaMock,
   buildMockReservas,
+  enviarFeedbackMock,
+  finalizarAulaMock,
+  iniciarAulaMock,
   registrarReservaMock,
   resetMockReservas,
 } from './reservas.mock.js';
@@ -291,6 +294,61 @@ export async function cancelarReserva(id, opcoes = {}) {
   }
   atualizarStatusReservaMock(id, 'CANCELADA');
   return mockResponse({ message: 'Reserva cancelada com sucesso' });
+}
+
+// POST /api/reserva-blocos/:id/inicio (ou fallback mock)
+export async function iniciarAula(id, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    try {
+      const response = await post(`/api/reserva-blocos/${id}/inicio`);
+      return response?.data ?? response;
+    } catch (err) {
+      if (err.status === 404 || err.status === 501) {
+        return mockResponse(iniciarAulaMock(id));
+      }
+      throw err;
+    }
+  }
+  return mockResponse(iniciarAulaMock(id));
+}
+
+// POST /api/reserva-blocos/:id/fim (ou fallback mock)
+export async function finalizarAula(id, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    try {
+      const response = await post(`/api/reserva-blocos/${id}/fim`);
+      return response?.data ?? response;
+    } catch (err) {
+      if (err.status === 404 || err.status === 501) {
+        return mockResponse(finalizarAulaMock(id));
+      }
+      throw err;
+    }
+  }
+  return mockResponse(finalizarAulaMock(id));
+}
+
+// POST /api/feedbacks (ou fallback mock)
+export async function enviarFeedback({ reservaId, nota, comentario = null }, opcoes = {}) {
+  if (!nota || Number(nota) < 1 || Number(nota) > 5) {
+    return mockError('A nota de avaliação deve ser entre 1 e 5.', 400);
+  }
+  if (!deveUsarMocks(opcoes)) {
+    try {
+      const response = await post('/api/feedbacks', {
+        reserva_id: reservaId,
+        nota: Number(nota),
+        comentario: comentario || null,
+      });
+      return response?.data ?? response;
+    } catch (err) {
+      if (err.status === 404 || err.status === 501) {
+        return mockResponse(enviarFeedbackMock(reservaId, { nota, comentario }));
+      }
+      throw err;
+    }
+  }
+  return mockResponse(enviarFeedbackMock(reservaId, { nota, comentario }));
 }
 
 function deveUsarMocks(opcoes = {}) {

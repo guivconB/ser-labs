@@ -31,7 +31,13 @@ async function copyToClipboard(text) {
   }
 }
 
-export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
+export function ReservaCard({
+  reserva,
+  variant = 'proxima',
+  onVerDetalhes,
+  onComecarAula,
+  onFinalizarAula,
+}) {
   const [copyFeedback, setCopyFeedback] = useState('idle');
   // Um timer por vez: um clique novo reinicia a contagem, e o unmount cancela
   const feedbackTimerRef = useRef(null);
@@ -43,6 +49,12 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
   const statusLabel = getStatusLabel(reserva.status);
   const statusClass = `reserva-card__status--${getStatusModifier(reserva.status)}`;
   const dataRelativa = formatRelativeDate(reserva.data);
+  const isHoje = dataRelativa === 'Hoje';
+  const podeGerenciarAula =
+    variant === 'proxima' &&
+    reserva.status === 'APROVADA' &&
+    isHoje &&
+    Boolean(onComecarAula || onFinalizarAula);
 
   const handleCopyCodigo = async () => {
     if (!reserva.codigo) return;
@@ -110,6 +122,38 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
           <dd>{reserva.curso}</dd>
         </div>
       </dl>
+
+      {podeGerenciarAula && (
+        <div className="reserva-card__aula-section">
+          {reserva.situacao_aula === 'EM_ANDAMENTO' ? (
+            <div className="reserva-card__aula-row">
+              <span className="reserva-card__em-andamento-badge">
+                <span className="reserva-card__em-andamento-dot" aria-hidden="true" />
+                Em andamento
+              </span>
+              <button
+                type="button"
+                className="reserva-card__aula-btn reserva-card__aula-btn--finalizar"
+                onClick={() => onFinalizarAula?.(reserva)}
+              >
+                Finalizar aula
+              </button>
+            </div>
+          ) : reserva.situacao_aula === 'FINALIZADA' ? (
+            <div className="reserva-card__aula-row">
+              <span className="reserva-card__aula-concluida-badge">Aula concluída</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="reserva-card__aula-btn reserva-card__aula-btn--comecar"
+              onClick={() => onComecarAula?.(reserva)}
+            >
+              Começar aula
+            </button>
+          )}
+        </div>
+      )}
 
       <footer className="reserva-card__footer">
         <div className="reserva-card__code-box">
