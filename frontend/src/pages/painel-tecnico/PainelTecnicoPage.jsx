@@ -5,33 +5,15 @@ import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
 import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
 import { FilaAprovacoes } from '@/widgets/fila-aprovacoes';
+import { RelatoriosOcupacao } from '@/widgets/relatorios-ocupacao';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
-import { EmptyState } from '@/shared/ui/State';
-import { SectionHeader } from '@/shared/ui/SectionHeader';
-
-// Áreas que ainda não têm tela (sem desenho no Figma). Ficam visíveis só para quem tem a
-// permissão, porque as abas do AppShell já vêm filtradas por perfil.
-function EmConstrucao({ id, titulo, descricao }) {
-  return (
-    <section aria-labelledby={id}>
-      <SectionHeader id={id} title={titulo} />
-      <EmptyState title="Em construção">{descricao}</EmptyState>
-    </section>
-  );
-}
 
 // Conteúdo de cada aba do Técnico. A Coordenação usa o mesmo painel e ganha as abas extras.
 const PAINEIS = {
   'ao-vivo': () => <PainelAoVivo />,
   laboratorios: () => <GradeLaboratorios />,
   aprovacoes: () => <FilaAprovacoes />,
-  relatorios: () => (
-    <EmConstrucao
-      id="titulo-relatorios"
-      titulo="Relatórios"
-      descricao="Aqui a Coordenação vai acompanhar os relatórios de ocupação dos laboratórios."
-    />
-  ),
+  relatorios: () => <RelatoriosOcupacao />,
   usuarios: () => <GestaoUsuarios />,
 };
 

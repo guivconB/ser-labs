@@ -122,12 +122,12 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
       ]);
     });
 
-    it('abre as áreas extras (ainda em construção)', () => {
+    it('abre as áreas extras (Relatórios e Usuários)', async () => {
       renderComo('COORDENACAO');
 
       fireEvent.click(screen.getByRole('tab', { name: 'Relatórios' }));
-      expect(screen.getByRole('heading', { name: 'Relatórios' })).toBeInTheDocument();
-      expect(screen.getByText('Em construção')).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Relatórios' })).toBeInTheDocument();
+      expect(screen.queryByText('Em construção')).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('tab', { name: 'Usuários' }));
       expect(screen.getByRole('heading', { name: 'Usuários' })).toBeInTheDocument();
