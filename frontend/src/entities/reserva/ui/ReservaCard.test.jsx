@@ -246,7 +246,7 @@ describe('ReservaCard (Bloco C1)', () => {
       expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
     });
 
-    it('em modo real (useMocks: false), botões de aula não aparecem', () => {
+    it('em modo real (useMocks: false), botões de aula aparecem normalmente para reservas aprovadas de hoje', () => {
       env.useMocks = false;
       try {
         render(
@@ -258,8 +258,7 @@ describe('ReservaCard (Bloco C1)', () => {
           />,
         );
 
-        expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Começar aula' })).toBeInTheDocument();
       } finally {
         env.useMocks = true;
       }

@@ -172,12 +172,16 @@ export async function findLiveStatus() {
       SELECT rb1.id
       FROM reserva_blocos rb1
       JOIN reservas r1 ON r1.id = rb1.reserva_id
+      LEFT JOIN uso_laboratorio ul1 ON ul1.reserva_bloco_id = rb1.id
       WHERE rb1.laboratorio_id = l.id
         AND rb1.ativo = TRUE
         AND r1.status = 'APROVADA'
         AND rb1.data = CURDATE()
-        AND rb1.hora_inicio <= CURTIME()
-        AND rb1.hora_fim > CURTIME()
+        AND (
+          (ul1.iniciado_em IS NOT NULL AND ul1.encerrado_em IS NULL AND CURTIME() <= rb1.hora_fim)
+          OR
+          (rb1.hora_inicio <= CURTIME() AND rb1.hora_fim > CURTIME() AND ul1.encerrado_em IS NULL)
+        )
       ORDER BY rb1.hora_inicio ASC, rb1.id ASC
       LIMIT 1
     )

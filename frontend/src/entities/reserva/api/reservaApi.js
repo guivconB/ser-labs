@@ -149,6 +149,10 @@ export function montarPayloadBackend(dadosReserva, horarios) {
 export function adaptarReservaMine(item) {
   return {
     ...item,
+    bloco_id: item.bloco_id ?? item.id,
+    situacao_aula: item.situacao_aula || 'NAO_INICIADA',
+    iniciado_em: item.iniciado_em ?? null,
+    encerrado_em: item.encerrado_em ?? null,
     data: item.data ? String(item.data).slice(0, 10) : item.data,
     laboratorio: {
       id: item.laboratorio_id,
@@ -330,34 +334,43 @@ export async function cancelarReserva(id, opcoes = {}) {
   return mockResponse({ message: 'Reserva cancelada com sucesso' });
 }
 
-// POST /api/reserva-blocos/:id/inicio (indisponível no backend real)
+// POST /api/reserva-blocos/:id/inicio
 export async function iniciarAula(id, opcoes = {}) {
   if (!deveUsarMocks(opcoes)) {
-    throw new ApiError('Funcionalidade de iniciar aula ainda não disponível no servidor.', 501);
+    const response = await post(`/api/reserva-blocos/${id}/inicio`);
+    return response?.data ?? response;
   }
   return mockResponse(iniciarAulaMock(id));
 }
 
-// POST /api/reserva-blocos/:id/fim (indisponível no backend real)
+// POST /api/reserva-blocos/:id/fim
 export async function finalizarAula(id, opcoes = {}) {
   if (!deveUsarMocks(opcoes)) {
-    throw new ApiError('Funcionalidade de finalizar aula ainda não disponível no servidor.', 501);
+    const response = await post(`/api/reserva-blocos/${id}/fim`);
+    return response?.data ?? response;
   }
   return mockResponse(finalizarAulaMock(id));
 }
 
-// POST /api/feedbacks (indisponível no backend real)
-export async function enviarFeedback({ reservaId, nota, comentario = null }, opcoes = {}) {
+// POST /api/feedbacks
+export async function enviarFeedback(
+  { reservaBlocoId, reservaId, nota, comentario = null },
+  opcoes = {},
+) {
   if (!nota || Number(nota) < 1 || Number(nota) > 5) {
     return mockError('A nota de avaliação deve ser entre 1 e 5.', 400);
   }
+  const blocoId = reservaBlocoId ?? reservaId;
   if (!deveUsarMocks(opcoes)) {
-    throw new ApiError(
-      'Funcionalidade de envio de feedback ainda não disponível no servidor.',
-      501,
-    );
+    const payload = {
+      reserva_bloco_id: Number(blocoId),
+      nota: Number(nota),
+      comentario: comentario?.trim() || null,
+    };
+    const response = await post('/api/feedbacks', payload);
+    return response?.data ?? response;
   }
-  return mockResponse(enviarFeedbackMock(reservaId, { nota, comentario }));
+  return mockResponse(enviarFeedbackMock(blocoId, { nota, comentario }));
 }
 
 function deveUsarMocks(opcoes = {}) {

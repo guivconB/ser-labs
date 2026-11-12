@@ -9,6 +9,8 @@ import laboratorioRoutes from './routes/laboratorioRoutes.js';
 import reservationRoutes from './routes/reservationRoutes.js';
 import turmaRoutes from './routes/turmaRoutes.js';
 import relatorioRoutes from './routes/relatorioRoutes.js';
+import reservaBlocoRoutes from './routes/reservaBlocoRoutes.js';
+import feedbackRoutes from './routes/feedbackRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
@@ -26,6 +28,8 @@ app.use('/api/users', userRoutes);
 app.use('/api/areas', areaRoutes);
 app.use('/api/laboratorios', laboratorioRoutes);
 app.use('/api/reservations', reservationRoutes);
+app.use('/api/reserva-blocos', reservaBlocoRoutes);
+app.use('/api/feedbacks', feedbackRoutes);
 app.use('/api/turmas', turmaRoutes);
 app.use('/api/relatorios', relatorioRoutes);
 

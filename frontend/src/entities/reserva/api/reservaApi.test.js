@@ -421,23 +421,64 @@ describe('API mockada de reservas', () => {
       expect(res.nota).toBe(5);
     });
 
-    it('em modo real (useMocks: false), iniciarAula, finalizarAula e enviarFeedback lançam erro 501', async () => {
-      await expect(iniciarAula(101, { useMocks: false })).rejects.toMatchObject({
-        status: 501,
-        message: expect.stringMatching(/ainda não disponível no servidor/i),
-      });
+    it('em modo real (useMocks: false), iniciarAula, finalizarAula e enviarFeedback chamam a API real', async () => {
+      globalThis.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            message: 'Aula iniciada com sucesso.',
+            data: { bloco_id: 101, situacao_aula: 'EM_ANDAMENTO' },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            message: 'Aula finalizada com sucesso.',
+            data: { bloco_id: 101, situacao_aula: 'FINALIZADA' },
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 201,
+          json: async () => ({
+            message: 'Feedback registrado com sucesso.',
+            data: { id: 1, reserva_bloco_id: 101, nota: 4, comentario: 'Muito bom' },
+          }),
+        });
 
-      await expect(finalizarAula(101, { useMocks: false })).rejects.toMatchObject({
-        status: 501,
-        message: expect.stringMatching(/ainda não disponível no servidor/i),
-      });
+      const inicio = await iniciarAula(101, { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reserva-blocos/101/inicio'),
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(inicio.situacao_aula).toBe('EM_ANDAMENTO');
 
-      await expect(
-        enviarFeedback({ reservaId: 101, nota: 4 }, { useMocks: false }),
-      ).rejects.toMatchObject({
-        status: 501,
-        message: expect.stringMatching(/ainda não disponível no servidor/i),
-      });
+      const fim = await finalizarAula(101, { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reserva-blocos/101/fim'),
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(fim.situacao_aula).toBe('FINALIZADA');
+
+      const feedback = await enviarFeedback(
+        { reservaBlocoId: 101, nota: 4, comentario: 'Muito bom' },
+        { useMocks: false },
+      );
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/feedbacks'),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            reserva_bloco_id: 101,
+            nota: 4,
+            comentario: 'Muito bom',
+          }),
+        }),
+      );
+      expect(feedback.id).toBe(1);
     });
   });
 

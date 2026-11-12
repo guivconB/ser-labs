@@ -235,12 +235,31 @@ router.get('/', authMiddleware, listLaboratorios);
  * /laboratorios/status-ao-vivo:
  *   get:
  *     summary: Status em tempo real dos laboratórios ativos (Técnico ou Coordenação)
+ *     description: Retorna a situação atual de cada laboratório ativo. Fica EM_AULA se houver aula iniciada em andamento (agora <= hora_fim) ou reserva aprovada cobrindo o horário atual sem encerramento antecipado. Aulas finalizadas antes do horário previsto liberam o laboratório imediatamente (LIVRE).
  *     tags: [Laboratórios]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       '200':
  *         description: Situação atual (EM_AULA ou LIVRE) de cada laboratório ativo
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message: { type: string, example: 'Status ao vivo retornado com sucesso' }
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       laboratorio_id: { type: integer, example: 1 }
+ *                       situacao: { type: string, enum: [EM_AULA, LIVRE], example: 'EM_AULA' }
+ *                       docente: { type: string, nullable: true, example: 'Prof. Diego' }
+ *                       disciplina: { type: string, nullable: true, example: 'Banco de Dados' }
+ *                       hora_inicio: { type: string, nullable: true, example: '18:30' }
+ *                       hora_fim: { type: string, nullable: true, example: '20:10' }
+ *                       proxima_reserva: { type: string, nullable: true, example: '20:15' }
  *       '401':
  *         description: Não autenticado
  *       '403':

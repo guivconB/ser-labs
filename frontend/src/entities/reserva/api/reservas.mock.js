@@ -53,7 +53,13 @@ export function iniciarAulaMock(id) {
     situacao_aula: 'EM_ANDAMENTO',
     iniciado_em: agora,
   });
-  return { id: Number(id), situacao_aula: 'EM_ANDAMENTO', iniciado_em: agora };
+  return {
+    id: Number(id),
+    bloco_id: Number(id),
+    reserva_id: Number(id),
+    situacao_aula: 'EM_ANDAMENTO',
+    iniciado_em: agora,
+  };
 }
 
 export function finalizarAulaMock(id) {
@@ -63,15 +69,27 @@ export function finalizarAulaMock(id) {
     ...atual,
     situacao_aula: 'FINALIZADA',
     finalizado_em: agora,
+    encerrado_em: agora,
   });
-  return { id: Number(id), situacao_aula: 'FINALIZADA', finalizado_em: agora };
+  return {
+    id: Number(id),
+    bloco_id: Number(id),
+    reserva_id: Number(id),
+    situacao_aula: 'FINALIZADA',
+    finalizado_em: agora,
+    encerrado_em: agora,
+  };
 }
 
 export function enviarFeedbackMock(id, { nota, comentario }) {
   const agora = new Date().toISOString();
   const feedback = { nota: Number(nota), comentario: comentario || null, criado_em: agora };
   feedbackStore.set(Number(id), feedback);
-  return { id: Number(id), ...feedback };
+  return {
+    id: Number(id),
+    reserva_bloco_id: Number(id),
+    ...feedback,
+  };
 }
 
 export function registrarReservaMock({
@@ -265,7 +283,10 @@ export function buildMockReservas() {
 
     const item = {
       ...r,
+      bloco_id: r.bloco_id ?? id,
       situacao_aula: 'NAO_INICIADA',
+      iniciado_em: null,
+      encerrado_em: null,
       feedback,
     };
 
@@ -278,6 +299,7 @@ export function buildMockReservas() {
       item.situacao_aula = aulaOverride.situacao_aula;
       item.iniciado_em = aulaOverride.iniciado_em;
       item.finalizado_em = aulaOverride.finalizado_em;
+      item.encerrado_em = aulaOverride.encerrado_em || aulaOverride.finalizado_em;
     }
 
     return item;

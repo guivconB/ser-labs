@@ -74,6 +74,9 @@ const router = express.Router();
  *                       area_nome: { type: string }
  *                       docente_nome: { type: string }
  *                       pap_codigo: { type: string, nullable: true }
+ *                       situacao_aula: { type: string, enum: [NAO_INICIADA, EM_ANDAMENTO, FINALIZADA], example: 'NAO_INICIADA' }
+ *                       iniciado_em: { type: string, nullable: true, example: '2026-11-12 14:30:00' }
+ *                       encerrado_em: { type: string, nullable: true, example: '2026-11-12 16:10:00' }
  */
 
 /**
@@ -122,11 +125,15 @@ const router = express.Router();
  *           items:
  *             type: object
  *             properties:
+ *               bloco_id: { type: integer, example: 101 }
  *               data: { type: string, format: date }
  *               hora_inicio: { type: string }
  *               hora_fim: { type: string }
  *               grupo: { type: integer }
  *               qtd_alunos: { type: integer }
+ *               situacao_aula: { type: string, enum: [NAO_INICIADA, EM_ANDAMENTO, FINALIZADA], example: 'NAO_INICIADA' }
+ *               iniciado_em: { type: string, nullable: true }
+ *               encerrado_em: { type: string, nullable: true }
  *         pap:
  *           type: object
  *           nullable: true

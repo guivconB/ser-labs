@@ -158,6 +158,7 @@ describe('laboratorioModel', () => {
       await expect(laboratorioModel.findLiveStatus()).resolves.toEqual([{ laboratorio_id: 1 }]);
       expect(sqlDaChamada()).toMatch(/CURDATE\(\)/);
       expect(sqlDaChamada()).toMatch(/CURTIME\(\)/);
+      expect(sqlDaChamada()).toMatch(/uso_laboratorio/);
     });
 
     it('countAgendamentosPeriodo, findProfessoresFrequentes, findHorariosMaisSolicitados e findAgendamentosSemana', async () => {
