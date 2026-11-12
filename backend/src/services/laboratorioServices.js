@@ -133,6 +133,23 @@ export async function updateLaboratorio(id, data) {
   return await laboratorioModel.updateById(id, data);
 }
 
+export async function uploadFotoLaboratorio(id, file) {
+  const fotoUrl = `/api/laboratorios/${id}/foto?v=${Date.now()}`;
+  return await laboratorioModel.saveFoto(id, {
+    foto_url: fotoUrl,
+    foto_blob: file.buffer,
+    foto_mime: file.mimetype,
+  });
+}
+
+export async function getFotoLaboratorio(id) {
+  return await laboratorioModel.findFoto(id);
+}
+
+export async function removerFotoLaboratorio(id) {
+  return await laboratorioModel.removeFoto(id);
+}
+
 export async function deactivateLaboratorio(id) {
   return await laboratorioModel.deactivateById(id);
 }

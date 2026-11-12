@@ -10,6 +10,7 @@ const SELECT_LABORATORIO = `
     l.localizacao,
     l.capacidade,
     l.descricao,
+    l.foto_url,
     l.ativo
   FROM laboratorios l
   JOIN areas a ON a.id = l.area_id
@@ -86,6 +87,31 @@ export async function updateById(id, { nome, localizacao = null, capacidade, des
   `;
 
   await query(sql, [nome, localizacao, capacidade, descricao, id]);
+
+  return await findById(id);
+}
+
+export async function saveFoto(id, { foto_url, foto_blob, foto_mime }) {
+  await query('UPDATE laboratorios SET foto_url = ?, foto_blob = ?, foto_mime = ? WHERE id = ?', [
+    foto_url,
+    foto_blob,
+    foto_mime,
+    id,
+  ]);
+
+  return await findById(id);
+}
+
+export async function findFoto(id) {
+  const rows = await query('SELECT foto_blob, foto_mime FROM laboratorios WHERE id = ?', [id]);
+  return rows[0] ?? null;
+}
+
+export async function removeFoto(id) {
+  await query(
+    'UPDATE laboratorios SET foto_url = NULL, foto_blob = NULL, foto_mime = NULL WHERE id = ?',
+    [id],
+  );
 
   return await findById(id);
 }

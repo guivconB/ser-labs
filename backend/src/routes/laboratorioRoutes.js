@@ -1,4 +1,5 @@
 import express from 'express';
+import multer from 'multer';
 
 import {
   createLaboratorio,
@@ -10,10 +11,26 @@ import {
   getDisponibilidade,
   getStatusAoVivo,
   getDashboard,
+  uploadFoto,
+  getFoto,
+  deleteFoto,
 } from '../controllers/laboratorioController.js';
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+
+const fotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      const error = new Error('File type not allowed');
+      error.status = 400;
+      return callback(error);
+    }
+    return callback(null, true);
+  },
+});
 
 const router = express.Router();
 
@@ -440,5 +457,14 @@ router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLabor
  *         description: Laboratório não encontrado ou já ativo
  */
 router.patch('/:id/reativar', authMiddleware, roleMiddleware('COORDENACAO'), reactivateLaboratorio);
+router.get('/:id/foto', getFoto);
+router.post(
+  '/:id/foto',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  fotoUpload.single('foto'),
+  uploadFoto,
+);
+router.delete('/:id/foto', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), deleteFoto);
 
 export default router;

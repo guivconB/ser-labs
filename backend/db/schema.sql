@@ -58,6 +58,9 @@ CREATE TABLE laboratorios (
   localizacao VARCHAR(120) NULL,
   capacidade SMALLINT UNSIGNED NOT NULL,
   descricao TEXT NULL,
+  foto_url VARCHAR(500) NULL,
+  foto_blob LONGBLOB NULL,
+  foto_mime VARCHAR(50) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
   UNIQUE (area_id, nome),
   FOREIGN KEY (area_id) REFERENCES areas(id)
