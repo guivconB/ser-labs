@@ -88,6 +88,35 @@ docker compose up -d
   Na coluna de portas, `0.0.0.0:3308->3306/tcp` quer dizer que o banco está na porta **3308** do seu PC. É essa porta que você usa no Workbench/DBeaver.
 - Para conectar com Workbench ou DBeaver, rodar SQL de dentro do container ou entender o que o Docker está fazendo, veja o [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md).
 
+#### 🌱 Dados de teste para o modo real (seed de homologação)
+
+O `schema.sql` só cria a conta da Coordenação. Para testar o sistema de ponta a ponta com o backend real (Docente agenda, Técnico aprova), carregue o seed com o banco no ar e o `backend/.env` configurado:
+
+```powershell
+cd backend
+npm run db:seed
+```
+
+Ele cria, sem apagar nem duplicar nada (pode rodar quantas vezes quiser):
+
+| Conta | Senha | Para quê |
+|---|---|---|
+| `docente@serlabs.edu.br` | `docente123` | Docente com 6 turmas ativas (Saúde e TI, de 30 a 71 alunos) e 1 inativa |
+| `docente2@serlabs.edu.br` | `docente123` | Outro Docente, para testar o 403 ao abrir reserva alheia |
+| `tecnico@serlabs.edu.br` | `tecnico123` | Técnico de Saúde (só vê e decide reservas de Saúde) |
+| `tecnico.ti@serlabs.edu.br` | `tecnico123` | Técnico de TI |
+
+Também cria 8 laboratórios (6 de Saúde e 2 de TI). As contas são as mesmas do modo mock, então o login é igual nos dois modos. O arquivo é [`backend/db/seeds/homologacao.sql`](./backend/db/seeds/homologacao.sql). **Não rode em produção** (o comando se recusa com `NODE_ENV=production`).
+
+> **Banco criado antes de 12/11/2026?** Os nomes "Saúde", "Tecnologia da Informação" e "Coordenação Geral" foram gravados com acento quebrado (`SaÃºde`). Corrija com a migration abaixo (funciona no PowerShell, não apaga dados):
+>
+> ```powershell
+> docker cp backend/db/migrations/2026-11-12_corrige_acentos_dados_iniciais.sql serlabs-mysql:/tmp/migration.sql
+> docker exec serlabs-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER serlabs_db < /tmp/migration.sql'
+> ```
+>
+> O mesmo comando serve para as outras migrations de `backend/db/migrations/`, trocando o nome do arquivo.
+
 ---
 
 ### 🟢 Passo 2: Iniciar o Servidor Backend (Node.js)
