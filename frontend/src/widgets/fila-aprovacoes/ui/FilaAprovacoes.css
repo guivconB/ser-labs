@@ -46,6 +46,10 @@
   box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.15);
 }
 
+.fila-aprovacoes__lab {
+  min-width: 220px;
+}
+
 .fila-aprovacoes__contador {
   display: flex;
   align-items: center;
