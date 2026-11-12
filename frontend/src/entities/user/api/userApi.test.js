@@ -1,9 +1,12 @@
 import { del, get, post, put } from '@/shared/api';
+import { clearSession, saveSession } from '@/shared/lib';
+import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import {
   USERS_ENDPOINT,
   changeOwnPassword,
   createUser,
   deactivateUser,
+  getMeuPerfil,
   getUser,
   listUsers,
   updateUser,
@@ -175,5 +178,67 @@ describe('userApi (HTTP backend)', () => {
       senha_nova: 'nova-senha-1',
     });
     expect(result).toEqual({ message: 'Senha alterada com sucesso' });
+  });
+
+  it('changeOwnPassword não manda o campo nova_senha (o backend espera senha_nova)', async () => {
+    put.mockResolvedValue({});
+
+    await changeOwnPassword({ senha_atual: 'a', senha_nova: 'b' });
+
+    expect(Object.keys(put.mock.calls[0][1]).sort()).toEqual(['senha_atual', 'senha_nova']);
+  });
+
+  it('changeOwnPassword repassa o erro 400 do backend sem engolir nem trocar a mensagem', async () => {
+    const erro = Object.assign(new Error('Senha atual incorreta'), { status: 400 });
+    put.mockRejectedValue(erro);
+
+    await expect(changeOwnPassword({ senha_atual: 'x', senha_nova: 'nova-senha-1' })).rejects.toBe(
+      erro,
+    );
+  });
+
+  describe('getMeuPerfil', () => {
+    beforeEach(() => {
+      clearSession();
+    });
+
+    it('chama get /api/users/:id com o id da sessão e devolve só os dados do usuário', async () => {
+      saveSession({
+        token: makeToken({ id: 7, perfil: 'TECNICO' }),
+        user: { id: 7, nome: 'Carla', perfil: 'TECNICO' },
+      });
+      get.mockResolvedValue({
+        message: 'Usuário encontrado com sucesso',
+        data: { id: 7, nome: 'Carla', turno: 'MANHA', area_id: 2, ativo: true },
+      });
+
+      const perfil = await getMeuPerfil();
+
+      expect(get).toHaveBeenCalledTimes(1);
+      expect(get).toHaveBeenCalledWith(`${USERS_ENDPOINT}/7`);
+      expect(perfil).toEqual({ id: 7, nome: 'Carla', turno: 'MANHA', area_id: 2, ativo: true });
+    });
+
+    it('usa o id do token quando o usuário guardado não traz id', async () => {
+      saveSession({ token: makeToken({ id: 9, perfil: 'DOCENTE' }), user: { perfil: 'DOCENTE' } });
+      get.mockResolvedValue({ data: { id: 9, ativo: 1 } });
+
+      await getMeuPerfil();
+
+      expect(get).toHaveBeenCalledWith(`${USERS_ENDPOINT}/9`);
+    });
+
+    it('sem sessão, falha com mensagem clara e não chama o backend', async () => {
+      await expect(getMeuPerfil()).rejects.toThrow(/sessão/i);
+      expect(get).not.toHaveBeenCalled();
+    });
+
+    it('repassa o erro do backend (403, 404, rede)', async () => {
+      saveSession({ token: makeToken({ id: 7, perfil: 'DOCENTE' }), user: { id: 7 } });
+      const erro = Object.assign(new Error('Usuário não encontrado'), { status: 404 });
+      get.mockRejectedValue(erro);
+
+      await expect(getMeuPerfil()).rejects.toBe(erro);
+    });
   });
 });

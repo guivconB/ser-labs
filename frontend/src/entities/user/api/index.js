@@ -3,6 +3,7 @@ export {
   changeOwnPassword,
   createUser,
   deactivateUser,
+  getMeuPerfil,
   getUser,
   listUsers,
   updateUser,

@@ -7,6 +7,8 @@ export const ROUTES = Object.freeze({
   ESQUECI_SENHA: '/esqueci-senha',
   // Primeiro acesso: obrigatório enquanto a senha for a temporária
   TROCAR_SENHA: '/trocar-senha',
+  // Dados da conta e troca de senha (qualquer perfil logado)
+  MINHA_CONTA: '/minha-conta',
   PAINEL: '/painel',
   PAINEL_DOCENTE: '/painel/docente',
   PAINEL_TECNICO: '/painel/tecnico',

@@ -1,0 +1,63 @@
+import { useNavigate } from 'react-router-dom';
+import { getHomePath, useSession } from '@/entities/user';
+import { CHANGE_PASSWORD_MODO, ChangePasswordForm } from '@/features/change-password';
+import { SectionHeader } from '@/shared/ui/SectionHeader';
+import { useToast } from '@/shared/ui/Toast';
+import { AppShell } from '@/widgets/app-shell';
+import { MeusDados } from './MeusDados.jsx';
+import './MinhaContaPage.css';
+
+// "Minha conta" (item Configurações do menu do perfil): dados do usuário logado e troca de senha.
+// Vale para qualquer perfil. Os dados são só leitura: o PUT /api/users/:id é da Coordenação.
+export function MinhaContaPage() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { user, completePasswordChange } = useSession();
+
+  // As abas do header levam de volta ao painel do perfil, já na aba escolhida.
+  // activeTab vazio: nenhuma aba fica marcada, porque esta tela não é uma delas.
+  function handleTabChange(tab) {
+    navigate(getHomePath(user.perfil), { state: { tab } });
+  }
+
+  function handlePasswordChanged() {
+    // Se a sessão ainda marcava troca pendente, libera o app (igual ao /trocar-senha)
+    completePasswordChange();
+    toast.success('Senha alterada com sucesso!');
+  }
+
+  return (
+    <AppShell titulo="Minha conta" activeTab="" onTabChange={handleTabChange}>
+      {() => (
+        <div className="minha-conta">
+          <SectionHeader
+            title="Minha conta"
+            subtitle="Confira seus dados e altere sua senha quando quiser."
+          />
+
+          <div className="minha-conta__colunas">
+            <section className="minha-conta__cartao" aria-labelledby="titulo-meus-dados">
+              <h3 id="titulo-meus-dados" className="minha-conta__cartao-titulo">
+                Meus dados
+              </h3>
+              <MeusDados />
+            </section>
+
+            <section className="minha-conta__cartao" aria-labelledby="titulo-alterar-senha">
+              <h3 id="titulo-alterar-senha" className="minha-conta__cartao-titulo">
+                Alterar senha
+              </h3>
+              <p className="minha-conta__cartao-texto">
+                Use de 8 a 72 caracteres. A nova senha precisa ser diferente da atual.
+              </p>
+              <ChangePasswordForm
+                modo={CHANGE_PASSWORD_MODO.CONTA}
+                onChanged={handlePasswordChanged}
+              />
+            </section>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}

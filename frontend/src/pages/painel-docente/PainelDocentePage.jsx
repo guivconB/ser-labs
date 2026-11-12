@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ReservaCard, getHistorico, getMinhasReservas, getStatusLabel } from '@/entities/reserva';
 import { useSession } from '@/entities/user';
 import { AgendarLabModal } from '@/features/agendar-lab';
@@ -6,12 +7,17 @@ import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Carousel } from '@/shared/ui/Carousel';
 import { Modal } from '@/shared/ui/Modal';
-import { AppShell } from '@/widgets/app-shell';
+import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import './PainelDocentePage.css';
 
 export function PainelDocentePage() {
   const { user } = useSession();
   const userId = user?.id;
+  // Quem vem da página "Minha conta" chega com a aba pedida em location.state
+  const { state } = useLocation();
+  const abaPedida = state?.tab;
+  const abaPermitida = getTabsForPerfil(user?.perfil).some((tab) => tab.id === abaPedida);
+  const [aba, setAba] = useState(abaPermitida ? abaPedida : undefined);
   const [proximas, setProximas] = useState([]);
   const [historico, setHistorico] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -78,7 +84,7 @@ export function PainelDocentePage() {
     : historico;
 
   return (
-    <AppShell titulo="Painel do Docente">
+    <AppShell titulo="Painel do Docente" activeTab={aba} onTabChange={setAba}>
       {({ activeTab }) => (
         <div className="painel-docente">
           {/* Estado de Erro (C5) */}

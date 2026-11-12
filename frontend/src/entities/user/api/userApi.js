@@ -1,6 +1,7 @@
 import { del, get, post, put } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
 import { normalizeUser } from '../model/normalizeUser.js';
+import { readStoredSession } from '../model/session.js';
 
 export const USERS_ENDPOINT = '/api/users';
 
@@ -35,6 +36,16 @@ export async function getUser(id) {
     };
   }
   return normalizeUser(response);
+}
+
+// Dados do próprio usuário logado: GET /api/users/:id com o id da sessão.
+// O backend libera esta rota para o próprio usuário (e para a Coordenação).
+export async function getMeuPerfil() {
+  const id = readStoredSession()?.user?.id;
+  if (!id) throw new Error('Não encontramos a sua sessão. Entre novamente.');
+
+  const response = await getUser(id);
+  return response?.data ?? response;
 }
 
 export async function createUser(userData) {
