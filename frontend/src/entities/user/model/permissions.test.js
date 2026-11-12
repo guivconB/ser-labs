@@ -37,6 +37,14 @@ describe('permissões por perfil', () => {
     expect(hasPermission(COORDENACAO, P.GERENCIAR_USUARIOS)).toBe(true);
   });
 
+  it('só a coordenação desativa e reativa laboratórios; técnico gerencia mas não exclui', () => {
+    expect(hasPermission(COORDENACAO, P.EXCLUIR_LABORATORIO)).toBe(true);
+    expect(hasPermission(TECNICO, P.GERENCIAR_LABORATORIOS)).toBe(true);
+    expect(hasPermission(TECNICO, P.EXCLUIR_LABORATORIO)).toBe(false);
+    expect(hasPermission(DOCENTE, P.GERENCIAR_LABORATORIOS)).toBe(false);
+    expect(hasPermission(DOCENTE, P.EXCLUIR_LABORATORIO)).toBe(false);
+  });
+
   it('perfil desconhecido ou ausente não tem nenhuma permissão', () => {
     expect(hasPermission('ALUNO', P.VER_CONFIGURACOES)).toBe(false);
     expect(hasPermission(undefined, P.VER_CONFIGURACOES)).toBe(false);

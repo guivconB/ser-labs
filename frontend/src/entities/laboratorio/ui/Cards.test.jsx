@@ -72,6 +72,11 @@ describe('LaboratorioCard', () => {
     expect(screen.getByText('Foco em computadores')).toBeInTheDocument();
   });
 
+  it('avisa quando o laboratório não tem local cadastrado', () => {
+    render(<LaboratorioCard laboratorio={{ ...BASE, localizacao: null }} />);
+    expect(screen.getByText('Não informado')).toBeInTheDocument();
+  });
+
   it('marca o laboratório inativo', () => {
     render(<LaboratorioCard laboratorio={{ ...BASE, ativo: false }} />);
     expect(screen.getByText('Inativo')).toBeInTheDocument();

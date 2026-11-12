@@ -1,24 +1,48 @@
-import { mockError, mockResponse } from '@/shared/api';
-import { validarId } from '@/shared/lib';
+import { del, get, mockError, mockResponse, patch, post, put } from '@/shared/api';
+import { env } from '@/shared/config/env.js';
 import { buildMockDashboard } from './dashboard.mock.js';
+import {
+  atualizarLaboratorioMock,
+  criarLaboratorioMock,
+  desativarLaboratorioMock,
+  getLaboratorioMock,
+  getLaboratoriosMock,
+  reativarLaboratorioMock,
+} from './laboratorioApi.mock.js';
 import { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './laboratorios.mock.js';
 
-// Por enquanto tudo vem dos mocks. Ao conectar, troque o corpo de cada função pela chamada real
-// (o endpoint previsto está no comentário) sem mudar o nome nem o formato do retorno.
+// Cadastro de laboratórios (lista, detalhe, criar, editar, desativar, reativar): backend real, ou a
+// versão em memória de laboratorioApi.mock.js quando env.useMocks está ligado (npm run dev).
+// getStatusAoVivo e getDashboardLaboratorio ainda usam mock, porque não têm endpoint no backend.
+export const LABORATORIOS_ENDPOINT = '/api/laboratorios';
 
-// GET /api/laboratorios  (já existe na branch feat/laboratorios)
-// Lista todos os laboratórios ou filtra por área (?area_codigo=SAUDE|TI).
-// Sem argumento, retorna todos os laboratórios (usado pela grade).
-export function getLaboratorios(filtros = {}) {
-  const { area_codigo } = filtros || {};
-
-  if (!area_codigo) {
-    return mockResponse(MOCK_LABORATORIOS);
+// Monta "?area_id=1&ativo=todos" só com os filtros informados.
+// ativo aceita true, false ou 'todos'; sem ele o backend lista só os ativos.
+function montarQuery({ area_id, ativo } = {}) {
+  const params = new URLSearchParams();
+  if (area_id !== undefined && area_id !== null && area_id !== '') {
+    params.set('area_id', String(area_id));
   }
+  if (ativo !== undefined && ativo !== null) {
+    params.set('ativo', String(ativo));
+  }
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
 
-  const codigo = String(area_codigo).trim().toUpperCase();
-  const filtrados = MOCK_LABORATORIOS.filter((lab) => lab.area_codigo?.toUpperCase() === codigo);
-  return mockResponse(filtrados);
+// O backend responde { message, data }; as telas usam só o conteúdo de data.
+function extrairData(response) {
+  return response?.data ?? response;
+}
+
+// GET /api/laboratorios?area_id=&ativo=
+// Devolve a lista de { id, area_id, area_codigo, nome, localizacao, capacidade, descricao, ativo }.
+// Inativos (ativo=false ou 'todos') só são liberados pelo backend para Técnico e Coordenação.
+export async function getLaboratorios(filtros = {}) {
+  if (env.useMocks) return getLaboratoriosMock(filtros || {});
+  const response = await get(`${LABORATORIOS_ENDPOINT}${montarQuery(filtros || {})}`);
+  const lista = extrairData(response);
+  return Array.isArray(lista) ? lista : [];
 }
 
 // GET /api/laboratorios/status-ao-vivo  (ainda não existe no backend)
@@ -36,20 +60,53 @@ export function getStatusAoVivo() {
 }
 
 // GET /api/laboratorios/:id
-// Detalhes completos do laboratório, incluindo descrição, local, capacidade e equipamentos.
-// Aceita apenas número ou string numérica positiva; retorna 400 para ID inválido e 404 para inexistente.
-export function getLaboratorio(id) {
-  const labId = validarId(id);
-  if (labId === null) {
-    return mockError('ID do laboratório inválido', 400);
-  }
+// Um laboratório só (404 se não existe ou, para o Docente, se está inativo).
+export async function getLaboratorio(id) {
+  if (env.useMocks) return getLaboratorioMock(id);
+  const response = await get(`${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}`);
+  return extrairData(response);
+}
 
-  const laboratorio = MOCK_LABORATORIOS.find((item) => item.id === labId);
-  if (!laboratorio) {
-    return mockError('Laboratório não encontrado', 404);
-  }
+// Campos que o backend aceita no corpo; localizacao e descricao vazias viram null lá.
+function montarCorpo({ area_id, nome, capacidade, localizacao, descricao }, { comArea }) {
+  const corpo = { nome, capacidade, localizacao, descricao };
+  if (comArea) corpo.area_id = area_id;
+  return corpo;
+}
 
-  return mockResponse(laboratorio);
+// POST /api/laboratorios (Técnico e Coordenação)
+// Erros: 400 com a mensagem de validação e 409 "Já existe um laboratório com este nome nesta área".
+export async function criarLaboratorio(dados) {
+  if (env.useMocks) return criarLaboratorioMock(dados);
+  const response = await post(LABORATORIOS_ENDPOINT, montarCorpo(dados, { comArea: true }));
+  return extrairData(response);
+}
+
+// PUT /api/laboratorios/:id (Técnico e Coordenação)
+// Substituição completa: a área não muda (por isso não vai no corpo) e localizacao/descricao
+// omitidas viram null, então a tela sempre manda os valores atuais.
+export async function atualizarLaboratorio(id, dados) {
+  if (env.useMocks) return atualizarLaboratorioMock(id, dados);
+  const response = await put(
+    `${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}`,
+    montarCorpo(dados, { comArea: false }),
+  );
+  return extrairData(response);
+}
+
+// DELETE /api/laboratorios/:id (só Coordenação): desativa, não apaga.
+// 404 "Laboratório não encontrado ou já desativado" se já estava inativo.
+export async function desativarLaboratorio(id) {
+  if (env.useMocks) return desativarLaboratorioMock(id);
+  return del(`${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}`);
+}
+
+// PATCH /api/laboratorios/:id/reativar (só Coordenação): devolve o laboratório atualizado.
+// 404 "Laboratório não encontrado ou já ativo" se já estava ativo.
+export async function reativarLaboratorio(id) {
+  if (env.useMocks) return reativarLaboratorioMock(id);
+  const response = await patch(`${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}/reativar`);
+  return extrairData(response);
 }
 
 // GET /api/laboratorios/:id/dashboard?periodo=DIA|SEMANA|MES  (ainda não existe no backend)

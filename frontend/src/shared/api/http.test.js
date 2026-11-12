@@ -1,6 +1,6 @@
 import { clearSession, saveSession } from '@/shared/lib';
 import { getToken } from '@/shared/lib';
-import { ApiError, del, get, post, put, SESSION_EXPIRED_EVENT } from './http.js';
+import { ApiError, del, get, patch, post, put, SESSION_EXPIRED_EVENT } from './http.js';
 
 describe('http client', () => {
   const originalFetch = window.fetch;
@@ -80,6 +80,66 @@ describe('http client', () => {
       body: JSON.stringify(payload),
     });
     expect(result).toEqual(mockResponse);
+  });
+
+  it('faz patch com method PATCH, token e sem corpo quando não há body', async () => {
+    saveSession({ token: 'token-patch', user: { id: 1 } });
+    const mockResponse = { message: 'Reativado', data: { id: 3 } };
+
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockResponse,
+    });
+
+    const result = await patch('/api/laboratorios/3/reativar');
+
+    expect(window.fetch).toHaveBeenCalledWith('/api/laboratorios/3/reativar', {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer token-patch',
+      },
+      body: undefined,
+    });
+    expect(result).toEqual(mockResponse);
+  });
+
+  it('patch com body envia JSON e converte erro HTTP em ApiError', async () => {
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: 'Laboratório não encontrado ou já ativo' }),
+    });
+
+    await expect(patch('/api/laboratorios/3/reativar', { a: 1 })).rejects.toMatchObject({
+      message: 'Laboratório não encontrado ou já ativo',
+      status: 404,
+    });
+    expect(window.fetch).toHaveBeenCalledWith(
+      '/api/laboratorios/3/reativar',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ a: 1 }),
+      }),
+    );
+  });
+
+  it('patch com 401 e token limpa a sessão e dispara o evento de sessão expirada', async () => {
+    saveSession({ token: 'token-velho', user: { id: 1 } });
+    const listener = jest.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, listener);
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: 'Token inválido' }),
+    });
+
+    await expect(patch('/api/laboratorios/3/reativar')).rejects.toMatchObject({ status: 401 });
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getToken()).toBeNull();
+    window.removeEventListener(SESSION_EXPIRED_EVENT, listener);
   });
 
   it('faz del com method DELETE e cabeçalho Authorization', async () => {
