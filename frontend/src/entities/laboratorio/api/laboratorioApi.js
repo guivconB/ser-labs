@@ -11,9 +11,8 @@ import {
 } from './laboratorioApi.mock.js';
 import { MOCK_LABORATORIOS, MOCK_STATUS_AO_VIVO } from './laboratorios.mock.js';
 
-// Cadastro de laboratórios (lista, detalhe, criar, editar, desativar, reativar): backend real, ou a
-// versão em memória de laboratorioApi.mock.js quando env.useMocks está ligado (npm run dev).
-// getStatusAoVivo e getDashboardLaboratorio ainda usam mock, porque não têm endpoint no backend.
+// Cadastro de laboratórios (lista, detalhe, criar, editar, desativar, reativar), status ao vivo e
+// dashboard do laboratório: backend real, ou a versão em memória quando env.useMocks está ligado.
 export const LABORATORIOS_ENDPOINT = '/api/laboratorios';
 
 // Monta "?area_id=1&ativo=todos" só com os filtros informados.
@@ -45,18 +44,37 @@ export async function getLaboratorios(filtros = {}) {
   return Array.isArray(lista) ? lista : [];
 }
 
-// GET /api/laboratorios/status-ao-vivo  (ainda não existe no backend)
+// GET /api/laboratorios/status-ao-vivo
 // Junta cada laboratório com a situação dele agora, para o painel ao vivo dos técnicos.
-export function getStatusAoVivo() {
+export async function getStatusAoVivo() {
+  if (env.useMocks) {
+    const porLaboratorio = new Map(
+      MOCK_STATUS_AO_VIVO.map((status) => [status.laboratorio_id, status]),
+    );
+    return mockResponse(
+      MOCK_LABORATORIOS.map((laboratorio) => ({
+        ...laboratorio,
+        status: porLaboratorio.get(laboratorio.id) ?? { situacao: 'LIVRE' },
+      })),
+    );
+  }
+
+  const [laboratorios, response] = await Promise.all([
+    getLaboratorios({ ativo: true }),
+    get(`${LABORATORIOS_ENDPOINT}/status-ao-vivo`),
+  ]);
+  const listaStatus = extrairData(response);
   const porLaboratorio = new Map(
-    MOCK_STATUS_AO_VIVO.map((status) => [status.laboratorio_id, status]),
+    (Array.isArray(listaStatus) ? listaStatus : []).map((status) => [
+      status.laboratorio_id,
+      status,
+    ]),
   );
-  return mockResponse(
-    MOCK_LABORATORIOS.map((laboratorio) => ({
-      ...laboratorio,
-      status: porLaboratorio.get(laboratorio.id) ?? { situacao: 'LIVRE' },
-    })),
-  );
+
+  return laboratorios.map((laboratorio) => ({
+    ...laboratorio,
+    status: porLaboratorio.get(laboratorio.id) ?? { situacao: 'LIVRE' },
+  }));
 }
 
 // GET /api/laboratorios/:id
@@ -109,10 +127,18 @@ export async function reativarLaboratorio(id) {
   return extrairData(response);
 }
 
-// GET /api/laboratorios/:id/dashboard?periodo=DIA|SEMANA|MES  (ainda não existe no backend)
+// GET /api/laboratorios/:id/dashboard?periodo=DIA|SEMANA|MES
 // Números do laboratório no período escolhido, mais os agendamentos da semana.
-export function getDashboardLaboratorio(id, periodo = 'SEMANA') {
-  const laboratorio = MOCK_LABORATORIOS.find((item) => item.id === Number(id));
-  if (!laboratorio) return mockError('Laboratório não encontrado', 404);
-  return mockResponse(buildMockDashboard(laboratorio, periodo));
+export async function getDashboardLaboratorio(id, periodo = 'SEMANA') {
+  if (env.useMocks) {
+    const laboratorio = MOCK_LABORATORIOS.find((item) => item.id === Number(id));
+    if (!laboratorio) return mockError('Laboratório não encontrado', 404);
+    return mockResponse(buildMockDashboard(laboratorio, periodo));
+  }
+
+  const query = periodo ? `?periodo=${encodeURIComponent(periodo)}` : '';
+  const response = await get(
+    `${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}/dashboard${query}`,
+  );
+  return extrairData(response);
 }

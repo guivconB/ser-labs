@@ -1,0 +1,64 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import * as relatorioApi from '@/entities/relatorio';
+import { ToastProvider } from '@/shared/ui/Toast';
+import { RelatoriosOcupacao } from './RelatoriosOcupacao.jsx';
+
+jest.mock('@/entities/relatorio', () => ({
+  getRelatorioOcupacao: jest.fn(() =>
+    Promise.resolve({
+      ocupacaoGeral: { percentual: 72, saude: 78, tecnologia: 64 },
+      horasReservadas: 486,
+      docentesTop: [{ nome: 'Profa. Marina Costa', horas: 84 }],
+      horariosPico: [{ horario: '18:30 - 20:10', solicitacoes: 38 }],
+    }),
+  ),
+  getMetricas: jest.fn(() =>
+    Promise.resolve({
+      porStatus: { pendentes: 2, aprovadas: 14, rejeitadas: 3, canceladas: 1 },
+      taxaAprovacao: 82.4,
+      taxaRejeicao: 17.6,
+      tempoMedioAprovacaoHoras: 4.2,
+    }),
+  ),
+  exportarRelatorio: jest.fn(() => Promise.resolve(true)),
+}));
+
+function renderWidget() {
+  return render(
+    <ToastProvider>
+      <RelatoriosOcupacao />
+    </ToastProvider>,
+  );
+}
+
+describe('RelatoriosOcupacao', () => {
+  it('exibe indicadores, rankings, métricas e filtros', async () => {
+    renderWidget();
+
+    expect(screen.getByText('Carregando relatório...')).toBeInTheDocument();
+    expect(await screen.findByText('Taxa de ocupação geral')).toBeInTheDocument();
+    expect(screen.getByText('486h')).toBeInTheDocument();
+    expect(screen.getByText('82.4%')).toBeInTheDocument();
+    expect(screen.getByText('4.2h')).toBeInTheDocument();
+    expect(screen.getByText('Profa. Marina Costa')).toBeInTheDocument();
+    expect(screen.getByText('Horários de pico')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Exportar CSV' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('TI'));
+    await waitFor(() => expect(screen.getByDisplayValue('TI')).toBeChecked());
+  });
+
+  it('permite exportar relatório CSV ao clicar em Exportar CSV', async () => {
+    renderWidget();
+    await screen.findByText('Taxa de ocupação geral');
+
+    const btnExportar = screen.getByRole('button', { name: 'Exportar CSV' });
+    fireEvent.click(btnExportar);
+
+    await waitFor(() => {
+      expect(relatorioApi.exportarRelatorio).toHaveBeenCalledWith(
+        expect.objectContaining({ area: 'TODAS' }),
+      );
+    });
+  });
+});

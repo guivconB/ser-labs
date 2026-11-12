@@ -4,6 +4,7 @@ import {
   MOCK_TURMAS,
   MODALIDADES,
   TURNOS,
+  adaptarTurma,
   createTurma,
   deactivateTurma,
   getMinhasTurmas,
@@ -12,6 +13,10 @@ import {
   resetMockTurmas,
   updateTurma,
 } from '../index.js';
+
+jest.mock('@/shared/config/env.js', () => ({
+  env: { useMocks: true, dev: true },
+}));
 
 const CHAVES_ESPERADAS = [
   'id',
@@ -409,6 +414,58 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       expect(DIAS_SEMANA.QUI).toBe('Quinta-feira');
       expect(DIAS_SEMANA.SEX).toBe('Sexta-feira');
       expect(DIAS_SEMANA.SAB).toBe('Sábado');
+    });
+  });
+
+  describe('adaptarTurma e Modo Real (useMocks: false)', () => {
+    it('adapta turma com horario e dias_semana string vindos do banco', () => {
+      const raw = {
+        id: 10,
+        turma: 'CC040NNA',
+        curso: 'Ciência da Computação',
+        disciplina: 'Engenharia de Software',
+        horario: '18:30-20:10',
+        dias_semana: 'SEG,QUA',
+        ativo: 1,
+      };
+
+      const adaptada = adaptarTurma(raw);
+      expect(adaptada.codigo).toBe('CC040NNA');
+      expect(adaptada.turma).toBe('CC040NNA');
+      expect(adaptada.horario_inicio).toBe('18:30');
+      expect(adaptada.horario_fim).toBe('20:10');
+      expect(adaptada.dias_semana).toEqual(['SEG', 'QUA']);
+      expect(adaptada.ativa).toBe(true);
+    });
+
+    it('getMinhasTurmas busca em /api/turmas/minhas quando useMocks: false', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            {
+              id: 1,
+              turma: 'BIO020MNA',
+              curso: 'Biomedicina',
+              disciplina: 'Bioquímica',
+              horario: '08:00-09:40',
+              dias_semana: 'TER',
+              ativo: 1,
+            },
+          ],
+        }),
+      });
+
+      const turmas = await getMinhasTurmas(2, { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/turmas/minhas'),
+        expect.any(Object),
+      );
+      expect(turmas).toHaveLength(1);
+      expect(turmas[0].codigo).toBe('BIO020MNA');
+      expect(turmas[0].horario_inicio).toBe('08:00');
+      expect(turmas[0].dias_semana).toEqual(['TER']);
     });
   });
 });

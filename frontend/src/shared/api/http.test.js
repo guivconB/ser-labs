@@ -1,6 +1,6 @@
 import { clearSession, saveSession } from '@/shared/lib';
 import { getToken } from '@/shared/lib';
-import { ApiError, del, get, patch, post, put, SESSION_EXPIRED_EVENT } from './http.js';
+import { ApiError, del, get, getBlob, patch, post, put, SESSION_EXPIRED_EVENT } from './http.js';
 
 describe('http client', () => {
   const originalFetch = window.fetch;
@@ -243,6 +243,91 @@ describe('http client', () => {
 
       window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
       expect(onExpired).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('FormData suporte', () => {
+    it('envia FormData sem definir Content-Type JSON e passa FormData diretamente no body', async () => {
+      saveSession({ token: 'jwt-multipart', user: { id: 1 } });
+      const formData = new FormData();
+      formData.append('campo', 'valor');
+
+      window.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true }),
+      });
+
+      await post('/api/reservations', formData);
+
+      expect(window.fetch).toHaveBeenCalledWith('/api/reservations', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer jwt-multipart',
+        },
+        body: formData,
+      });
+    });
+  });
+
+  describe('getBlob', () => {
+    it('baixa blob com cabeçalho de autenticação quando logado', async () => {
+      saveSession({ token: 'jwt-pap', user: { id: 1 } });
+      const mockBlob = new Blob(['conteudo'], { type: 'application/pdf' });
+      window.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        blob: async () => mockBlob,
+      });
+
+      const result = await getBlob('/api/reservations/1/pap');
+
+      expect(window.fetch).toHaveBeenCalledWith('/api/reservations/1/pap', {
+        method: 'GET',
+        headers: {
+          Authorization: 'Bearer jwt-pap',
+        },
+      });
+      expect(result).toBe(mockBlob);
+    });
+
+    it('lança ApiError com mensagem do erro quando status não é ok', async () => {
+      window.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: async () => ({ error: 'PAP não encontrado' }),
+      });
+
+      await expect(getBlob('/api/reservations/99/pap')).rejects.toMatchObject({
+        message: 'PAP não encontrado',
+        status: 404,
+      });
+    });
+
+    it('limpa sessão e avisa app em 401 com token', async () => {
+      saveSession({ token: 'jwt-expirado', user: { id: 1 } });
+      window.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: 'Token inválido' }),
+      });
+      const onExpired = jest.fn();
+      window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+
+      await expect(getBlob('/api/reservations/1/pap')).rejects.toMatchObject({ status: 401 });
+
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+      expect(getToken()).toBeNull();
+      expect(onExpired).toHaveBeenCalledTimes(1);
+    });
+
+    it('converte falha de conexão no getBlob em ApiError com status 0', async () => {
+      window.fetch = jest.fn().mockRejectedValue(new Error('Network error'));
+
+      await expect(getBlob('/api/reservations/1/pap')).rejects.toMatchObject({
+        message: 'Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.',
+        status: 0,
+      });
     });
   });
 });
