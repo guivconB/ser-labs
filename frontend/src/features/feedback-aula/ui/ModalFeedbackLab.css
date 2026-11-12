@@ -1,0 +1,149 @@
+.feedback-modal__corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 0;
+}
+
+.feedback-modal__subtitulo {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--color-text, #222222);
+  font-weight: 500;
+}
+
+.feedback-modal__chips {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.feedback-modal__chip {
+  flex: 1;
+  min-width: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-md, 8px);
+  border: 2px solid var(--color-border, #e5e7eb);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #374151);
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+.feedback-modal__chip-ponto {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  transition: background-color 0.2s;
+}
+
+/* Cores específicas de cada nota conforme o Figma (Frame 247) */
+.feedback-modal__chip--pessimo {
+  color: #ef4444;
+}
+.feedback-modal__chip--pessimo.feedback-modal__chip--selecionado {
+  background: #fef2f2;
+  border-color: #ef4444;
+}
+.feedback-modal__chip--pessimo.feedback-modal__chip--selecionado .feedback-modal__chip-ponto {
+  background-color: #ef4444;
+}
+
+.feedback-modal__chip--ruim {
+  color: #f97316;
+}
+.feedback-modal__chip--ruim.feedback-modal__chip--selecionado {
+  background: #fff7ed;
+  border-color: #f97316;
+}
+.feedback-modal__chip--ruim.feedback-modal__chip--selecionado .feedback-modal__chip-ponto {
+  background-color: #f97316;
+}
+
+.feedback-modal__chip--neutro {
+  color: #d97706;
+}
+.feedback-modal__chip--neutro.feedback-modal__chip--selecionado {
+  background: #fffbeb;
+  border-color: #d97706;
+}
+.feedback-modal__chip--neutro.feedback-modal__chip--selecionado .feedback-modal__chip-ponto {
+  background-color: #d97706;
+}
+
+.feedback-modal__chip--bom {
+  color: #0284c7;
+}
+.feedback-modal__chip--bom.feedback-modal__chip--selecionado {
+  background: #f0f9ff;
+  border-color: #0284c7;
+}
+.feedback-modal__chip--bom.feedback-modal__chip--selecionado .feedback-modal__chip-ponto {
+  background-color: #0284c7;
+}
+
+.feedback-modal__chip--excelente {
+  color: #10b981;
+}
+.feedback-modal__chip--excelente.feedback-modal__chip--selecionado {
+  background: #ecfdf5;
+  border-color: #10b981;
+}
+.feedback-modal__chip--excelente.feedback-modal__chip--selecionado .feedback-modal__chip-ponto {
+  background-color: #10b981;
+}
+
+.feedback-modal__chip:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.feedback-modal__chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.feedback-modal__comentario {
+  margin-top: 4px;
+}
+
+.feedback-modal__sucesso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 16px 8px;
+  gap: 12px;
+}
+
+.feedback-modal__sucesso-titulo {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #065f46;
+}
+
+.feedback-modal__sucesso-texto {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-muted, #4b5563);
+  max-width: 380px;
+}
+
+.feedback-modal__acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}

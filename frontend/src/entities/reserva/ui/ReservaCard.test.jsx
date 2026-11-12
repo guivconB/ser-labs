@@ -1,6 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { env } from '@/shared/config/env.js';
 import { isoDateFromToday } from '@/shared/lib';
 import { ReservaCard } from './ReservaCard.jsx';
+
+jest.mock('@/shared/config/env.js', () => ({
+  env: { useMocks: true, dev: true },
+}));
 
 const RESERVA_EXEMPLO = {
   id: 101,
@@ -195,6 +200,69 @@ describe('ReservaCard (Bloco C1)', () => {
 
       setTimeoutSpy.mockRestore();
       clearTimeoutSpy.mockRestore();
+    });
+  });
+
+  describe('Ações de aula (Começar / Finalizar)', () => {
+    it('em modo mock, exibe botão "Começar aula" para reserva aprovada de hoje e chama onComecarAula', () => {
+      const onComecar = jest.fn();
+      render(<ReservaCard reserva={RESERVA_EXEMPLO} variant="proxima" onComecarAula={onComecar} />);
+
+      const btnComecar = screen.getByRole('button', { name: 'Começar aula' });
+      expect(btnComecar).toBeInTheDocument();
+      fireEvent.click(btnComecar);
+      expect(onComecar).toHaveBeenCalledWith(RESERVA_EXEMPLO);
+    });
+
+    it('em modo mock com aula EM_ANDAMENTO, exibe badge "Em andamento" e botão "Finalizar aula"', () => {
+      const onFinalizar = jest.fn();
+      render(
+        <ReservaCard
+          reserva={{ ...RESERVA_EXEMPLO, situacao_aula: 'EM_ANDAMENTO' }}
+          variant="proxima"
+          onFinalizarAula={onFinalizar}
+        />,
+      );
+
+      expect(screen.getByText('Em andamento')).toBeInTheDocument();
+      const btnFinalizar = screen.getByRole('button', { name: 'Finalizar aula' });
+      expect(btnFinalizar).toBeInTheDocument();
+      fireEvent.click(btnFinalizar);
+      expect(onFinalizar).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 101, situacao_aula: 'EM_ANDAMENTO' }),
+      );
+    });
+
+    it('em modo mock com aula FINALIZADA, exibe badge "Aula concluída"', () => {
+      render(
+        <ReservaCard
+          reserva={{ ...RESERVA_EXEMPLO, situacao_aula: 'FINALIZADA' }}
+          variant="proxima"
+          onFinalizarAula={jest.fn()}
+        />,
+      );
+
+      expect(screen.getByText('Aula concluída')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
+    });
+
+    it('em modo real (useMocks: false), botões de aula não aparecem', () => {
+      env.useMocks = false;
+      try {
+        render(
+          <ReservaCard
+            reserva={RESERVA_EXEMPLO}
+            variant="proxima"
+            onComecarAula={jest.fn()}
+            onFinalizarAula={jest.fn()}
+          />,
+        );
+
+        expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
+      } finally {
+        env.useMocks = true;
+      }
     });
   });
 });

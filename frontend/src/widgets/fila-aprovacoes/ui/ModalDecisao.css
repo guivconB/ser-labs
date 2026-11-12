@@ -1,0 +1,94 @@
+.modal-decisao__conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.modal-decisao__resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 8px);
+  padding: 14px 16px;
+}
+
+.modal-decisao__campo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.modal-decisao__rotulo {
+  font-weight: 600;
+  color: var(--color-text-muted);
+  min-width: 110px;
+}
+
+.modal-decisao__valor {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.modal-decisao__aviso {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm, 6px);
+}
+
+.modal-decisao__aviso--info {
+  background-color: var(--color-chip, #f0f7ff);
+  color: var(--color-brand-deep, #003366);
+  border-left: 3px solid var(--color-primary, #0066cc);
+}
+
+.modal-decisao__aviso--danger {
+  background-color: #fff1f0;
+  color: #a8071a;
+  border-left: 3px solid var(--color-danger, #dc3545);
+}
+
+.modal-decisao__erro-conflito {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm, 6px);
+  background-color: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #f87171;
+  font-weight: 500;
+}
+
+.modal-decisao__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-decisao__acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.modal-decisao__acoes .ui-button {
+  min-width: 140px;
+}
+
+@media (max-width: 480px) {
+  .modal-decisao__acoes {
+    flex-direction: column-reverse;
+  }
+
+  .modal-decisao__acoes .ui-button {
+    width: 100%;
+    min-width: 0;
+  }
+}

@@ -18,8 +18,9 @@ export class ApiError extends Error {
 }
 
 async function request(method, path, body) {
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const headers = {};
-  if (body !== undefined) {
+  if (body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json';
   }
   const token = getToken();
@@ -31,7 +32,7 @@ async function request(method, path, body) {
     response = await fetch(path, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
     });
   } catch {
     throw new ApiError(
@@ -77,4 +78,32 @@ export async function patch(path, body) {
 
 export async function del(path) {
   return request('DELETE', path);
+}
+
+export async function getBlob(path) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response;
+  try {
+    response = await fetch(path, { method: 'GET', headers });
+  } catch {
+    throw new ApiError(
+      'Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.',
+      0,
+    );
+  }
+
+  if (response.status === 401 && token && !isAuthRoute(path)) {
+    clearSession();
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(data?.error ?? 'Não foi possível baixar o arquivo.', response.status);
+  }
+
+  return await response.blob();
 }

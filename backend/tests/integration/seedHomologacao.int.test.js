@@ -26,6 +26,11 @@ const LABORATORIOS = [
 
 async function limparSeed() {
   const placeholders = EMAILS.map(() => '?').join(', ');
+  const placeholdersLabs = LABORATORIOS.map(() => '?').join(', ');
+  await query(
+    `DELETE e FROM equipamentos e JOIN laboratorios l ON l.id = e.laboratorio_id WHERE l.nome IN (${placeholdersLabs})`,
+    LABORATORIOS,
+  );
   await query(
     `DELETE t FROM turmas t JOIN usuarios u ON u.id = t.docente_id WHERE u.email IN (${placeholders})`,
     EMAILS,
@@ -34,7 +39,7 @@ async function limparSeed() {
   await query(
     `DELETE l FROM laboratorios l
      LEFT JOIN reservas r ON r.laboratorio_id = l.id
-     WHERE r.id IS NULL AND l.nome IN (${LABORATORIOS.map(() => '?').join(', ')})`,
+     WHERE r.id IS NULL AND l.nome IN (${placeholdersLabs})`,
     LABORATORIOS,
   );
 }
@@ -74,6 +79,17 @@ describe('Integração: seed de homologação', () => {
       LABORATORIOS,
     );
     expect(labs.map((lab) => lab.nome).sort()).toEqual([...LABORATORIOS].sort());
+
+    const equipamentos = await query(
+      `SELECT e.nome, e.estado, l.nome AS lab_nome
+       FROM equipamentos e
+       JOIN laboratorios l ON l.id = e.laboratorio_id
+       WHERE l.nome IN (${LABORATORIOS.map(() => '?').join(', ')})`,
+      LABORATORIOS,
+    );
+    expect(equipamentos.length).toBeGreaterThanOrEqual(16);
+    expect(equipamentos.some((e) => e.estado === 'OPERACIONAL')).toBe(true);
+    expect(equipamentos.some((e) => e.estado === 'EM_MANUTENCAO')).toBe(true);
   });
 
   it('os dados iniciais do schema.sql chegam com acento correto', async () => {
@@ -136,5 +152,28 @@ describe('Integração: seed de homologação', () => {
 
     expect(perfilSaude.body.data).toMatchObject({ perfil: 'TECNICO', area_id: areaId.SAUDE });
     expect(perfilTi.body.data).toMatchObject({ perfil: 'TECNICO', area_id: areaId.TI });
+  });
+
+  it('cria equipamentos operacionais e em manutenção para os laboratórios', async () => {
+    const { token } = await login('tecnico.ti@serlabs.edu.br', 'tecnico123');
+    const [labTi] = await query("SELECT id FROM laboratorios WHERE nome = 'Informática LAB 01'");
+
+    const res = await request(app)
+      .get(`/api/laboratorios/${labTi.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(res.body.data.equipamentos).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          nome: 'Computadores Dell OptiPlex',
+          estado: 'OPERACIONAL',
+        }),
+        expect.objectContaining({
+          nome: 'Switch Cisco 24 Portas',
+          estado: 'EM_MANUTENCAO',
+        }),
+      ]),
+    );
   });
 });

@@ -1,7 +1,31 @@
-import { mockError, mockResponse } from '@/shared/api';
+import { get, mockError, mockResponse } from '@/shared/api';
+import { env } from '@/shared/config/env.js';
 import { getUser, timeToMinutes, validarId } from '@/shared/lib';
 import { DIAS_SEMANA, MODALIDADES, TURNOS } from '../model/constants.js';
 import { MOCK_TURMAS } from './turmas.mock.js';
+
+export function adaptarTurma(t) {
+  let dias = t.dias_semana;
+  if (typeof dias === 'string') {
+    dias = dias.split(',').map((d) => d.trim().toUpperCase());
+  }
+  let inicio = t.horario_inicio;
+  let fim = t.horario_fim;
+  if (!inicio && !fim && typeof t.horario === 'string') {
+    const partes = t.horario.split(/[-–—]/).map((s) => s.trim());
+    inicio = partes[0] || null;
+    fim = partes[1] || null;
+  }
+  return {
+    ...t,
+    codigo: t.codigo || t.turma || 'TURMA',
+    turma: t.turma || t.codigo || 'TURMA',
+    dias_semana: Array.isArray(dias) ? dias : [],
+    horario_inicio: inicio,
+    horario_fim: fim,
+    ativa: t.ativa !== undefined ? Boolean(t.ativa) : Boolean(t.ativo),
+  };
+}
 
 // Estado mutável em memória para simulação de CRUD da Coordenação
 let turmasState = JSON.parse(JSON.stringify(MOCK_TURMAS));
@@ -157,7 +181,14 @@ function validarDadosTurma(dados, turmaIdExistente = null) {
 
 // GET /api/turmas/minhas
 // Retorna apenas as turmas ATIVAS pertencentes ao docente logado (obtido da sessão ou informado)
-export function getMinhasTurmas(docenteId) {
+export async function getMinhasTurmas(docenteId, opcoes = {}) {
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    const res = await get('/api/turmas/minhas');
+    const list = res?.data ?? res ?? [];
+    return list.map(adaptarTurma);
+  }
+
   const usuarioLogado = getUser();
   const idAlvo = docenteId !== undefined && docenteId !== null ? docenteId : usuarioLogado?.id;
   const idNum = validarId(idAlvo);
@@ -170,7 +201,39 @@ export function getMinhasTurmas(docenteId) {
 
 // GET /api/turmas
 // Listagem geral de turmas (Coordenação) com filtros opcionais
-export function listTurmas({ busca, curso, turno, ativa } = {}) {
+export async function listTurmas({ busca, curso, turno, ativa } = {}, opcoes = {}) {
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    const res = await get('/api/turmas');
+    let resultado = (res?.data ?? res ?? []).map(adaptarTurma);
+
+    if (busca && typeof busca === 'string' && busca.trim()) {
+      const termo = busca.trim().toLowerCase();
+      resultado = resultado.filter(
+        (t) =>
+          t.curso?.toLowerCase().includes(termo) ||
+          t.disciplina?.toLowerCase().includes(termo) ||
+          t.codigo?.toLowerCase().includes(termo) ||
+          t.lider?.toLowerCase().includes(termo),
+      );
+    }
+
+    if (curso && typeof curso === 'string' && curso.trim()) {
+      resultado = resultado.filter((t) => t.curso?.toLowerCase() === curso.trim().toLowerCase());
+    }
+
+    if (turno && typeof turno === 'string' && turno.trim()) {
+      resultado = resultado.filter((t) => t.turno === turno.trim().toUpperCase());
+    }
+
+    if (ativa !== undefined && ativa !== null && ativa !== '') {
+      const isAtiva = String(ativa) === 'true' || ativa === true;
+      resultado = resultado.filter((t) => t.ativa === isAtiva);
+    }
+
+    return resultado;
+  }
+
   let resultado = [...turmasState];
 
   if (busca && typeof busca === 'string' && busca.trim()) {

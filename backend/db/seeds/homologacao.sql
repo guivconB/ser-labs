@@ -97,3 +97,64 @@ WHERE NOT EXISTS (
   SELECT 1 FROM turmas existente
   WHERE existente.docente_id = u.id AND existente.turma = t.turma
 );
+
+-- Equipamentos dos laboratórios ---------------------------------------------------------
+-- Alguns por laboratório com status OPERACIONAL e pelo menos um EM_MANUTENCAO.
+-- Idempotente: só insere se ainda não existir equipamento com o mesmo nome no mesmo laboratório.
+
+INSERT INTO equipamentos (laboratorio_id, nome, descricao, patrimonio, quantidade, estado)
+SELECT l.id, eq.nome, eq.descricao, eq.patrimonio, eq.quantidade, eq.estado
+FROM laboratorios l
+JOIN (
+  SELECT 'Informática LAB 01' AS lab_nome, 'Computadores Dell OptiPlex' AS nome,
+    'Estações de trabalho Core i7, 16GB RAM, SSD 512GB' AS descricao, 'PAT-TI01-001' AS patrimonio,
+    50 AS quantidade, 'OPERACIONAL' AS estado
+  UNION ALL SELECT 'Informática LAB 01', 'Projetor Epson Laser',
+    'Projetor teto WUXGA 4500 lumens', 'PAT-TI01-002', 1, 'OPERACIONAL'
+  UNION ALL SELECT 'Informática LAB 01', 'Switch Cisco 24 Portas',
+    'Switch Gigabit gerenciável para rede local', 'PAT-TI01-003', 1, 'EM_MANUTENCAO'
+  UNION ALL SELECT 'Informática LAB 02', 'Computadores Dell Precision',
+    'Estações para desenvolvimento e testes com GPU', 'PAT-TI02-001', 40, 'OPERACIONAL'
+  UNION ALL SELECT 'Informática LAB 02', 'Nobreak APC 3000VA',
+    'Proteção elétrica dos racks e servidores locais', 'PAT-TI02-002', 2, 'OPERACIONAL'
+  UNION ALL SELECT 'Informática LAB 02', 'Ar-condicionado Split 24000 BTUs',
+    'Climatização da sala de servidores e bancadas', 'PAT-TI02-003', 1, 'EM_MANUTENCAO'
+  UNION ALL SELECT 'Anatomia 1', 'Modelos Anatômicos Sintéticos',
+    'Peças sintéticas de órgãos torácicos e abdominais', 'PAT-SAU-ANA1-01', 12, 'OPERACIONAL'
+  UNION ALL SELECT 'Anatomia 1', 'Mesa Cirúrgica de Dissecação',
+    'Mesa em aço inox com calha de escoamento', 'PAT-SAU-ANA1-02', 4, 'OPERACIONAL'
+  UNION ALL SELECT 'Anatomia 1', 'Foco Cirúrgico de LED',
+    'Iluminação direcionada com braço articulado', 'PAT-SAU-ANA1-03', 1, 'EM_MANUTENCAO'
+  UNION ALL SELECT 'Anatomia 2', 'Esqueletos Articulados com Suporte',
+    'Esqueletos humanos sintéticos tamanho real', 'PAT-SAU-ANA2-01', 8, 'OPERACIONAL'
+  UNION ALL SELECT 'Anatomia 2', 'Lupa Estereoscópica',
+    'Lupa com iluminação transmitida e refletida', 'PAT-SAU-ANA2-02', 10, 'OPERACIONAL'
+  UNION ALL SELECT 'Enfermagem 1', 'Manequim de Reanimação Adulto',
+    'Simulador de RCP com feedback de compressão', 'PAT-SAU-ENF1-01', 5, 'OPERACIONAL'
+  UNION ALL SELECT 'Enfermagem 1', 'Cama Hospitalar Elétrica',
+    'Cama hospitalar com controle de posição e grades', 'PAT-SAU-ENF1-02', 4, 'OPERACIONAL'
+  UNION ALL SELECT 'Enfermagem 1', 'Bomba de Infusão Contínua',
+    'Bomba peristáltica programável para medicação', 'PAT-SAU-ENF1-03', 2, 'EM_MANUTENCAO'
+  UNION ALL SELECT 'Microbiologia e Parasitologia', 'Microscópio Óptico Binocular',
+    'Microscópio com objetivas acromáticas de 4x a 100x', 'PAT-SAU-MIC-01', 20, 'OPERACIONAL'
+  UNION ALL SELECT 'Microbiologia e Parasitologia', 'Autoclave Vertical 75L',
+    'Esterilização a vapor com controle microprocessado', 'PAT-SAU-MIC-02', 2, 'OPERACIONAL'
+  UNION ALL SELECT 'Microbiologia e Parasitologia', 'Estufa Bacteriológica',
+    'Incubadora com controle digital de temperatura 37°C', 'PAT-SAU-MIC-03', 1, 'EM_MANUTENCAO'
+  UNION ALL SELECT 'Farmacotécnica, Farmacognosia e Bromatologia', 'Balança Analítica de Precisão',
+    'Balança 0,0001g com calibração interna automática', 'PAT-SAU-FAR-01', 6, 'OPERACIONAL'
+  UNION ALL SELECT 'Farmacotécnica, Farmacognosia e Bromatologia', 'Agitador Magnético com Aquecimento',
+    'Agitador magnético com placa cerâmica aquecida', 'PAT-SAU-FAR-02', 8, 'OPERACIONAL'
+  UNION ALL SELECT 'Farmacotécnica, Farmacognosia e Bromatologia', 'Capela de Exaustão Química',
+    'Exaustão com duto antivapor e vidro temperado', 'PAT-SAU-FAR-03', 1, 'EM_MANUTENCAO'
+  UNION ALL SELECT 'Habilidades para Odontologia', 'Manequim Odontológico Pré-Clínico',
+    'Cabeça de simulador com arcada dentária articulada', 'PAT-SAU-ODO-01', 25, 'OPERACIONAL'
+  UNION ALL SELECT 'Habilidades para Odontologia', 'Compressor Odontológico Silencioso',
+    'Compressor isento de óleo para acionamento de peças', 'PAT-SAU-ODO-02', 2, 'OPERACIONAL'
+  UNION ALL SELECT 'Habilidades para Odontologia', 'Fotopolimerizador LED',
+    'Aparelho de fotopolimerização sem fio para resinas', 'PAT-SAU-ODO-03', 2, 'EM_MANUTENCAO'
+) eq ON eq.lab_nome = l.nome
+WHERE NOT EXISTS (
+  SELECT 1 FROM equipamentos e
+  WHERE e.laboratorio_id = l.id AND e.nome = eq.nome
+);

@@ -8,12 +8,12 @@ Este documento é o guia definitivo para qualquer desenvolvedor rodar o ambiente
 
 Com base nos merges mais recentes da branch `develop` (incluindo o PR #3 de Modelagem de Banco), o repositório conta com:
 
-| Camada | Tecnologia | O que já está pronto |
-| :--- | :--- | :--- |
-| **Banco de Dados** | MySQL 8.0 (Docker) | `backend/db/schema.sql` com 10 tabelas completas (`areas`, `usuarios`, `laboratorios`, `bancadas` com UUID para QR Code, `equipamentos`, `reservas`, `paps`, `reserva_blocos`, `aprovacoes`, `ocorrencias`) e carga automática via Docker Compose. |
-| **Backend** | Node.js + Express (ES Modules) | Arquitetura MVC inicial, pool de conexões MySQL (`backend/src/config/db.js`), rota de teste `/api/hello`, Swagger interativo em `/api-docs` e validações de qualidade. |
-| **Frontend** | React 19 + Vite 8 | Arquitetura FSD (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), rotas com `react-router-dom`, ambiente de testes unitários com Jest/Testing Library e auto-formatação. |
-| **Qualidade & CI** | Husky + ESLint + Prettier | Trava de commit via `lint-staged` e scripts de varredura contra segredos (`scripts/verify.mjs`). |
+| Camada             | Tecnologia                     | O que já está pronto                                                                                                                                                                                                                               |
+| :----------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Banco de Dados** | MySQL 8.0 (Docker)             | `backend/db/schema.sql` com 10 tabelas completas (`areas`, `usuarios`, `laboratorios`, `bancadas` com UUID para QR Code, `equipamentos`, `reservas`, `paps`, `reserva_blocos`, `aprovacoes`, `ocorrencias`) e carga automática via Docker Compose. |
+| **Backend**        | Node.js + Express (ES Modules) | Arquitetura MVC inicial, pool de conexões MySQL (`backend/src/config/db.js`), rota de teste `/api/hello`, Swagger interativo em `/api-docs` e validações de qualidade.                                                                             |
+| **Frontend**       | React 19 + Vite 8              | Arquitetura FSD (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), rotas com `react-router-dom`, ambiente de testes unitários com Jest/Testing Library e auto-formatação.                                                              |
+| **Qualidade & CI** | Husky + ESLint + Prettier      | Trava de commit via `lint-staged` e scripts de varredura contra segredos (`scripts/verify.mjs`).                                                                                                                                                   |
 
 ---
 
@@ -25,6 +25,7 @@ O seu colega que modelou o banco de dados já deixou templates prontos: `.env.ex
 O backend possui uma trava no arquivo `backend/src/config/db.js` que **derruba a aplicação se o `.env` não existir** ou não possuir `DB_USER` e `DB_PASSWORD`.
 
 ### Como criar os seus arquivos `.env`:
+
 Abra o terminal na raiz do projeto (`ser-labs`) e execute:
 
 ```powershell
@@ -44,7 +45,7 @@ Copy-Item backend/.env.example backend/.env
 ## 📋 3. Pré-requisitos na sua Máquina
 
 1. **Node.js** versão **20.19 ou superior** (recomendado: 22 LTS, definida no `.nvmrc`). Vite 8, Babel 8 e ESLint 10 não funcionam na Node 18.
-2. **Docker Desktop** instalado e **iniciado** (o ícone do Docker precisa estar com o status *Running* no Windows).
+2. **Docker Desktop** instalado e **iniciado** (o ícone do Docker precisa estar com o status _Running_ no Windows).
 
 ---
 
@@ -53,6 +54,7 @@ Copy-Item backend/.env.example backend/.env
 Para rodar todo o ecossistema, o fluxo recomendado é: **Instalação das dependências (1ª vez) ➔ Banco de Dados ➔ Backend ➔ Frontend**.
 
 ### 📦 Passo 0: Instalar as Dependências (Apenas na 1ª vez que clonar)
+
 Se você acabou de clonar o repositório, instale as dependências de cada camada para evitar erros de `nodemon` ou `vite` não encontrados:
 
 ```powershell
@@ -73,12 +75,14 @@ cd ..
 ---
 
 ### 🐳 Passo 1: Iniciar o Banco de Dados (Docker)
+
 Na raiz do repositório (`ser-labs`), abra um terminal e rode:
 
 ```powershell
 docker compose up -d
 ```
-*(Se estiver em versões mais antigas do Docker CLI, use `docker-compose up -d`)*
+
+_(Se estiver em versões mais antigas do Docker CLI, use `docker-compose up -d`)_
 
 - O Docker vai baixar a imagem do MySQL 8.0, criar o container `serlabs-mysql` e executar automaticamente o `backend/db/schema.sql` na inicialização.
 - Para verificar se o banco está saudável e rodando:
@@ -99,14 +103,14 @@ npm run db:seed
 
 Ele cria, sem apagar nem duplicar nada (pode rodar quantas vezes quiser):
 
-| Conta | Senha | Para quê |
-|---|---|---|
-| `docente@serlabs.edu.br` | `docente123` | Docente com 6 turmas ativas (Saúde e TI, de 30 a 71 alunos) e 1 inativa |
-| `docente2@serlabs.edu.br` | `docente123` | Outro Docente, para testar o 403 ao abrir reserva alheia |
-| `tecnico@serlabs.edu.br` | `tecnico123` | Técnico de Saúde (só vê e decide reservas de Saúde) |
-| `tecnico.ti@serlabs.edu.br` | `tecnico123` | Técnico de TI |
+| Conta                       | Senha        | Para quê                                                                |
+| --------------------------- | ------------ | ----------------------------------------------------------------------- |
+| `docente@serlabs.edu.br`    | `docente123` | Docente com 6 turmas ativas (Saúde e TI, de 30 a 71 alunos) e 1 inativa |
+| `docente2@serlabs.edu.br`   | `docente123` | Outro Docente, para testar o 403 ao abrir reserva alheia                |
+| `tecnico@serlabs.edu.br`    | `tecnico123` | Técnico de Saúde (só vê e decide reservas de Saúde)                     |
+| `tecnico.ti@serlabs.edu.br` | `tecnico123` | Técnico de TI                                                           |
 
-Também cria 8 laboratórios (6 de Saúde e 2 de TI). As contas são as mesmas do modo mock, então o login é igual nos dois modos. O arquivo é [`backend/db/seeds/homologacao.sql`](./backend/db/seeds/homologacao.sql). **Não rode em produção** (o comando se recusa com `NODE_ENV=production`).
+Também cria 8 laboratórios (6 de Saúde e 2 de TI) com seus respectivos equipamentos (operacionais e em manutenção). As contas são as mesmas do modo mock, então o login é igual nos dois modos. O arquivo é [`backend/db/seeds/homologacao.sql`](./backend/db/seeds/homologacao.sql). **Não rode em produção** (o comando se recusa com `NODE_ENV=production`).
 
 > **Banco criado antes de 12/11/2026?** Os nomes "Saúde", "Tecnologia da Informação" e "Coordenação Geral" foram gravados com acento quebrado (`SaÃºde`). Corrija com a migration abaixo (funciona no PowerShell, não apaga dados):
 >
@@ -120,6 +124,7 @@ Também cria 8 laboratórios (6 de Saúde e 2 de TI). As contas são as mesmas d
 ---
 
 ### 🟢 Passo 2: Iniciar o Servidor Backend (Node.js)
+
 Abra um **segundo terminal** (ou uma nova aba no VS Code) e execute:
 
 ```powershell
@@ -127,7 +132,7 @@ cd backend
 npm run dev
 ```
 
-- O `nodemon` iniciará o servidor com *hot-reload* na porta `3000`.
+- O `nodemon` iniciará o servidor com _hot-reload_ na porta `3000`.
 - Você verá no terminal:
   ```text
   Server running on port 3000
@@ -139,14 +144,16 @@ npm run dev
 
 > **👤 Usuário de Teste Padrão (Seed da Coordenação):**  
 > O banco de dados já inicializa com uma conta de Coordenação pré-cadastrada no `schema.sql` para testar autenticação e rotas com token JWT:
+>
 > - **E-mail:** `coordenacao@serlabs.edu.br`
 > - **Senha:** `coordenacao123`
 > - **Perfil:** `COORDENACAO`  
-> *(💡 Dica: No Swagger, envie um `POST /api/users/login` com esse e-mail e senha para gerar o token e testar as rotas protegidas!).*
+>   _(💡 Dica: No Swagger, envie um `POST /api/users/login` com esse e-mail e senha para gerar o token e testar as rotas protegidas!)._
 
 ---
 
 ### ⚛️ Passo 3: Iniciar o Frontend (React / Vite)
+
 Abra um **terceiro terminal** e execute:
 
 ```powershell
@@ -160,6 +167,7 @@ npm run dev
   - Login: [http://localhost:5173/login](http://localhost:5173/login) → depois de entrar, você vai para o painel do seu perfil (`/painel`).
 
 > **🧪 Modo mock (padrão):** por enquanto o frontend usa **dados mockados** e **não precisa do backend** para logar. Contas de teste:
+>
 > - Coordenação: `coordenacao@serlabs.edu.br` / `coordenacao123`
 > - Docente: `docente@serlabs.edu.br` / `docente123`
 > - Técnico: `tecnico@serlabs.edu.br` / `tecnico123`
@@ -181,6 +189,7 @@ npm run dev
 2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
 
 ##### A. Gestão de Usuários (Coordenação)
+
 3. Entre com a Coordenação seed: `coordenacao@serlabs.edu.br` / `coordenacao123`.
 4. Abra a aba **Usuários**: a lista vem do banco, com a **Área** e a tag **Matrícula** preenchidas.
 5. Crie um **Técnico** escolhendo área e turno; copie a **senha temporária** exibida.
@@ -189,33 +198,50 @@ npm run dev
 8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. O bloqueio também vale no backend: com o token dessa conta, qualquer outra rota da API (ex.: `GET /api/users`) responde 403 com `code: PASSWORD_CHANGE_REQUIRED`; só `PUT /api/users/me/password` funciona. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
 9. Confirme que `/registrar` cai na página 404 e que a tela de login não tem mais o link "Primeira vez?" (não existe cadastro público).
 
-##### B. Agendamento pelo Wizard (Docente) — já funciona na `develop`
+##### B. Agendamento pelo Wizard (Docente) — envio completo (W10)
+
 10. Entre como **Docente** (`docente@serlabs.edu.br` / `docente123`).
-11. Em **Meus Laboratórios**, clique em `+ Agendar Lab` e envie um pedido de TI (turma `CC040NNA`) e outro de Saúde (turma `FAR060NNA`, informando a PAP). Use os horários sugeridos para os grupos: a `develop` ainda manda só o grupo 1 e a PAP como código.
-12. Confira no banco (`SELECT codigo, status FROM reservas`) que os pedidos foram gravados como `PENDENTE`, com código `TI-AAAA-NNNNN` / `SAU-AAAA-NNNNN`.
+11. Em **Meus Laboratórios**, clique em `+ Agendar Lab`:
+    - Envie um pedido em TI (turma `CC040NNA`);
+    - Envie um pedido em Saúde com upload de arquivo PAP (PDF, PNG ou JPG até 5 MB) e código opcional;
+    - Teste uma turma com fracionamento em múltiplos grupos, como `BIO020MNA` (70 alunos, 2 grupos), alterando o horário do grupo 2 para um horário diferente do sugerido automaticamente.
+12. Confira no banco (`SELECT codigo, status FROM reservas` e `SELECT * FROM reserva_blocos`) que os pedidos foram gravados com `PENDENTE`, código `TI-AAAA-NNNNN` / `SAU-AAAA-NNNNN`, arquivo gravado na tabela `paps` e os horários individualizados por grupo.
 
-##### C. Aprovação, painel do Docente e laboratórios — quando os PRs de front entrarem
-Estes passos dependem dos PRs #67 e #68, e de Minha conta, que vão ser combinados com a entrega do colega das tarefas de front:
-13. **Técnico de Saúde** (`tecnico@` / `tecnico123`): a aba **Aprovações** lista só os pedidos de Saúde. Baixe a PAP, aprove um pedido e rejeite outro com justificativa. Com dois pedidos no mesmo horário, aprovar o segundo deve dar 409.
-14. **Técnico de TI** (`tecnico.ti@`): vê só os pedidos de TI.
-15. **Docente**: o carrossel mostra o status atualizado; em **Detalhes**, cancele uma reserva (aprovada só até 24 h antes do início).
-16. **Outro Docente** (`docente2@`): abrir uma reserva do `docente@` deve dar 403.
-17. **Coordenação**, aba **Laboratórios**: criar, editar, desativar e reativar um laboratório; um nome repetido na mesma área deve dar 409.
-18. **Minha conta** (todos os perfis): ver os próprios dados e trocar a senha; errar a senha atual não pode deslogar.
+##### C. Fila de Aprovações, Painel do Docente e Relatórios (Integrados)
 
-Começar/Finalizar aula, feedback e relatórios ainda não têm backend: ficam fora da homologação.
+13. **Técnico de Saúde** (`tecnico@serlabs.edu.br` / `tecnico123`):
+    - A aba **Aprovações** lista apenas pedidos de Saúde e permite filtrar por status (Pendentes por padrão, Aprovadas, Rejeitadas, Canceladas, Todas);
+    - Abra o modal de detalhes/decisão de um pedido de Saúde e baixe a PAP anexada;
+    - Aprove um pedido (justificativa opcional);
+    - Tente rejeitar outro sem justificativa (o sistema bloqueia); preencha a justificativa e confirme a rejeição;
+    - Caso haja dois pedidos concorrendo pelo mesmo horário em laboratório de Saúde, aprovar o segundo retornará conflito 409 no modal, mantendo o pedido pendente.
+14. **Técnico de TI** (`tecnico.ti@serlabs.edu.br` / `tecnico123`):
+    - A aba **Aprovações** lista apenas pedidos da área de TI.
+15. **Docente** (`docente@serlabs.edu.br`):
+    - O carrossel e a aba Histórico mostram os status atualizados de cada bloco;
+    - No modal **Detalhes da Reserva**, clique em **Cancelar Reserva** e confirme no `ConfirmDialog` (se a reserva aprovada estiver a menos de 24 horas do início, o backend retornará 409 com a mensagem informativa exibida ao usuário);
+    - No modo real (`dev:real`), os botões Começar/Finalizar aula e feedback não são exibidos (o backend não possui essas rotas ainda).
+16. **Outro Docente** (`docente2@serlabs.edu.br` / `docente123`):
+    - Tentar consultar ou interagir com reservas pertencentes a outro docente retorna HTTP 403 Forbidden.
+17. **Coordenação**, aba **Laboratórios** e aba **Relatórios**:
+    - Em **Laboratórios**: criar, editar, desativar e reativar laboratórios, visualizando a lista de equipamentos cadastrados (operacionais e em manutenção);
+    - Em **Relatórios**: visualize a taxa de ocupação do mês, horas reservadas, docentes mais frequentes, horários de pico, métricas gerenciais e realize o download da planilha pelo botão **Exportar CSV**.
+18. **Minha conta** (todos os perfis):
+    - Visualizar os dados cadastrais e realizar a alteração de senha de acesso.
+
+> **Nota:** Os recursos de Começar/Finalizar aula e Envio de Feedback ainda não possuem suporte a rotas no backend. No modo real (`VITE_USE_MOCKS=false`), esses controles permanecem ocultos para evitar estados falsos de sucesso; no modo mock (`npm run dev`), continuam disponíveis para validação de layout.
 
 ---
 
 ## 📌 5. Mapa de Portas e Serviços Locais
 
-| Serviço | Endereço Local | Descrição |
-| :--- | :--- | :--- |
-| **Frontend (React)** | `http://localhost:5173` | Interface gráfica do SERLabs |
-| **Backend (API)** | `http://localhost:3000` | Servidor Node.js / Express |
-| **Swagger UI** | `http://localhost:3000/api-docs` | Documentação interativa das rotas da API |
-| **MySQL (Database)** | `127.0.0.1:<DB_PORT>` (padrão `3306`; `3308` se você tem MySQL no Windows) | Banco de dados de desenvolvimento (`serlabs_db`) |
-| **MySQL de testes** | `127.0.0.1:3307` | Banco dos testes de integração (`serlabs_test`), só sobe com `npm run db:test:up` |
+| Serviço              | Endereço Local                                                             | Descrição                                                                         |
+| :------------------- | :------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- |
+| **Frontend (React)** | `http://localhost:5173`                                                    | Interface gráfica do SERLabs                                                      |
+| **Backend (API)**    | `http://localhost:3000`                                                    | Servidor Node.js / Express                                                        |
+| **Swagger UI**       | `http://localhost:3000/api-docs`                                           | Documentação interativa das rotas da API                                          |
+| **MySQL (Database)** | `127.0.0.1:<DB_PORT>` (padrão `3306`; `3308` se você tem MySQL no Windows) | Banco de dados de desenvolvimento (`serlabs_db`)                                  |
+| **MySQL de testes**  | `127.0.0.1:3307`                                                           | Banco dos testes de integração (`serlabs_test`), só sobe com `npm run db:test:up` |
 
 ---
 
@@ -236,15 +262,18 @@ Começar/Finalizar aula, feedback e relatórios ainda não têm backend: ficam f
 > Problemas com o banco de dados? O [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md) tem um roteiro de diagnóstico completo, com a explicação de cada comando e de cada saída.
 
 ### 1. `docker : O termo 'docker' não é reconhecido...`
+
 - **Causa:** O Docker Desktop não está instalado ou não foi aberto antes de rodar o comando.
 - **Solução:** Abra o programa Docker Desktop no Windows e aguarde a mensagem de que o engine está ativo antes de rodar o comando no terminal.
 
 ### 2. `Error: Defina DB_USER e DB_PASSWORD no backend/.env`
+
 - **Causa:** Você tentou rodar o backend sem ter criado o arquivo `backend/.env`.
 - **Solução:** Execute `Copy-Item backend/.env.example backend/.env` e inicie o backend novamente.
 - O backend procura esse arquivo pela localização do código, então também funciona se o comando for iniciado na raiz do repositório. Confira se `DB_USER` e `DB_PASSWORD` estão preenchidos no arquivo.
 
 ### 3. Porta 3306 já está em uso (`port is already allocated`)
+
 - **Causa:** Você já tem um MySQL instalado diretamente no Windows rodando como serviço de fundo (normalmente `MySQL80`).
 - **Solução recomendada:** troque a porta do banco de desenvolvimento para `3308` definindo `DB_PORT=3308` no `.env` da raiz (lido pelo Docker Compose) **e** no `backend/.env` (lido pelo backend). Depois rode `docker compose up -d` e reinicie o backend. Não precisa editar o `docker-compose.yml` nem parar o MySQL do Windows.
 - **Alternativa:** parar o serviço `MySQL80` no `services.msc`. Lembre que outros projetos seus podem depender dele.
@@ -252,10 +281,12 @@ Começar/Finalizar aula, feedback e relatórios ainda não têm backend: ficam f
 - Como descobrir quem está usando a porta (`netstat` + `tasklist`): [seção 5 do Guia do Banco](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
 
 ### 4. O Workbench/DBeaver mostra `sakila`, `world`, `sys` (ou bancos de outros projetos) e não mostra o `serlabs_db`
+
 - **Causa:** Você conectou no MySQL instalado no Windows, que atende na `3306`, e não no container.
-- **Solução:** Conecte em `127.0.0.1` na porta do `DB_PORT` (ex.: `3308`). Confira a porta real com `docker ps`. No DBeaver, ajuste também `allowPublicKeyRetrieval=true` e `useSSL=false` em *Driver properties*. Passo a passo na [seção 7 do Guia do Banco](./BANCO_DE_DADOS.md#-7-conectando-com-workbench-dbeaver-e-terminal).
+- **Solução:** Conecte em `127.0.0.1` na porta do `DB_PORT` (ex.: `3308`). Confira a porta real com `docker ps`. No DBeaver, ajuste também `allowPublicKeyRetrieval=true` e `useSSL=false` em _Driver properties_. Passo a passo na [seção 7 do Guia do Banco](./BANCO_DE_DADOS.md#-7-conectando-com-workbench-dbeaver-e-terminal).
 
 ### 5. As tabelas do banco não foram criadas
+
 - **Causa:** O Docker só executa scripts de inicialização (`schema.sql`) quando o volume `mysql_data` é criado pela primeiríssima vez. Se o container já tinha sido iniciado antes do schema existir, ele pula a inicialização.
 - **Solução sem perder dados:** se o `serlabs_db` existe mas está **vazio**, rode o script na mão:
   ```powershell
@@ -264,4 +295,5 @@ Começar/Finalizar aula, feedback e relatórios ainda não têm backend: ficam f
 - **Solução apagando os dados:** `docker compose down -v` (o `-v` apaga o volume antigo, **e com ele todos os dados**) e em seguida `docker compose up -d`.
 
 ### 6. Outros problemas com o banco
+
 `Access denied`, `ECONNREFUSED`, `Public Key Retrieval is not allowed`, container em `Restarting` e outros: veja o [roteiro de diagnóstico](./BANCO_DE_DADOS.md#-9-roteiro-de-diagnóstico-passo-a-passo) e a [lista de problemas comuns](./BANCO_DE_DADOS.md#-10-problemas-comuns-e-soluções) do Guia do Banco.

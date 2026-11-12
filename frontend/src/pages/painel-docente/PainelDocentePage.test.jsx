@@ -5,11 +5,16 @@ import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
 import { resetMockReservas } from '@/entities/reserva/api/reservaApi.js';
 import { SessionProvider } from '@/entities/user';
 import { PASSOS } from '@/features/agendar-lab';
+import { env } from '@/shared/config/env.js';
 import { saveSession } from '@/shared/lib';
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelDocentePage } from './PainelDocentePage.jsx';
+
+jest.mock('@/shared/config/env.js', () => ({
+  env: { useMocks: true, dev: true },
+}));
 
 const DOCENTE = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' };
 
@@ -248,5 +253,106 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('fluxo completo de Começar aula ➡️ Finalizar aula ➡️ Enviar Feedback (K1, K3)', async () => {
+    const spyIniciar = jest.spyOn(reservaApi, 'iniciarAula');
+    const spyFinalizar = jest.spyOn(reservaApi, 'finalizarAula');
+    const spyFeedback = jest.spyOn(reservaApi, 'enviarFeedback');
+
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+    // Card de hoje (FFB172730402) tem botão "Começar aula"
+    const btnComecar = screen.getAllByRole('button', { name: 'Começar aula' })[0];
+    expect(btnComecar).toBeInTheDocument();
+
+    fireEvent.click(btnComecar);
+
+    await waitFor(() => {
+      expect(spyIniciar).toHaveBeenCalledWith(101);
+      expect(screen.getByText('Em andamento')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Finalizar aula' })).toBeInTheDocument();
+    });
+
+    // Clica em "Finalizar aula"
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar aula' }));
+
+    await waitFor(() => {
+      expect(spyFinalizar).toHaveBeenCalledWith(101);
+      // Abre o modal de feedback
+      expect(screen.getByRole('dialog', { name: 'Deixar feedback' })).toBeInTheDocument();
+    });
+
+    // Seleciona a avaliação "Excelente" e finaliza o feedback
+    fireEvent.click(screen.getByRole('radio', { name: 'Excelente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }));
+
+    await waitFor(() => {
+      expect(spyFeedback).toHaveBeenCalledWith({
+        reservaId: 101,
+        nota: 5,
+        comentario: null,
+      });
+      expect(
+        screen.getByRole('heading', { name: 'Obrigado pelo seu retorno!' }),
+      ).toBeInTheDocument();
+    });
+
+    // Conclui e fecha o modal
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    expect(screen.queryByRole('dialog', { name: /Feedback/i })).not.toBeInTheDocument();
+  });
+
+  it('cancela uma reserva através do modal de detalhes', async () => {
+    const spyCancelar = jest.spyOn(reservaApi, 'cancelarReserva');
+
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+    // Abre detalhes da reserva
+    fireEvent.click(screen.getAllByRole('button', { name: 'Detalhes' })[0]);
+    expect(screen.getByRole('dialog', { name: /^Reserva / })).toBeInTheDocument();
+
+    // Clica no botão Cancelar Reserva
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar Reserva' }));
+
+    // Confirma cancelamento
+    expect(screen.getByRole('dialog', { name: 'Cancelar agendamento?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar reserva' }));
+
+    await waitFor(() => {
+      expect(spyCancelar).toHaveBeenCalledWith(101);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('no modo real (env.useMocks: false), os botões Começar aula não aparecem', async () => {
+    env.useMocks = false;
+    try {
+      jest.spyOn(reservaApi, 'getMinhasReservas').mockResolvedValue([
+        {
+          id: 101,
+          codigo: 'FFB172730402',
+          status: 'APROVADA',
+          laboratorio: { id: 6, nome: 'Farmacotécnica', area_codigo: 'SAUDE' },
+          data: isoDateFromToday(0),
+          hora_inicio: '14:30',
+          hora_fim: '15:20',
+          disciplina: 'Banco de Dados',
+          periodo_turma: '6º A',
+        },
+      ]);
+      jest.spyOn(reservaApi, 'getHistorico').mockResolvedValue([]);
+
+      renderPainelDocente();
+      await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+      expect(screen.getByText('FFB172730402')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
+    } finally {
+      env.useMocks = true;
+    }
   });
 });

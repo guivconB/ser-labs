@@ -433,16 +433,19 @@ export async function findMine(docenteId, periodo, now = null) {
       ? `AND (r.status IN ('REJEITADA','CANCELADA') OR TIMESTAMP(rb.data, rb.hora_fim) < ?)`
       : `AND r.status IN ('PENDENTE','APROVADA') AND TIMESTAMP(rb.data, rb.hora_fim) >= ?`;
   return await query(
-    `SELECT r.id, r.codigo, r.status, r.docente_id, rb.data,
+    `SELECT r.id, r.codigo, r.status, r.docente_id, r.curso, r.disciplina, r.qtd_alunos, r.observacao,
+      rb.id AS bloco_id, rb.data,
       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
       TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,
-      rb.grupo, rb.qtd_alunos, l.id AS laboratorio_id, l.nome AS laboratorio_nome,
-      a.id AS area_id, a.codigo AS area, a.nome AS area_nome, u.nome AS docente_nome
+      rb.grupo, rb.qtd_alunos AS bloco_qtd_alunos, l.id AS laboratorio_id, l.nome AS laboratorio_nome,
+      a.id AS area_id, a.codigo AS area, a.nome AS area_nome, u.nome AS docente_nome,
+      p.codigo AS pap_codigo
      FROM reservas r
      JOIN reserva_blocos rb ON rb.reserva_id = r.id
      JOIN laboratorios l ON l.id = r.laboratorio_id
      JOIN areas a ON a.id = l.area_id
      JOIN usuarios u ON u.id = r.docente_id
+     LEFT JOIN paps p ON p.reserva_id = r.id
      WHERE r.docente_id = ? ${condition}
      ORDER BY rb.data, rb.hora_inicio, r.id`,
     [docenteId, agoraSql],

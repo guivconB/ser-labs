@@ -1,4 +1,5 @@
 export {
+  adaptarTurma,
   createTurma,
   deactivateTurma,
   getMinhasTurmas,
