@@ -38,6 +38,16 @@ Copy-Item backend/.env.example backend/.env
 
 > **Nota:** Os valores padrões dentro do `.env.example` já coincidem perfeitamente com os do Docker Compose (`DB_USER=serlabs_user`, `DB_PASSWORD=serlabs_password`, `DB_PORT=3306`, `DB_NAME=serlabs_db`). Não é necessário alterar nada para rodar localmente.
 
+### Emails (opcional)
+
+O backend envia emails de reserva (solicitação recebida, aprovada, rejeitada, cancelada) e de redefinição de senha. **Para rodar localmente não precisa configurar nada:** com `SMTP_HOST` vazio no `backend/.env`, nenhum email sai da sua máquina e o conteúdo aparece no terminal do backend (inclusive o link de "esqueci a senha", que dá para copiar de lá).
+
+Para enviar de verdade, preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` e `MAIL_FROM` com os dados do provedor (Gmail, Outlook, Mailtrap, Brevo...). `FRONTEND_URL` é o endereço usado nos links dos emails.
+
+Os emails de reserva passam por uma fila no banco (`notification_outbox`): a rota registra o aviso junto com a reserva e o backend envia em seguida, a cada `NOTIFICACOES_INTERVALO_SEG` segundos (15 por padrão). Se o envio falhar, ele tenta de novo mais tarde.
+
+Os modelos ficam em `backend/src/emails`: `layout.js` é o padrão visual de todos os emails e cada arquivo de `templates/` é um email. Para criar um novo, adicione o arquivo e registre em `backend/src/emails/index.js`.
+
 > **⚠️ Tem MySQL instalado no Windows?** Então a porta `3306` já está ocupada por ele. Antes de subir o banco, troque para `DB_PORT=3308` **nos dois arquivos** (`.env` e `backend/.env`). Não use `3307`, que é do banco de testes. Explicação completa no [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
 
 ---

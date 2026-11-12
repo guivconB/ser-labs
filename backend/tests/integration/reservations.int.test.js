@@ -2,6 +2,7 @@ import request from 'supertest';
 import app from '../../src/app.js';
 import pool, { query } from '../../src/config/db.js';
 import { findNotificationDataById } from '../../src/models/reservationModel.js';
+import { processarNotificacoes } from '../../src/services/notificationService.js';
 import { tokenFor } from '../helpers/auth.js';
 import { assertIsTestDatabase } from '../setup/testDb.js';
 
@@ -258,5 +259,36 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
         }),
       ]),
     );
+  });
+
+  it('os avisos da reserva saem da fila ao serem processados, uma única vez', async () => {
+    const id = await createReservation('16:50', '17:40', 20);
+    await asCoordenador(request(app).patch(`/api/reservations/${id}/approve`)).expect(200);
+    const fila = () =>
+      query(
+        'SELECT event_type, status, attempts, sent_at FROM notification_outbox WHERE reservation_id = ? ORDER BY id',
+        [id],
+      );
+
+    expect(await fila()).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_REQUESTED', status: 'PENDING' }),
+      expect.objectContaining({ event_type: 'RESERVATION_APPROVED', status: 'PENDING' }),
+    ]);
+
+    // Nos testes o SMTP fica desligado: o email é montado, mas não sai da máquina.
+    await expect(processarNotificacoes({ reservaId: id })).resolves.toEqual({
+      enviados: 2,
+      falhas: 0,
+    });
+
+    const processados = await fila();
+    expect(processados.map((evento) => evento.status)).toEqual(['SENT', 'SENT']);
+    expect(processados.map((evento) => evento.attempts)).toEqual([1, 1]);
+    expect(processados.every((evento) => evento.sent_at !== null)).toBe(true);
+
+    await expect(processarNotificacoes({ reservaId: id })).resolves.toEqual({
+      enviados: 0,
+      falhas: 0,
+    });
   });
 });
