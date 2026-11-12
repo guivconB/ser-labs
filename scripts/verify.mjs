@@ -15,7 +15,7 @@
  * Também é usado pelo hook do agente em .agents/hooks.json.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -148,9 +148,89 @@ function checkProject(dir) {
 }
 
 // ---------------------------------------------------------------------------
+// 3. Garantias automáticas sem-mock (frontend)
+// ---------------------------------------------------------------------------
+function noMockScan() {
+  const frontendSrc = path.join(ROOT, 'frontend', 'src');
+  if (!existsSync(frontendSrc)) return;
+
+  const ls = run('git ls-files --cached --others --exclude-standard frontend/src', ROOT);
+  if (!ls.ok) {
+    record('Garantia sem mocks (frontend)', false, `Não foi possível listar arquivos do frontend:\n${ls.output}`);
+    return;
+  }
+
+  const files = ls.output.split(/\r?\n/).filter(Boolean);
+  const findings = [];
+  const MOCK_KEYWORDS = /\b(?:VITE_USE_MOCKS|useMocks|MOCK_)\b/;
+
+  for (const rel of files) {
+    const abs = path.join(ROOT, rel);
+    if (!existsSync(abs)) continue;
+
+    const base = path.posix.basename(rel);
+    // (a) Proibido *.mock.* em frontend/src
+    if (/\.mock\./i.test(base)) {
+      findings.push(`${rel}: arquivo com padrão *.mock.* não é permitido`);
+      continue;
+    }
+
+    const isTestFile = /\.test\.[a-z]+$/i.test(base) || rel.includes('/test-utils/') || rel.includes('/__tests__/');
+    if (isTestFile) continue;
+
+    let content;
+    try {
+      content = readFileSync(abs, 'utf8');
+    } catch {
+      continue;
+    }
+
+    content.split(/\r?\n/).forEach((line, i) => {
+      if (MOCK_KEYWORDS.test(line)) {
+        findings.push(`${rel}:${i + 1}: referência a mock fora de arquivos de teste: "${line.trim()}"`);
+      }
+    });
+  }
+
+  // (b) Depois do build, verificação em dist/ por credenciais de teste
+  const distDir = path.join(ROOT, 'frontend', 'dist');
+  if (existsSync(distDir)) {
+    const credentials = ['docente123', 'tecnico123', 'coordenacao123'];
+    function scanDist(dir) {
+      const entries = readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          scanDist(full);
+        } else if (entry.isFile() && /\.(?:js|html|css|json)$/i.test(entry.name)) {
+          const text = readFileSync(full, 'utf8');
+          for (const cred of credentials) {
+            if (text.includes(cred)) {
+              findings.push(`${path.relative(ROOT, full)}: credencial mock "${cred}" encontrada no build de produção`);
+            }
+          }
+        }
+      }
+    }
+    try {
+      scanDist(distDir);
+    } catch {
+      // Ignora erro se dist não existir
+    }
+  }
+
+  record(
+    'Garantia sem mocks (frontend)',
+    findings.length === 0,
+    findings.length ? `Violações de integridade sem-mock encontradas:\n${findings.join('\n')}` : '',
+  );
+}
+
+// ---------------------------------------------------------------------------
 console.log('🔍 Verificação local do SERLabs\n');
 secretScan();
 PROJECTS.forEach(checkProject);
+noMockScan();
 
 const failures = results.filter((r) => !r.ok);
 if (failures.length) {

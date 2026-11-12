@@ -1,9 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { getHomePath, hasPermission, useSession } from '@/entities/user';
+import { SemPermissaoPage } from '@/pages/sem-permissao';
 import { ROUTES } from '@/shared/config/routes.js';
 
 // Sem login: manda para /login e lembra a página pedida.
-// Logado, mas sem a permissão: manda para o painel do próprio perfil.
+// Logado, mas sem a permissão: exibe a página 403 com aviso amigável.
 export function ProtectedRoute({ permissao, allowPendingPassword = false }) {
   const { user, isAuthenticated, sessionExpired } = useSession();
   const location = useLocation();
@@ -24,7 +25,7 @@ export function ProtectedRoute({ permissao, allowPendingPassword = false }) {
   }
 
   if (permissao && !hasPermission(user.perfil, permissao)) {
-    return <Navigate to={getHomePath(user.perfil)} replace />;
+    return <SemPermissaoPage />;
   }
 
   return <Outlet />;

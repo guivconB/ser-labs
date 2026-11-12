@@ -91,7 +91,6 @@ export function AgendarLabModal({
   rascunhoInicial = RASCUNHO_INICIAL,
   passos = PASSOS,
   passoInicial = 0,
-  useMocks,
 }) {
   const toast = useToast();
   const [rascunho, dispatch] = useReducer(rascunhoReducer, rascunhoInicial);
@@ -368,10 +367,7 @@ export function AgendarLabModal({
         })),
       };
 
-      const resposta = await criarReserva(dadosReserva, {
-        agora: agoraEnvio,
-        useMocks,
-      });
+      const resposta = await criarReserva(dadosReserva);
       setPedidoCriado(resposta);
     } catch (err) {
       const mensagem = err?.message || 'Não foi possível enviar o pedido de agendamento.';

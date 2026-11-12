@@ -531,4 +531,60 @@ describe('reservationServices', () => {
     });
     expect(reservationModel.create).not.toHaveBeenCalled();
   });
+
+  describe('rejectReservation', () => {
+    const user = { id: 4, perfil: 'COORDENACAO' };
+
+    beforeEach(() => {
+      reservationModel.rejectById.mockReset();
+    });
+
+    it.each([
+      ['ausente', undefined],
+      ['null', null],
+      ['string vazia', ''],
+      ['só espaços', '   '],
+    ])(
+      'lança erro INVALID_RESERVATION quando justificativa é %s e não chama o model',
+      async (_cenario, justification) => {
+        await expect(
+          reservationService.rejectReservation(8, user, justification),
+        ).rejects.toMatchObject({
+          code: 'INVALID_RESERVATION',
+          message: 'justificativa é obrigatória para rejeitar uma reserva',
+        });
+        expect(reservationModel.rejectById).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['número', 123],
+      ['mais de 2000 caracteres', 'a'.repeat(2001)],
+    ])(
+      'lança erro INVALID_RESERVATION quando justificativa é %s e não chama o model',
+      async (_cenario, justification) => {
+        await expect(
+          reservationService.rejectReservation(8, user, justification),
+        ).rejects.toMatchObject({
+          code: 'INVALID_RESERVATION',
+          message: 'justificativa deve ser um texto de até 2000 caracteres',
+        });
+        expect(reservationModel.rejectById).not.toHaveBeenCalled();
+      },
+    );
+
+    it('faz trim de justificativa válida com espaços nas pontas e chama o model', async () => {
+      reservationModel.rejectById.mockResolvedValue(true);
+
+      const result = await reservationService.rejectReservation(8, user, '  motivo com espaços  ');
+
+      expect(result).toBe(true);
+      expect(reservationModel.rejectById).toHaveBeenCalledWith(
+        connection,
+        8,
+        user.id,
+        'motivo com espaços',
+      );
+    });
+  });
 });

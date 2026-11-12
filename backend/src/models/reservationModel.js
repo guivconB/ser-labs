@@ -1,5 +1,6 @@
 import { query } from '../config/db.js';
 import { DateTime } from 'luxon';
+import { calcularSituacaoAula } from './reservaBlocoModel.js';
 
 const LABORATORY_RULES_SELECT = `
   SELECT
@@ -35,13 +36,29 @@ function modelError(code, message) {
   return error;
 }
 
-function normalizeBlock(block) {
-  return {
+function normalizeBlock(block, now = null) {
+  const normalized = {
     ...block,
     data: String(block.data).slice(0, 10),
     hora_inicio: String(block.hora_inicio).slice(0, 5),
     hora_fim: String(block.hora_fim).slice(0, 5),
   };
+
+  if (block.bloco_id != null || block.id != null) {
+    normalized.bloco_id = block.bloco_id ?? block.id;
+  }
+
+  if (
+    block.reserva_id != null ||
+    block.iniciado_em !== undefined ||
+    block.encerrado_em !== undefined
+  ) {
+    normalized.situacao_aula = calcularSituacaoAula(block, now);
+    normalized.iniciado_em = block.iniciado_em ?? null;
+    normalized.encerrado_em = block.encerrado_em ?? null;
+  }
+
+  return normalized;
 }
 
 export async function getLaboratoryRules(laboratorioId) {
@@ -174,7 +191,7 @@ export async function create(
     ]);
     rows[0].codigo = codigo;
   }
-  rows[0].horarios = horarios.map(normalizeBlock);
+  rows[0].horarios = horarios.map((h) => normalizeBlock(h));
   rows[0].pap =
     rows[0].pap_codigo == null && rows[0].pap_nome_arquivo == null
       ? null
@@ -310,20 +327,23 @@ export async function findAll(filters = {}) {
   return await findWithFilters(filters);
 }
 
-async function hydrate(rows) {
+async function hydrate(rows, now = null) {
   if (rows.length === 0) return rows;
   if (!Object.hasOwn(rows[0], 'pap_codigo')) return rows;
   const ids = rows.map((row) => row.id);
   const placeholders = ids.map(() => '?').join(', ');
   const blocks = await query(
-    `SELECT reserva_id, data, hora_inicio, hora_fim, grupo, qtd_alunos
-     FROM reserva_blocos WHERE reserva_id IN (${placeholders}) ORDER BY data, hora_inicio, grupo`,
+    `SELECT rb.id AS bloco_id, rb.reserva_id, rb.data, rb.hora_inicio, rb.hora_fim, rb.grupo, rb.qtd_alunos,
+            ul.iniciado_em, ul.encerrado_em
+     FROM reserva_blocos rb
+     LEFT JOIN uso_laboratorio ul ON ul.reserva_bloco_id = rb.id
+     WHERE rb.reserva_id IN (${placeholders}) ORDER BY rb.data, rb.hora_inicio, rb.grupo`,
     ids,
   );
   const grouped = new Map();
   for (const block of blocks) {
     const list = grouped.get(block.reserva_id) ?? [];
-    list.push(normalizeBlock(block));
+    list.push(normalizeBlock(block, now));
     grouped.set(block.reserva_id, list);
   }
   return rows.map((row) => ({
@@ -390,24 +410,32 @@ export async function findMine(docenteId, periodo, now = null) {
     periodo === 'historico'
       ? `AND (r.status IN ('REJEITADA','CANCELADA') OR TIMESTAMP(rb.data, rb.hora_fim) < ?)`
       : `AND r.status IN ('PENDENTE','APROVADA') AND TIMESTAMP(rb.data, rb.hora_fim) >= ?`;
-  return await query(
+  const rows = await query(
     `SELECT r.id, r.codigo, r.status, r.docente_id, r.curso, r.disciplina, r.qtd_alunos, r.observacao,
       rb.id AS bloco_id, rb.data,
       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
       TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,
       rb.grupo, rb.qtd_alunos AS bloco_qtd_alunos, l.id AS laboratorio_id, l.nome AS laboratorio_nome,
       a.id AS area_id, a.codigo AS area, a.nome AS area_nome, u.nome AS docente_nome,
-      p.codigo AS pap_codigo
+      p.codigo AS pap_codigo,
+      ul.iniciado_em, ul.encerrado_em
      FROM reservas r
      JOIN reserva_blocos rb ON rb.reserva_id = r.id
      JOIN laboratorios l ON l.id = r.laboratorio_id
      JOIN areas a ON a.id = l.area_id
      JOIN usuarios u ON u.id = r.docente_id
      LEFT JOIN paps p ON p.reserva_id = r.id
+     LEFT JOIN uso_laboratorio ul ON ul.reserva_bloco_id = rb.id
      WHERE r.docente_id = ? ${condition}
      ORDER BY rb.data, rb.hora_inicio, r.id`,
     [docenteId, agoraSql],
   );
+  return rows.map((row) => ({
+    ...row,
+    situacao_aula: calcularSituacaoAula(row, agora),
+    iniciado_em: row.iniciado_em ?? null,
+    encerrado_em: row.encerrado_em ?? null,
+  }));
 }
 
 export async function findPapFile(id) {

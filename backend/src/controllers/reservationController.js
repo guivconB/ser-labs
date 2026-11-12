@@ -58,6 +58,34 @@ function getJustification(req, res) {
   return justificativa?.trim() || null;
 }
 
+function getRejectionJustification(req, res) {
+  const { justificativa } = req.body ?? {};
+
+  if (justificativa === undefined || justificativa === null) {
+    res.status(400).json({ error: 'justificativa é obrigatória para rejeitar uma reserva' });
+    return undefined;
+  }
+
+  if (typeof justificativa !== 'string') {
+    res.status(400).json({ error: 'justificativa deve ser um texto de até 2000 caracteres' });
+    return undefined;
+  }
+
+  const trimmed = justificativa.trim();
+
+  if (trimmed.length === 0) {
+    res.status(400).json({ error: 'justificativa é obrigatória para rejeitar uma reserva' });
+    return undefined;
+  }
+
+  if (trimmed.length > 2_000) {
+    res.status(400).json({ error: 'justificativa deve ser um texto de até 2000 caracteres' });
+    return undefined;
+  }
+
+  return trimmed;
+}
+
 export async function createReservation(req, res, next) {
   try {
     const body = req.body ?? {};
@@ -263,7 +291,7 @@ export async function rejectReservation(req, res, next) {
       return res.status(400).json({ error: 'ID da reserva inválido' });
     }
 
-    const justification = getJustification(req, res);
+    const justification = getRejectionJustification(req, res);
     if (justification === undefined) return res;
 
     const rejected = await reservationService.rejectReservation(

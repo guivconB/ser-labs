@@ -63,6 +63,7 @@ describe('App (rotas)', () => {
   it('não existe cadastro público: "/registrar" cai na página 404', () => {
     renderAt('/registrar');
     expect(screen.getByRole('heading', { name: /404/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir para o início' })).toHaveAttribute('href', '/');
   });
 
   it('mostra o aviso de sessão expirada em "/login?expirado=true"', () => {
@@ -112,8 +113,13 @@ describe('App (rotas)', () => {
   });
 
   it('renderiza a página 404 em rotas inexistentes', () => {
+    loginAs('COORDENACAO');
     renderAt('/rota-que-nao-existe');
     expect(screen.getByRole('heading', { name: /404/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir para o início' })).toHaveAttribute(
+      'href',
+      '/painel',
+    );
   });
 
   describe('primeiro acesso (senha temporária)', () => {
@@ -203,16 +209,24 @@ describe('App (rotas)', () => {
       expect(screen.getByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
     });
 
-    it('o docente não abre o painel do técnico', () => {
+    it('o docente não abre o painel do técnico e vê página 403', () => {
       loginAs('DOCENTE');
       renderAt('/painel/tecnico');
-      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /403/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ir para o painel' })).toHaveAttribute(
+        'href',
+        '/painel',
+      );
     });
 
-    it('técnico e coordenação não abrem o painel do docente', () => {
+    it('técnico e coordenação não abrem o painel do docente e vêem página 403', () => {
       loginAs('COORDENACAO');
       renderAt('/painel/docente');
-      expect(screen.getByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /403/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ir para o painel' })).toHaveAttribute(
+        'href',
+        '/painel',
+      );
     });
 
     it('só a coordenação vê as abas extras (Relatórios e Usuários)', () => {
@@ -238,11 +252,15 @@ describe('App (rotas)', () => {
       expect(screen.getByRole('link', { name: '← Voltar para Laboratórios' })).toBeInTheDocument();
     });
 
-    it('o docente não abre o dashboard de um laboratório', () => {
+    it('o docente não abre o dashboard de um laboratório e vê página 403', () => {
       loginAs('DOCENTE');
       renderAt('/painel/tecnico/laboratorios/1');
 
-      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /403/i })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ir para o painel' })).toHaveAttribute(
+        'href',
+        '/painel',
+      );
     });
 
     it('quem já está logado e abre "/" vai para o painel', () => {

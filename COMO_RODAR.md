@@ -120,7 +120,7 @@ Ele cria, sem apagar nem duplicar nada (pode rodar quantas vezes quiser):
 | `tecnico@serlabs.edu.br`    | `tecnico123` | Técnico de Saúde (só vê e decide reservas de Saúde)                     |
 | `tecnico.ti@serlabs.edu.br` | `tecnico123` | Técnico de TI                                                           |
 
-Também cria 8 laboratórios (6 de Saúde e 2 de TI) com seus respectivos equipamentos (operacionais e em manutenção). As contas são as mesmas do modo mock, então o login é igual nos dois modos. O arquivo é [`backend/db/seeds/homologacao.sql`](./backend/db/seeds/homologacao.sql). **Não rode em produção** (o comando se recusa com `NODE_ENV=production`).
+Também cria 8 laboratórios (6 de Saúde e 2 de TI) com seus respectivos equipamentos (operacionais e em manutenção). O arquivo é [`backend/db/seeds/homologacao.sql`](./backend/db/seeds/homologacao.sql). **Não rode em produção** (o comando se recusa com `NODE_ENV=production`).
 
 > **Banco criado antes de 12/11/2026?** Os nomes "Saúde", "Tecnologia da Informação" e "Coordenação Geral" foram gravados com acento quebrado (`SaÃºde`). Corrija com a migration abaixo (funciona no PowerShell, não apaga dados):
 >
@@ -176,27 +176,16 @@ npm run dev
   - Aplicação React: [http://localhost:5173](http://localhost:5173)
   - Login: [http://localhost:5173/login](http://localhost:5173/login) → depois de entrar, você vai para o painel do seu perfil (`/painel`).
 
-> **🧪 Modo mock (padrão):** por enquanto o frontend usa **dados mockados** e **não precisa do backend** para logar. Contas de teste:
+> ⚠️ **Atenção:** O frontend opera **exclusivamente com o backend real** (todo mock foi eliminado). O frontend **não sobe útil sem o backend no ar e o seed executado**. Sem o backend rodando na porta 3000, as telas exibirão estado de erro com a opção "Tentar de novo" (nunca dados falsos).
 >
-> - Coordenação: `coordenacao@serlabs.edu.br` / `coordenacao123`
-> - Docente: `docente@serlabs.edu.br` / `docente123`
-> - Técnico: `tecnico@serlabs.edu.br` / `tecnico123`
->
-> **🔌 Modo real (sem mocks):** com o backend rodando (`npm run dev` em `backend/`, porta 3000, MySQL no ar), use no frontend:
->
-> ```powershell
-> cd frontend
-> npm run dev:real   # equivale a VITE_USE_MOCKS=false (definido no vite.config.js, sem arquivo .env)
-> ```
->
-> O Vite encaminha `/api` para `http://localhost:3000` (veja `frontend/vite.config.js`). Alternativa: `frontend/.env.local` com `VITE_USE_MOCKS=false` e `npm run dev`. Para voltar aos mocks, use `npm run dev` sem `.env.local`. Mais detalhes na seção 7 do [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
+> O Vite encaminha automaticamente as requisições `/api` para `http://localhost:3000` via proxy reverso (veja `frontend/vite.config.js`).
 
-#### ✅ Checklist de homologação E2E (modo real)
+#### ✅ Checklist de homologação E2E (backend real)
 
 0. **Banco já existente?** Aplique as migrations pendentes em `backend/db/migrations/`, em ordem de nome (o `schema.sql` só roda na criação do volume).
 1. Suba o MySQL (`docker compose up -d`), carregue os dados de teste (`npm run db:seed` em `backend/`, veja "Dados de teste para o modo real" no Passo 1) e suba o backend (`npm run dev` em `backend/`).
-   > As contas `docente@`, `docente2@`, `tecnico@` e `tecnico.ti@`, os laboratórios e as turmas **só existem no banco depois do seed** (branch `feat/seed-homologacao`, ainda em PR). Sem ele, só a Coordenação entra, e o Wizard do Docente não mostra turmas.
-2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
+   > As contas `docente@`, `docente2@`, `tecnico@` e `tecnico.ti@`, os laboratórios e as turmas **existem no banco após o seed**. Sem ele, só a Coordenação padrão entra, e o Wizard do Docente não mostra turmas.
+2. Suba o frontend com `npm run dev` e abra [http://localhost:5173/login](http://localhost:5173/login).
 
 ##### A. Gestão de Usuários (Coordenação)
 
@@ -230,16 +219,15 @@ npm run dev
 15. **Docente** (`docente@serlabs.edu.br`):
     - O carrossel e a aba Histórico mostram os status atualizados de cada bloco;
     - No modal **Detalhes da Reserva**, clique em **Cancelar Reserva** e confirme no `ConfirmDialog` (se a reserva aprovada estiver a menos de 24 horas do início, o backend retornará 409 com a mensagem informativa exibida ao usuário);
-    - No modo real (`dev:real`), os botões Começar/Finalizar aula e feedback não são exibidos (o backend não possui essas rotas ainda).
+    - Para reservas aprovadas do dia, os botões Começar aula e Finalizar aula acionam as rotas reais (`POST /api/reserva-blocos/:id/inicio` e `POST /api/reserva-blocos/:id/fim`), abrindo em seguida o modal de avaliação pós-aula (`POST /api/feedbacks`).
 16. **Outro Docente** (`docente2@serlabs.edu.br` / `docente123`):
     - Tentar consultar ou interagir com reservas pertencentes a outro docente retorna HTTP 403 Forbidden.
-17. **Coordenação**, aba **Laboratórios** e aba **Relatórios**:
+17. **Coordenação**, abas **Laboratórios**, **Turmas** e **Relatórios**:
     - Em **Laboratórios**: criar, editar, desativar e reativar laboratórios, visualizando a lista de equipamentos cadastrados (operacionais e em manutenção);
+    - Em **Turmas**: listar, buscar, filtrar, criar, editar, desativar e reativar turmas, com exibição do docente responsável e suporte a busca por código, curso, disciplina ou líder;
     - Em **Relatórios**: visualize a taxa de ocupação do mês, horas reservadas, docentes mais frequentes, horários de pico, métricas gerenciais e realize o download da planilha pelo botão **Exportar CSV**.
 18. **Minha conta** (todos os perfis):
     - Visualizar os dados cadastrais e realizar a alteração de senha de acesso.
-
-> **Nota:** Os recursos de Começar/Finalizar aula e Envio de Feedback ainda não possuem suporte a rotas no backend. No modo real (`VITE_USE_MOCKS=false`), esses controles permanecem ocultos para evitar estados falsos de sucesso; no modo mock (`npm run dev`), continuam disponíveis para validação de layout.
 
 ---
 

@@ -9,7 +9,9 @@ const connection = {
   release: jest.fn(),
 };
 jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  default: { getConnection: jest.fn() },
   query: jest.fn(),
+  withTransaction: jest.fn(),
 }));
 
 const { query } = await import('../../../src/config/db.js');
@@ -433,6 +435,81 @@ describe('reservationModel', () => {
 
       await expect(reservationModel.findNotificationDataById(99)).resolves.toBeNull();
       expect(query).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('findMine calcula situacao_aula e retorna bloco_id e timestamps de uso', async () => {
+    query.mockResolvedValueOnce([
+      {
+        id: 1,
+        bloco_id: 10,
+        data: '2026-11-12',
+        hora_inicio: '14:00',
+        hora_fim: '15:40',
+        iniciado_em: '2026-11-12 14:05:00',
+        encerrado_em: null,
+      },
+      {
+        id: 2,
+        bloco_id: 20,
+        data: '2026-11-12',
+        hora_inicio: '16:00',
+        hora_fim: '17:40',
+        iniciado_em: null,
+        encerrado_em: null,
+      },
+    ]);
+
+    const res = await reservationModel.findMine(
+      3,
+      'proximas',
+      DateTime.fromISO('2026-11-12T14:30:00', { zone: 'America/Maceio' }),
+    );
+
+    expect(res).toHaveLength(2);
+    expect(res[0].bloco_id).toBe(10);
+    expect(res[0].situacao_aula).toBe('EM_ANDAMENTO');
+    expect(res[0].iniciado_em).toBe('2026-11-12 14:05:00');
+    expect(res[0].encerrado_em).toBeNull();
+
+    expect(res[1].bloco_id).toBe(20);
+    expect(res[1].situacao_aula).toBe('NAO_INICIADA');
+  });
+
+  it('hydrate adiciona bloco_id, situacao_aula e timestamps aos itens de horarios', async () => {
+    const reservationRow = {
+      id: 5,
+      docente_id: 3,
+      pap_codigo: 'PAP-9',
+      pap_nome_arquivo: null,
+    };
+    const blockRow = {
+      bloco_id: 50,
+      reserva_id: 5,
+      data: '2026-11-12',
+      hora_inicio: '14:00:00',
+      hora_fim: '15:40:00',
+      grupo: 1,
+      qtd_alunos: 30,
+      iniciado_em: '2026-11-12 14:00:00',
+      encerrado_em: '2026-11-12 15:30:00',
+    };
+
+    query.mockResolvedValueOnce([reservationRow]).mockResolvedValueOnce([blockRow]);
+
+    const res = await reservationModel.findById(5);
+    expect(res.horarios).toHaveLength(1);
+    expect(res.horarios[0]).toEqual({
+      bloco_id: 50,
+      reserva_id: 5,
+      data: '2026-11-12',
+      hora_inicio: '14:00',
+      hora_fim: '15:40',
+      grupo: 1,
+      qtd_alunos: 30,
+      situacao_aula: 'FINALIZADA',
+      iniciado_em: '2026-11-12 14:00:00',
+      encerrado_em: '2026-11-12 15:30:00',
     });
   });
 });

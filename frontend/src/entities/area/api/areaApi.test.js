@@ -1,34 +1,52 @@
 import { get } from '@/shared/api';
-import { env } from '@/shared/config/env.js';
-import { getAreaPorCodigo, getAreas, MOCK_AREAS } from '../index.js';
+import { getAreaPorCodigo, getAreas } from '../index.js';
 
-jest.mock('@/shared/config/env.js', () => ({ env: { useMocks: true, dev: true } }));
 jest.mock('@/shared/api', () => ({
   ...jest.requireActual('@/shared/api'),
   get: jest.fn(),
 }));
 
-describe('getAreas com env.useMocks === false (backend real)', () => {
+const FIXTURE_AREAS = [
+  {
+    id: 1,
+    codigo: 'SAUDE',
+    nome: 'Saúde',
+    antecedencia_min_horas: 72,
+    antecedencia_max_dias: 15,
+    duracao_bloco_min: 50,
+    buffer_min: 5,
+    lotacao_padrao: 35,
+    max_datas_por_reserva: 10,
+  },
+  {
+    id: 2,
+    codigo: 'TI',
+    nome: 'Tecnologia da Informação',
+    antecedencia_min_horas: 72,
+    antecedencia_max_dias: 15,
+    duracao_bloco_min: null,
+    buffer_min: 5,
+    lotacao_padrao: null,
+    max_datas_por_reserva: 10,
+  },
+];
+
+describe('getAreas (backend real)', () => {
   beforeEach(() => {
-    env.useMocks = false;
     get.mockReset();
   });
 
-  afterEach(() => {
-    env.useMocks = true;
-  });
-
   it('busca GET /api/areas e devolve o conteúdo de data', async () => {
-    get.mockResolvedValue({ data: MOCK_AREAS });
+    get.mockResolvedValue({ data: FIXTURE_AREAS });
 
-    await expect(getAreas()).resolves.toEqual(MOCK_AREAS);
+    await expect(getAreas()).resolves.toEqual(FIXTURE_AREAS);
     expect(get).toHaveBeenCalledWith('/api/areas');
   });
 
   it('aceita resposta já em formato de array', async () => {
-    get.mockResolvedValue(MOCK_AREAS);
+    get.mockResolvedValue(FIXTURE_AREAS);
 
-    await expect(getAreas()).resolves.toEqual(MOCK_AREAS);
+    await expect(getAreas()).resolves.toEqual(FIXTURE_AREAS);
   });
 
   it('propaga o erro da API', async () => {
@@ -38,52 +56,13 @@ describe('getAreas com env.useMocks === false (backend real)', () => {
   });
 });
 
-describe('API mockada de áreas (env.useMocks === true)', () => {
-  beforeEach(() => {
-    get.mockReset();
-  });
-
-  it('retorna a lista de áreas com os parâmetros de agendamento decididos pela PO', async () => {
-    const areas = await getAreas();
-
-    expect(get).not.toHaveBeenCalled();
-    expect(areas).toHaveLength(2);
-
-    // Ambas as áreas compartilham antecedência mínima de 72 h, máxima de 15 dias e buffer de 5 min
-    for (const area of areas) {
-      expect(area.antecedencia_min_horas).toBe(72);
-      expect(area.antecedencia_max_dias).toBe(15);
-      expect(area.buffer_min).toBe(5);
-      expect(area.max_datas_por_reserva).toBe(10);
-    }
-
-    // Regras específicas de Saúde: bloco de 50 min e lotação padrão de 35
-    const saude = getAreaPorCodigo(areas, 'SAUDE');
-    expect(saude).toBeDefined();
-    expect(saude.codigo).toBe('SAUDE');
-    expect(saude.nome).toBe('Saúde');
-    expect(saude.duracao_bloco_min).toBe(50);
-    expect(saude.lotacao_padrao).toBe(35);
-
-    // Regras específicas de TI: sem bloco fixo e sem lotação padrão
-    const ti = getAreaPorCodigo(areas, 'TI');
-    expect(ti).toBeDefined();
-    expect(ti.codigo).toBe('TI');
-    expect(ti.nome).toBe('Tecnologia da Informação');
-    expect(ti.duracao_bloco_min).toBeNull();
-    expect(ti.lotacao_padrao).toBeNull();
-  });
-});
-
 describe('getAreaPorCodigo', () => {
-  it('encontra a área correspondente pelo código', async () => {
-    const areas = await getAreas();
-
-    const saude = getAreaPorCodigo(areas, 'SAUDE');
+  it('encontra a área correspondente pelo código', () => {
+    const saude = getAreaPorCodigo(FIXTURE_AREAS, 'SAUDE');
     expect(saude?.id).toBe(1);
     expect(saude?.nome).toBe('Saúde');
 
-    const ti = getAreaPorCodigo(areas, 'TI');
+    const ti = getAreaPorCodigo(FIXTURE_AREAS, 'TI');
     expect(ti?.id).toBe(2);
     expect(ti?.nome).toBe('Tecnologia da Informação');
   });

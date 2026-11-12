@@ -142,6 +142,24 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
       .expect(409);
 
     const rejectedId = await createReservation('13:00', '13:50');
+    const semJustificativa = await asCoordenador(
+      request(app).patch(`/api/reservations/${rejectedId}/reject`),
+    ).expect(400);
+    expect(semJustificativa.body).toEqual({
+      error: 'justificativa é obrigatória para rejeitar uma reserva',
+    });
+
+    const pendingRows = await query('SELECT status FROM reservas WHERE id = ?', [rejectedId]);
+    const pendingBlocks = await query('SELECT ativo FROM reserva_blocos WHERE reserva_id = ?', [
+      rejectedId,
+    ]);
+    const pendingDecisions = await query('SELECT id FROM aprovacoes WHERE reserva_id = ?', [
+      rejectedId,
+    ]);
+    expect(pendingRows[0].status).toBe('PENDENTE');
+    expect(pendingBlocks.every((block) => block.ativo === 1)).toBe(true);
+    expect(pendingDecisions).toHaveLength(0);
+
     await asCoordenador(request(app).patch(`/api/reservations/${rejectedId}/reject`))
       .send({ justificativa: 'Solicitação rejeitada no teste' })
       .expect(200);

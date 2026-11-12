@@ -6,6 +6,7 @@ import { mysqlError } from '../helpers/factories.js';
 const connection = {};
 
 jest.unstable_mockModule('../../src/config/db.js', () => ({
+  default: { getConnection: jest.fn() },
   query: jest.fn(),
   withTransaction: jest.fn(),
 }));
@@ -527,6 +528,7 @@ describe('API /api/reservations', () => {
       await request(app)
         .patch('/api/reservations/21/reject')
         .set('Authorization', bearer(tecnico))
+        .send({ justificativa: 'Reserva inexistente' })
         .expect(404);
     });
 
@@ -540,8 +542,49 @@ describe('API /api/reservations', () => {
       await request(app)
         .patch('/api/reservations/21/reject')
         .set('Authorization', bearer(tecnico))
+        .send({ justificativa: 'Já decidida' })
         .expect(409);
     });
+
+    it.each([
+      ['ausente', {}],
+      ['null', { justificativa: null }],
+      ['string vazia', { justificativa: '' }],
+      ['só espaços', { justificativa: '   ' }],
+    ])(
+      'responde 400 quando justificativa é %s e não chama o model',
+      async (_cenario, requestBody) => {
+        const response = await request(app)
+          .patch('/api/reservations/21/reject')
+          .set('Authorization', bearer(tecnico))
+          .send(requestBody)
+          .expect(400);
+
+        expect(response.body).toEqual({
+          error: 'justificativa é obrigatória para rejeitar uma reserva',
+        });
+        expect(reservationModel.rejectById).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['número', { justificativa: 123 }],
+      ['mais de 2000 caracteres', { justificativa: 'a'.repeat(2001) }],
+    ])(
+      'responde 400 quando justificativa é %s e não chama o model',
+      async (_cenario, requestBody) => {
+        const response = await request(app)
+          .patch('/api/reservations/21/reject')
+          .set('Authorization', bearer(tecnico))
+          .send(requestBody)
+          .expect(400);
+
+        expect(response.body).toEqual({
+          error: 'justificativa deve ser um texto de até 2000 caracteres',
+        });
+        expect(reservationModel.rejectById).not.toHaveBeenCalled();
+      },
+    );
   });
 
   // Erros inesperados de qualquer rota caem no handler central: 500 genérico, sem detalhes.
@@ -550,7 +593,11 @@ describe('API /api/reservations', () => {
       ['GET /', 'findAll', (req) => req.get('/api/reservations')],
       ['GET /:id', 'findById', (req) => req.get('/api/reservations/21')],
       ['PATCH /:id/approve', 'approveById', (req) => req.patch('/api/reservations/21/approve')],
-      ['PATCH /:id/reject', 'rejectById', (req) => req.patch('/api/reservations/21/reject')],
+      [
+        'PATCH /:id/reject',
+        'rejectById',
+        (req) => req.patch('/api/reservations/21/reject').send({ justificativa: 'Falha no banco' }),
+      ],
       ['PATCH /:id/cancel', 'cancelById', (req) => req.patch('/api/reservations/21/cancel')],
     ])('%s responde 500 genérico', async (_rota, modelFn, montar) => {
       silenciarLogDeErro();
@@ -599,6 +646,7 @@ describe('API /api/reservations', () => {
       const response = await request(app)
         .patch('/api/reservations/21/reject')
         .set('Authorization', bearer(coordenacao))
+        .send({ justificativa: 'Laboratório inativo' })
         .expect(409);
 
       expect(response.body).toEqual({ error: 'O laboratório está inativo' });

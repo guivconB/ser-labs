@@ -123,4 +123,72 @@ describe('reservationController', () => {
     await controller.listMine({ user, query: {} }, errorRes, next);
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'boom' }));
   });
+
+  describe('rejectReservation', () => {
+    beforeEach(() => {
+      reservationService.rejectReservation.mockReset();
+    });
+
+    it.each([
+      ['ausente', {}],
+      ['null', { justificativa: null }],
+      ['string vazia', { justificativa: '' }],
+      ['só espaços', { justificativa: '   ' }],
+    ])(
+      'responde 400 quando justificativa é %s e não chama o service',
+      async (_cenario, requestBody) => {
+        const res = createRes();
+        await controller.rejectReservation(
+          { params: { id: '8' }, body: requestBody, user },
+          res,
+          jest.fn(),
+        );
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json).toHaveBeenCalledWith({
+          error: 'justificativa é obrigatória para rejeitar uma reserva',
+        });
+        expect(reservationService.rejectReservation).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['número', { justificativa: 123 }],
+      ['mais de 2000 caracteres', { justificativa: 'a'.repeat(2001) }],
+    ])(
+      'responde 400 quando justificativa é %s e não chama o service',
+      async (_cenario, requestBody) => {
+        const res = createRes();
+        await controller.rejectReservation(
+          { params: { id: '8' }, body: requestBody, user },
+          res,
+          jest.fn(),
+        );
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json).toHaveBeenCalledWith({
+          error: 'justificativa deve ser um texto de até 2000 caracteres',
+        });
+        expect(reservationService.rejectReservation).not.toHaveBeenCalled();
+      },
+    );
+
+    it('faz trim de justificativa válida com espaços nas pontas e envia ao service', async () => {
+      reservationService.rejectReservation.mockResolvedValue(true);
+      const res = createRes();
+      await controller.rejectReservation(
+        { params: { id: '8' }, body: { justificativa: '  motivo com espaços  ' }, user },
+        res,
+        jest.fn(),
+      );
+
+      expect(reservationService.rejectReservation).toHaveBeenCalledWith(
+        8,
+        user,
+        'motivo com espaços',
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ message: 'Reserva rejeitada com sucesso' });
+    });
+  });
 });

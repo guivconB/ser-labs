@@ -1,10 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { post } from '@/shared/api';
-import { env } from '@/shared/config/env.js';
 import {
   ESQUECI_SENHA_ENDPOINT,
-  MOCK_TOKEN_EXPIRADO,
   REDEFINIR_SENHA_ENDPOINT,
   requestPasswordReset,
   resetPassword,
@@ -83,11 +81,6 @@ describe('validação', () => {
 });
 
 describe('api', () => {
-  afterEach(() => {
-    env.useMocks = false;
-    jest.useRealTimers();
-  });
-
   it('pede o link com o email sem espaços', async () => {
     post.mockResolvedValue({ message: 'ok' });
 
@@ -105,22 +98,6 @@ describe('api', () => {
       token: 'abc',
       senha_nova: 'senha-nova-1',
     });
-  });
-
-  it('no modo mock não chama o backend e simula o link vencido', async () => {
-    env.useMocks = true;
-    jest.useFakeTimers();
-
-    const pedido = requestPasswordReset('maria@faculdade.edu.br');
-    const troca = resetPassword({ token: 'qualquer', senhaNova: 'senha-nova-1' });
-    const vencido = resetPassword({ token: MOCK_TOKEN_EXPIRADO, senhaNova: 'senha-nova-1' });
-    const falha = expect(vencido).rejects.toMatchObject({ status: 400 });
-    await jest.runAllTimersAsync();
-
-    await expect(pedido).resolves.toHaveProperty('message');
-    await expect(troca).resolves.toEqual({ message: 'Senha redefinida com sucesso' });
-    await falha;
-    expect(post).not.toHaveBeenCalled();
   });
 });
 

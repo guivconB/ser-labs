@@ -1,4 +1,3 @@
-import { MOCK_AREAS } from '@/entities/area/api/areas.mock.js';
 import { fracionar } from '@/entities/reserva';
 
 export const RASCUNHO_INICIAL = {
@@ -74,13 +73,6 @@ function resolverArea(action, laboratorio) {
   }
   if (laboratorio?.area && typeof laboratorio.area === 'object') {
     return laboratorio.area;
-  }
-  if (laboratorio?.area_id != null || laboratorio?.area_codigo) {
-    return (
-      MOCK_AREAS.find(
-        (a) => a.id === laboratorio.area_id || a.codigo === laboratorio.area_codigo,
-      ) ?? null
-    );
   }
   return null;
 }

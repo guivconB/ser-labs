@@ -49,7 +49,9 @@ export function ModalFeedbackLab({ open, reserva, onClose, onFeedbackEnviado }) 
 
     setLoading(true);
     try {
+      const blocoId = reserva.bloco_id ?? reserva.id;
       const payload = {
+        reservaBlocoId: blocoId,
         reservaId: reserva.id,
         nota,
         comentario: comentario.trim() || null,

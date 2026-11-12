@@ -22,7 +22,8 @@ const pool = mysql.createPool({
 // assim cada falha aparece uma vez só no terminal.
 export async function query(sql, values) {
   // pool.execute pega e libera a conexão automaticamente
-  const [results] = await pool.execute(sql, values);
+  const [results] =
+    values !== undefined ? await pool.execute(sql, values) : await pool.execute(sql);
   return results;
 }
 
