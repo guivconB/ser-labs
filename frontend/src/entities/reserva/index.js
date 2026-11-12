@@ -1,10 +1,4 @@
-export {
-  classificarTurno,
-  getDisponibilidadeDia,
-  getDisponibilidadeMes,
-  STATUS_TURNO,
-  TURNOS_HORARIOS,
-} from './api/disponibilidadeApi.js';
+export { getDisponibilidadeDia, getDisponibilidadeMes } from './api/disponibilidadeApi.js';
 export {
   aprovarReserva,
   cancelarReserva,

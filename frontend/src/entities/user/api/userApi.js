@@ -1,15 +1,10 @@
 import { del, get, post, put } from '@/shared/api';
-import { env } from '@/shared/config/env.js';
 import { normalizeUser } from '../model/normalizeUser.js';
 import { readStoredSession } from '../model/session.js';
 
 export const USERS_ENDPOINT = '/api/users';
 
 export async function listUsers() {
-  if (env.useMocks) {
-    const { mockListUsers } = await import('./userApi.mock.js');
-    return mockListUsers();
-  }
   const response = await get(USERS_ENDPOINT);
   if (Array.isArray(response?.data)) {
     return {
@@ -24,10 +19,6 @@ export async function listUsers() {
 }
 
 export async function getUser(id) {
-  if (env.useMocks) {
-    const { mockGetUser } = await import('./userApi.mock.js');
-    return mockGetUser(id);
-  }
   const response = await get(`${USERS_ENDPOINT}/${id}`);
   if (response?.data) {
     return {
@@ -49,11 +40,6 @@ export async function getMeuPerfil() {
 }
 
 export async function createUser(userData) {
-  if (env.useMocks) {
-    const { mockCreateUser } = await import('./userApi.mock.js');
-    return mockCreateUser(userData);
-  }
-
   const payload = {
     nome: userData.nome?.trim(),
     email: userData.email?.trim().toLowerCase(),
@@ -78,11 +64,6 @@ export async function createUser(userData) {
 }
 
 export async function updateUser(id, { nome, email }) {
-  if (env.useMocks) {
-    const { mockUpdateUser } = await import('./userApi.mock.js');
-    return mockUpdateUser(id, { nome, email });
-  }
-
   const response = await put(`${USERS_ENDPOINT}/${id}`, {
     nome: nome?.trim(),
     email: email?.trim().toLowerCase(),
@@ -99,19 +80,11 @@ export async function updateUser(id, { nome, email }) {
 }
 
 export async function deactivateUser(id) {
-  if (env.useMocks) {
-    const { mockDeactivateUser } = await import('./userApi.mock.js');
-    return mockDeactivateUser(id);
-  }
   return del(`${USERS_ENDPOINT}/${id}`);
 }
 
 // PUT /api/users/me/password: troca a própria senha (a temporária, no primeiro acesso).
 // Erros de senha voltam como 400, para não acionar o logout global do 401.
 export async function changeOwnPassword({ senha_atual, senha_nova }) {
-  if (env.useMocks) {
-    const { mockChangeOwnPassword } = await import('./userApi.mock.js');
-    return mockChangeOwnPassword({ senha_atual, senha_nova });
-  }
   return put(`${USERS_ENDPOINT}/me/password`, { senha_atual, senha_nova });
 }

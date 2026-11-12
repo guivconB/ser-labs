@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
-import { resetMockReservas } from '@/entities/reserva/api/reservaApi.js';
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { RASCUNHO_INICIAL } from '../model/rascunho.js';
@@ -79,7 +78,6 @@ function criarRascunhoValido(overrides = {}) {
 function renderModal(props = {}) {
   const defaultProps = {
     open: true,
-    useMocks: true,
     onClose: jest.fn(),
     onCriada: jest.fn(),
     ...props,
@@ -101,7 +99,6 @@ describe('AgendarLabModal (W1, W8)', () => {
   const originalRevokeObjectURL = URL.revokeObjectURL;
 
   beforeEach(() => {
-    resetMockReservas();
     jest.restoreAllMocks();
     URL.createObjectURL = jest.fn(() => 'blob:http://localhost/pap-preview-123');
     URL.revokeObjectURL = jest.fn();
@@ -270,6 +267,12 @@ describe('AgendarLabModal (W1, W8)', () => {
   });
 
   it('fluxo feliz: envia o pedido com sucesso, exibe PedidoEnviado, permite "Agendar outro" ou "Ver meus laboratórios"', async () => {
+    jest.spyOn(reservaApi, 'criarReserva').mockResolvedValueOnce({
+      id: 42,
+      codigo: 'SAU-2026-00042',
+      status: 'PENDENTE',
+    });
+
     const { onClose, onCriada } = renderModal({
       rascunhoInicial: criarRascunhoValido(),
       passoInicial: 3,
@@ -296,6 +299,12 @@ describe('AgendarLabModal (W1, W8)', () => {
   });
 
   it('botão "Agendar outro" na tela de sucesso reinicia o rascunho e volta ao passo 1', async () => {
+    jest.spyOn(reservaApi, 'criarReserva').mockResolvedValueOnce({
+      id: 42,
+      codigo: 'SAU-2026-00042',
+      status: 'PENDENTE',
+    });
+
     renderModal({
       rascunhoInicial: criarRascunhoValido(),
       passoInicial: 3,

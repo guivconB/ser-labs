@@ -1,5 +1,5 @@
-import { isoDateFromToday } from '@/shared/lib/date.js';
 import {
+  aprovarReserva,
   cancelarReserva,
   criarReserva,
   downloadPap,
@@ -8,156 +8,28 @@ import {
   getHistorico,
   getMinhasReservas,
   getReserva,
+  getReservas,
   getReservasPendentes,
   iniciarAula,
-  resetMockReservas,
+  rejeitarReserva,
 } from './reservaApi.js';
 
-jest.mock('@/shared/config/env.js', () => ({
-  env: { useMocks: true, dev: true },
-}));
+const AREA_SAUDE_REAL = { id: 1, codigo: 'SAUDE', nome: 'Saúde' };
+const AREA_TI_REAL = { id: 2, codigo: 'TI', nome: 'Tecnologia da Informação' };
+const TURMA_REAL = {
+  id: 2,
+  curso: 'Enfermagem',
+  disciplina: 'Semiologia e Semiotécnica',
+  qtd_alunos: 35,
+};
 
-const DOCENTE_ID = 2;
-
-describe('API mockada de reservas', () => {
+describe('reservaApi (backend real)', () => {
   beforeEach(() => {
-    resetMockReservas();
+    jest.restoreAllMocks();
   });
 
-  it('próximas reservas: só do docente, de hoje em diante, sem canceladas, em ordem', async () => {
-    const reservas = await getMinhasReservas(DOCENTE_ID);
-    const hoje = isoDateFromToday(0);
-
-    expect(reservas.length).toBeGreaterThan(0);
-    expect(reservas.every((r) => r.docente_id === DOCENTE_ID && r.data >= hoje)).toBe(true);
-    expect(reservas.some((r) => r.status === 'CANCELADA')).toBe(false);
-    const chaves = reservas.map((r) => `${r.data} ${r.hora_inicio}`);
-    expect(chaves).toEqual([...chaves].sort());
-  });
-
-  it('histórico: só reservas passadas do docente, da mais recente para a mais antiga', async () => {
-    const historico = await getHistorico(DOCENTE_ID);
-
-    expect(historico.length).toBeGreaterThan(0);
-    expect(historico.every((r) => r.data < isoDateFromToday(0))).toBe(true);
-    expect(historico[0].data >= historico.at(-1).data).toBe(true);
-  });
-
-  it('pendentes: todas com status PENDENTE', async () => {
-    const pendentes = await getReservasPendentes();
-    expect(pendentes.length).toBeGreaterThan(0);
-    expect(pendentes.every((r) => r.status === 'PENDENTE')).toBe(true);
-  });
-
-  describe('criarReserva (Modo Mock)', () => {
-    it('cria uma reserva válida em memória e a retorna imediatamente em getMinhasReservas', async () => {
-      const dataFutura = isoDateFromToday(6);
-      const papFile = new File(['conteudo'], 'pap.pdf', { type: 'application/pdf' });
-
-      const antes = await getMinhasReservas(DOCENTE_ID);
-
-      const criada = await criarReserva(
-        {
-          laboratorio_id: 4, // Enfermagem 1 (Saúde)
-          turma_id: 2, // Enfermagem 35 alunos
-          observacao: 'Bancada 2 preparada',
-          pap: papFile,
-          pap_codigo: 'PAP-100',
-          horarios: [
-            {
-              data: dataFutura,
-              hora_inicio: '14:00',
-              hora_fim: '15:40',
-              grupo: 1,
-              qtd_alunos: 35,
-            },
-          ],
-        },
-        { useMocks: true },
-      );
-
-      expect(criada).toEqual({
-        id: expect.any(Number),
-        codigo: 'SAU-2026-00042',
-        status: 'PENDENTE',
-      });
-
-      const depois = await getMinhasReservas(DOCENTE_ID);
-      expect(depois).toHaveLength(antes.length + 1);
-      expect(depois.some((r) => r.codigo === 'SAU-2026-00042')).toBe(true);
-    });
-
-    it('rejeita com erro 400 quando faltam dados obrigatórios (ex.: sem PAP em Saúde)', async () => {
-      const dataFutura = isoDateFromToday(6);
-
-      await expect(
-        criarReserva(
-          {
-            laboratorio_id: 4, // Saúde
-            turma_id: 2,
-            observacao: '',
-            pap: null,
-            pap_codigo: null,
-            horarios: [
-              {
-                data: dataFutura,
-                hora_inicio: '14:00',
-                hora_fim: '15:40',
-                grupo: 1,
-                qtd_alunos: 35,
-              },
-            ],
-          },
-          { useMocks: true },
-        ),
-      ).rejects.toMatchObject({
-        status: 400,
-        message: expect.stringMatching(/PAP/i),
-      });
-    });
-
-    it('rejeita com erro 409 quando há conflito de horário com reserva já existente', async () => {
-      const dataConflito = isoDateFromToday(5); // Na reserva mockada 104: Anatomia 2 (id 3) às 18:30–20:10
-      const papFile = new File(['conteudo'], 'pap.pdf', { type: 'application/pdf' });
-
-      await expect(
-        criarReserva(
-          {
-            laboratorio_id: 3, // Anatomia 2
-            turma_id: 2,
-            observacao: '',
-            pap: papFile,
-            pap_codigo: '00099',
-            horarios: [
-              {
-                data: dataConflito,
-                hora_inicio: '18:30',
-                hora_fim: '20:10',
-                grupo: 1,
-                qtd_alunos: 35,
-              },
-            ],
-          },
-          { useMocks: true },
-        ),
-      ).rejects.toMatchObject({
-        status: 409,
-        message: expect.stringMatching(/conflita/i),
-      });
-    });
-  });
-
-  describe('criarReserva (Modo Backend Real)', () => {
-    const originalFetch = globalThis.fetch;
-    const AREA_SAUDE_REAL = { id: 1, codigo: 'SAUDE', lotacao_padrao: 35, buffer_min: 5 };
-    const AREA_TI_REAL = { id: 2, codigo: 'TI', lotacao_padrao: null, buffer_min: 5 };
-    const TURMA_REAL = { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 35 };
-
-    afterEach(() => {
-      globalThis.fetch = originalFetch;
-    });
-
-    it('envia POST /api/reservations com o payload formatado e retorna response.data', async () => {
+  describe('criarReserva', () => {
+    it('envia POST /api/reservations com payload completo e retorna o resultado', async () => {
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
         status: 201,
@@ -166,34 +38,28 @@ describe('API mockada de reservas', () => {
         }),
       });
 
-      const res = await criarReserva(
-        {
-          laboratorio_id: 4,
-          area: AREA_SAUDE_REAL,
-          turma: {
-            id: 2,
-            curso: 'Enfermagem',
-            disciplina: 'Semiologia',
-            qtd_alunos: 35,
-          },
-          observacao: 'Obs backend',
-          pap_codigo: 'PAP-99',
-          horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
-        },
-        { useMocks: false },
-      );
+      const res = await criarReserva({
+        laboratorio_id: 4,
+        area: AREA_SAUDE_REAL,
+        turma: TURMA_REAL,
+        pap_codigo: 'PAP-001',
+        observacao: 'Observação teste',
+        horarios: [
+          { data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40', grupo: 1, qtd_alunos: 35 },
+        ],
+      });
 
       expect(globalThis.fetch).toHaveBeenCalledWith(
-        '/api/reservations',
+        expect.stringContaining('/api/reservations'),
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
             laboratorio_id: 4,
             curso: 'Enfermagem',
-            disciplina: 'Semiologia',
+            disciplina: 'Semiologia e Semiotécnica',
             qtd_alunos: 35,
-            observacao: 'Obs backend',
-            pap: { codigo: 'PAP-99' },
+            observacao: 'Observação teste',
+            pap: { codigo: 'PAP-001' },
             horarios: [
               {
                 data: '2026-11-20',
@@ -217,16 +83,13 @@ describe('API mockada de reservas', () => {
       });
 
       await expect(
-        criarReserva(
-          {
-            laboratorio_id: 4,
-            area: AREA_SAUDE_REAL,
-            turma: TURMA_REAL,
-            pap_codigo: 'PAP-1',
-            horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
-          },
-          { useMocks: false },
-        ),
+        criarReserva({
+          laboratorio_id: 4,
+          area: AREA_SAUDE_REAL,
+          turma: TURMA_REAL,
+          pap_codigo: 'PAP-1',
+          horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
+        }),
       ).rejects.toMatchObject({
         status: 409,
         message: 'Horário já reservado neste laboratório',
@@ -243,16 +106,13 @@ describe('API mockada de reservas', () => {
       const longFilename = 'procedimento_pratico_semiologia_medica_avancada.pdf';
       const fakeFile = new File(['conteudo'], longFilename, { type: 'application/pdf' });
 
-      await criarReserva(
-        {
-          laboratorio_id: 4,
-          area: AREA_SAUDE_REAL,
-          turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 30 },
-          pap: fakeFile,
-          horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
-        },
-        { useMocks: false },
-      );
+      await criarReserva({
+        laboratorio_id: 4,
+        area: AREA_SAUDE_REAL,
+        turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 30 },
+        pap: fakeFile,
+        horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
+      });
 
       const chamadas = globalThis.fetch.mock.calls;
       const body = chamadas[0][1].body;
@@ -272,7 +132,6 @@ describe('API mockada de reservas', () => {
           qtd_alunos: 30,
         },
       ]);
-      // Não define Content-Type manual para que o boundary seja automático
       expect(chamadas[0][1].headers['Content-Type']).toBeUndefined();
     });
 
@@ -283,31 +142,28 @@ describe('API mockada de reservas', () => {
         json: async () => ({ data: { id: 888 } }),
       });
 
-      await criarReserva(
-        {
-          laboratorio: { id: 4, area_codigo: 'SAUDE' },
-          area: AREA_SAUDE_REAL,
-          turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 70 },
-          pap_codigo: 'PAP-01',
-          horarios: [
-            {
-              data: '2026-11-20',
-              hora_inicio: '08:00',
-              hora_fim: '09:40',
-              grupo: 1,
-              qtd_alunos: 35,
-            },
-            {
-              data: '2026-11-20',
-              hora_inicio: '09:45',
-              hora_fim: '11:25',
-              grupo: 2,
-              qtd_alunos: 35,
-            },
-          ],
-        },
-        { useMocks: false },
-      );
+      await criarReserva({
+        laboratorio: { id: 4, area_codigo: 'SAUDE' },
+        area: AREA_SAUDE_REAL,
+        turma: { id: 2, curso: 'Enfermagem', disciplina: 'Semiologia', qtd_alunos: 70 },
+        pap_codigo: 'PAP-01',
+        horarios: [
+          {
+            data: '2026-11-20',
+            hora_inicio: '08:00',
+            hora_fim: '09:40',
+            grupo: 1,
+            qtd_alunos: 35,
+          },
+          {
+            data: '2026-11-20',
+            hora_inicio: '09:45',
+            hora_fim: '11:25',
+            grupo: 2,
+            qtd_alunos: 35,
+          },
+        ],
+      });
 
       const chamadas = globalThis.fetch.mock.calls;
       const bodyEnviado = JSON.parse(chamadas[0][1].body);
@@ -317,57 +173,15 @@ describe('API mockada de reservas', () => {
       ]);
     });
 
-    it('permite envio de grupos com horários alternativos escolhidos pelo docente (W10)', async () => {
-      globalThis.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 201,
-        json: async () => ({ data: { id: 889 } }),
-      });
-
-      await criarReserva(
-        {
-          laboratorio: { id: 4, area_codigo: 'SAUDE' },
-          area: AREA_SAUDE_REAL,
-          turma: { ...TURMA_REAL, qtd_alunos: 70 },
-          pap_codigo: 'PAP-01',
-          horarios: [
-            {
-              data: '2026-11-20',
-              hora_inicio: '08:00',
-              hora_fim: '09:40',
-              grupo: 1,
-              qtd_alunos: 35,
-            },
-            {
-              data: '2026-11-20',
-              hora_inicio: '13:00',
-              hora_fim: '14:40',
-              grupo: 2,
-              qtd_alunos: 35,
-            },
-          ],
-        },
-        { useMocks: false },
-      );
-
-      const chamadas = globalThis.fetch.mock.calls;
-      const bodyEnviado = JSON.parse(chamadas[0][1].body);
-      expect(bodyEnviado.horarios).toHaveLength(2);
-      expect(bodyEnviado.horarios[1].hora_inicio).toBe('13:00');
-    });
-
-    it('não consulta mocks: sem turma ou área no pedido, recusa sem chamar o backend', async () => {
+    it('sem turma ou área no pedido, recusa sem chamar o backend', async () => {
       globalThis.fetch = jest.fn();
 
       await expect(
-        criarReserva(
-          {
-            laboratorio_id: 4,
-            turma_id: 2,
-            horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
-          },
-          { useMocks: false },
-        ),
+        criarReserva({
+          laboratorio_id: 4,
+          turma_id: 2,
+          horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40' }],
+        }),
       ).rejects.toMatchObject({ status: 400 });
       expect(globalThis.fetch).not.toHaveBeenCalled();
     });
@@ -379,16 +193,13 @@ describe('API mockada de reservas', () => {
         json: async () => ({ data: { id: 999 } }),
       });
 
-      await criarReserva(
-        {
-          laboratorio_id: 7,
-          area: AREA_TI_REAL,
-          turma: TURMA_REAL,
-          pap_codigo: 'IGNORADO',
-          horarios: [{ data: '2026-11-20', hora_inicio: '19:00', hora_fim: '20:30' }],
-        },
-        { useMocks: false },
-      );
+      await criarReserva({
+        laboratorio_id: 7,
+        area: AREA_TI_REAL,
+        turma: TURMA_REAL,
+        pap_codigo: 'IGNORADO',
+        horarios: [{ data: '2026-11-20', hora_inicio: '19:00', hora_fim: '20:30' }],
+      });
 
       const bodyEnviado = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
       expect(bodyEnviado.pap).toBeNull();
@@ -396,32 +207,8 @@ describe('API mockada de reservas', () => {
     });
   });
 
-  describe('Ações de aula e feedback (Modo Mock vs Modo Real)', () => {
-    it('iniciarAula e finalizarAula funcionam em modo mock', async () => {
-      const resInicio = await iniciarAula(101, { useMocks: true });
-      expect(resInicio.situacao_aula).toBe('EM_ANDAMENTO');
-
-      const resFim = await finalizarAula(101, { useMocks: true });
-      expect(resFim.situacao_aula).toBe('FINALIZADA');
-    });
-
-    it('enviarFeedback valida nota e registra com sucesso em modo mock', async () => {
-      await expect(
-        enviarFeedback({ reservaId: 101, nota: 0 }, { useMocks: true }),
-      ).rejects.toMatchObject({
-        status: 400,
-        message: expect.stringMatching(/entre 1 e 5/i),
-      });
-
-      const res = await enviarFeedback(
-        { reservaId: 101, nota: 5, comentario: 'Ótimo lab' },
-        { useMocks: true },
-      );
-      expect(res.id).toBe(101);
-      expect(res.nota).toBe(5);
-    });
-
-    it('em modo real (useMocks: false), iniciarAula, finalizarAula e enviarFeedback chamam a API real', async () => {
+  describe('Ações de aula e feedback', () => {
+    it('iniciarAula, finalizarAula e enviarFeedback chamam a API real', async () => {
       globalThis.fetch = jest
         .fn()
         .mockResolvedValueOnce({
@@ -449,24 +236,25 @@ describe('API mockada de reservas', () => {
           }),
         });
 
-      const inicio = await iniciarAula(101, { useMocks: false });
+      const inicio = await iniciarAula(101);
       expect(globalThis.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/reserva-blocos/101/inicio'),
         expect.objectContaining({ method: 'POST' }),
       );
       expect(inicio.situacao_aula).toBe('EM_ANDAMENTO');
 
-      const fim = await finalizarAula(101, { useMocks: false });
+      const fim = await finalizarAula(101);
       expect(globalThis.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/reserva-blocos/101/fim'),
         expect.objectContaining({ method: 'POST' }),
       );
       expect(fim.situacao_aula).toBe('FINALIZADA');
 
-      const feedback = await enviarFeedback(
-        { reservaBlocoId: 101, nota: 4, comentario: 'Muito bom' },
-        { useMocks: false },
-      );
+      const feedback = await enviarFeedback({
+        reservaBlocoId: 101,
+        nota: 4,
+        comentario: 'Muito bom',
+      });
       expect(globalThis.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/feedbacks'),
         expect.objectContaining({
@@ -480,13 +268,20 @@ describe('API mockada de reservas', () => {
       );
       expect(feedback.id).toBe(1);
     });
+
+    it('enviarFeedback recusa nota fora do intervalo 1 a 5', async () => {
+      await expect(enviarFeedback({ reservaBlocoId: 101, nota: 0 })).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringMatching(/entre 1 e 5/i),
+      });
+      await expect(enviarFeedback({ reservaBlocoId: 101, nota: 6 })).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringMatching(/entre 1 e 5/i),
+      });
+    });
   });
 
-  describe('Consultas e cancelamento de reservas no modo real (useMocks: false)', () => {
-    beforeEach(() => {
-      jest.restoreAllMocks();
-    });
-
+  describe('Consultas, aprovação, rejeição e cancelamento de reservas', () => {
     it('getMinhasReservas busca em /api/reservations/mine?periodo=proximas', async () => {
       globalThis.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -507,7 +302,7 @@ describe('API mockada de reservas', () => {
         }),
       });
 
-      const res = await getMinhasReservas(2, { useMocks: false });
+      const res = await getMinhasReservas();
       expect(globalThis.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/reservations/mine?periodo=proximas'),
         expect.any(Object),
@@ -524,9 +319,36 @@ describe('API mockada de reservas', () => {
         }),
       });
 
-      await getHistorico(2, { useMocks: false });
+      await getHistorico();
       expect(globalThis.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/reservations/mine?periodo=historico'),
+        expect.any(Object),
+      );
+    });
+
+    it('getReservas e getReservasPendentes buscam com parâmetros', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [] }),
+      });
+
+      await getReservas({
+        status: 'PENDENTE',
+        area: 'SAUDE',
+        laboratorio_id: 4,
+        data: '2026-11-20',
+      });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '/api/reservations?status=PENDENTE&area=SAUDE&laboratorio_id=4&data=2026-11-20',
+        ),
+        expect.any(Object),
+      );
+
+      await getReservasPendentes({ area: 'TI' });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations?status=PENDENTE&area=TI'),
         expect.any(Object),
       );
     });
@@ -545,12 +367,46 @@ describe('API mockada de reservas', () => {
         }),
       });
 
-      const res = await getReserva(42, { useMocks: false });
+      const res = await getReserva(42);
       expect(globalThis.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/reservations/42'),
         expect.any(Object),
       );
       expect(res.laboratorio.nome).toBe('Anatomia');
+    });
+
+    it('aprovarReserva dispara PATCH em /api/reservations/:id/approve', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ message: 'Aprovada' }),
+      });
+
+      await aprovarReserva(42, 'Tudo ok');
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/42/approve'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ justificativa: 'Tudo ok' }),
+        }),
+      );
+    });
+
+    it('rejeitarReserva dispara PATCH em /api/reservations/:id/reject', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ message: 'Rejeitada' }),
+      });
+
+      await rejeitarReserva(42, 'Falta técnico');
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/42/reject'),
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ justificativa: 'Falta técnico' }),
+        }),
+      );
     });
 
     it('cancelarReserva dispara PATCH em /api/reservations/:id/cancel', async () => {
@@ -562,7 +418,7 @@ describe('API mockada de reservas', () => {
         }),
       });
 
-      await cancelarReserva(42, { useMocks: false });
+      await cancelarReserva(42);
       expect(globalThis.fetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/reservations/42/cancel'),
         expect.objectContaining({ method: 'PATCH' }),
@@ -582,7 +438,7 @@ describe('API mockada de reservas', () => {
       window.URL.revokeObjectURL = jest.fn();
 
       try {
-        const sucesso = await downloadPap(42, 'teste.pdf', { useMocks: false });
+        const sucesso = await downloadPap(42, 'teste.pdf');
         expect(sucesso).toBe(true);
         expect(globalThis.fetch).toHaveBeenCalledWith(
           expect.stringContaining('/api/reservations/42/pap'),
