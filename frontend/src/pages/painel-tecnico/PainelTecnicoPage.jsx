@@ -4,6 +4,7 @@ import { useSession } from '@/entities/user';
 import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
 import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
+import { GestaoTurmas } from '@/widgets/gestao-turmas';
 import { FilaAprovacoes } from '@/widgets/fila-aprovacoes';
 import { RelatoriosOcupacao } from '@/widgets/relatorios-ocupacao';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
@@ -14,6 +15,7 @@ const PAINEIS = {
   laboratorios: () => <GradeLaboratorios />,
   aprovacoes: () => <FilaAprovacoes />,
   relatorios: () => <RelatoriosOcupacao />,
+  turmas: () => <GestaoTurmas />,
   usuarios: () => <GestaoUsuarios />,
 };
 

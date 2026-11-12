@@ -223,8 +223,9 @@ npm run dev
     - No modo real (`dev:real`), os botões Começar/Finalizar aula e feedback não são exibidos (o backend não possui essas rotas ainda).
 16. **Outro Docente** (`docente2@serlabs.edu.br` / `docente123`):
     - Tentar consultar ou interagir com reservas pertencentes a outro docente retorna HTTP 403 Forbidden.
-17. **Coordenação**, aba **Laboratórios** e aba **Relatórios**:
+17. **Coordenação**, abas **Laboratórios**, **Turmas** e **Relatórios**:
     - Em **Laboratórios**: criar, editar, desativar e reativar laboratórios, visualizando a lista de equipamentos cadastrados (operacionais e em manutenção);
+    - Em **Turmas**: listar, buscar, filtrar, criar, editar, desativar e reativar turmas, com exibição do docente responsável e suporte a busca por código, curso, disciplina ou líder;
     - Em **Relatórios**: visualize a taxa de ocupação do mês, horas reservadas, docentes mais frequentes, horários de pico, métricas gerenciais e realize o download da planilha pelo botão **Exportar CSV**.
 18. **Minha conta** (todos os perfis):
     - Visualizar os dados cadastrais e realizar a alteração de senha de acesso.

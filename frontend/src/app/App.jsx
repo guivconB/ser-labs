@@ -4,9 +4,11 @@ import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { IntroPage } from '@/pages/intro';
 import { LoginPage } from '@/pages/login';
 import { MinhaContaPage } from '@/pages/minha-conta';
+import { NaoEncontradaPage } from '@/pages/nao-encontrada';
 import { PainelDocentePage } from '@/pages/painel-docente';
 import { PainelLaboratorioPage } from '@/pages/painel-laboratorio';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
+import { SemPermissaoPage } from '@/pages/sem-permissao';
 import { TrocarSenhaPage } from '@/pages/trocar-senha';
 import { ROUTES } from '@/shared/config/routes.js';
 import { ToastProvider } from '@/shared/ui/Toast';
@@ -43,14 +45,8 @@ function App() {
               <Route path={ROUTES.DASHBOARD_LABORATORIO} element={<PainelLaboratorioPage />} />
             </Route>
 
-            <Route
-              path="*"
-              element={
-                <div style={{ padding: '2rem' }}>
-                  <h1>404 - Página não encontrada</h1>
-                </div>
-              }
-            />
+            <Route path={ROUTES.SEM_PERMISSAO} element={<SemPermissaoPage />} />
+            <Route path="*" element={<NaoEncontradaPage />} />
           </Routes>
         </BrowserRouter>
       </ToastProvider>

@@ -101,16 +101,17 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
       );
     });
 
-    it('não vê Relatórios nem Usuários', () => {
+    it('não vê Relatórios, Turmas nem Usuários', () => {
       renderComo('TECNICO');
 
       expect(screen.queryByRole('tab', { name: 'Relatórios' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Turmas' })).not.toBeInTheDocument();
       expect(screen.queryByRole('tab', { name: 'Usuários' })).not.toBeInTheDocument();
     });
   });
 
   describe('como Coordenação', () => {
-    it('vê as abas do Técnico mais Relatórios e Usuários', () => {
+    it('vê as abas do Técnico mais Relatórios, Turmas e Usuários', () => {
       renderComo('COORDENACAO');
 
       expect(nomesDasAbas()).toEqual([
@@ -118,19 +119,23 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
         'Laboratórios',
         'Aprovações',
         'Relatórios',
+        'Turmas',
         'Usuários',
       ]);
     });
 
-    it('abre as áreas extras (Relatórios e Usuários)', async () => {
+    it('abre as áreas extras (Relatórios, Turmas e Usuários)', async () => {
       renderComo('COORDENACAO');
 
       fireEvent.click(screen.getByRole('tab', { name: 'Relatórios' }));
       expect(await screen.findByRole('heading', { name: 'Relatórios' })).toBeInTheDocument();
       expect(screen.queryByText('Em construção')).not.toBeInTheDocument();
 
+      fireEvent.click(screen.getByRole('tab', { name: 'Turmas' }));
+      expect(await screen.findByRole('heading', { name: 'Turmas' })).toBeInTheDocument();
+
       fireEvent.click(screen.getByRole('tab', { name: 'Usuários' }));
-      expect(screen.getByRole('heading', { name: 'Usuários' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Usuários' })).toBeInTheDocument();
     });
   });
 });

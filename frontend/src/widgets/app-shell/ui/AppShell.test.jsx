@@ -54,7 +54,7 @@ describe('AppShell (Bloco B)', () => {
     ]);
   });
 
-  it('exibe todas as abas do Técnico mais Relatórios e Usuários para a Coordenação', () => {
+  it('exibe todas as abas do Técnico mais Relatórios, Turmas e Usuários para a Coordenação', () => {
     renderShellWithPerfil('COORDENACAO');
 
     const tabs = screen.getAllByRole('tab');
@@ -63,6 +63,7 @@ describe('AppShell (Bloco B)', () => {
       'Laboratórios',
       'Aprovações',
       'Relatórios',
+      'Turmas',
       'Usuários',
     ]);
   });
