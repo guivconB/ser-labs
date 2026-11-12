@@ -1,11 +1,21 @@
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import {
+  cancelarReserva,
   criarReserva,
+  downloadPap,
+  enviarFeedback,
+  finalizarAula,
   getHistorico,
   getMinhasReservas,
+  getReserva,
   getReservasPendentes,
+  iniciarAula,
   resetMockReservas,
 } from './reservaApi.js';
+
+jest.mock('@/shared/config/env.js', () => ({
+  env: { useMocks: true, dev: true },
+}));
 
 const DOCENTE_ID = 2;
 
@@ -331,6 +341,156 @@ describe('API mockada de reservas', () => {
       const bodyEnviado = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
       expect(bodyEnviado.pap).toBeNull();
       expect(bodyEnviado.qtd_alunos).toBe(35);
+    });
+  });
+
+  describe('Ações de aula e feedback (Modo Mock vs Modo Real)', () => {
+    it('iniciarAula e finalizarAula funcionam em modo mock', async () => {
+      const resInicio = await iniciarAula(101, { useMocks: true });
+      expect(resInicio.situacao_aula).toBe('EM_ANDAMENTO');
+
+      const resFim = await finalizarAula(101, { useMocks: true });
+      expect(resFim.situacao_aula).toBe('FINALIZADA');
+    });
+
+    it('enviarFeedback valida nota e registra com sucesso em modo mock', async () => {
+      await expect(
+        enviarFeedback({ reservaId: 101, nota: 0 }, { useMocks: true }),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: expect.stringMatching(/entre 1 e 5/i),
+      });
+
+      const res = await enviarFeedback(
+        { reservaId: 101, nota: 5, comentario: 'Ótimo lab' },
+        { useMocks: true },
+      );
+      expect(res.id).toBe(101);
+      expect(res.nota).toBe(5);
+    });
+
+    it('em modo real (useMocks: false), iniciarAula, finalizarAula e enviarFeedback lançam erro 501', async () => {
+      await expect(iniciarAula(101, { useMocks: false })).rejects.toMatchObject({
+        status: 501,
+        message: expect.stringMatching(/ainda não disponível no servidor/i),
+      });
+
+      await expect(finalizarAula(101, { useMocks: false })).rejects.toMatchObject({
+        status: 501,
+        message: expect.stringMatching(/ainda não disponível no servidor/i),
+      });
+
+      await expect(
+        enviarFeedback({ reservaId: 101, nota: 4 }, { useMocks: false }),
+      ).rejects.toMatchObject({
+        status: 501,
+        message: expect.stringMatching(/ainda não disponível no servidor/i),
+      });
+    });
+  });
+
+  describe('Consultas e cancelamento de reservas no modo real (useMocks: false)', () => {
+    beforeEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('getMinhasReservas busca em /api/reservations/mine?periodo=proximas', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            {
+              id: 1,
+              bloco_id: 10,
+              data: '2026-11-20',
+              hora_inicio: '08:00',
+              hora_fim: '09:40',
+              laboratorio_id: 2,
+              laboratorio_nome: 'Lab 2',
+              area: 'TI',
+            },
+          ],
+        }),
+      });
+
+      const res = await getMinhasReservas(2, { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/mine?periodo=proximas'),
+        expect.any(Object),
+      );
+      expect(res[0].laboratorio.nome).toBe('Lab 2');
+    });
+
+    it('getHistorico busca em /api/reservations/mine?periodo=historico', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [],
+        }),
+      });
+
+      await getHistorico(2, { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/mine?periodo=historico'),
+        expect.any(Object),
+      );
+    });
+
+    it('getReserva busca em /api/reservations/:id', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            id: 42,
+            laboratorio_id: 3,
+            laboratorio_nome: 'Anatomia',
+            area: 'SAUDE',
+          },
+        }),
+      });
+
+      const res = await getReserva(42, { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/42'),
+        expect.any(Object),
+      );
+      expect(res.laboratorio.nome).toBe('Anatomia');
+    });
+
+    it('cancelarReserva dispara PATCH em /api/reservations/:id/cancel', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: { message: 'Reserva cancelada com sucesso' },
+        }),
+      });
+
+      await cancelarReserva(42, { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/42/cancel'),
+        expect.objectContaining({ method: 'PATCH' }),
+      );
+    });
+
+    it('downloadPap busca em /api/reservations/:id/pap e dispara download', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        blob: async () => new Blob(['pdf-data']),
+      });
+      const appendSpy = jest.spyOn(document.body, 'appendChild');
+
+      const sucesso = await downloadPap(42, 'teste.pdf', { useMocks: false });
+      expect(sucesso).toBe(true);
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/42/pap'),
+        expect.any(Object),
+      );
+      expect(appendSpy).toHaveBeenCalled();
     });
   });
 });

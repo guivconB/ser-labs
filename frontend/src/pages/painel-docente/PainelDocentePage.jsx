@@ -1,18 +1,30 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ReservaCard, getHistorico, getMinhasReservas, getStatusLabel } from '@/entities/reserva';
+import {
+  ReservaCard,
+  ReservaDetalhesModal,
+  finalizarAula,
+  getHistorico,
+  getMinhasReservas,
+  getStatusLabel,
+  iniciarAula,
+} from '@/entities/reserva';
 import { useSession } from '@/entities/user';
 import { AgendarLabModal } from '@/features/agendar-lab';
+import { ModalFeedbackLab } from '@/features/feedback-aula';
+import { env } from '@/shared/config/env.js';
 import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Carousel } from '@/shared/ui/Carousel';
 import { Modal } from '@/shared/ui/Modal';
+import { useToast } from '@/shared/ui/Toast';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import './PainelDocentePage.css';
 
 export function PainelDocentePage() {
   const { user } = useSession();
   const userId = user?.id;
+  const toast = useToast();
   // Quem vem da página "Minha conta" chega com a aba pedida em location.state
   const { state } = useLocation();
   const abaPedida = state?.tab;
@@ -25,14 +37,42 @@ export function PainelDocentePage() {
   const [reloadTick, setReloadTick] = useState(0);
   const [buscaHistorico, setBuscaHistorico] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  // O modal de detalhes mostra a lista do histórico ou uma reserva (nunca os dois)
   const [historicoListaAberto, setHistoricoListaAberto] = useState(false);
   const [reservaSelecionada, setReservaSelecionada] = useState(null);
-  const detalhesAbertos = historicoListaAberto || reservaSelecionada !== null;
+  const [feedbackModalReserva, setFeedbackModalReserva] = useState(null);
 
-  const fecharDetalhes = () => {
-    setHistoricoListaAberto(false);
-    setReservaSelecionada(null);
+  const handleComecarAula = async (reserva) => {
+    try {
+      await iniciarAula(reserva.id);
+      setProximas((prev) =>
+        prev.map((item) =>
+          item.id === reserva.id ? { ...item, situacao_aula: 'EM_ANDAMENTO' } : item,
+        ),
+      );
+      toast.success(`Aula iniciada em ${reserva.laboratorio?.nome || 'laboratório'}!`);
+    } catch (err) {
+      toast.error(err?.message || 'Erro ao iniciar aula.');
+    }
+  };
+
+  const handleFinalizarAula = async (reserva) => {
+    try {
+      await finalizarAula(reserva.id);
+      setProximas((prev) =>
+        prev.map((item) =>
+          item.id === reserva.id ? { ...item, situacao_aula: 'FINALIZADA' } : item,
+        ),
+      );
+      toast.success('Aula finalizada com sucesso!');
+      setFeedbackModalReserva(reserva);
+    } catch (err) {
+      toast.error(err?.message || 'Erro ao finalizar aula.');
+    }
+  };
+
+  const handleReservaCancelada = (id) => {
+    setProximas((prev) => prev.filter((item) => item.id !== id));
+    setReloadTick((prev) => prev + 1);
   };
 
   useEffect(() => {
@@ -165,6 +205,8 @@ export function PainelDocentePage() {
                               reserva={reserva}
                               variant="proxima"
                               onVerDetalhes={setReservaSelecionada}
+                              onComecarAula={env.useMocks ? handleComecarAula : undefined}
+                              onFinalizarAula={env.useMocks ? handleFinalizarAula : undefined}
                             />
                           ))}
                         </Carousel>
@@ -271,89 +313,61 @@ export function PainelDocentePage() {
             onCriada={() => setReloadTick((prev) => prev + 1)}
           />
 
-          {/* Modal "Ver Detalhes" do Histórico ou de uma Reserva (C4) */}
+          {/* Modal "Ver Detalhes" do Histórico (C4) */}
           <Modal
-            open={detalhesAbertos}
-            onClose={fecharDetalhes}
+            open={historicoListaAberto}
+            onClose={() => setHistoricoListaAberto(false)}
             size="lg"
-            title={
-              historicoListaAberto
-                ? `Detalhes do Histórico (${historicoFiltrado.length})`
-                : reservaSelecionada
-                  ? `Reserva ${reservaSelecionada.codigo}`
-                  : ''
-            }
-            footer={<Button onClick={fecharDetalhes}>Fechar</Button>}
+            title={`Detalhes do Histórico (${historicoFiltrado.length})`}
+            footer={<Button onClick={() => setHistoricoListaAberto(false)}>Fechar</Button>}
           >
-            {historicoListaAberto ? (
-              <div className="painel-docente__table-wrapper">
-                <table className="painel-docente__table">
-                  <thead>
-                    <tr>
-                      <th>Código</th>
-                      <th>Laboratório</th>
-                      <th>Disciplina / Turma</th>
-                      <th>Data e Hora</th>
-                      <th>Status</th>
+            <div className="painel-docente__table-wrapper">
+              <table className="painel-docente__table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Laboratório</th>
+                    <th>Disciplina / Turma</th>
+                    <th>Data e Hora</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historicoFiltrado.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <code>{item.codigo}</code>
+                      </td>
+                      <td>{item.laboratorio?.nome}</td>
+                      <td>
+                        {item.disciplina} ({item.periodo_turma})
+                      </td>
+                      <td>
+                        {formatRelativeDate(item.data)} · {item.hora_inicio}–{item.hora_fim}
+                      </td>
+                      <td>{getStatusLabel(item.status)}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {historicoFiltrado.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <code>{item.codigo}</code>
-                        </td>
-                        <td>{item.laboratorio?.nome}</td>
-                        <td>
-                          {item.disciplina} ({item.periodo_turma})
-                        </td>
-                        <td>
-                          {formatRelativeDate(item.data)} · {item.hora_inicio}–{item.hora_fim}
-                        </td>
-                        <td>{getStatusLabel(item.status)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              reservaSelecionada && (
-                <dl className="painel-docente__modal-dl">
-                  <div>
-                    <dt>Laboratório</dt>
-                    <dd>{reservaSelecionada.laboratorio?.nome}</dd>
-                  </div>
-                  <div>
-                    <dt>Data e Horário</dt>
-                    <dd>
-                      {formatRelativeDate(reservaSelecionada.data)} (
-                      {reservaSelecionada.hora_inicio} – {reservaSelecionada.hora_fim})
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Curso / Disciplina</dt>
-                    <dd>
-                      {reservaSelecionada.curso} · {reservaSelecionada.disciplina}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Turma / Qtd. Alunos</dt>
-                    <dd>
-                      {reservaSelecionada.periodo_turma} · {reservaSelecionada.qtd_alunos} alunos
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>PAPS</dt>
-                    <dd>{reservaSelecionada.pap_codigo ?? 'Não aplicável'}</dd>
-                  </div>
-                  <div>
-                    <dt>Status</dt>
-                    <dd>{getStatusLabel(reservaSelecionada.status)}</dd>
-                  </div>
-                </dl>
-              )
-            )}
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Modal>
+
+          {/* Modal Completo de Detalhes da Reserva com Cancelamento */}
+          <ReservaDetalhesModal
+            open={Boolean(reservaSelecionada)}
+            reserva={reservaSelecionada}
+            onClose={() => setReservaSelecionada(null)}
+            onCancelada={handleReservaCancelada}
+          />
+
+          {/* Modal de Feedback pós-aula */}
+          <ModalFeedbackLab
+            open={Boolean(feedbackModalReserva)}
+            reserva={feedbackModalReserva}
+            onClose={() => setFeedbackModalReserva(null)}
+            onFeedbackEnviado={() => setReloadTick((prev) => prev + 1)}
+          />
         </div>
       )}
     </AppShell>
