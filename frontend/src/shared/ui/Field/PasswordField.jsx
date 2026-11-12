@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TextField } from '@/shared/ui/Field';
+import { TextField } from './TextField.jsx';
 import './PasswordField.css';
 
 // Campo de senha com botão "Mostrar/Ocultar". O botão é alcançável pelo teclado (Tab)
