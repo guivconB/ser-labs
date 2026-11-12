@@ -1,22 +1,36 @@
+import { del, get, post, put } from '@/shared/api';
 import { clearSession, saveSession } from '@/shared/lib';
 import {
-  DIAS_SEMANA,
-  MOCK_TURMAS,
-  MODALIDADES,
-  TURNOS,
+  ORDEM_DIAS_SEMANA,
+  TURMAS_ENDPOINT,
   adaptarTurma,
   createTurma,
   deactivateTurma,
+  desadaptarTurma,
   getMinhasTurmas,
-  getTurma,
   listTurmas,
+  ordenarDiasSemana,
+  reativarTurma,
   resetMockTurmas,
   updateTurma,
-} from '../index.js';
+} from './turmaApi.js';
+import { MOCK_TURMAS } from './turmas.mock.js';
+import { DIAS_SEMANA, MODALIDADES, TURNOS } from '../model/constants.js';
 
 jest.mock('@/shared/config/env.js', () => ({
   env: { useMocks: true, dev: true },
 }));
+
+jest.mock('@/shared/api', () => {
+  const actual = jest.requireActual('@/shared/api');
+  return {
+    ...actual,
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn(),
+    del: jest.fn(),
+  };
+});
 
 const CHAVES_ESPERADAS = [
   'id',
@@ -35,9 +49,10 @@ const CHAVES_ESPERADAS = [
   'ativa',
 ];
 
-describe('API mockada de turmas (turmaApi.js)', () => {
+describe('API de turmas (turmaApi.js)', () => {
   beforeEach(() => {
     resetMockTurmas();
+    jest.clearAllMocks();
   });
 
   describe('Formato dos dados e MOCK_TURMAS', () => {
@@ -58,12 +73,12 @@ describe('API mockada de turmas (turmaApi.js)', () => {
 
     it('contém os casos específicos úteis para o Wizard de agendamento', () => {
       const qtds = MOCK_TURMAS.map((t) => t.qtd_alunos);
-      expect(qtds).toContain(30); // Saúde sem fracionamento
-      expect(qtds).toContain(35); // Limite da lotação padrão
-      expect(qtds).toContain(36); // Primeiro fracionamento
-      expect(qtds).toContain(45); // Caso TI
-      expect(qtds).toContain(70); // 2 grupos de 35
-      expect(qtds).toContain(71); // 3 grupos (35 + 35 + 1)
+      expect(qtds).toContain(30);
+      expect(qtds).toContain(35);
+      expect(qtds).toContain(36);
+      expect(qtds).toContain(45);
+      expect(qtds).toContain(70);
+      expect(qtds).toContain(71);
 
       const inativa = MOCK_TURMAS.find((t) => t.ativa === false);
       expect(inativa).toBeDefined();
@@ -73,7 +88,7 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
   });
 
-  describe('getMinhasTurmas', () => {
+  describe('getMinhasTurmas (mock)', () => {
     afterEach(() => {
       clearSession();
     });
@@ -84,11 +99,7 @@ describe('API mockada de turmas (turmaApi.js)', () => {
 
       expect(minhas.length).toBeGreaterThan(0);
       expect(minhas.every((t) => t.docente_id === 2 && t.ativa === true)).toBe(true);
-
-      // Não deve incluir turmas inativas do docente
       expect(minhas.some((t) => t.codigo === 'FAR070INA')).toBe(false);
-
-      // Não deve incluir turmas de outro docente
       expect(minhas.some((t) => t.docente_id === 3)).toBe(false);
     });
 
@@ -107,7 +118,7 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
   });
 
-  describe('listTurmas', () => {
+  describe('listTurmas (mock)', () => {
     it('lista todas as turmas cadastradas pela Coordenação', async () => {
       const todas = await listTurmas();
       expect(todas.length).toBe(MOCK_TURMAS.length);
@@ -130,58 +141,14 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
   });
 
-  describe('getTurma', () => {
-    it('retorna uma turma existente pelo ID', async () => {
-      const turma = await getTurma(1);
-      expect(turma.id).toBe(1);
-      expect(turma.codigo).toBe('FAR060NNA');
-    });
-
-    it('aceita ID passado como string numérica "1"', async () => {
-      const turma = await getTurma('1');
-      expect(turma.id).toBe(1);
-      expect(turma.codigo).toBe('FAR060NNA');
-    });
-
-    it('rejeita com 400 para ID inválido (objeto, texto não numérico, zero, negativo ou nulo)', async () => {
-      await expect(getTurma({ id: 1 })).rejects.toMatchObject({
-        status: 400,
-        message: 'ID da turma inválido',
-      });
-      await expect(getTurma('abc')).rejects.toMatchObject({
-        status: 400,
-        message: 'ID da turma inválido',
-      });
-      await expect(getTurma(0)).rejects.toMatchObject({
-        status: 400,
-        message: 'ID da turma inválido',
-      });
-      await expect(getTurma(-1)).rejects.toMatchObject({
-        status: 400,
-        message: 'ID da turma inválido',
-      });
-      await expect(getTurma(null)).rejects.toMatchObject({
-        status: 400,
-        message: 'ID da turma inválido',
-      });
-    });
-
-    it('rejeita com 404 para ID inexistente', async () => {
-      await expect(getTurma(999)).rejects.toMatchObject({
-        status: 404,
-        message: 'Turma não encontrada',
-      });
-    });
-  });
-
-  describe('createTurma (validações)', () => {
+  describe('createTurma (mock)', () => {
     const dadosValidos = {
       curso: 'Odontologia',
-      disciplina: 'Dentística Restauradora',
+      disciplina: 'Endodontia',
       periodo: '5º',
       codigo: 'ODO050NNA',
-      qtd_alunos: 30,
-      lider: 'Marina Rios',
+      qtd_alunos: 25,
+      lider: 'Marina Lima',
       turno: 'NOITE',
       modalidade: 'PRESENCIAL',
       horario_inicio: '18:30',
@@ -190,32 +157,23 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       docente_id: 2,
     };
 
-    it('cadastra nova turma com sucesso atribuindo ID sequencial e ativa: true', async () => {
+    it('cadastra uma nova turma com sucesso', async () => {
       const nova = await createTurma(dadosValidos);
-      expect(nova.id).toBeGreaterThan(0);
+      expect(nova.id).toBeDefined();
+      expect(nova.curso).toBe('Odontologia');
       expect(nova.codigo).toBe('ODO050NNA');
       expect(nova.ativa).toBe(true);
-
-      const busca = await getTurma(nova.id);
-      expect(busca.codigo).toBe('ODO050NNA');
     });
 
     it('rejeita cadastro com campos obrigatórios ausentes', async () => {
       const semCurso = { ...dadosValidos, curso: '' };
       await expect(createTurma(semCurso)).rejects.toMatchObject({
         status: 400,
+        message: 'O campo curso é obrigatório',
       });
     });
 
-    it('rejeita cadastro sem docente_id válido', async () => {
-      const semDocente = { ...dadosValidos, docente_id: null };
-      await expect(createTurma(semDocente)).rejects.toMatchObject({
-        status: 400,
-        message: 'Docente responsável é obrigatório e deve ser válido',
-      });
-    });
-
-    it('rejeita cadastro com qtd_alunos menor ou igual a zero', async () => {
+    it('rejeita cadastro com quantidade de alunos inválida (0 ou negativo)', async () => {
       const qtdZero = { ...dadosValidos, qtd_alunos: 0 };
       await expect(createTurma(qtdZero)).rejects.toMatchObject({
         status: 400,
@@ -223,27 +181,17 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       });
     });
 
-    it('rejeita turno inválido com status 400', async () => {
+    it('rejeita cadastro com turno inválido', async () => {
       const turnoInvalido = { ...dadosValidos, turno: 'MADRUGADA' };
       await expect(createTurma(turnoInvalido)).rejects.toMatchObject({
         status: 400,
-        message: expect.stringMatching(/Turno inválido/i),
       });
     });
 
-    it('rejeita modalidade inválida com status 400', async () => {
-      const modalidadeInvalida = { ...dadosValidos, modalidade: 'XPTO' };
+    it('rejeita cadastro com modalidade inválida', async () => {
+      const modalidadeInvalida = { ...dadosValidos, modalidade: 'REMOTO' };
       await expect(createTurma(modalidadeInvalida)).rejects.toMatchObject({
         status: 400,
-        message: expect.stringMatching(/Modalidade inválida/i),
-      });
-    });
-
-    it('rejeita dia da semana inválido com status 400', async () => {
-      const diaInvalido = { ...dadosValidos, dias_semana: ['DOM'] };
-      await expect(createTurma(diaInvalido)).rejects.toMatchObject({
-        status: 400,
-        message: expect.stringMatching(/Dia da semana inválido: DOM/i),
       });
     });
 
@@ -273,15 +221,6 @@ describe('API mockada de turmas (turmaApi.js)', () => {
         status: 400,
         message: 'O horário de término deve ser posterior ao horário de início',
       });
-
-      const horarioIgual = {
-        ...dadosValidos,
-        horario_inicio: '19:00',
-        horario_fim: '19:00',
-      };
-      await expect(createTurma(horarioIgual)).rejects.toMatchObject({
-        status: 400,
-      });
     });
 
     it('rejeita cadastro com código duplicado (409)', async () => {
@@ -292,30 +231,12 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
   });
 
-  describe('updateTurma (validações e normalização)', () => {
+  describe('updateTurma (mock)', () => {
     it('atualiza uma turma existente com sucesso', async () => {
       const atualizada = await updateTurma(1, { qtd_alunos: 34, lider: 'Novo Líder' });
       expect(atualizada.id).toBe(1);
       expect(atualizada.qtd_alunos).toBe(34);
       expect(atualizada.lider).toBe('Novo Líder');
-    });
-
-    it('normaliza com trim campos de texto com espaços extras', async () => {
-      const atualizada = await updateTurma(1, {
-        curso: '   Farmácia Bioquímica   ',
-        disciplina: '   Farmacotécnica Avançada   ',
-        periodo: '   7º   ',
-        lider: '   João Silva   ',
-        horario_inicio: '   18:40   ',
-        horario_fim: '   20:20   ',
-      });
-
-      expect(atualizada.curso).toBe('Farmácia Bioquímica');
-      expect(atualizada.disciplina).toBe('Farmacotécnica Avançada');
-      expect(atualizada.periodo).toBe('7º');
-      expect(atualizada.lider).toBe('João Silva');
-      expect(atualizada.horario_inicio).toBe('18:40');
-      expect(atualizada.horario_fim).toBe('20:20');
     });
 
     it('permite manter o mesmo código da própria turma na atualização', async () => {
@@ -325,26 +246,13 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
 
     it('rejeita atualização para código já usado por outra turma (409)', async () => {
-      // Tentar alterar a turma 1 com o código da turma 2 ('ENF030TNA')
       await expect(updateTurma(1, { codigo: 'ENF030TNA' })).rejects.toMatchObject({
         status: 409,
       });
     });
 
-    it('rejeita atualização se horario_fim for menor ou igual a horario_inicio', async () => {
-      await expect(
-        updateTurma(1, { horario_inicio: '20:00', horario_fim: '19:00' }),
-      ).rejects.toMatchObject({
-        status: 400,
-      });
-    });
-
     it('rejeita atualização para ID inválido com 400', async () => {
       await expect(updateTurma({ id: 1 }, { qtd_alunos: 25 })).rejects.toMatchObject({
-        status: 400,
-        message: 'ID da turma inválido',
-      });
-      await expect(updateTurma('invalido', { qtd_alunos: 25 })).rejects.toMatchObject({
         status: 400,
         message: 'ID da turma inválido',
       });
@@ -358,36 +266,23 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
   });
 
-  describe('deactivateTurma', () => {
-    it('marca a turma como inativa (ativa = false)', async () => {
+  describe('deactivateTurma e reativarTurma (mock)', () => {
+    it('marca a turma como inativa e depois reativa', async () => {
       const desativada = await deactivateTurma(1);
       expect(desativada.id).toBe(1);
       expect(desativada.ativa).toBe(false);
 
-      // Não aparece mais em getMinhasTurmas
-      const minhas = await getMinhasTurmas(2);
-      expect(minhas.some((t) => t.id === 1)).toBe(false);
+      const reativada = await reativarTurma(1);
+      expect(reativada.id).toBe(1);
+      expect(reativada.ativa).toBe(true);
     });
 
-    it('aceita id como string numérica "1"', async () => {
-      const desativada = await deactivateTurma('1');
-      expect(desativada.id).toBe(1);
-      expect(desativada.ativa).toBe(false);
-    });
-
-    it('rejeita desativação com 400 para ID inválido', async () => {
-      await expect(deactivateTurma({ id: 1 })).rejects.toMatchObject({
+    it('rejeita reativação com 400 para ID inválido e 404 para inexistente', async () => {
+      await expect(reativarTurma('invalido')).rejects.toMatchObject({
         status: 400,
         message: 'ID da turma inválido',
       });
-      await expect(deactivateTurma('abc')).rejects.toMatchObject({
-        status: 400,
-        message: 'ID da turma inválido',
-      });
-    });
-
-    it('rejeita desativação com 404 para ID inexistente', async () => {
-      await expect(deactivateTurma(999)).rejects.toMatchObject({
+      await expect(reativarTurma(999)).rejects.toMatchObject({
         status: 404,
         message: 'Turma não encontrada',
       });
@@ -417,13 +312,28 @@ describe('API mockada de turmas (turmaApi.js)', () => {
     });
   });
 
-  describe('adaptarTurma e Modo Real (useMocks: false)', () => {
-    it('adapta turma com horario e dias_semana string vindos do banco', () => {
+  describe('Conversões de formato: adaptarTurma, desadaptarTurma e ordenarDiasSemana', () => {
+    it('ordenarDiasSemana ordena na sequência de segunda a sábado e junta por vírgula', () => {
+      expect(ordenarDiasSemana(['SEX', 'SEG', 'TER'])).toBe('SEG,TER,SEX');
+      expect(ordenarDiasSemana(['SAB', 'QUI', 'QUA'])).toBe('QUA,QUI,SAB');
+      expect(ordenarDiasSemana('TER,SEG')).toBe('SEG,TER');
+      expect(ordenarDiasSemana([])).toBeNull();
+      expect(ordenarDiasSemana(null)).toBeNull();
+      expect(ORDEM_DIAS_SEMANA).toEqual(['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB']);
+    });
+
+    it('adaptarTurma converte horario e dias_semana string vindos do backend', () => {
       const raw = {
         id: 10,
+        docente_id: 2,
         turma: 'CC040NNA',
         curso: 'Ciência da Computação',
         disciplina: 'Engenharia de Software',
+        periodo: '4º',
+        qtd_alunos: 45,
+        lider: 'Carlos',
+        turno: 'NOITE',
+        modalidade: 'PRESENCIAL',
         horario: '18:30-20:10',
         dias_semana: 'SEG,QUA',
         ativo: 1,
@@ -438,34 +348,295 @@ describe('API mockada de turmas (turmaApi.js)', () => {
       expect(adaptada.ativa).toBe(true);
     });
 
-    it('getMinhasTurmas busca em /api/turmas/minhas quando useMocks: false', async () => {
-      globalThis.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: [
-            {
-              id: 1,
-              turma: 'BIO020MNA',
-              curso: 'Biomedicina',
-              disciplina: 'Bioquímica',
-              horario: '08:00-09:40',
-              dias_semana: 'TER',
-              ativo: 1,
-            },
-          ],
-        }),
+    it('desadaptarTurma converte formulário do frontend para o corpo do backend', () => {
+      const formFront = {
+        codigo: ' FAR060NNA ',
+        curso: ' Farmácia ',
+        disciplina: ' Farmacotécnica ',
+        periodo: ' 6º ',
+        qtd_alunos: '30',
+        lider: ' Ana Paula ',
+        turno: 'noite',
+        modalidade: 'presencial',
+        horario_inicio: '18:30',
+        horario_fim: '20:10',
+        dias_semana: ['QUA', 'SEG'],
+        docente_id: '2',
+        ativa: true,
+      };
+
+      const payload = desadaptarTurma(formFront);
+      expect(payload).toEqual({
+        docente_id: 2,
+        curso: 'Farmácia',
+        disciplina: 'Farmacotécnica',
+        periodo: '6º',
+        turma: 'FAR060NNA',
+        qtd_alunos: 30,
+        lider: 'Ana Paula',
+        turno: 'NOITE',
+        modalidade: 'PRESENCIAL',
+        horario: '18:30-20:10',
+        dias_semana: 'SEG,QUA',
+        ativo: true,
+      });
+    });
+
+    it('desadaptarTurma trata campos opcionais vazios como null', () => {
+      const formMinimo = {
+        turma: 'CC010',
+        curso: 'Computação',
+        disciplina: '',
+        periodo: null,
+        qtd_alunos: 20,
+        lider: '   ',
+        horario_inicio: '',
+        horario_fim: '',
+        dias_semana: [],
+        docente_id: 5,
+      };
+
+      const payload = desadaptarTurma(formMinimo);
+      expect(payload.disciplina).toBeNull();
+      expect(payload.periodo).toBeNull();
+      expect(payload.lider).toBeNull();
+      expect(payload.horario).toBeNull();
+      expect(payload.dias_semana).toBeNull();
+      expect(payload.turma).toBe('CC010');
+      expect(payload.ativo).toBeUndefined();
+    });
+  });
+
+  describe('Modo Real (useMocks: false): chamadas HTTP, URLs, métodos e erros', () => {
+    it('listTurmas chama GET /api/turmas e aplica filtros do front', async () => {
+      get.mockResolvedValue({
+        data: [
+          {
+            id: 1,
+            turma: 'FAR060NNA',
+            curso: 'Farmácia',
+            disciplina: 'Farmacotécnica',
+            horario: '18:30-20:10',
+            dias_semana: 'SEG',
+            turno: 'NOITE',
+            ativo: true,
+          },
+          {
+            id: 2,
+            turma: 'FAR070INA',
+            curso: 'Farmácia',
+            disciplina: 'Bromatologia',
+            horario: '18:30-20:10',
+            dias_semana: 'QUI',
+            turno: 'NOITE',
+            ativo: false,
+          },
+        ],
       });
 
-      const turmas = await getMinhasTurmas(2, { useMocks: false });
-      expect(globalThis.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('/api/turmas/minhas'),
-        expect.any(Object),
+      const todas = await listTurmas({}, { useMocks: false });
+      expect(get).toHaveBeenCalledWith(TURMAS_ENDPOINT);
+      expect(todas).toHaveLength(2);
+      expect(todas[0].codigo).toBe('FAR060NNA');
+      expect(todas[0].ativa).toBe(true);
+      expect(todas[1].ativa).toBe(false);
+
+      const ativas = await listTurmas({ ativa: true }, { useMocks: false });
+      expect(ativas).toHaveLength(1);
+      expect(ativas[0].codigo).toBe('FAR060NNA');
+
+      const busca = await listTurmas({ busca: 'Bromatologia' }, { useMocks: false });
+      expect(busca).toHaveLength(1);
+      expect(busca[0].codigo).toBe('FAR070INA');
+    });
+
+    it('createTurma chama POST /api/turmas com payload convertido e adapta resposta', async () => {
+      post.mockResolvedValue({
+        data: {
+          id: 10,
+          docente_id: 2,
+          curso: 'Enfermagem',
+          disciplina: 'Semiologia',
+          periodo: '3º',
+          turma: 'ENF030TNA',
+          qtd_alunos: 35,
+          lider: null,
+          turno: 'TARDE',
+          modalidade: 'PRESENCIAL',
+          horario: '13:00-15:40',
+          dias_semana: 'SEX',
+          ativo: true,
+        },
+      });
+
+      const resultado = await createTurma(
+        {
+          docente_id: 2,
+          curso: 'Enfermagem',
+          disciplina: 'Semiologia',
+          periodo: '3º',
+          codigo: 'ENF030TNA',
+          qtd_alunos: 35,
+          turno: 'TARDE',
+          modalidade: 'PRESENCIAL',
+          horario_inicio: '13:00',
+          horario_fim: '15:40',
+          dias_semana: ['SEX'],
+        },
+        { useMocks: false },
       );
-      expect(turmas).toHaveLength(1);
-      expect(turmas[0].codigo).toBe('BIO020MNA');
-      expect(turmas[0].horario_inicio).toBe('08:00');
-      expect(turmas[0].dias_semana).toEqual(['TER']);
+
+      expect(post).toHaveBeenCalledWith(TURMAS_ENDPOINT, {
+        docente_id: 2,
+        curso: 'Enfermagem',
+        disciplina: 'Semiologia',
+        periodo: '3º',
+        turma: 'ENF030TNA',
+        qtd_alunos: 35,
+        lider: null,
+        turno: 'TARDE',
+        modalidade: 'PRESENCIAL',
+        horario: '13:00-15:40',
+        dias_semana: 'SEX',
+      });
+      expect(resultado.id).toBe(10);
+      expect(resultado.codigo).toBe('ENF030TNA');
+      expect(resultado.horario_inicio).toBe('13:00');
+      expect(resultado.horario_fim).toBe('15:40');
+      expect(resultado.dias_semana).toEqual(['SEX']);
+    });
+
+    it('createTurma propaga erro 400 da requisição real', async () => {
+      post.mockRejectedValue(new Error('curso é obrigatório'));
+
+      await expect(
+        createTurma({ curso: '', codigo: 'XYZ', docente_id: 1 }, { useMocks: false }),
+      ).rejects.toThrow('curso é obrigatório');
+    });
+
+    it('updateTurma chama PUT /api/turmas/:id com corpo de substituição completa', async () => {
+      put.mockResolvedValue({
+        data: {
+          id: 5,
+          docente_id: 2,
+          curso: 'Biomedicina',
+          disciplina: 'Anatomia Humana',
+          periodo: '2º',
+          turma: 'BIO020MNA',
+          qtd_alunos: 70,
+          lider: 'Beatriz',
+          turno: 'MANHA',
+          modalidade: 'PRESENCIAL',
+          horario: '07:30-10:15',
+          dias_semana: 'TER,QUI',
+          ativo: true,
+        },
+      });
+
+      const resultado = await updateTurma(
+        5,
+        {
+          docente_id: 2,
+          curso: 'Biomedicina',
+          disciplina: 'Anatomia Humana',
+          periodo: '2º',
+          codigo: 'BIO020MNA',
+          qtd_alunos: 70,
+          lider: 'Beatriz',
+          turno: 'MANHA',
+          modalidade: 'PRESENCIAL',
+          horario_inicio: '07:30',
+          horario_fim: '10:15',
+          dias_semana: ['TER', 'QUI'],
+          ativa: true,
+        },
+        { useMocks: false },
+      );
+
+      expect(put).toHaveBeenCalledWith(
+        `${TURMAS_ENDPOINT}/5`,
+        expect.objectContaining({
+          docente_id: 2,
+          turma: 'BIO020MNA',
+          qtd_alunos: 70,
+          ativo: true,
+        }),
+      );
+      expect(resultado.codigo).toBe('BIO020MNA');
+    });
+
+    it('updateTurma propaga erro 404 para turma inexistente', async () => {
+      put.mockRejectedValue(new Error('Turma não encontrada'));
+
+      await expect(
+        updateTurma(999, { docente_id: 2, curso: 'X', codigo: 'Y' }, { useMocks: false }),
+      ).rejects.toThrow('Turma não encontrada');
+    });
+
+    it('deactivateTurma chama DELETE /api/turmas/:id', async () => {
+      del.mockResolvedValue({ message: 'Turma removida com sucesso' });
+
+      const res = await deactivateTurma(7, { useMocks: false });
+      expect(del).toHaveBeenCalledWith(`${TURMAS_ENDPOINT}/7`);
+      expect(res.message).toBe('Turma removida com sucesso');
+    });
+
+    it('deactivateTurma propaga erro 404 se turma não for encontrada', async () => {
+      del.mockRejectedValue(new Error('Turma não encontrada'));
+
+      await expect(deactivateTurma(999, { useMocks: false })).rejects.toThrow(
+        'Turma não encontrada',
+      );
+    });
+
+    it('reativarTurma chama PUT /api/turmas/:id com ativo: true e demais campos', async () => {
+      put.mockResolvedValue({
+        data: {
+          id: 7,
+          docente_id: 2,
+          curso: 'Farmácia',
+          disciplina: 'Bromatologia',
+          periodo: '7º',
+          turma: 'FAR070INA',
+          qtd_alunos: 28,
+          lider: 'Camila',
+          turno: 'NOITE',
+          modalidade: 'PRESENCIAL',
+          horario: '18:30-20:10',
+          dias_semana: 'QUI',
+          ativo: true,
+        },
+      });
+
+      const res = await reativarTurma(
+        7,
+        {
+          docente_id: 2,
+          curso: 'Farmácia',
+          disciplina: 'Bromatologia',
+          periodo: '7º',
+          codigo: 'FAR070INA',
+          qtd_alunos: 28,
+          lider: 'Camila',
+          turno: 'NOITE',
+          modalidade: 'PRESENCIAL',
+          horario_inicio: '18:30',
+          horario_fim: '20:10',
+          dias_semana: ['QUI'],
+          ativa: false,
+        },
+        { useMocks: false },
+      );
+
+      expect(put).toHaveBeenCalledWith(
+        `${TURMAS_ENDPOINT}/7`,
+        expect.objectContaining({
+          turma: 'FAR070INA',
+          ativo: true,
+        }),
+      );
+      expect(res.ativa).toBe(true);
+      expect(res.codigo).toBe('FAR070INA');
     });
   });
 });

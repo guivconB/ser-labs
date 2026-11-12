@@ -1,10 +1,13 @@
 export {
+  TURMAS_ENDPOINT,
   adaptarTurma,
+  converterTurmaParaBackend,
   createTurma,
   deactivateTurma,
+  desadaptarTurma,
   getMinhasTurmas,
-  getTurma,
   listTurmas,
+  reativarTurma,
   resetMockTurmas,
   updateTurma,
 } from './api/turmaApi.js';

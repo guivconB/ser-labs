@@ -36,6 +36,11 @@ export const DASHBOARD_TABS = Object.freeze([
     permissao: PERMISSOES.VER_RELATORIOS,
   },
   {
+    id: 'turmas',
+    label: 'Turmas',
+    permissao: PERMISSOES.GERENCIAR_TURMAS,
+  },
+  {
     id: 'usuarios',
     label: 'Usuários',
     permissao: PERMISSOES.GERENCIAR_USUARIOS,

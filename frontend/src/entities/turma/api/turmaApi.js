@@ -1,10 +1,44 @@
-import { get, mockError, mockResponse } from '@/shared/api';
+import { del, get, mockError, mockResponse, post, put } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
 import { getUser, timeToMinutes, validarId } from '@/shared/lib';
 import { DIAS_SEMANA, MODALIDADES, TURNOS } from '../model/constants.js';
 import { MOCK_TURMAS } from './turmas.mock.js';
 
+export const TURMAS_ENDPOINT = '/api/turmas';
+
+export const ORDEM_DIAS_SEMANA = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
+
+/**
+ * Ordena os dias da semana de segunda a sábado e formata como string separada por vírgula.
+ * Ex.: ['QUA', 'SEG'] -> 'SEG,QUA'
+ */
+export function ordenarDiasSemana(dias) {
+  if (!dias) return null;
+  const lista = Array.isArray(dias)
+    ? dias
+    : typeof dias === 'string'
+      ? dias.split(',').map((d) => d.trim().toUpperCase())
+      : [];
+  const set = new Set(lista.filter(Boolean));
+  const ordenados = ORDEM_DIAS_SEMANA.filter((d) => set.has(d));
+  return ordenados.length > 0 ? ordenados.join(',') : null;
+}
+
+export function formatarHorarioBackend(horarioInicio, horarioFim, horarioFallback) {
+  if (horarioInicio && horarioFim) {
+    return `${String(horarioInicio).trim()}-${String(horarioFim).trim()}`;
+  }
+  if (typeof horarioFallback === 'string' && horarioFallback.trim()) {
+    return horarioFallback.trim();
+  }
+  return null;
+}
+
+/**
+ * Converte os dados do backend para a convenção utilizada no frontend.
+ */
 export function adaptarTurma(t) {
+  if (!t || typeof t !== 'object') return t;
   let dias = t.dias_semana;
   if (typeof dias === 'string') {
     dias = dias.split(',').map((d) => d.trim().toUpperCase());
@@ -26,6 +60,41 @@ export function adaptarTurma(t) {
     ativa: t.ativa !== undefined ? Boolean(t.ativa) : Boolean(t.ativo),
   };
 }
+
+/**
+ * Converte os dados do formulário frontend para o corpo aceito pelo backend.
+ */
+export function desadaptarTurma(dados = {}) {
+  const codigo = dados.turma ?? dados.codigo;
+  const horario = formatarHorarioBackend(dados.horario_inicio, dados.horario_fim, dados.horario);
+  const dias = ordenarDiasSemana(dados.dias_semana);
+
+  const payload = {
+    docente_id: Number(dados.docente_id),
+    curso: typeof dados.curso === 'string' ? dados.curso.trim() : dados.curso,
+    disciplina: dados.disciplina?.trim() || null,
+    periodo: dados.periodo?.trim() || null,
+    turma: typeof codigo === 'string' ? codigo.trim() : codigo,
+    qtd_alunos:
+      dados.qtd_alunos !== undefined && dados.qtd_alunos !== null && dados.qtd_alunos !== ''
+        ? Number(dados.qtd_alunos)
+        : dados.qtd_alunos,
+    lider: dados.lider?.trim() || null,
+    turno: dados.turno ? String(dados.turno).trim().toUpperCase() : null,
+    modalidade: dados.modalidade ? String(dados.modalidade).trim().toUpperCase() : null,
+    horario,
+    dias_semana: dias,
+  };
+
+  const ativo = dados.ativo !== undefined ? dados.ativo : dados.ativa;
+  if (ativo !== undefined) {
+    payload.ativo = Boolean(ativo);
+  }
+
+  return payload;
+}
+
+export const converterTurmaParaBackend = desadaptarTurma;
 
 // Estado mutável em memória para simulação de CRUD da Coordenação
 let turmasState = JSON.parse(JSON.stringify(MOCK_TURMAS));
@@ -160,7 +229,7 @@ function validarDadosTurma(dados, turmaIdExistente = null) {
     };
   }
 
-  // Validação de código único
+  // Validação de código único no mock
   const codigoNormalizado = String(dados.codigo).trim().toUpperCase();
   const codigoEmUso = turmasState.some(
     (t) =>
@@ -204,7 +273,7 @@ export async function getMinhasTurmas(docenteId, opcoes = {}) {
 export async function listTurmas({ busca, curso, turno, ativa } = {}, opcoes = {}) {
   const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
   if (!useMocks) {
-    const res = await get('/api/turmas');
+    const res = await get(TURMAS_ENDPOINT);
     let resultado = (res?.data ?? res ?? []).map(adaptarTurma);
 
     if (busca && typeof busca === 'string' && busca.trim()) {
@@ -263,23 +332,17 @@ export async function listTurmas({ busca, curso, turno, ativa } = {}, opcoes = {
   return mockResponse(resultado);
 }
 
-// GET /api/turmas/:id
-export function getTurma(id) {
-  const turmaId = validarId(id);
-  if (turmaId === null) {
-    return mockError('ID da turma inválido', 400);
-  }
-
-  const turma = turmasState.find((t) => t.id === turmaId);
-  if (!turma) {
-    return mockError('Turma não encontrada', 404);
-  }
-  return mockResponse(turma);
-}
-
 // POST /api/turmas
 // Cadastro de nova turma (somente Coordenação)
-export function createTurma(dados) {
+export async function createTurma(dados, opcoes = {}) {
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    const payload = desadaptarTurma(dados);
+    const res = await post(TURMAS_ENDPOINT, payload);
+    const turma = res?.data ?? res;
+    return adaptarTurma(turma);
+  }
+
   const validacao = validarDadosTurma(dados);
   if (!validacao.valido) {
     return mockError(validacao.mensagem, validacao.status);
@@ -307,11 +370,21 @@ export function createTurma(dados) {
 }
 
 // PUT /api/turmas/:id
-// Edição de turma (somente Coordenação)
-export function updateTurma(id, dados) {
+// Edição de turma (somente Coordenação - substituição completa)
+export async function updateTurma(id, dados, opcoes = {}) {
   const turmaId = validarId(id);
   if (turmaId === null) {
-    return mockError('ID da turma inválido', 400);
+    const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+    if (useMocks) return mockError('ID da turma inválido', 400);
+    throw new Error('ID da turma inválido');
+  }
+
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    const payload = desadaptarTurma(dados);
+    const res = await put(`${TURMAS_ENDPOINT}/${encodeURIComponent(turmaId)}`, payload);
+    const turma = res?.data ?? res;
+    return adaptarTurma(turma);
   }
 
   const index = turmasState.findIndex((t) => t.id === turmaId);
@@ -379,12 +452,19 @@ export function updateTurma(id, dados) {
   return mockResponse(turmaAtualizada);
 }
 
-// DELETE /api/turmas/:id ou PATCH /api/turmas/:id/desativar
+// DELETE /api/turmas/:id
 // Desativação lógica de turma pela Coordenação
-export function deactivateTurma(id) {
+export async function deactivateTurma(id, opcoes = {}) {
   const turmaId = validarId(id);
   if (turmaId === null) {
-    return mockError('ID da turma inválido', 400);
+    const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+    if (useMocks) return mockError('ID da turma inválido', 400);
+    throw new Error('ID da turma inválido');
+  }
+
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    return del(`${TURMAS_ENDPOINT}/${encodeURIComponent(turmaId)}`);
   }
 
   const index = turmasState.findIndex((t) => t.id === turmaId);
@@ -393,5 +473,32 @@ export function deactivateTurma(id) {
   }
 
   turmasState[index].ativa = false;
+  return mockResponse(turmasState[index]);
+}
+
+// PUT /api/turmas/:id (com ativo: true e os demais campos atuais)
+// Reativação de turma pela Coordenação
+export async function reativarTurma(id, dadosAtuais = {}, opcoes = {}) {
+  const turmaId = validarId(id);
+  if (turmaId === null) {
+    const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+    if (useMocks) return mockError('ID da turma inválido', 400);
+    throw new Error('ID da turma inválido');
+  }
+
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    const payload = desadaptarTurma({ ...dadosAtuais, ativo: true, ativa: true });
+    const res = await put(`${TURMAS_ENDPOINT}/${encodeURIComponent(turmaId)}`, payload);
+    const turma = res?.data ?? res;
+    return adaptarTurma(turma);
+  }
+
+  const index = turmasState.findIndex((t) => t.id === turmaId);
+  if (index === -1) {
+    return mockError('Turma não encontrada', 404);
+  }
+
+  turmasState[index].ativa = true;
   return mockResponse(turmasState[index]);
 }
