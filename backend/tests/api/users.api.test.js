@@ -19,7 +19,14 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   updatePasswordById: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../src/models/passwordResetModel.js', () => ({
+  createToken: jest.fn(),
+  hasRecentToken: jest.fn(),
+  resetPasswordWithToken: jest.fn(),
+}));
+
 const userModel = await import('../../src/models/userModel.js');
+const passwordResetModel = await import('../../src/models/passwordResetModel.js');
 const { default: app } = await import('../../src/app.js');
 
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
@@ -489,6 +496,114 @@ describe('API /api/users', () => {
         .put('/api/users/me/password')
         .send({ senha_atual: SENHA, senha_nova: 'nova-senha-456' })
         .expect(401);
+    });
+  });
+
+  describe('POST /esqueci-senha', () => {
+    const pedir = (body) => request(app).post('/api/users/esqueci-senha').send(body);
+    const MENSAGEM = 'Se o email estiver cadastrado, enviaremos um link para redefinir a senha';
+
+    it('registra o pedido de uma conta ativa, sem exigir login', async () => {
+      userModel.findByEmail.mockResolvedValue(buildUserRow({ id: 3 }));
+      passwordResetModel.hasRecentToken.mockResolvedValue(false);
+
+      const res = await pedir({ email: '  maria@faculdade.edu.br ' }).expect(200);
+
+      expect(res.body).toEqual({ message: MENSAGEM });
+      expect(userModel.findByEmail).toHaveBeenCalledWith('maria@faculdade.edu.br');
+      expect(passwordResetModel.createToken).toHaveBeenCalledWith(
+        3,
+        expect.stringMatching(/^[0-9a-f]{64}$/),
+        60,
+      );
+    });
+
+    it('responde igual quando o email não está cadastrado', async () => {
+      userModel.findByEmail.mockResolvedValue(null);
+
+      const res = await pedir({ email: 'ninguem@x.com' }).expect(200);
+
+      expect(res.body).toEqual({ message: MENSAGEM });
+      expect(passwordResetModel.createToken).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sem corpo', undefined],
+      ['sem email', {}],
+      ['email vazio', { email: '   ' }],
+      ['email que não é texto', { email: 123 }],
+      ['email longo demais', { email: `${'a'.repeat(160)}@x.com` }],
+    ])('400: %s', async (_caso, body) => {
+      const res = await pedir(body).expect(400);
+
+      expect(res.body).toEqual({ error: 'email é obrigatório' });
+      expect(userModel.findByEmail).not.toHaveBeenCalled();
+    });
+
+    it('500 genérico quando o banco falha', async () => {
+      userModel.findByEmail.mockRejectedValue(new Error('conexão recusada'));
+
+      const res = await pedir({ email: 'maria@faculdade.edu.br' }).expect(500);
+
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
+    });
+  });
+
+  describe('POST /redefinir-senha', () => {
+    const redefinir = (body) => request(app).post('/api/users/redefinir-senha').send(body);
+    const valido = { token: 'token-recebido-por-email', senha_nova: 'nova-senha-123' };
+
+    it('troca a senha com um token válido, sem exigir login', async () => {
+      passwordResetModel.resetPasswordWithToken.mockResolvedValue(buildUser({ id: 3 }));
+
+      const res = await redefinir(valido).expect(200);
+
+      expect(res.body).toEqual({ message: 'Senha redefinida com sucesso' });
+      const [tokenHash, senhaHash] = passwordResetModel.resetPasswordWithToken.mock.calls[0];
+      expect(tokenHash).toMatch(/^[0-9a-f]{64}$/);
+      await expect(bcrypt.compare(valido.senha_nova, senhaHash)).resolves.toBe(true);
+    });
+
+    it('400 quando o link é inválido, expirou ou já foi usado', async () => {
+      passwordResetModel.resetPasswordWithToken.mockResolvedValue(null);
+
+      const res = await redefinir(valido).expect(400);
+
+      expect(res.body).toEqual({ error: 'Link de redefinição inválido ou expirado' });
+    });
+
+    it.each([
+      ['sem corpo', undefined],
+      ['sem token', { senha_nova: valido.senha_nova }],
+      ['token vazio', { ...valido, token: '  ' }],
+      ['token que não é texto', { ...valido, token: 42 }],
+      ['token longo demais', { ...valido, token: 'a'.repeat(201) }],
+    ])('400 (token): %s', async (_caso, body) => {
+      const res = await redefinir(body).expect(400);
+
+      expect(res.body).toEqual({ error: 'token é obrigatório' });
+      expect(passwordResetModel.resetPasswordWithToken).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sem senha_nova', { token: valido.token }],
+      ['senha curta', { ...valido, senha_nova: '1234567' }],
+      ['senha que não é texto', { ...valido, senha_nova: 12345678 }],
+      ['senha acima do limite do bcrypt', { ...valido, senha_nova: 'a'.repeat(73) }],
+      ['senha acima do limite em bytes', { ...valido, senha_nova: 'ç'.repeat(37) }],
+    ])('400 (senha): %s', async (_caso, body) => {
+      const res = await redefinir(body).expect(400);
+
+      expect(res.body).toEqual({ error: 'A nova senha deve ter entre 8 e 72 caracteres' });
+      expect(passwordResetModel.resetPasswordWithToken).not.toHaveBeenCalled();
+    });
+
+    it('500 genérico quando o banco falha', async () => {
+      passwordResetModel.resetPasswordWithToken.mockRejectedValue(new Error('conexão recusada'));
+
+      const res = await redefinir(valido).expect(500);
+
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 });

@@ -8,6 +8,7 @@ import { NaoEncontradaPage } from '@/pages/nao-encontrada';
 import { PainelDocentePage } from '@/pages/painel-docente';
 import { PainelLaboratorioPage } from '@/pages/painel-laboratorio';
 import { PainelTecnicoPage } from '@/pages/painel-tecnico';
+import { RedefinirSenhaPage } from '@/pages/redefinir-senha';
 import { SemPermissaoPage } from '@/pages/sem-permissao';
 import { TrocarSenhaPage } from '@/pages/trocar-senha';
 import { ROUTES } from '@/shared/config/routes.js';
@@ -25,6 +26,9 @@ function App() {
               <Route path={ROUTES.LOGIN} element={<LoginPage />} />
               <Route path={ROUTES.ESQUECI_SENHA} element={<ForgotPasswordPage />} />
             </Route>
+
+            {/* Fora do PublicOnlyRoute: o link do email precisa abrir mesmo com alguém logado */}
+            <Route path={ROUTES.REDEFINIR_SENHA} element={<RedefinirSenhaPage />} />
 
             <Route element={<ProtectedRoute allowPendingPassword />}>
               <Route path={ROUTES.TROCAR_SENHA} element={<TrocarSenhaPage />} />

@@ -1,6 +1,8 @@
 import request from 'supertest';
 import app from '../../src/app.js';
 import pool, { query } from '../../src/config/db.js';
+import { findNotificationDataById } from '../../src/models/reservationModel.js';
+import { processarNotificacoes } from '../../src/services/notificationService.js';
 import { tokenFor } from '../helpers/auth.js';
 import { assertIsTestDatabase } from '../setup/testDb.js';
 
@@ -69,6 +71,10 @@ beforeAll(async () => {
 afterAll(async () => {
   if (reservationIds.length > 0) {
     const placeholders = reservationIds.map(() => '?').join(', ');
+    await query(
+      `DELETE FROM notification_outbox WHERE reservation_id IN (${placeholders})`,
+      reservationIds,
+    );
     await query(`DELETE FROM aprovacoes WHERE reserva_id IN (${placeholders})`, reservationIds);
     await query(`DELETE FROM reservas WHERE id IN (${placeholders})`, reservationIds);
   }
@@ -87,6 +93,13 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
     );
 
     expect(rows[0].status).toBe('PENDENTE');
+    const requestedEvents = await query(
+      "SELECT event_type, actor_id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_REQUESTED'",
+      [firstId],
+    );
+    expect(requestedEvents).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_REQUESTED', actor_id: docenteId }),
+    ]);
     expect(blocks).toEqual([
       expect.objectContaining({
         grupo: 1,
@@ -116,6 +129,13 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
     blocks = await query('SELECT ativo FROM reserva_blocos WHERE reserva_id = ?', [firstId]);
     expect(rows[0].status).toBe('APROVADA');
     expect(blocks.map((block) => block.ativo)).toEqual([1, 1, 1]);
+    const approvedEvents = await query(
+      "SELECT event_type, actor_id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_APPROVED'",
+      [firstId],
+    );
+    expect(approvedEvents).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_APPROVED', actor_id: coordenadorId }),
+    ]);
 
     await asDocente(request(app).post('/api/reservations'))
       .send(payload('08:50', '09:40'))
@@ -157,6 +177,51 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
       decisao: 'REJEITADA',
       justificativa: 'Solicitação rejeitada no teste',
     });
+    const rejectedEvents = await query(
+      "SELECT event_type, actor_id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_REJECTED'",
+      [rejectedId],
+    );
+    expect(rejectedEvents).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_REJECTED', actor_id: coordenadorId }),
+    ]);
+  });
+
+  it('registra o cancelamento na mesma transação da reserva', async () => {
+    const reservationId = await createReservation('15:00', '15:50');
+    await asDocente(request(app).patch(`/api/reservations/${reservationId}/cancel`)).expect(200);
+
+    const rows = await query(
+      "SELECT event_type, actor_id FROM notification_outbox WHERE reservation_id = ? AND event_type = 'RESERVATION_CANCELLED'",
+      [reservationId],
+    );
+    expect(rows).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_CANCELLED', actor_id: docenteId }),
+    ]);
+  });
+
+  it('reúne os dados do email da reserva: docente, laboratório, blocos e justificativa', async () => {
+    const id = await createReservation('15:00', '15:50', 36);
+    await asCoordenador(request(app).patch(`/api/reservations/${id}/reject`))
+      .send({ justificativa: 'Laboratório em manutenção' })
+      .expect(200);
+
+    await expect(findNotificationDataById(id)).resolves.toEqual({
+      id,
+      status: 'REJEITADA',
+      docente_id: docenteId,
+      curso: 'Enfermagem',
+      disciplina: 'Anatomia',
+      docente_nome: 'Docente reserva integração',
+      docente_email: emailDocente,
+      laboratorio_nome: nomeLaboratorio,
+      laboratorio_localizacao: null,
+      justificativa: 'Laboratório em manutenção',
+      blocos: [
+        { data: futureDate(), hora_inicio: '15:00', hora_fim: '15:50', grupo: 1 },
+        { data: futureDate(), hora_inicio: '15:55', hora_fim: '16:45', grupo: 2 },
+      ],
+    });
+    await expect(findNotificationDataById(4_000_000_000)).resolves.toBeNull();
   });
 
   it('aceita Saúde com blocos de 50 min colados, recusa fora do bloco e mostra o status na disponibilidade', async () => {
@@ -212,5 +277,36 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
         }),
       ]),
     );
+  });
+
+  it('os avisos da reserva saem da fila ao serem processados, uma única vez', async () => {
+    const id = await createReservation('16:50', '17:40', 20);
+    await asCoordenador(request(app).patch(`/api/reservations/${id}/approve`)).expect(200);
+    const fila = () =>
+      query(
+        'SELECT event_type, status, attempts, sent_at FROM notification_outbox WHERE reservation_id = ? ORDER BY id',
+        [id],
+      );
+
+    expect(await fila()).toEqual([
+      expect.objectContaining({ event_type: 'RESERVATION_REQUESTED', status: 'PENDING' }),
+      expect.objectContaining({ event_type: 'RESERVATION_APPROVED', status: 'PENDING' }),
+    ]);
+
+    // Nos testes o SMTP fica desligado: o email é montado, mas não sai da máquina.
+    await expect(processarNotificacoes({ reservaId: id })).resolves.toEqual({
+      enviados: 2,
+      falhas: 0,
+    });
+
+    const processados = await fila();
+    expect(processados.map((evento) => evento.status)).toEqual(['SENT', 'SENT']);
+    expect(processados.map((evento) => evento.attempts)).toEqual([1, 1]);
+    expect(processados.every((evento) => evento.sent_at !== null)).toBe(true);
+
+    await expect(processarNotificacoes({ reservaId: id })).resolves.toEqual({
+      enviados: 0,
+      falhas: 0,
+    });
   });
 });

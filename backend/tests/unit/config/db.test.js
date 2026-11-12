@@ -3,7 +3,14 @@ import { jest } from '@jest/globals';
 // O driver do MySQL é substituído: estes testes verificam como o pool é configurado
 // e como `query` se comporta, sem abrir conexão nenhuma.
 const execute = jest.fn();
-const createPool = jest.fn(() => ({ execute }));
+const connection = {
+  beginTransaction: jest.fn(),
+  commit: jest.fn(),
+  rollback: jest.fn(),
+  release: jest.fn(),
+};
+const pool = { execute, getConnection: jest.fn() };
+const createPool = jest.fn(() => pool);
 
 jest.unstable_mockModule('mysql2/promise', () => ({ default: { createPool } }));
 // Sem isso, o backend/.env de quem roda o teste recolocaria as variáveis que o teste apaga.
@@ -79,5 +86,59 @@ describe('config/db', () => {
 
     await expect(query('SELECT 1')).rejects.toBe(erro);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it('withTransaction confirma no sucesso e libera a conexão', async () => {
+    createPool.mockReturnValue(pool);
+    pool.getConnection.mockResolvedValue(connection);
+    const { withTransaction } = await importDb();
+    const result = { id: 10 };
+    const work = jest.fn(async (transactionConnection) => {
+      expect(transactionConnection).toBe(connection);
+      return result;
+    });
+
+    await expect(withTransaction(work)).resolves.toBe(result);
+
+    expect(connection.beginTransaction).toHaveBeenCalledTimes(1);
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+    expect(connection.rollback).not.toHaveBeenCalled();
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('withTransaction reverte em erro e libera a conexão', async () => {
+    createPool.mockReturnValue(pool);
+    pool.getConnection.mockResolvedValue(connection);
+    const { withTransaction } = await importDb();
+    const error = new Error('falha na operação');
+    const work = jest.fn().mockRejectedValue(error);
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(withTransaction(work)).rejects.toBe(error);
+
+    expect(connection.beginTransaction).toHaveBeenCalledTimes(1);
+    expect(work).toHaveBeenCalledWith(connection);
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('preserva o erro original e registra falha no rollback', async () => {
+    createPool.mockReturnValue(pool);
+    pool.getConnection.mockResolvedValue(connection);
+    const { withTransaction } = await importDb();
+    const error = new Error('falha na mutação');
+    const rollbackError = new Error('falha no rollback');
+    const work = jest.fn().mockRejectedValue(error);
+    connection.rollback.mockRejectedValueOnce(rollbackError);
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(withTransaction(work)).rejects.toBe(error);
+
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith('Falha ao reverter a transação do banco:', rollbackError);
   });
 });

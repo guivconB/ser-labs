@@ -27,4 +27,29 @@ export async function query(sql, values) {
   return results;
 }
 
+export async function withTransaction(work) {
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const result = await work(connection);
+    await connection.commit();
+    transactionStarted = false;
+    return result;
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('Falha ao reverter a transação do banco:', rollbackError);
+      }
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 export default pool;

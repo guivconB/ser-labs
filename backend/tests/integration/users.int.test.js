@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { jest } from '@jest/globals';
 import bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -251,5 +252,108 @@ describe('Integração: usuários com MySQL real', () => {
     const [seed] = await query('SELECT id FROM usuarios WHERE email = ?', [SEED.email]);
 
     await comoCoordenacao(request(app).delete(`/api/users/${seed.id}`)).expect(403);
+  });
+
+  describe('esqueci a senha', () => {
+    const sha256 = (valor) => createHash('sha256').update(valor).digest('hex');
+    const tokensDe = (usuarioId) =>
+      query(
+        `SELECT token_hash, usado_em, TIMESTAMPDIFF(MINUTE, NOW(), expira_em) AS minutos_restantes
+         FROM tokens_redefinicao_senha WHERE usuario_id = ? ORDER BY id`,
+        [usuarioId],
+      );
+
+    async function cadastrarDocente(nome) {
+      const res = await cadastrar({ nome, email: email(nome), perfil: 'DOCENTE' });
+      expect(res.status).toBe(201);
+      return { id: res.body.data.id, email: email(nome), senha: res.body.tempPassword };
+    }
+
+    // O token real só existe no email; aqui o teste grava um com valor conhecido.
+    async function gravarToken(usuarioId, token, validade = 'DATE_ADD(NOW(), INTERVAL 60 MINUTE)') {
+      await query(
+        `INSERT INTO tokens_redefinicao_senha (usuario_id, token_hash, expira_em)
+         VALUES (?, ?, ${validade})`,
+        [usuarioId, sha256(token)],
+      );
+    }
+
+    it('o pedido grava um token de 60 minutos e não repete em sequência', async () => {
+      const docente = await cadastrarDocente('esqueci.pedido');
+
+      await request(app)
+        .post('/api/users/esqueci-senha')
+        .send({ email: docente.email })
+        .expect(200);
+      await request(app)
+        .post('/api/users/esqueci-senha')
+        .send({ email: docente.email })
+        .expect(200);
+
+      const tokens = await tokensDe(docente.id);
+      expect(tokens).toHaveLength(1);
+      expect(tokens[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(tokens[0].usado_em).toBeNull();
+      expect(Number(tokens[0].minutos_restantes)).toBeGreaterThanOrEqual(58);
+      expect(Number(tokens[0].minutos_restantes)).toBeLessThanOrEqual(60);
+    });
+
+    it('email desconhecido recebe a mesma resposta e não grava nada', async () => {
+      const antes = await query('SELECT COUNT(*) AS total FROM tokens_redefinicao_senha');
+
+      const res = await request(app)
+        .post('/api/users/esqueci-senha')
+        .send({ email: email('nao.existe') });
+
+      const depois = await query('SELECT COUNT(*) AS total FROM tokens_redefinicao_senha');
+      expect(res.status).toBe(200);
+      expect(depois[0].total).toBe(antes[0].total);
+    });
+
+    it('o token troca a senha uma única vez', async () => {
+      const docente = await cadastrarDocente('esqueci.troca');
+      await gravarToken(docente.id, 'token-valido-da-integracao');
+      const corpo = { token: 'token-valido-da-integracao', senha_nova: 'senha-nova-123' };
+
+      await request(app).post('/api/users/redefinir-senha').send(corpo).expect(200);
+
+      // Quem redefine pelo link já escolheu a senha: a conta deixa de exigir a troca.
+      const novoLogin = await login({ email: docente.email, senha: 'senha-nova-123' });
+      expect(novoLogin.status).toBe(200);
+      expect(novoLogin.body.user.must_change_password).toBe(false);
+      expect((await login({ email: docente.email, senha: docente.senha })).status).toBe(401);
+      const [token] = await tokensDe(docente.id);
+      expect(token.usado_em).not.toBeNull();
+
+      const repetido = await request(app)
+        .post('/api/users/redefinir-senha')
+        .send({ ...corpo, senha_nova: 'outra-senha-456' });
+      expect(repetido.status).toBe(400);
+      expect((await login({ email: docente.email, senha: 'senha-nova-123' })).status).toBe(200);
+    });
+
+    it('token expirado não troca a senha', async () => {
+      const docente = await cadastrarDocente('esqueci.expirado');
+      await gravarToken(docente.id, 'token-expirado', 'DATE_SUB(NOW(), INTERVAL 1 MINUTE)');
+
+      const res = await request(app)
+        .post('/api/users/redefinir-senha')
+        .send({ token: 'token-expirado', senha_nova: 'senha-nova-123' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Link de redefinição inválido ou expirado');
+      expect((await login({ email: docente.email, senha: docente.senha })).status).toBe(200);
+    });
+
+    it('usuário desativado não consegue usar o link', async () => {
+      const docente = await cadastrarDocente('esqueci.desativado');
+      await gravarToken(docente.id, 'token-de-desativado');
+      await comoCoordenacao(request(app).delete(`/api/users/${docente.id}`)).expect(200);
+
+      await request(app)
+        .post('/api/users/redefinir-senha')
+        .send({ token: 'token-de-desativado', senha_nova: 'senha-nova-123' })
+        .expect(400);
+    });
   });
 });

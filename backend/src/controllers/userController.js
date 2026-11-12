@@ -134,6 +134,52 @@ export async function changeOwnPassword(req, res, next) {
   }
 }
 
+// Rota pública. A resposta é sempre a mesma, exista ou não uma conta com o email informado.
+export async function forgotPassword(req, res) {
+  const { email } = req.body ?? {};
+
+  if (typeof email !== 'string' || !email.trim() || email.length > 160) {
+    return res.status(400).json({ error: 'email é obrigatório' });
+  }
+
+  await userService.requestPasswordReset(email.trim());
+
+  return res.status(200).json({
+    message: 'Se o email estiver cadastrado, enviaremos um link para redefinir a senha',
+  });
+}
+
+export async function resetPassword(req, res, next) {
+  try {
+    const { token, senha_nova } = req.body ?? {};
+
+    if (typeof token !== 'string' || !token.trim() || token.length > 200) {
+      return res.status(400).json({ error: 'token é obrigatório' });
+    }
+
+    // O limite é em bytes porque é assim que o bcrypt conta (acentos ocupam mais de um).
+    if (
+      typeof senha_nova !== 'string' ||
+      senha_nova.length < userService.SENHA_MIN ||
+      Buffer.byteLength(senha_nova) > userService.SENHA_MAX
+    ) {
+      return res.status(400).json({
+        error: `A nova senha deve ter entre ${userService.SENHA_MIN} e ${userService.SENHA_MAX} caracteres`,
+      });
+    }
+
+    await userService.resetPassword({ token: token.trim(), novaSenha: senha_nova });
+
+    return res.status(200).json({ message: 'Senha redefinida com sucesso' });
+  } catch (error) {
+    if (error.code === 'INVALID_RESET_TOKEN') {
+      return res.status(400).json({ error: error.message });
+    }
+
+    return next(error);
+  }
+}
+
 export async function listUsers(req, res) {
   const users = await userService.getUsers();
 

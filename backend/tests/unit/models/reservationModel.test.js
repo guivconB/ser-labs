@@ -8,11 +8,10 @@ const connection = {
   rollback: jest.fn(),
   release: jest.fn(),
 };
-const pool = { getConnection: jest.fn() };
-
 jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  default: { getConnection: jest.fn() },
   query: jest.fn(),
-  default: pool,
+  withTransaction: jest.fn(),
 }));
 
 const { query } = await import('../../../src/config/db.js');
@@ -89,7 +88,6 @@ describe('reservationModel', () => {
         qtd_alunos: 35,
       },
     ];
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute
       .mockResolvedValueOnce([[rules], []])
       .mockResolvedValueOnce([[], []])
@@ -99,7 +97,7 @@ describe('reservationModel', () => {
       .mockResolvedValueOnce([[reservation], []]);
 
     await expect(
-      reservationModel.create({
+      reservationModel.create(connection, {
         docente_id: 3,
         laboratorio_id: 7,
         curso: 'Enfermagem',
@@ -146,49 +144,46 @@ describe('reservationModel', () => {
     expect(connection.execute.mock.calls[5][0]).toMatch(/WHERE r\.id = \?/);
     expect(connection.execute.mock.calls[5][1]).toEqual([8]);
     expect(connection.execute.mock.calls[6][0]).toMatch(/UPDATE reservas SET codigo/);
-    expect(connection.commit).toHaveBeenCalled();
-    expect(connection.release).toHaveBeenCalled();
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.release).not.toHaveBeenCalled();
   });
 
   it('não cria reserva em laboratório inativo', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute.mockResolvedValueOnce([[{ ...rules, ativo: 0 }], []]);
 
     await expect(
-      reservationModel.create({
+      reservationModel.create(connection, {
         laboratorio_id: 7,
         horarios: [{ data: '2026-12-01', hora_inicio: '10:00', hora_fim: '11:00' }],
       }),
     ).rejects.toMatchObject({ code: 'LABORATORY_INACTIVE' });
 
     expect(connection.execute).toHaveBeenCalledTimes(1);
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
     expect(connection.commit).not.toHaveBeenCalled();
-    expect(connection.release).toHaveBeenCalled();
+    expect(connection.release).not.toHaveBeenCalled();
   });
 
   it('reverte a reserva se a gravação de um bloco falhar', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute
       .mockResolvedValueOnce([[rules], []])
       .mockResolvedValueOnce([{ insertId: 8 }, []])
       .mockRejectedValueOnce(new Error('boom'));
 
     await expect(
-      reservationModel.create({
+      reservationModel.create(connection, {
         docente_id: 3,
         laboratorio_id: 7,
         horarios: [{ data: '2026-12-01', hora_inicio: '09:00', hora_fim: '10:00' }],
       }),
     ).rejects.toThrow('boom');
 
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
     expect(connection.commit).not.toHaveBeenCalled();
-    expect(connection.release).toHaveBeenCalled();
+    expect(connection.release).not.toHaveBeenCalled();
   });
 
   it('aprova reserva pendente após validar conflitos com buffer e ativa os blocos', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute
       .mockResolvedValueOnce([
         [{ id: 8, status: 'PENDENTE', laboratorio_id: 7, laboratorio_ativo: 1, buffer_min: 5 }],
@@ -204,7 +199,9 @@ describe('reservationModel', () => {
       .mockResolvedValueOnce([{}, []])
       .mockResolvedValueOnce([{}, []]);
 
-    await expect(reservationModel.approveById(8, 4, 'Documentação conferida')).resolves.toBe(true);
+    await expect(
+      reservationModel.approveById(connection, 8, 4, 'Documentação conferida'),
+    ).resolves.toBe(true);
 
     expect(connection.execute.mock.calls[3][0]).toMatch(/r\.status = 'APROVADA'/);
     expect(connection.execute.mock.calls[3][0]).toMatch(/DATE_ADD/);
@@ -231,12 +228,11 @@ describe('reservationModel', () => {
       'UPDATE reserva_blocos SET ativo = TRUE WHERE reserva_id = ?',
       [8],
     ]);
-    expect(connection.commit).toHaveBeenCalled();
-    expect(connection.release).toHaveBeenCalled();
+    expect(connection.commit).not.toHaveBeenCalled();
+    expect(connection.release).not.toHaveBeenCalled();
   });
 
   it('mantém reserva pendente quando aprovação encontra conflito', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute
       .mockResolvedValueOnce([
         [{ id: 8, status: 'PENDENTE', laboratorio_id: 7, laboratorio_ativo: 1, buffer_min: 5 }],
@@ -249,31 +245,29 @@ describe('reservationModel', () => {
       ])
       .mockResolvedValueOnce([[{ id: 42 }], []]);
 
-    await expect(reservationModel.approveById(8, 4)).rejects.toMatchObject({
+    await expect(reservationModel.approveById(connection, 8, 4)).rejects.toMatchObject({
       code: 'RESERVATION_TIME_CONFLICT',
     });
 
     expect(connection.execute).toHaveBeenCalledTimes(4);
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
     expect(connection.commit).not.toHaveBeenCalled();
   });
 
   it('não permite decidir novamente uma reserva que não está pendente', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute.mockResolvedValueOnce([
       [{ id: 8, status: 'APROVADA', laboratorio_id: 7, laboratorio_ativo: 1, buffer_min: 5 }],
       [],
     ]);
 
-    await expect(reservationModel.approveById(8, 4)).rejects.toMatchObject({
+    await expect(reservationModel.approveById(connection, 8, 4)).rejects.toMatchObject({
       code: 'RESERVATION_NOT_PENDING',
     });
     expect(connection.execute).toHaveBeenCalledTimes(1);
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
   });
 
   it('rejeita solicitação pendente, registra justificativa e mantém blocos inativos', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute
       .mockResolvedValueOnce([
         [{ id: 8, status: 'PENDENTE', laboratorio_id: 7, laboratorio_ativo: 1 }],
@@ -283,7 +277,9 @@ describe('reservationModel', () => {
       .mockResolvedValueOnce([{}, []])
       .mockResolvedValueOnce([{}, []]);
 
-    await expect(reservationModel.rejectById(8, 4, 'Falta autorização')).resolves.toBe(true);
+    await expect(reservationModel.rejectById(connection, 8, 4, 'Falta autorização')).resolves.toBe(
+      true,
+    );
 
     expect(connection.execute.mock.calls[1]).toEqual([
       'INSERT INTO aprovacoes (reserva_id, avaliador_id, decisao, justificativa) VALUES (?, ?, ?, ?)',
@@ -297,11 +293,10 @@ describe('reservationModel', () => {
       'UPDATE reserva_blocos SET ativo = FALSE WHERE reserva_id = ?',
       [8],
     ]);
-    expect(connection.commit).toHaveBeenCalled();
+    expect(connection.commit).not.toHaveBeenCalled();
   });
 
   it('cancela reserva sem apagar e desativa seus blocos', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute
       .mockResolvedValueOnce([
         [{ docente_id: 3, status: 'APROVADA', inicio: '2099-01-01 10:00:00' }],
@@ -310,9 +305,9 @@ describe('reservationModel', () => {
       .mockResolvedValueOnce([{}, []])
       .mockResolvedValueOnce([{}, []]);
 
-    await expect(reservationModel.cancelById(8, { usuarioId: 3, perfil: 'DOCENTE' })).resolves.toBe(
-      true,
-    );
+    await expect(
+      reservationModel.cancelById(connection, 8, { usuarioId: 3, perfil: 'DOCENTE' }),
+    ).resolves.toBe(true);
 
     expect(connection.execute.mock.calls[1]).toEqual([
       "UPDATE reservas SET status = 'CANCELADA' WHERE id = ?",
@@ -322,62 +317,58 @@ describe('reservationModel', () => {
       'UPDATE reserva_blocos SET ativo = FALSE WHERE reserva_id = ?',
       [8],
     ]);
-    expect(connection.commit).toHaveBeenCalled();
+    expect(connection.commit).not.toHaveBeenCalled();
   });
 
   it('não permite cancelar uma reserva rejeitada ou já cancelada', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute.mockResolvedValueOnce([[{ docente_id: 3, status: 'REJEITADA' }], []]);
 
     await expect(
-      reservationModel.cancelById(8, { usuarioId: 3, perfil: 'DOCENTE' }),
+      reservationModel.cancelById(connection, 8, { usuarioId: 3, perfil: 'DOCENTE' }),
     ).rejects.toMatchObject({ code: 'RESERVATION_NOT_CANCELLABLE' });
     expect(connection.execute).toHaveBeenCalledTimes(1);
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
   });
 
   it('não permite que outro docente cancele a reserva', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute.mockResolvedValueOnce([[{ docente_id: 3 }], []]);
 
     await expect(
-      reservationModel.cancelById(8, { usuarioId: 4, perfil: 'DOCENTE' }),
+      reservationModel.cancelById(connection, 8, { usuarioId: 4, perfil: 'DOCENTE' }),
     ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
 
     expect(connection.execute).toHaveBeenCalledTimes(1);
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
     expect(connection.commit).not.toHaveBeenCalled();
   });
 
   it('não permite que Técnico opere fora da própria área', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute.mockResolvedValueOnce([[{ docente_id: 3, area_id: 1 }], []]);
 
     await expect(
-      reservationModel.cancelById(8, {
+      reservationModel.cancelById(connection, 8, {
         usuarioId: 4,
         perfil: 'TECNICO',
         areaId: 2,
       }),
     ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
   });
 
   it('rejeita cancelamento aprovado na borda de 24 horas', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute.mockResolvedValueOnce([
       [{ docente_id: 3, status: 'APROVADA', inicio: '2026-11-12 12:00:00' }],
       [],
     ]);
 
     await expect(
-      reservationModel.cancelById(8, {
+      reservationModel.cancelById(connection, 8, {
         usuarioId: 3,
         perfil: 'DOCENTE',
         now: DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Maceio' }),
       }),
     ).rejects.toMatchObject({ code: 'RESERVATION_CANCEL_DEADLINE' });
-    expect(connection.rollback).toHaveBeenCalled();
+    expect(connection.rollback).not.toHaveBeenCalled();
   });
 
   it('busca o arquivo PAP pelo id da reserva', async () => {
@@ -389,27 +380,13 @@ describe('reservationModel', () => {
     expect(query).toHaveBeenCalledWith(expect.stringContaining('FROM paps'), [8]);
   });
 
-  it('preserva o erro original quando o rollback falha', async () => {
-    const error = new Error('falha na atualização');
-    pool.getConnection.mockResolvedValue(connection);
-    connection.execute.mockRejectedValueOnce(error);
-    connection.rollback.mockRejectedValueOnce(new Error('falha no rollback'));
-    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-    await expect(
-      reservationModel.cancelById(8, { usuarioId: 3, perfil: 'COORDENACAO' }),
-    ).rejects.toBe(error);
-    expect(log).toHaveBeenCalled();
-  });
-
   it('devolve false ao tentar cancelar reserva inexistente', async () => {
-    pool.getConnection.mockResolvedValue(connection);
     connection.execute.mockResolvedValueOnce([[], []]);
 
-    await expect(reservationModel.cancelById(8, { usuarioId: 4, perfil: 'DOCENTE' })).resolves.toBe(
-      false,
-    );
-    expect(connection.commit).toHaveBeenCalled();
+    await expect(
+      reservationModel.cancelById(connection, 8, { usuarioId: 4, perfil: 'DOCENTE' }),
+    ).resolves.toBe(false);
+    expect(connection.commit).not.toHaveBeenCalled();
   });
 
   it('lista e busca reservas', async () => {
@@ -427,6 +404,38 @@ describe('reservationModel', () => {
     expect(query.mock.calls[1][0]).toMatch(/WHERE r\.id = \?/);
     expect(query).toHaveBeenNthCalledWith(2, expect.any(String), [8]);
     expect(query).toHaveBeenNthCalledWith(3, expect.any(String), [99]);
+  });
+
+  describe('findNotificationDataById', () => {
+    it('junta reserva, docente, laboratório, justificativa e blocos formatados', async () => {
+      const linha = {
+        id: 8,
+        docente_id: 3,
+        docente_nome: 'Maria Souza',
+        docente_email: 'maria@faculdade.edu.br',
+        laboratorio_nome: 'Laboratório de Anatomia',
+        justificativa: null,
+      };
+      const blocos = [{ data: '2026-12-01', hora_inicio: '10:00', hora_fim: '10:50', grupo: 1 }];
+      query.mockResolvedValueOnce([linha]).mockResolvedValueOnce(blocos);
+
+      await expect(reservationModel.findNotificationDataById(8)).resolves.toEqual({
+        ...linha,
+        blocos,
+      });
+
+      expect(query.mock.calls[0][0]).toMatch(/JOIN usuarios u ON u\.id = r\.docente_id/);
+      expect(query.mock.calls[0][1]).toEqual([8]);
+      expect(query.mock.calls[1][0]).toMatch(/FROM reserva_blocos/);
+      expect(query.mock.calls[1][1]).toEqual([8]);
+    });
+
+    it('devolve null quando a reserva não existe, sem buscar os blocos', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(reservationModel.findNotificationDataById(99)).resolves.toBeNull();
+      expect(query).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('findMine calcula situacao_aula e retorna bloco_id e timestamps de uso', async () => {

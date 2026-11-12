@@ -38,6 +38,19 @@ CREATE TABLE usuarios (
   FOREIGN KEY (area_id) REFERENCES areas(id)
 );
 
+-- "Esqueci a senha": cada pedido gera um token de uso único enviado por email.
+-- Só o hash (SHA-256) é guardado; o token em si existe apenas no link.
+CREATE TABLE tokens_redefinicao_senha (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expira_em DATETIME NOT NULL,
+  usado_em DATETIME NULL,                                -- preenchido ao usar ou ao ser substituído por um pedido novo
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_usuario (usuario_id, criado_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
 CREATE TABLE laboratorios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   area_id TINYINT UNSIGNED NOT NULL,
@@ -91,6 +104,29 @@ CREATE TABLE reservas (
   INDEX idx_status (status, criado_em),
   FOREIGN KEY (docente_id) REFERENCES usuarios(id),
   FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
+);
+
+-- Eventos persistidos junto com a mutação de domínio e processados após o commit.
+CREATE TABLE notification_outbox (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  event_type VARCHAR(64) NOT NULL,
+  reservation_id INT UNSIGNED NOT NULL,
+  actor_id INT UNSIGNED NULL,
+  idempotency_key VARCHAR(191) NOT NULL,
+  payload JSON NOT NULL,
+  status ENUM('PENDING', 'PROCESSING', 'SENT') NOT NULL DEFAULT 'PENDING',
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  available_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  processing_started_at DATETIME(3) NULL,
+  sent_at DATETIME(3) NULL,
+  last_error TEXT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  CONSTRAINT uq_notification_outbox_idempotency_key UNIQUE (idempotency_key),
+  INDEX idx_notification_outbox_available (status, available_at, id),
+  INDEX idx_notification_outbox_processing (status, processing_started_at, id),
+  INDEX idx_notification_outbox_reservation (reservation_id, created_at),
+  FOREIGN KEY (reservation_id) REFERENCES reservas(id),
+  FOREIGN KEY (actor_id) REFERENCES usuarios(id) ON DELETE SET NULL
 );
 
 -- Documento associado à reserva (LabPap); texto livre, 0..1 por reserva

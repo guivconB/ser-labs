@@ -1,5 +1,19 @@
 import { DateTime } from 'luxon';
+import { withTransaction } from '../config/db.js';
+import * as notificationOutboxModel from '../models/notificationOutboxModel.js';
 import * as reservationModel from '../models/reservationModel.js';
+
+// Cada mudança de estado da reserva grava um evento na outbox, na mesma transação. Quem envia
+// o email é o notificationService, que lê a outbox depois do commit.
+function reservationEvent(eventType, reservationId, actorId, payload = {}) {
+  return {
+    event_type: eventType,
+    reservation_id: reservationId,
+    actor_id: actorId,
+    idempotency_key: `reservation:${reservationId}:${eventType.toLowerCase()}`,
+    payload,
+  };
+}
 
 function invalidReservation(message) {
   const error = new Error(message);
@@ -312,13 +326,22 @@ export async function createReservation({
   const fields = validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules);
   validateReservationTimes(horarios, rules);
 
-  return await reservationModel.create({
-    docente_id,
-    laboratorio_id,
-    ...fields,
-    qtd_alunos,
-    observacao: observacao ?? null,
-    horarios: createReservationBlocks(horarios, rules, qtd_alunos),
+  return await withTransaction(async (connection) => {
+    const reservation = await reservationModel.create(connection, {
+      docente_id,
+      laboratorio_id,
+      ...fields,
+      qtd_alunos,
+      observacao: observacao ?? null,
+      horarios: createReservationBlocks(horarios, rules, qtd_alunos),
+    });
+
+    await notificationOutboxModel.insert(
+      connection,
+      reservationEvent('RESERVATION_REQUESTED', reservation.id, docente_id),
+    );
+
+    return reservation;
   });
 }
 
@@ -336,9 +359,21 @@ export async function approveReservation(id, user, justification = null) {
     error.code = 'RESERVATION_FORBIDDEN';
     throw error;
   }
-  const args = [id, Number(user.id), justification];
-  if (user.perfil === 'TECNICO') args.push(user.area_id);
-  return await reservationModel.approveById(...args);
+  const actorId = Number(user.id);
+  return await withTransaction(async (connection) => {
+    const args = [connection, id, actorId, justification];
+    if (user.perfil === 'TECNICO') args.push(user.area_id);
+    const approved = await reservationModel.approveById(...args);
+
+    if (approved) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_APPROVED', id, actorId),
+      );
+    }
+
+    return approved;
+  });
 }
 
 export async function rejectReservation(id, user, justification = null) {
@@ -360,9 +395,21 @@ export async function rejectReservation(id, user, justification = null) {
   if (trimmed.length > 2000) {
     throw invalidReservation('justificativa deve ser um texto de até 2000 caracteres');
   }
-  const args = [id, Number(user.id), trimmed];
-  if (user.perfil === 'TECNICO') args.push(user.area_id);
-  return await reservationModel.rejectById(...args);
+  const actorId = Number(user.id);
+  return await withTransaction(async (connection) => {
+    const args = [connection, id, actorId, trimmed];
+    if (user.perfil === 'TECNICO') args.push(user.area_id);
+    const rejected = await reservationModel.rejectById(...args);
+
+    if (rejected) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_REJECTED', id, actorId, { justification: trimmed }),
+      );
+    }
+
+    return rejected;
+  });
 }
 
 export async function cancelReservation(id, user, now = null) {
@@ -377,7 +424,19 @@ export async function cancelReservation(id, user, now = null) {
   };
   if (user.perfil === 'TECNICO') options.areaId = user.area_id;
   if (now != null) options.now = now;
-  return await reservationModel.cancelById(id, options);
+  const actorId = Number(user.id);
+  return await withTransaction(async (connection) => {
+    const cancelled = await reservationModel.cancelById(connection, id, options);
+
+    if (cancelled) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_CANCELLED', id, actorId),
+      );
+    }
+
+    return cancelled;
+  });
 }
 
 export async function getMine(docenteId, periodo = 'proximas', now = null) {

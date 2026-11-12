@@ -96,6 +96,22 @@ describe('App (rotas)', () => {
     expect(screen.getByRole('heading', { name: 'Esqueci a senha' })).toBeInTheDocument();
   });
 
+  it('abre a tela de nova senha pelo link do email, em "/redefinir-senha?token=..."', () => {
+    renderAt('/redefinir-senha?token=abc123');
+    expect(screen.getByRole('heading', { name: 'Criar nova senha' })).toBeInTheDocument();
+  });
+
+  it('o link de nova senha abre mesmo com alguém logado', () => {
+    loginAs('DOCENTE');
+    renderAt('/redefinir-senha?token=abc123');
+    expect(screen.getByRole('heading', { name: 'Criar nova senha' })).toBeInTheDocument();
+  });
+
+  it('avisa que o link é inválido quando "/redefinir-senha" vem sem token', () => {
+    renderAt('/redefinir-senha');
+    expect(screen.getByRole('heading', { name: 'Link inválido' })).toBeInTheDocument();
+  });
+
   it('renderiza a página 404 em rotas inexistentes', () => {
     loginAs('COORDENACAO');
     renderAt('/rota-que-nao-existe');

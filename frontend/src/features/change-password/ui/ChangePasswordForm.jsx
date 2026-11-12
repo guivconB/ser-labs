@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { changeOwnPassword } from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
+import { PasswordField } from '@/shared/ui/Field';
 import {
   SENHA_ATUAL_TERMO,
   mapearErroDoBackend,
   validateChangePassword,
 } from '../model/validation.js';
 import { MODO } from '../model/modo.js';
-import { PasswordField } from './PasswordField.jsx';
 import './ChangePasswordForm.css';
 
 const INITIAL_VALUES = { senhaAtual: '', senhaNova: '', confirmarSenha: '' };
