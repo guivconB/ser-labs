@@ -18,7 +18,7 @@ export function LaboratorioCard({ laboratorio, children }) {
       <dl className="laboratorio-card__details">
         <div>
           <dt>Local</dt>
-          <dd>{laboratorio.localizacao}</dd>
+          <dd>{laboratorio.localizacao || 'Não informado'}</dd>
         </div>
         <div>
           <dt>Capacidade</dt>

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { getAreas } from '@/entities/area';
 import { SessionProvider } from '@/entities/user';
 import { getLaboratorios, getStatusAoVivo } from '@/entities/laboratorio/api/laboratorioApi.js';
 import { saveSession } from '@/shared/lib';
@@ -8,6 +9,7 @@ import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelTecnicoPage } from './PainelTecnicoPage.jsx';
 
 jest.mock('@/entities/laboratorio/api/laboratorioApi.js');
+jest.mock('@/entities/area', () => ({ getAreas: jest.fn() }));
 
 const USERS = {
   TECNICO: { id: 3, nome: 'Carla Técnica', perfil: 'TECNICO' },
@@ -48,6 +50,7 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
     jest.resetAllMocks();
     getStatusAoVivo.mockResolvedValue([{ ...LAB, status: { situacao: 'LIVRE' } }]);
     getLaboratorios.mockResolvedValue([LAB]);
+    getAreas.mockResolvedValue([]);
   });
 
   describe('como Técnico', () => {
