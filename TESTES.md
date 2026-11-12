@@ -73,6 +73,27 @@ TEST_DB_PORT=3309 npm run test:integration
 
 ---
 
+### Aplicar migration em banco já existente
+
+`backend/db/schema.sql` só é executado na criação inicial do volume. Para atualizar um banco persistente criado antes da outbox, aplique a migration versionada **uma vez**. No banco `db` do Docker Compose, a partir da raiz do repositório, copie o SQL para o container e abra o cliente MySQL; informe a senha no prompt interativo:
+
+```bash
+docker compose cp backend/db/migrations/2026-11-11_notification_outbox.sql db:/tmp/2026-11-11_notification_outbox.sql
+docker compose exec db mysql --user=root --password serlabs_db
+```
+
+No prompt do MySQL, execute:
+
+```sql
+SOURCE /tmp/2026-11-11_notification_outbox.sql;
+```
+
+Não coloque a senha na linha de comando. A migration não é idempotente: não a execute se `notification_outbox` já existir. Bancos novos recebem a tabela por `backend/db/schema.sql` e não precisam dessa migration.
+
+O banco descartável `db-test` é recriado a partir do schema inicial. Para carregá-lo com o schema atualizado, dentro de `backend/` execute `npm run db:test:down` e depois `npm run db:test:up`; isso remove somente o container de testes.
+
+---
+
 ## ✍️ Escrevendo testes no backend
 
 O backend usa **ES Modules nativo** (sem Babel). A única diferença prática em relação aos exemplos comuns de Jest é **como fazer mock de um módulo**:

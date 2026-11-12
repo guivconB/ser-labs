@@ -1,6 +1,16 @@
 import { jest } from '@jest/globals';
 import { DateTime } from 'luxon';
 
+const connection = {};
+
+jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  withTransaction: jest.fn(),
+}));
+
+jest.unstable_mockModule('../../../src/models/notificationOutboxModel.js', () => ({
+  insert: jest.fn(),
+}));
+
 jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
   approveById: jest.fn(),
   cancelById: jest.fn(),
@@ -13,12 +23,8 @@ jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
   rejectById: jest.fn(),
 }));
 
-jest.unstable_mockModule('../../../src/services/emailService.js', () => ({
-  dispararEmail: jest.fn(),
-}));
-
-const { dispararEmail } = await import('../../../src/services/emailService.js');
-
+const db = await import('../../../src/config/db.js');
+const notificationOutboxModel = await import('../../../src/models/notificationOutboxModel.js');
 const reservationModel = await import('../../../src/models/reservationModel.js');
 const reservationService = await import('../../../src/services/reservationServices.js');
 
@@ -65,8 +71,12 @@ function createData(overrides = {}) {
 
 describe('reservationServices', () => {
   beforeEach(() => {
+    db.withTransaction.mockImplementation((callback) => callback(connection));
     reservationModel.getLaboratoryRules.mockResolvedValue(HEALTH_RULES);
     reservationModel.create.mockResolvedValue({ id: 8 });
+    reservationModel.approveById.mockResolvedValue(true);
+    reservationModel.rejectById.mockResolvedValue(true);
+    reservationModel.cancelById.mockResolvedValue(true);
   });
 
   describe('validateReservationTimes', () => {
@@ -197,6 +207,7 @@ describe('reservationServices', () => {
 
     expect(reservationModel.getLaboratoryRules).toHaveBeenCalledWith(7);
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         pap: data.pap,
         horarios: [
@@ -205,6 +216,53 @@ describe('reservationServices', () => {
         ],
       }),
     );
+    expect(notificationOutboxModel.insert).toHaveBeenCalledWith(
+      connection,
+      expect.objectContaining({
+        event_type: 'RESERVATION_REQUESTED',
+        reservation_id: 8,
+        actor_id: 3,
+        idempotency_key: 'reservation:8:reservation_requested',
+      }),
+    );
+  });
+
+  it('grava eventos de aprovação, rejeição e cancelamento na mesma conexão', async () => {
+    await reservationService.approveReservation(8, { id: 4 }, null);
+    await reservationService.rejectReservation(9, { id: 5 }, 'Conflito de horário');
+    await reservationService.cancelReservation(10, { id: 3, perfil: 'DOCENTE' });
+
+    expect(reservationModel.approveById).toHaveBeenCalledWith(connection, 8, 4, null);
+    expect(reservationModel.rejectById).toHaveBeenCalledWith(
+      connection,
+      9,
+      5,
+      'Conflito de horário',
+    );
+    expect(reservationModel.cancelById).toHaveBeenCalledWith(connection, 10, {
+      usuarioId: 3,
+      perfil: 'DOCENTE',
+    });
+    expect(notificationOutboxModel.insert.mock.calls.map(([, event]) => event.event_type)).toEqual([
+      'RESERVATION_APPROVED',
+      'RESERVATION_REJECTED',
+      'RESERVATION_CANCELLED',
+    ]);
+    expect(notificationOutboxModel.insert.mock.calls[1][1].payload).toEqual({
+      justification: 'Conflito de horário',
+    });
+    expect(
+      notificationOutboxModel.insert.mock.calls.every(
+        ([usedConnection]) => usedConnection === connection,
+      ),
+    ).toBe(true);
+  });
+
+  it('não grava evento se a mutação não encontrou uma transição aplicável', async () => {
+    reservationModel.approveById.mockResolvedValue(false);
+
+    await expect(reservationService.approveReservation(99, { id: 4 })).resolves.toBe(false);
+    expect(notificationOutboxModel.insert).not.toHaveBeenCalled();
   });
 
   it('agenda grupos sequencialmente com o buffer entre eles', async () => {
@@ -217,6 +275,7 @@ describe('reservationServices', () => {
     );
 
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         horarios: [
           expect.objectContaining({
@@ -249,6 +308,7 @@ describe('reservationServices', () => {
     );
 
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         horarios: [
           expect.objectContaining({ grupo: 1, hora_inicio: '13:00', hora_fim: '14:40' }),
@@ -267,7 +327,10 @@ describe('reservationServices', () => {
 
     await reservationService.createReservation(createData({ qtd_alunos: 60, horarios }));
 
-    expect(reservationModel.create).toHaveBeenCalledWith(expect.objectContaining({ horarios }));
+    expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
+      expect.objectContaining({ horarios }),
+    );
   });
 
   it('rejeita horário de Saúde fora dos blocos de 50 min sem gravar', async () => {
@@ -319,6 +382,7 @@ describe('reservationServices', () => {
     await reservationService.getMine(3, 'proximas', now);
 
     expect(reservationModel.cancelById).toHaveBeenCalledWith(
+      connection,
       8,
       expect.objectContaining({ usuarioId: 3, now }),
     );
@@ -335,6 +399,7 @@ describe('reservationServices', () => {
     await reservationService.createReservation(data);
 
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         curso: 'Enfermagem',
         disciplina: null,
@@ -362,6 +427,7 @@ describe('reservationServices', () => {
     );
 
     expect(reservationModel.create).toHaveBeenCalledWith(
+      connection,
       expect.objectContaining({
         horarios: [expect.objectContaining({ grupo: 1, qtd_alunos: 40 })],
       }),
@@ -464,110 +530,5 @@ describe('reservationServices', () => {
       code: 'LABORATORY_INACTIVE',
     });
     expect(reservationModel.create).not.toHaveBeenCalled();
-  });
-
-  describe('emails para o docente', () => {
-    const dadosDoEmail = {
-      id: 8,
-      docente_id: 3,
-      docente_nome: 'Maria Souza',
-      docente_email: 'maria@faculdade.edu.br',
-      laboratorio_nome: 'Laboratório de Anatomia',
-      blocos: [],
-    };
-    const tecnico = { id: 4, perfil: 'TECNICO', area_id: 1 };
-    const docente = { id: 3, perfil: 'DOCENTE' };
-
-    beforeEach(() => {
-      reservationModel.findNotificationDataById.mockResolvedValue(dadosDoEmail);
-    });
-
-    it('avisa que a solicitação foi recebida ao criar a reserva', async () => {
-      await reservationService.createReservation(createData());
-
-      expect(reservationModel.findNotificationDataById).toHaveBeenCalledWith(8);
-      expect(dispararEmail).toHaveBeenCalledWith({
-        para: 'maria@faculdade.edu.br',
-        tipo: 'reserva-recebida',
-        dados: dadosDoEmail,
-      });
-    });
-
-    it('confirma o agendamento quando a reserva é aprovada', async () => {
-      reservationModel.approveById.mockResolvedValue(true);
-
-      await expect(reservationService.approveReservation(8, tecnico, 'ok')).resolves.toBe(true);
-
-      expect(reservationModel.approveById).toHaveBeenCalledWith(8, 4, 'ok', 1);
-      expect(dispararEmail).toHaveBeenCalledWith(
-        expect.objectContaining({ para: dadosDoEmail.docente_email, tipo: 'reserva-aprovada' }),
-      );
-    });
-
-    it('avisa da rejeição', async () => {
-      reservationModel.rejectById.mockResolvedValue(true);
-
-      await expect(reservationService.rejectReservation(8, tecnico, 'sem vaga')).resolves.toBe(
-        true,
-      );
-
-      expect(dispararEmail).toHaveBeenCalledWith(
-        expect.objectContaining({ tipo: 'reserva-rejeitada' }),
-      );
-    });
-
-    it('não envia nada quando a reserva não existe', async () => {
-      reservationModel.approveById.mockResolvedValue(false);
-      reservationModel.rejectById.mockResolvedValue(false);
-      reservationModel.cancelById.mockResolvedValue(false);
-
-      await reservationService.approveReservation(99, tecnico);
-      await reservationService.rejectReservation(99, tecnico);
-      await reservationService.cancelReservation(99, tecnico);
-
-      expect(reservationModel.findNotificationDataById).not.toHaveBeenCalled();
-      expect(dispararEmail).not.toHaveBeenCalled();
-    });
-
-    it('avisa o docente quando outra pessoa cancela a reserva dele', async () => {
-      reservationModel.cancelById.mockResolvedValue(true);
-
-      await expect(reservationService.cancelReservation(8, tecnico)).resolves.toBe(true);
-
-      expect(dispararEmail).toHaveBeenCalledWith(
-        expect.objectContaining({ tipo: 'reserva-cancelada' }),
-      );
-    });
-
-    it('não avisa o docente quando é ele mesmo quem cancela', async () => {
-      reservationModel.cancelById.mockResolvedValue(true);
-
-      await expect(reservationService.cancelReservation(8, docente)).resolves.toBe(true);
-
-      expect(dispararEmail).not.toHaveBeenCalled();
-    });
-
-    it('não envia quando os dados do docente não são encontrados', async () => {
-      reservationModel.findNotificationDataById.mockResolvedValue(null);
-      reservationModel.approveById.mockResolvedValue(true);
-
-      await expect(reservationService.approveReservation(8, tecnico)).resolves.toBe(true);
-
-      expect(dispararEmail).not.toHaveBeenCalled();
-    });
-
-    it('conclui a operação mesmo se a preparação do email falhar', async () => {
-      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-      reservationModel.findNotificationDataById.mockRejectedValue(new Error('banco fora do ar'));
-      reservationModel.approveById.mockResolvedValue(true);
-
-      await expect(reservationService.approveReservation(8, tecnico)).resolves.toBe(true);
-
-      expect(dispararEmail).not.toHaveBeenCalled();
-      expect(log).toHaveBeenCalledWith(
-        expect.stringContaining('reserva-aprovada'),
-        expect.any(Error),
-      );
-    });
   });
 });

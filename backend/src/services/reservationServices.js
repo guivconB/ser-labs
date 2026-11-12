@@ -1,21 +1,18 @@
 import { DateTime } from 'luxon';
+import { withTransaction } from '../config/db.js';
+import * as notificationOutboxModel from '../models/notificationOutboxModel.js';
 import * as reservationModel from '../models/reservationModel.js';
-import { dispararEmail } from './emailService.js';
 
-// Avisa o docente por email sobre o que aconteceu com a reserva. Nunca lança: quando chega
-// aqui a operação já foi gravada, e um problema no aviso não pode transformá-la em erro.
-// `autorId` é quem fez a ação: se for o próprio docente, ele não precisa ser avisado.
-async function notificarDocente(reservaId, tipo, autorId = null) {
-  try {
-    const dados = await reservationModel.findNotificationDataById(reservaId);
-
-    if (!dados?.docente_email) return;
-    if (autorId !== null && Number(dados.docente_id) === Number(autorId)) return;
-
-    dispararEmail({ para: dados.docente_email, tipo, dados });
-  } catch (error) {
-    console.error(`Falha ao preparar o email "${tipo}" da reserva ${reservaId}:`, error);
-  }
+// Cada mudança de estado da reserva grava um evento na outbox, na mesma transação. Quem envia
+// o email é o notificationService, que lê a outbox depois do commit.
+function reservationEvent(eventType, reservationId, actorId, payload = {}) {
+  return {
+    event_type: eventType,
+    reservation_id: reservationId,
+    actor_id: actorId,
+    idempotency_key: `reservation:${reservationId}:${eventType.toLowerCase()}`,
+    payload,
+  };
 }
 
 function invalidReservation(message) {
@@ -329,17 +326,23 @@ export async function createReservation({
   const fields = validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules);
   validateReservationTimes(horarios, rules);
 
-  const reservation = await reservationModel.create({
-    docente_id,
-    laboratorio_id,
-    ...fields,
-    qtd_alunos,
-    observacao: observacao ?? null,
-    horarios: createReservationBlocks(horarios, rules, qtd_alunos),
-  });
+  return await withTransaction(async (connection) => {
+    const reservation = await reservationModel.create(connection, {
+      docente_id,
+      laboratorio_id,
+      ...fields,
+      qtd_alunos,
+      observacao: observacao ?? null,
+      horarios: createReservationBlocks(horarios, rules, qtd_alunos),
+    });
 
-  await notificarDocente(reservation.id, 'reserva-recebida');
-  return reservation;
+    await notificationOutboxModel.insert(
+      connection,
+      reservationEvent('RESERVATION_REQUESTED', reservation.id, docente_id),
+    );
+
+    return reservation;
+  });
 }
 
 export async function getReservations(filters = {}) {
@@ -356,12 +359,21 @@ export async function approveReservation(id, user, justification = null) {
     error.code = 'RESERVATION_FORBIDDEN';
     throw error;
   }
-  const args = [id, Number(user.id), justification];
-  if (user.perfil === 'TECNICO') args.push(user.area_id);
-  const approved = await reservationModel.approveById(...args);
+  const actorId = Number(user.id);
+  return await withTransaction(async (connection) => {
+    const args = [connection, id, actorId, justification];
+    if (user.perfil === 'TECNICO') args.push(user.area_id);
+    const approved = await reservationModel.approveById(...args);
 
-  if (approved) await notificarDocente(id, 'reserva-aprovada');
-  return approved;
+    if (approved) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_APPROVED', id, actorId),
+      );
+    }
+
+    return approved;
+  });
 }
 
 export async function rejectReservation(id, user, justification = null) {
@@ -370,12 +382,21 @@ export async function rejectReservation(id, user, justification = null) {
     error.code = 'RESERVATION_FORBIDDEN';
     throw error;
   }
-  const args = [id, Number(user.id), justification];
-  if (user.perfil === 'TECNICO') args.push(user.area_id);
-  const rejected = await reservationModel.rejectById(...args);
+  const actorId = Number(user.id);
+  return await withTransaction(async (connection) => {
+    const args = [connection, id, actorId, justification];
+    if (user.perfil === 'TECNICO') args.push(user.area_id);
+    const rejected = await reservationModel.rejectById(...args);
 
-  if (rejected) await notificarDocente(id, 'reserva-rejeitada');
-  return rejected;
+    if (rejected) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_REJECTED', id, actorId, { justification }),
+      );
+    }
+
+    return rejected;
+  });
 }
 
 export async function cancelReservation(id, user, now = null) {
@@ -390,10 +411,19 @@ export async function cancelReservation(id, user, now = null) {
   };
   if (user.perfil === 'TECNICO') options.areaId = user.area_id;
   if (now != null) options.now = now;
-  const cancelled = await reservationModel.cancelById(id, options);
+  const actorId = Number(user.id);
+  return await withTransaction(async (connection) => {
+    const cancelled = await reservationModel.cancelById(connection, id, options);
 
-  if (cancelled) await notificarDocente(id, 'reserva-cancelada', user.id);
-  return cancelled;
+    if (cancelled) {
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_CANCELLED', id, actorId),
+      );
+    }
+
+    return cancelled;
+  });
 }
 
 export async function getMine(docenteId, periodo = 'proximas', now = null) {

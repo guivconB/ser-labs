@@ -1,4 +1,4 @@
-import pool, { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 
 // Tokens do "esqueci a senha". O banco guarda só o hash do token: o valor real existe
 // apenas no link enviado por email. Todas as comparações de data usam o relógio do MySQL.
@@ -39,11 +39,7 @@ export async function createToken(usuarioId, tokenHash, validadeMin) {
 // Devolve o usuário (id, nome, email) ou null se o token não existe, expirou, já foi usado
 // ou pertence a um usuário desativado.
 export async function resetPasswordWithToken(tokenHash, senhaHash) {
-  const connection = await pool.getConnection();
-
-  try {
-    await connection.beginTransaction();
-
+  return await withTransaction(async (connection) => {
     const [rows] = await connection.execute(
       `
         SELECT u.id, u.nome, u.email
@@ -59,10 +55,7 @@ export async function resetPasswordWithToken(tokenHash, senhaHash) {
     );
     const user = rows[0];
 
-    if (!user) {
-      await connection.commit();
-      return null;
-    }
+    if (!user) return null;
 
     await connection.execute(
       'UPDATE usuarios SET senha_hash = ?, must_change_password = FALSE WHERE id = ?',
@@ -73,17 +66,6 @@ export async function resetPasswordWithToken(tokenHash, senhaHash) {
       [user.id],
     );
 
-    await connection.commit();
     return user;
-  } catch (error) {
-    try {
-      await connection.rollback();
-    } catch (rollbackError) {
-      console.error('Falha ao reverter a redefinição de senha:', rollbackError);
-    }
-
-    throw error;
-  } finally {
-    connection.release();
-  }
+  });
 }

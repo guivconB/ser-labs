@@ -1,27 +1,21 @@
 import { jest } from '@jest/globals';
 
-const connection = {
-  beginTransaction: jest.fn(),
-  execute: jest.fn(),
-  commit: jest.fn(),
-  rollback: jest.fn(),
-  release: jest.fn(),
-};
-const pool = { getConnection: jest.fn() };
+const connection = { execute: jest.fn() };
 
 jest.unstable_mockModule('../../../src/config/db.js', () => ({
   query: jest.fn(),
-  default: pool,
+  withTransaction: jest.fn(),
 }));
 
-const { query } = await import('../../../src/config/db.js');
+const { query, withTransaction } = await import('../../../src/config/db.js');
 const passwordResetModel = await import('../../../src/models/passwordResetModel.js');
 
 const HASH = 'a'.repeat(64);
 
 describe('passwordResetModel', () => {
   beforeEach(() => {
-    pool.getConnection.mockResolvedValue(connection);
+    // O commit, o rollback e a liberação da conexão são do withTransaction (testado em db.test.js).
+    withTransaction.mockImplementation((work) => work(connection));
   });
 
   describe('hasRecentToken', () => {
@@ -66,6 +60,7 @@ describe('passwordResetModel', () => {
         user,
       );
 
+      expect(withTransaction).toHaveBeenCalledTimes(1);
       const [busca, trocaSenha, consomeToken] = connection.execute.mock.calls;
       expect(busca[0]).toMatch(/t\.usado_em IS NULL/);
       expect(busca[0]).toMatch(/t\.expira_em > NOW\(\)/);
@@ -78,9 +73,6 @@ describe('passwordResetModel', () => {
       ]);
       expect(consomeToken[0]).toMatch(/SET usado_em = NOW\(\)/);
       expect(consomeToken[1]).toEqual([7]);
-      expect(connection.commit).toHaveBeenCalledTimes(1);
-      expect(connection.rollback).not.toHaveBeenCalled();
-      expect(connection.release).toHaveBeenCalledTimes(1);
     });
 
     it('devolve null sem alterar nada quando o token não vale mais', async () => {
@@ -91,33 +83,13 @@ describe('passwordResetModel', () => {
       ).resolves.toBeNull();
 
       expect(connection.execute).toHaveBeenCalledTimes(1);
-      expect(connection.release).toHaveBeenCalledTimes(1);
     });
 
-    it('desfaz a transação e repassa o erro', async () => {
+    it('repassa o erro para a transação ser desfeita', async () => {
       const erro = new Error('deadlock');
       connection.execute.mockResolvedValueOnce([[user], []]).mockRejectedValueOnce(erro);
 
       await expect(passwordResetModel.resetPasswordWithToken(HASH, 'hash-novo')).rejects.toBe(erro);
-
-      expect(connection.rollback).toHaveBeenCalledTimes(1);
-      expect(connection.commit).not.toHaveBeenCalled();
-      expect(connection.release).toHaveBeenCalledTimes(1);
-    });
-
-    it('repassa o erro original mesmo se o rollback também falhar', async () => {
-      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
-      const erro = new Error('conexão perdida');
-      connection.execute.mockRejectedValueOnce(erro);
-      connection.rollback.mockRejectedValueOnce(new Error('rollback falhou'));
-
-      await expect(passwordResetModel.resetPasswordWithToken(HASH, 'hash-novo')).rejects.toBe(erro);
-
-      expect(log).toHaveBeenCalledWith(
-        'Falha ao reverter a redefinição de senha:',
-        expect.any(Error),
-      );
-      expect(connection.release).toHaveBeenCalledTimes(1);
     });
   });
 });
