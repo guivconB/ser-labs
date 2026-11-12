@@ -1,9 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { aprovarReserva, downloadPap, getReservas, rejeitarReserva } from '@/entities/reserva';
+import {
+  aprovarReserva,
+  cancelarReserva,
+  downloadPap,
+  getReservas,
+  rejeitarReserva,
+} from '@/entities/reserva';
 import { useSession } from '@/entities/user';
 import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
+import { SelectField } from '@/shared/ui/Field';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
@@ -18,6 +26,8 @@ const OPCOES_FILTRO_STATUS = [
   { value: 'CANCELADA', label: 'Canceladas' },
   { value: 'TODAS', label: 'Todas' },
 ];
+
+const FILTRO_TODOS_LABS = 'TODOS';
 
 const OPCOES_FILTRO_AREA = [
   { value: 'TODAS', label: 'Todas as áreas' },
@@ -58,6 +68,11 @@ export function FilaAprovacoes() {
   const [statusFiltro, setStatusFiltro] = useState('PENDENTE');
   const [areaFiltro, setAreaFiltro] = useState('TODAS');
   const [busca, setBusca] = useState('');
+  const [labFiltro, setLabFiltro] = useState(FILTRO_TODOS_LABS);
+
+  // Cancelamento de reserva já aprovada
+  const [reservaParaCancelar, setReservaParaCancelar] = useState(null);
+  const [cancelando, setCancelando] = useState(false);
 
   // Modais de ação
   const [modalDecisao, setModalDecisao] = useState({
@@ -110,12 +125,43 @@ export function FilaAprovacoes() {
 
   const handleStatusChange = (novoStatus) => {
     setReservas(null);
+    setLabFiltro(FILTRO_TODOS_LABS);
     setStatusFiltro(novoStatus);
   };
 
   const handleAreaChange = (novaArea) => {
     setReservas(null);
+    setLabFiltro(FILTRO_TODOS_LABS);
     setAreaFiltro(novaArea);
+  };
+
+  const handleAbrirCancelamento = (reserva, event) => {
+    ultimoFocoRef.current = event?.currentTarget || null;
+    setReservaParaCancelar(reserva);
+  };
+
+  const handleFecharCancelamento = () => {
+    if (cancelando) return;
+    setReservaParaCancelar(null);
+    ultimoFocoRef.current?.focus();
+  };
+
+  const handleConfirmarCancelamento = async () => {
+    if (!reservaParaCancelar) return;
+    setCancelando(true);
+    try {
+      await cancelarReserva(reservaParaCancelar.id);
+      toast.success('Reserva cancelada com sucesso.');
+      setReservaParaCancelar(null);
+      setTentativa((t) => t + 1);
+    } catch (error) {
+      // 404 (não existe mais) e 409 (já mudou de status) chegam com a mensagem do backend
+      toast.error(error?.message || 'Não foi possível cancelar a reserva.');
+      setReservaParaCancelar(null);
+      setTentativa((t) => t + 1);
+    } finally {
+      setCancelando(false);
+    }
   };
 
   const handleAbrirDecisao = (tipo, reserva, event) => {
@@ -182,13 +228,31 @@ export function FilaAprovacoes() {
     }
   };
 
-  // Filtragem da busca textual local
+  // Laboratórios que aparecem nas reservas carregadas (sem chamada extra ao backend)
+  const opcoesLaboratorio = useMemo(() => {
+    if (!reservas) return [];
+    const porId = new Map();
+    reservas.forEach((r) => {
+      const id = r.laboratorio?.id ?? r.laboratorio_id;
+      const nome = r.laboratorio?.nome ?? r.laboratorio_nome;
+      if (id != null && nome) porId.set(String(id), nome);
+    });
+    return [...porId.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+  }, [reservas]);
+
+  // Filtragem local: laboratório e busca textual
   const reservasFiltradas = useMemo(() => {
     if (!reservas) return [];
     const query = busca.trim().toLowerCase();
-    if (!query) return reservas;
+    const doLaboratorio =
+      labFiltro === FILTRO_TODOS_LABS
+        ? reservas
+        : reservas.filter((r) => String(r.laboratorio?.id ?? r.laboratorio_id) === labFiltro);
+    if (!query) return doLaboratorio;
 
-    return reservas.filter((r) => {
+    return doLaboratorio.filter((r) => {
       const labNome = r.laboratorio?.nome?.toLowerCase() || '';
       const docente = r.docente_nome?.toLowerCase() || '';
       const disciplina = r.disciplina?.toLowerCase() || '';
@@ -205,7 +269,7 @@ export function FilaAprovacoes() {
         pap.includes(query)
       );
     });
-  }, [reservas, busca]);
+  }, [reservas, busca, labFiltro]);
 
   const pendentesCount = useMemo(() => {
     if (!reservas) return null;
@@ -254,6 +318,20 @@ export function FilaAprovacoes() {
             aria-label="Buscar agendamentos na fila"
           />
         </div>
+
+        {opcoesLaboratorio.length > 1 && (
+          <div className="fila-aprovacoes__lab">
+            <SelectField
+              label="Filtrar por laboratório"
+              value={labFiltro}
+              onChange={(e) => setLabFiltro(e.target.value)}
+              options={[
+                { value: FILTRO_TODOS_LABS, label: 'Todos os laboratórios' },
+                ...opcoesLaboratorio,
+              ]}
+            />
+          </div>
+        )}
 
         {reservas && (
           <div className="fila-aprovacoes__contador">
@@ -431,6 +509,18 @@ export function FilaAprovacoes() {
                     </Button>
                   </footer>
                 )}
+
+                {reserva.status === 'APROVADA' && (
+                  <footer className="fila-card__acoes">
+                    <Button
+                      variant="outline"
+                      className="fila-card__btn-rejeitar"
+                      onClick={(e) => handleAbrirCancelamento(reserva, e)}
+                    >
+                      Cancelar reserva
+                    </Button>
+                  </footer>
+                )}
               </Card>
             );
           })}
@@ -446,6 +536,17 @@ export function FilaAprovacoes() {
         erroConflito={erroConflito}
         onConfirm={handleConfirmarDecisao}
         onClose={handleFecharDecisao}
+      />
+
+      <ConfirmDialog
+        open={reservaParaCancelar !== null}
+        title="Cancelar reserva aprovada?"
+        message={`A reserva de ${reservaParaCancelar?.laboratorio?.nome ?? 'laboratório'} (${reservaParaCancelar?.docente_nome ?? 'docente'}) será cancelada e o horário volta a ficar livre.`}
+        confirmLabel="Cancelar reserva"
+        cancelLabel="Manter reserva"
+        loading={cancelando}
+        onConfirm={handleConfirmarCancelamento}
+        onCancel={handleFecharCancelamento}
       />
     </section>
   );

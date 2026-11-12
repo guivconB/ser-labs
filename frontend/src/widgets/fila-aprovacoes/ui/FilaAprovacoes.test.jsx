@@ -1,9 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SessionProvider } from '@/entities/user';
 import { saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { ToastProvider } from '@/shared/ui/Toast';
-import { aprovarReserva, downloadPap, getReservas, rejeitarReserva } from '@/entities/reserva';
+import {
+  aprovarReserva,
+  cancelarReserva,
+  downloadPap,
+  getReservas,
+  rejeitarReserva,
+} from '@/entities/reserva';
 import { FilaAprovacoes } from './FilaAprovacoes.jsx';
 
 jest.mock('@/entities/reserva', () => ({
@@ -11,6 +17,7 @@ jest.mock('@/entities/reserva', () => ({
   getReservas: jest.fn(),
   aprovarReserva: jest.fn(),
   rejeitarReserva: jest.fn(),
+  cancelarReserva: jest.fn(),
   downloadPap: jest.fn(),
 }));
 
@@ -90,6 +97,7 @@ describe('FilaAprovacoes', () => {
     getReservas.mockResolvedValue([...MOCK_RESERVAS]);
     aprovarReserva.mockResolvedValue({ message: 'Aprovada com sucesso' });
     rejeitarReserva.mockResolvedValue({ message: 'Rejeitada com sucesso' });
+    cancelarReserva.mockResolvedValue({ message: 'Reserva cancelada com sucesso' });
     downloadPap.mockResolvedValue(true);
   });
 
@@ -261,5 +269,104 @@ describe('FilaAprovacoes', () => {
     expect(
       await screen.findByRole('heading', { name: 'Laboratório de Anatomia' }),
     ).toBeInTheDocument();
+  });
+
+  describe('filtro por laboratório', () => {
+    it('lista os laboratórios das reservas e mostra só os do escolhido', async () => {
+      renderFila();
+      await screen.findByRole('heading', { name: 'Laboratório de Anatomia' });
+
+      fireEvent.change(screen.getByLabelText('Filtrar por laboratório'), {
+        target: { value: '1' },
+      });
+
+      expect(screen.getByRole('heading', { name: 'Informática LAB 01' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Laboratório de Anatomia' }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText(/1 solicitação/i)).toBeInTheDocument();
+    });
+
+    it('não mostra o filtro quando há um laboratório só', async () => {
+      getReservas.mockResolvedValue([MOCK_RESERVAS[0]]);
+      renderFila();
+      await screen.findByRole('heading', { name: 'Laboratório de Anatomia' });
+
+      expect(screen.queryByLabelText('Filtrar por laboratório')).not.toBeInTheDocument();
+    });
+
+    it('volta para todos os laboratórios ao trocar o status', async () => {
+      renderFila();
+      await screen.findByRole('heading', { name: 'Laboratório de Anatomia' });
+      fireEvent.change(screen.getByLabelText('Filtrar por laboratório'), {
+        target: { value: '1' },
+      });
+
+      fireEvent.click(screen.getByRole('radio', { name: 'Aprovadas' }));
+
+      expect(
+        await screen.findByRole('heading', { name: 'Laboratório de Anatomia' }),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Filtrar por laboratório')).toHaveValue('TODOS');
+    });
+  });
+
+  describe('cancelamento de reserva aprovada', () => {
+    const APROVADA = { ...MOCK_RESERVAS[1], id: 103, status: 'APROVADA' };
+
+    it('só reservas aprovadas têm o botão de cancelar', async () => {
+      getReservas.mockResolvedValue([MOCK_RESERVAS[0], APROVADA]);
+      renderFila();
+      await screen.findByRole('heading', { name: 'Laboratório de Anatomia' });
+
+      expect(screen.getAllByRole('button', { name: 'Cancelar reserva' })).toHaveLength(1);
+    });
+
+    it('confirma antes de cancelar e chama a API com o id da reserva', async () => {
+      getReservas.mockResolvedValue([APROVADA]);
+      renderFila();
+      await screen.findByRole('heading', { name: 'Informática LAB 01' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar reserva' }));
+      expect(cancelarReserva).not.toHaveBeenCalled();
+
+      const dialogo = screen.getByRole('dialog');
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar reserva' }));
+
+      await waitFor(() => expect(cancelarReserva).toHaveBeenCalledWith(103));
+      await waitFor(() => expect(getReservas).toHaveBeenCalledTimes(2));
+    });
+
+    it('manter a reserva fecha o aviso sem chamar a API', async () => {
+      getReservas.mockResolvedValue([APROVADA]);
+      renderFila();
+      await screen.findByRole('heading', { name: 'Informática LAB 01' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar reserva' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Manter reserva' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(cancelarReserva).not.toHaveBeenCalled();
+    });
+
+    it('mostra a mensagem do backend quando o cancelamento falha (409)', async () => {
+      const erro = new Error('A reserva não pode ser cancelada porque está REJEITADA');
+      erro.status = 409;
+      cancelarReserva.mockRejectedValueOnce(erro);
+      getReservas.mockResolvedValue([APROVADA]);
+      renderFila();
+      await screen.findByRole('heading', { name: 'Informática LAB 01' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar reserva' }));
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar reserva' }),
+      );
+
+      expect(
+        await screen.findByText('A reserva não pode ser cancelada porque está REJEITADA'),
+      ).toBeInTheDocument();
+      // A lista é recarregada para refletir o status real
+      await waitFor(() => expect(getReservas).toHaveBeenCalledTimes(2));
+    });
   });
 });
