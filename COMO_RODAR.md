@@ -146,8 +146,9 @@ npm run dev
 
 #### ✅ Checklist de homologação E2E (modo real)
 
-0. **Banco já existente?** Aplique as migrations pendentes em `backend/db/migrations/` (o `schema.sql` só roda na criação do volume).
-1. Suba o MySQL (`docker compose up -d`) e o backend (`npm run dev` em `backend/`).
+0. **Banco já existente?** Aplique as migrations pendentes em `backend/db/migrations/`, em ordem de nome (o `schema.sql` só roda na criação do volume).
+1. Suba o MySQL (`docker compose up -d`), carregue os dados de teste (`npm run db:seed` em `backend/`, veja "Dados de teste para o modo real" no Passo 1) e suba o backend (`npm run dev` em `backend/`).
+   > As contas `docente@`, `docente2@`, `tecnico@` e `tecnico.ti@`, os laboratórios e as turmas **só existem no banco depois do seed** (branch `feat/seed-homologacao`, ainda em PR). Sem ele, só a Coordenação entra, e o Wizard do Docente não mostra turmas.
 2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
 
 ##### A. Gestão de Usuários (Coordenação)
@@ -159,27 +160,21 @@ npm run dev
 8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. O bloqueio também vale no backend: com o token dessa conta, qualquer outra rota da API (ex.: `GET /api/users`) responde 403 com `code: PASSWORD_CHANGE_REQUIRED`; só `PUT /api/users/me/password` funciona. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
 9. Confirme que `/registrar` cai na página 404 e que a tela de login não tem mais o link "Primeira vez?" (não existe cadastro público).
 
-##### B. Fluxo Completo de Reservas, Aprovação e Feedback (PR #68)
+##### B. Agendamento pelo Wizard (Docente) — já funciona na `develop`
 10. Entre como **Docente** (`docente@serlabs.edu.br` / `docente123`).
-11. Na seção **Meus Laboratórios**, clique em `+ Agendar Lab` e solicite uma aula:
-    - Selecione a turma, área e laboratório (em Saúde, anexe o arquivo da PAP).
-    - Escolha data e horário, e envie o pedido no passo de Revisão.
-12. A nova reserva aparecerá no carrossel com status **Pendente**.
-13. Clique no botão **Detalhes** do card para abrir o modal completo, conferir os dados e testar o download do arquivo PAP.
-14. Em outra aba/navegador, entre como **Técnico** (`tecnico@serlabs.edu.br` / `tecnico123`):
-    - Acesse a aba **Aprovações**: a reserva pendente estará listada.
-    - Baixe a PAP para conferência e clique em **Aprovar** (ou **Rejeitar**, fornecendo justificativa obrigatória).
-15. De volta à sessão do Docente:
-    - O card é atualizado para **Aprovada**.
-    - No dia da aula (`Hoje`), teste o botão gradiente **Começar aula** (o card exibe o badge pulsante **Em andamento**).
-    - Clique em **Finalizar aula** para encerrar a atividade e acionar o modal **Deixar feedback**.
-    - Selecione a avaliação em chips (`Péssimo` a `Excelente`), adicione um comentário opcional e conclua.
-    - Teste também o cancelamento de uma reserva pelo modal de Detalhes com confirmação de segurança.
+11. Em **Meus Laboratórios**, clique em `+ Agendar Lab` e envie um pedido de TI (turma `CC040NNA`) e outro de Saúde (turma `FAR060NNA`, informando a PAP). Use os horários sugeridos para os grupos: a `develop` ainda manda só o grupo 1 e a PAP como código.
+12. Confira no banco (`SELECT codigo, status FROM reservas`) que os pedidos foram gravados como `PENDENTE`, com código `TI-AAAA-NNNNN` / `SAU-AAAA-NNNNN`.
 
-##### C. Relatórios e Gestão de Laboratórios (PR #67)
-16. Entre como **Coordenação**:
-    - Acesse a aba **Relatórios**: consulte a taxa de ocupação dos laboratórios com filtros por área e período.
-    - Acesse a aba **Laboratórios**: cadastre um novo laboratório físico, edite capacidades/equipamentos e gerencie softwares instalados.
+##### C. Aprovação, painel do Docente e laboratórios — quando os PRs de front entrarem
+Estes passos dependem dos PRs #67 e #68, e de Minha conta, que vão ser combinados com a entrega do colega das tarefas de front:
+13. **Técnico de Saúde** (`tecnico@` / `tecnico123`): a aba **Aprovações** lista só os pedidos de Saúde. Baixe a PAP, aprove um pedido e rejeite outro com justificativa. Com dois pedidos no mesmo horário, aprovar o segundo deve dar 409.
+14. **Técnico de TI** (`tecnico.ti@`): vê só os pedidos de TI.
+15. **Docente**: o carrossel mostra o status atualizado; em **Detalhes**, cancele uma reserva (aprovada só até 24 h antes do início).
+16. **Outro Docente** (`docente2@`): abrir uma reserva do `docente@` deve dar 403.
+17. **Coordenação**, aba **Laboratórios**: criar, editar, desativar e reativar um laboratório; um nome repetido na mesma área deve dar 409.
+18. **Minha conta** (todos os perfis): ver os próprios dados e trocar a senha; errar a senha atual não pode deslogar.
+
+Começar/Finalizar aula, feedback e relatórios ainda não têm backend: ficam fora da homologação.
 
 ---
 

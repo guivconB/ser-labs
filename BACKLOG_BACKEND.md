@@ -29,7 +29,8 @@ O que ainda falta no backend do SERLabs e as decisões de arquitetura já tomada
 
 - [ ] **`reservas.turma_id`.** Hoje a reserva ainda guarda `curso`, `disciplina` e `qtd_alunos` soltos, e o front envia os dados da turma escolhida. Quando existir, o Wizard passa a enviar só o id.
 - [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
-- [ ] **Início e fim real da aula e feedbacks** (botões Começar/Finalizar e modal de feedback, seção 3.3 do `PLANO_SUBTASKS_TELAS.md`). No front-end a funcionalidade completa de interface já foi entregue no PR #68 (com mocks dinâmicos em memória). No backend, ainda é necessário criar a tabela `uso_laboratorio` e `feedbacks`, com as respectivas rotas de persistência. Sugestão:
+- [ ] **Relatórios de ocupação** (aba Relatórios da Coordenação). A interface do PR #67 chama `GET /api/relatorios/ocupacao?area=&mes_ano=` e espera `{ ocupacaoGeral: { percentual, saude, tecnologia }, horasReservadas, docentesTop: [{ nome, horas }], horariosPico: [{ horario, solicitacoes }] }`. Dá para calcular tudo a partir de `reserva_blocos` com status `APROVADA`. Confirmar o contrato com o front antes de criar a rota.
+- [ ] **Início e fim real da aula e feedbacks** (botões Começar/Finalizar e modal de feedback, seção 3.3 do `PLANO_SUBTASKS_TELAS.md`). A interface está no PR #68 e chama `POST /api/reserva-blocos/:id/inicio`, `POST /api/reserva-blocos/:id/fim` e `POST /api/feedbacks` (`{ reserva_id, nota 1–5, comentario? }`). Nenhuma dessas rotas existe ainda; faltam as tabelas `uso_laboratorio` e `feedbacks`. Sugestão:
   ```sql
   CREATE TABLE uso_laboratorio (
     id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,

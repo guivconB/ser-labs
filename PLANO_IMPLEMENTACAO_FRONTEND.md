@@ -1,7 +1,7 @@
 # 🎨 Plano de Implementação: Frontend do SERLabs
 
 Documento vivo com o mapa das telas do Figma, as decisões de produto, o que já foi feito e o que falta.
-Última atualização: **11/11/2026**.
+Última atualização: **12/11/2026**.
 
 > **Documentos complementares:**
 >
@@ -79,13 +79,16 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 - **Tipografia:** Inter. Títulos grandes e logo com letras espaçadas.
 - **Componentes:** botões em 4 variantes, botões-ícone circulares, toggle, input arredondado, select com chevron e botões de carrossel.
 
-### 1.6 Telas sem desenho prévio no Figma (agora implementadas)
+### 1.6 Telas sem desenho no Figma
 
-- **Fila de aprovação de agendamentos (Técnico e Coordenação):** ✅ Implementada no PR #68 (`widgets/fila-aprovacoes`), com filtros por área, busca e modal de decisão técnica (aprovação/rejeição com justificativa).
+Estas telas não têm desenho no Figma; a UI segue os componentes e padrões já existentes.
+
+- **Fila de aprovação de agendamentos (Técnico e Coordenação):** 🟡 em PR (#68, `widgets/fila-aprovacoes`): lista de pendentes com filtro por área, busca e modal de Aprovar / Rejeitar (justificativa obrigatória).
 - **Painel da Coordenação:**
-  - Gestão de usuários: ✅ Implementada no PR #61 (`widgets/gestao-usuarios`).
-  - Relatórios gerenciais de ocupação: ✅ Implementados no PR #67 (`widgets/relatorios-coordenacao`).
-- **CRUD de inventário (laboratórios e softwares):** ✅ Implementado no PR #67 (`entities/laboratorio/ui/LaboratorioModal` e gestão com controle de permissões).
+  - Gestão de usuários: ✅ na `develop` (PR #54, `widgets/gestao-usuarios`).
+  - Relatórios de ocupação: 🟡 só interface com mock (PR #67, `widgets/relatorios-ocupacao`). O backend ainda não tem a rota.
+- **Inventário de laboratórios:** 🟡 em PR (#67): criar, editar e desativar (`LaboratorioModal` em `widgets/grade-laboratorios`). Equipamentos e softwares ainda não têm tela.
+- **Minha conta:** ⏳ não começou (dados do usuário logado e troca de senha).
 
 ---
 
@@ -94,27 +97,28 @@ Anotações no canvas: labs de Saúde (Anatomia 1/2, Enfermagem, Microbiologia�
 | Item                                            | Situação no backend                                         | Decisão / próximo passo                                                                                                                                                                                                                                                |
 | ----------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Auto-registro** (A4–A6)                       | Só a Coordenação cria contas (`POST /api/users`, protegida) | **Descontinuado por regra de negócio e segurança institucional:** apenas a Coordenação cadastra contas. A rota pública `/register` foi descontinuada do fluxo de entrada e o formulário foi aproveitado na aba Usuários da Coordenação (R2–R4, `feat/gestao-usuarios`) |
-| **Esqueci a senha**                             | Não há redefinição de senha                                 | Página `/esqueci-senha` orienta a procurar a Coordenação (e-mails transacionais em desenvolvimento no PR #62)                                                                                                                                                          |
+| **Esqueci a senha**                             | Rota por link em PR (#62, a ser unificado com o #66)         | Página `/esqueci-senha` orienta a procurar a Coordenação. Quando o #62 entrar, falta a tela `/redefinir-senha?token=` no front                                                                                                                                          |
 | Botão **Técnico** na intro                      | Login único; o perfil vem no JWT                            | Um login só; o redirecionamento é feito pelo perfil (já implementado)                                                                                                                                                                                                  |
 | Curso/Matéria/Período/Turma + detalhes da turma | `reservas` guarda texto livre; não há tabela de turmas      | **Decisão da PO (09/11 e 10/11):** cadastro manual de turmas pela Coordenação (`Q-W2`, `Q-T1`); no Wizard o docente seleciona sua turma via `getMinhasTurmas(docenteId)`. Adaptação inicial no envio: envia os campos da turma escolhida (`D3/D4`)                     |
-| **PAP** (obrigatório em Saúde)                  | Existe a tabela `paps`                                      | **Decisão da PO (09/11 e 10/11):** PAP fica no Passo 2 (Laboratório); anexo de arquivo obrigatório (PDF/PNG/JPG até 5 MB) + código/título opcional (`Q-W1`, `Q-W12`, `D2`). Download integrado no PR #68                                                         |
-| **Código do Agendamento** (`FFB…`)              | Existe formato legível `SAU-AAAA-NNNNN` / `TI-AAAA-NNNNN`   | **Decisão de 10/11:** exibição e cópia direta no card e no modal de detalhes (PR #68)                                                                                                                                                                               |
-| **Começar / Finalizar aula**                    | Mocks dinâmicos com estado em memória                       | ✅ Implementado no PR #68 nos cards do dia com badge "Em andamento" e gradientes do Figma                                                                                                                                                                             |
-| **Feedback** do laboratório                     | Mocks dinâmicos com estado em memória                       | ✅ Implementado no PR #68 com 5 chips de avaliação e comentário (Figma 300:202)                                                                                                                                                                                        |
+| **PAP** (obrigatório em Saúde)                  | Upload do arquivo (`pap_arquivo`, multipart) e download em `GET /api/reservations/:id/pap` | **Decisão da PO (09/11 e 10/11):** PAP fica no Passo 2 (Laboratório); anexo de arquivo obrigatório (PDF/PNG/JPG até 5 MB) + código/título opcional (`Q-W1`, `Q-W12`, `D2`). O Wizard ainda envia só o código (W10 no `PLANO_INTEGRACAO_RESERVAS.md`); o download está no PR #68 |
+| **Código do Agendamento** (`FFB…`)              | Gerado no `POST`: `SAU-AAAA-NNNNN` / `TI-AAAA-NNNNN`        | **Decisão de 10/11:** exibir no card e no detalhe (PR #68)                                                                                                                                                                                                             |
+| **Começar / Finalizar aula**                    | Não existe tabela nem rota                                   | Interface pronta no PR #68, só com mock. No modo real, esconder até o backend existir (seção 2 do `BACKLOG_BACKEND.md`)                                                                                                                                                 |
+| **Feedback** do laboratório                     | Não existe tabela nem rota                                   | Interface pronta no PR #68 (Figma 300:202), só com mock. Mesma regra do item acima                                                                                                                                                                                      |
 | **Painel ao vivo**                              | Não existe endpoint real                                    | Criar `GET /api/laboratorios/status-ao-vivo` no backend (seções 3 e 4 do `BACKLOG_BACKEND.md`)                                                                                                                                                                         |
-| Esferas de disponibilidade e timeline           | `GET /api/laboratorios/:id/disponibilidade` pronto          | Wizard funcionando com mocks; aguarda virada de chave para a rota real                                                                                                                                                                                                |
-| Status "Pendente / Aprovada" no card            | `reservas.status` existe                                    | ✅ Badge e fluxos implementados nos cards e no modal de detalhes                                                                                                                                                                                                       |
+| Esferas de disponibilidade e timeline           | `GET /api/laboratorios/:id/disponibilidade` pronto          | Na `develop` o Wizard usa o mock; o PR #68 liga à rota real                                                                                                                                                                                                             |
+| Status "Pendente / Aprovada" no card            | `reservas.status` existe                                    | Badge já implementado nos cards                                                                                                                                                                                                                                        |
 
 ---
 
 ## 3. Branches e PRs
 
-Status das branches principais em 11/11/2026:
+Tudo até o PR #65 está na `develop`. Situação dos PRs abertos em 12/11/2026:
 
-- **PR #68** (`feat/integracao-reservas-fila-aprovacao`): Integração das rotas reais de reservas, Fila de Aprovação, Detalhes da Reserva com Cancelamento e fluxo Começar/Finalizar aula com Feedback pós-aula.
-- **PR #67** (`guivconb-feat-relatorios-gestao-laboratorios`): Relatórios de ocupação da Coordenação e CRUD de Gestão de Laboratórios e Softwares.
-- **PR #62** (`feat/emails-transacionais`): E-mails transacionais e redefinição de senha por link (sob responsabilidade de outro colega).
-- **PR #66** (`feat/notificacoes-email-reservas`): Outbox de notificações de reservas no backend.
+- **PR #68** (`feat/integracao-reservas-fila-aprovacao`): fila de aprovação, painel do Docente com `/mine`, detalhe com cancelamento e download da PAP, turmas e disponibilidade reais, e a interface de Começar/Finalizar aula com feedback (sem backend).
+- **PR #67** (`guivconb-feat-relatorios-gestao-laboratorios`): gestão de laboratórios (criar, editar, desativar) e aba Relatórios com mock.
+- O #67, o #68 e a tarefa **Minha conta** estão com o colega responsável pelas tarefas de front. A versão dele vai ser comparada e combinada com estes PRs antes do merge.
+- **PR #62** (`feat/emails-transacionais`) e **PR #66** (`feat/notificacoes-email-reservas`): tratam dos mesmos e-mails de reserva; o autor do #62 vai unificar os dois.
+- **`feat/seed-homologacao`:** seed de homologação para o modo real (`npm run db:seed`) e correção dos acentos dos dados iniciais.
 
 ---
 
