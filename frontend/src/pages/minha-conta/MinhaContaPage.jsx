@@ -4,6 +4,7 @@ import { CHANGE_PASSWORD_MODO, ChangePasswordForm } from '@/features/change-pass
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { useToast } from '@/shared/ui/Toast';
 import { AppShell } from '@/widgets/app-shell';
+import { DireitosLgpdCard } from './DireitosLgpdCard.jsx';
 import { MeusDados } from './MeusDados.jsx';
 import './MinhaContaPage.css';
 
@@ -56,6 +57,8 @@ export function MinhaContaPage() {
               />
             </section>
           </div>
+
+          <DireitosLgpdCard />
         </div>
       )}
     </AppShell>

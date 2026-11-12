@@ -16,6 +16,9 @@ export const ROUTES = Object.freeze({
   PAINEL_TECNICO: '/painel/tecnico',
   // Dashboard de um laboratório (só Técnico e Coordenação)
   DASHBOARD_LABORATORIO: '/painel/tecnico/laboratorios/:id',
+  // Páginas legais (LGPD) — acessíveis com ou sem sessão
+  POLITICA_PRIVACIDADE: '/privacidade',
+  TERMOS_USO: '/termos',
   // Página amigável para acesso não autorizado (403)
   SEM_PERMISSAO: '/sem-permissao',
 });

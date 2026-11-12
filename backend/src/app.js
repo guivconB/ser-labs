@@ -11,6 +11,7 @@ import turmaRoutes from './routes/turmaRoutes.js';
 import relatorioRoutes from './routes/relatorioRoutes.js';
 import reservaBlocoRoutes from './routes/reservaBlocoRoutes.js';
 import feedbackRoutes from './routes/feedbackRoutes.js';
+import lgpdRoutes from './routes/lgpdRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
@@ -32,6 +33,7 @@ app.use('/api/reserva-blocos', reservaBlocoRoutes);
 app.use('/api/feedbacks', feedbackRoutes);
 app.use('/api/turmas', turmaRoutes);
 app.use('/api/relatorios', relatorioRoutes);
+app.use('/api/lgpd', lgpdRoutes);
 
 // Rota inexistente: responde em JSON, no mesmo formato de erro do resto da API.
 app.use((req, res) => {

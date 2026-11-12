@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { PERMISSOES, SessionProvider } from '@/entities/user';
 import { ForgotPasswordPage } from '@/pages/forgot-password';
 import { IntroPage } from '@/pages/intro';
+import { PrivacidadePage, TermosPage } from '@/pages/legal';
 import { LoginPage } from '@/pages/login';
 import { MinhaContaPage } from '@/pages/minha-conta';
 import { NaoEncontradaPage } from '@/pages/nao-encontrada';
@@ -13,6 +14,7 @@ import { SemPermissaoPage } from '@/pages/sem-permissao';
 import { TrocarSenhaPage } from '@/pages/trocar-senha';
 import { ROUTES } from '@/shared/config/routes.js';
 import { ToastProvider } from '@/shared/ui/Toast';
+import { CookieBanner } from '@/widgets/cookie-banner';
 import { PainelRedirect, ProtectedRoute, PublicOnlyRoute } from './routes/ProtectedRoute.jsx';
 
 function App() {
@@ -49,9 +51,12 @@ function App() {
               <Route path={ROUTES.DASHBOARD_LABORATORIO} element={<PainelLaboratorioPage />} />
             </Route>
 
+            <Route path={ROUTES.POLITICA_PRIVACIDADE} element={<PrivacidadePage />} />
+            <Route path={ROUTES.TERMOS_USO} element={<TermosPage />} />
             <Route path={ROUTES.SEM_PERMISSAO} element={<SemPermissaoPage />} />
             <Route path="*" element={<NaoEncontradaPage />} />
           </Routes>
+          <CookieBanner />
         </BrowserRouter>
       </ToastProvider>
     </SessionProvider>

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SESSION_EXPIRED_EVENT } from '@/shared/api';
 import { getDashboardLaboratorio, getStatusAoVivo } from '@/entities/laboratorio';
-import { changeOwnPassword, getMeuPerfil } from '@/entities/user';
+import { changeOwnPassword, getMeuPerfil, registrarConsentimentoLgpd } from '@/entities/user';
 import { getToken, getUser, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { loginUser } from '@/features/login/api/loginUser.js';
@@ -17,6 +17,7 @@ jest.mock('@/entities/user', () => ({
   ...jest.requireActual('@/entities/user'),
   changeOwnPassword: jest.fn(),
   getMeuPerfil: jest.fn(),
+  registrarConsentimentoLgpd: jest.fn(),
 }));
 
 const USERS = {
@@ -39,6 +40,7 @@ describe('App (rotas)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     jest.resetAllMocks();
+    registrarConsentimentoLgpd.mockResolvedValue({ message: 'ok' });
     getStatusAoVivo.mockResolvedValue([]);
     getDashboardLaboratorio.mockResolvedValue({
       laboratorio: {
@@ -156,6 +158,7 @@ describe('App (rotas)', () => {
       fireEvent.change(screen.getByLabelText('Confirmar nova senha'), {
         target: { value: 'senha-nova-123' },
       });
+      fireEvent.click(screen.getByRole('checkbox'));
       fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
 
       await waitFor(() => expect(window.location.pathname).toBe('/painel/tecnico'));
