@@ -169,7 +169,7 @@ describe('Integração: ciclo de aprovação de reservas no MySQL', () => {
   });
 
   it('registra o cancelamento na mesma transação da reserva', async () => {
-    const reservationId = await createReservation('15:00', '16:00');
+    const reservationId = await createReservation('15:00', '15:50');
     await asDocente(request(app).patch(`/api/reservations/${reservationId}/cancel`)).expect(200);
 
     const rows = await query(

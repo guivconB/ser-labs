@@ -146,7 +146,7 @@ describe('Integração: notification outbox no MySQL', () => {
     );
     expect(marked).toBe(true);
 
-    const [rows] = await query(
+    const rows = await query(
       'SELECT status, attempts, sent_at, processing_started_at FROM notification_outbox WHERE id = ?',
       [id],
     );
@@ -174,7 +174,7 @@ describe('Integração: notification outbox no MySQL', () => {
     );
     expect(recorded).toBe(true);
 
-    const [failedRows] = await query(
+    const failedRows = await query(
       `SELECT status, attempts, last_error,
               available_at > CURRENT_TIMESTAMP(3) AS retry_is_scheduled
        FROM notification_outbox WHERE id = ?`,
@@ -196,7 +196,7 @@ describe('Integração: notification outbox no MySQL', () => {
     expect(retried.find(({ id: retriedId }) => retriedId === id).attempts).toBe(2);
   });
 
-  it('dois workers reservam linhas diferentes com SKIP LOCKED', async () => {
+  it('dois workers nunca reservam o mesmo evento nem esperam um pelo outro (SKIP LOCKED)', async () => {
     const firstId = await insertEvent(event({ idempotencySuffix: 'worker-a' }));
     const secondId = await insertEvent(event({ idempotencySuffix: 'worker-b' }));
     const firstConnection = await pool.getConnection();
@@ -219,14 +219,28 @@ describe('Integração: notification outbox no MySQL', () => {
         reservationId: reservaId,
       });
 
+      // O segundo worker responde na hora, sem esperar o primeiro, e nunca recebe o evento
+      // que o primeiro reivindicou. Enquanto o primeiro não confirma, o MySQL pode manter
+      // bloqueadas mais linhas do que o LIMIT devolve, então o segundo pode sair sem nenhuma.
+      expect(firstBatch).toHaveLength(1);
       expect([firstId, secondId]).toContain(firstBatch[0].id);
-      expect([firstId, secondId]).toContain(secondBatch[0].id);
-      expect(secondBatch[0].id).not.toBe(firstBatch[0].id);
+      const secondIds = secondBatch.map(({ id }) => id);
+      expect(secondIds).not.toContain(firstBatch[0].id);
+      expect(secondIds.every((id) => [firstId, secondId].includes(id))).toBe(true);
 
       await secondConnection.commit();
       secondTransaction = false;
       await firstConnection.commit();
       firstTransaction = false;
+
+      // Depois da confirmação, o evento que sobrou é reivindicado normalmente.
+      const remainingId = firstBatch[0].id === firstId ? secondId : firstId;
+      const laterBatch = await withTransaction((connection) =>
+        outboxModel.reserveAvailable(connection, { limit: 5, reservationId: reservaId }),
+      );
+      const claimedIds = [...secondIds, ...laterBatch.map(({ id }) => id)];
+      expect(claimedIds.filter((id) => id === remainingId)).toHaveLength(1);
+      expect(claimedIds).not.toContain(firstBatch[0].id);
     } finally {
       if (secondTransaction) await secondConnection.rollback();
       if (firstTransaction) await firstConnection.rollback();
