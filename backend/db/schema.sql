@@ -1,6 +1,10 @@
 -- SERLabs - schema MySQL 8
 -- Banco: serlabs_db
 
+-- O Docker roda este arquivo pelo cliente mysql, que por padrão lê o texto como latin1.
+-- Sem esta linha, os acentos dos dados iniciais ("Saúde", "Coordenação") ficam corrompidos.
+SET NAMES utf8mb4;
+
 CREATE TABLE areas (
   id TINYINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   codigo ENUM('SAUDE','TI') NOT NULL UNIQUE,
