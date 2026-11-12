@@ -60,6 +60,19 @@ export async function findById(id) {
   return results.length > 0 ? toLaboratorio(results[0]) : null;
 }
 
+// Equipamentos do laboratório para a tela de agendamento. Os INATIVO (baixados) ficam de fora;
+// EM_MANUTENCAO continua na lista, com o estado, para o docente saber que não está disponível.
+export async function findEquipamentos(laboratorioId) {
+  const sql = `
+    SELECT id, nome, descricao, quantidade, estado
+    FROM equipamentos
+    WHERE laboratorio_id = ? AND estado <> 'INATIVO'
+    ORDER BY nome
+  `;
+
+  return await query(sql, [laboratorioId]);
+}
+
 // area_id não é atualizado: a área de um laboratório é fixa (ver validateTrocaDeArea)
 export async function updateById(id, { nome, localizacao = null, capacidade, descricao = null }) {
   const sql = `

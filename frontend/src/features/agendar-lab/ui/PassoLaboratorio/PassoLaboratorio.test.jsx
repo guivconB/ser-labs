@@ -209,5 +209,18 @@ describe('PassoLaboratorio (W4)', () => {
     expect(screen.getByText(/Comporta até/i)).toBeInTheDocument();
     expect(screen.getByText('Manequim Adulto')).toBeInTheDocument();
     expect(screen.getByText(/4 un\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/OPERACIONAL/)).not.toBeInTheDocument();
+  });
+
+  it('PainelLaboratorio avisa quando um equipamento está em manutenção', () => {
+    const laboratorio = {
+      ...LAB_ENFERMAGEM,
+      equipamentos: [{ id: 3, nome: 'Bancada', quantidade: 2, estado: 'EM_MANUTENCAO' }],
+    };
+
+    render(<PainelLaboratorio rascunho={{ area: AREA_SAUDE, laboratorio }} />);
+
+    expect(screen.getByText('Bancada')).toBeInTheDocument();
+    expect(screen.getByText(/Em manutenção/)).toBeInTheDocument();
   });
 });

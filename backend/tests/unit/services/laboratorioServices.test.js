@@ -4,6 +4,7 @@ jest.unstable_mockModule('../../../src/models/laboratorioModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findEquipamentos: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
   reactivateById: jest.fn(),
@@ -192,6 +193,12 @@ describe('laboratorioServices', () => {
       laboratorioModel.findById.mockResolvedValue(null);
       await expect(service.getLaboratorioById(3)).resolves.toBeNull();
       expect(laboratorioModel.findById).toHaveBeenCalledWith(3);
+    });
+
+    it('getEquipamentosDoLaboratorio', async () => {
+      laboratorioModel.findEquipamentos.mockResolvedValue([]);
+      await expect(service.getEquipamentosDoLaboratorio(3)).resolves.toEqual([]);
+      expect(laboratorioModel.findEquipamentos).toHaveBeenCalledWith(3);
     });
 
     it('updateLaboratorio', async () => {

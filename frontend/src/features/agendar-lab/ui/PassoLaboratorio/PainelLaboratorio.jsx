@@ -1,5 +1,8 @@
 import './PassoLaboratorio.css';
 
+// Estados que o backend devolve em equipamentos[].estado; OPERACIONAL fica sem etiqueta.
+const ESTADO_EQUIPAMENTO = { EM_MANUTENCAO: 'Em manutenção' };
+
 function IconeSaude() {
   return (
     <svg
@@ -102,7 +105,11 @@ export function PainelLaboratorio({ rascunho }) {
               const id = typeof eq === 'object' && eq?.id ? eq.id : `${nome}-${idx}`;
               const quantidade =
                 typeof eq === 'object' && eq?.quantidade != null ? `${eq.quantidade} un.` : '';
-              const estado = typeof eq === 'object' && eq?.estado ? `· ${eq.estado}` : '';
+              // Só destaca o que foge do normal: equipamento em uso não precisa de etiqueta
+              const estado =
+                typeof eq === 'object' && ESTADO_EQUIPAMENTO[eq?.estado]
+                  ? `· ${ESTADO_EQUIPAMENTO[eq.estado]}`
+                  : '';
               return (
                 <li key={id} className="painel-lab__equip-item">
                   <span className="painel-lab__equip-name">{nome}</span>

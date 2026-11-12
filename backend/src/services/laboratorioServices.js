@@ -124,6 +124,10 @@ export async function getLaboratorioById(id) {
   return await laboratorioModel.findById(id);
 }
 
+export async function getEquipamentosDoLaboratorio(id) {
+  return await laboratorioModel.findEquipamentos(id);
+}
+
 export async function updateLaboratorio(id, data) {
   return await laboratorioModel.updateById(id, data);
 }
