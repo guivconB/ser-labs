@@ -110,6 +110,23 @@ const router = express.Router();
  *           nullable: true
  *         ativo:
  *           type: boolean
+ *     Equipamento:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: integer
+ *         nome:
+ *           type: string
+ *           example: Projetor Multimídia
+ *         descricao:
+ *           type: string
+ *           nullable: true
+ *         quantidade:
+ *           type: integer
+ *           example: 1
+ *         estado:
+ *           type: string
+ *           enum: [OPERACIONAL, EM_MANUTENCAO]
  *     LaboratorioInput:
  *       allOf:
  *         - $ref: '#/components/schemas/LaboratorioCampos'
@@ -229,14 +246,21 @@ router.get('/', authMiddleware, listLaboratorios);
  *       - bearerAuth: []
  *     responses:
  *       '200':
- *         description: Laboratório encontrado
+ *         description: Laboratório encontrado, com os equipamentos (sem os inativos)
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
  *                 data:
- *                   $ref: '#/components/schemas/Laboratorio'
+ *                   allOf:
+ *                     - $ref: '#/components/schemas/Laboratorio'
+ *                     - type: object
+ *                       properties:
+ *                         equipamentos:
+ *                           type: array
+ *                           items:
+ *                             $ref: '#/components/schemas/Equipamento'
  *       '400':
  *         description: ID inválido
  *       '401':

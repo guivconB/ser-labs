@@ -79,9 +79,12 @@ export async function getLaboratorio(req, res) {
     return res.status(404).json({ error: 'Laboratório não encontrado' });
   }
 
+  // Só o detalhe traz os equipamentos; as respostas de listagem, cadastro e edição não.
+  const equipamentos = await laboratorioService.getEquipamentosDoLaboratorio(id);
+
   return res.status(200).json({
     message: 'Laboratório encontrado com sucesso',
-    data: laboratorio,
+    data: { ...laboratorio, equipamentos },
   });
 }
 

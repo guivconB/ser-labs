@@ -90,6 +90,22 @@ describe('laboratorioModel', () => {
     });
   });
 
+  describe('findEquipamentos', () => {
+    it('busca os equipamentos do laboratório, sem os inativos, em ordem alfabética', async () => {
+      const equipamentos = [
+        { id: 1, nome: 'Projetor', descricao: null, quantidade: 1, estado: 'OPERACIONAL' },
+      ];
+      query.mockResolvedValueOnce(equipamentos);
+
+      await expect(laboratorioModel.findEquipamentos(5)).resolves.toEqual(equipamentos);
+      expect(sqlDaChamada()).toMatch(/FROM equipamentos/);
+      expect(sqlDaChamada()).toMatch(/laboratorio_id = \?/);
+      expect(sqlDaChamada()).toMatch(/estado <> 'INATIVO'/);
+      expect(sqlDaChamada()).toMatch(/ORDER BY nome/);
+      expect(paramsDaChamada()).toEqual([5]);
+    });
+  });
+
   describe('updateById', () => {
     it('atualiza os campos editáveis (sem a área) e devolve o laboratório atualizado', async () => {
       query

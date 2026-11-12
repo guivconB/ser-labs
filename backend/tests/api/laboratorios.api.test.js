@@ -8,6 +8,7 @@ jest.unstable_mockModule('../../src/models/laboratorioModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findEquipamentos: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
   reactivateById: jest.fn(),
@@ -294,14 +295,36 @@ describe('API /api/laboratorios', () => {
     const buscar = (id) =>
       request(app).get(`/api/laboratorios/${id}`).set('Authorization', bearer(DOCENTE));
 
-    it('devolve o laboratório', async () => {
+    it('devolve o laboratório com a lista de equipamentos', async () => {
       const lab = buildLaboratorio();
+      const equipamentos = [
+        { id: 1, nome: 'Projetor', descricao: null, quantidade: 1, estado: 'OPERACIONAL' },
+      ];
       laboratorioModel.findById.mockResolvedValue(lab);
+      laboratorioModel.findEquipamentos.mockResolvedValue(equipamentos);
 
       const res = await buscar(5).expect(200);
 
-      expect(res.body.data).toEqual(lab);
+      expect(res.body.data).toEqual({ ...lab, equipamentos });
       expect(laboratorioModel.findById).toHaveBeenCalledWith(5);
+      expect(laboratorioModel.findEquipamentos).toHaveBeenCalledWith(5);
+    });
+
+    it('laboratório sem equipamentos devolve lista vazia', async () => {
+      laboratorioModel.findById.mockResolvedValue(buildLaboratorio());
+      laboratorioModel.findEquipamentos.mockResolvedValue([]);
+
+      const res = await buscar(5).expect(200);
+
+      expect(res.body.data.equipamentos).toEqual([]);
+    });
+
+    it('não busca equipamentos quando o laboratório não existe', async () => {
+      laboratorioModel.findById.mockResolvedValue(null);
+
+      await buscar(999).expect(404);
+
+      expect(laboratorioModel.findEquipamentos).not.toHaveBeenCalled();
     });
 
     it.each(['abc', '0', '-1', '1.5'])('responde 400 com id "%s"', async (id) => {
@@ -330,13 +353,14 @@ describe('API /api/laboratorios', () => {
     ])('%s vê o laboratório inativo', async (_perfil, usuario) => {
       const lab = buildLaboratorio({ ativo: false });
       laboratorioModel.findById.mockResolvedValue(lab);
+      laboratorioModel.findEquipamentos.mockResolvedValue([]);
 
       const res = await request(app)
         .get('/api/laboratorios/5')
         .set('Authorization', bearer(usuario))
         .expect(200);
 
-      expect(res.body.data).toEqual(lab);
+      expect(res.body.data).toEqual({ ...lab, equipamentos: [] });
     });
 
     it('responde 500 quando o banco falha', async () => {
