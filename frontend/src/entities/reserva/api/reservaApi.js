@@ -1,13 +1,21 @@
 import { MOCK_AREAS } from '@/entities/area/api/areas.mock.js';
 import { MOCK_LABORATORIOS } from '@/entities/laboratorio';
 import { MOCK_TURMAS } from '@/entities/turma/api/turmas.mock.js';
-import { ApiError, mockError, mockResponse, post } from '@/shared/api';
+import { ApiError, get, getBlob, mockError, mockResponse, patch, post } from '@/shared/api';
 import { env } from '@/shared/config/env.js';
 import { getUser } from '@/shared/lib';
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import { timeToMinutes, validarReserva } from '../model/regras.js';
 import { buildMockDisponibilidadeDia } from './disponibilidade.mock.js';
-import { buildMockReservas, registrarReservaMock, resetMockReservas } from './reservas.mock.js';
+import {
+  atualizarStatusReservaMock,
+  buildMockReservas,
+  enviarFeedbackMock,
+  finalizarAulaMock,
+  iniciarAulaMock,
+  registrarReservaMock,
+  resetMockReservas,
+} from './reservas.mock.js';
 
 export { resetMockReservas };
 
@@ -128,8 +136,50 @@ export function montarPayloadBackend(dadosReserva, horarios) {
   };
 }
 
-// GET /api/reservas?docente=me&periodo=proximas  (ainda não existe no backend)
-export function getMinhasReservas(docenteId) {
+export function adaptarReservaMine(item) {
+  return {
+    ...item,
+    data: item.data ? String(item.data).slice(0, 10) : item.data,
+    laboratorio: {
+      id: item.laboratorio_id,
+      nome: item.laboratorio_nome,
+      area_id: item.area_id,
+      area_codigo: item.area,
+    },
+    disciplina: item.disciplina || '—',
+    curso: item.curso || '—',
+    periodo_turma: item.periodo_turma || item.curso || '—',
+    pap_codigo: item.pap_codigo || item.pap?.codigo || null,
+  };
+}
+
+export function adaptarReservaListagem(item) {
+  const areaCodigo = item.area || item.area_codigo;
+  const primeiroHorario = item.horarios?.[0] || {};
+  const ultimoHorario = item.horarios?.[item.horarios?.length - 1] || primeiroHorario;
+  return {
+    ...item,
+    area_codigo: areaCodigo,
+    laboratorio: {
+      id: item.laboratorio_id,
+      nome: item.laboratorio_nome,
+      area_codigo: areaCodigo,
+      area_id: item.area_id,
+    },
+    data: item.data || primeiroHorario.data,
+    hora_inicio: item.hora_inicio || primeiroHorario.hora_inicio,
+    hora_fim: item.hora_fim || ultimoHorario.hora_fim,
+    pap_codigo: item.pap?.codigo || item.pap_codigo || null,
+  };
+}
+
+// GET /api/reservations/mine?periodo=proximas
+export async function getMinhasReservas(docenteId, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    const response = await get('/api/reservations/mine?periodo=proximas');
+    const list = response?.data ?? response ?? [];
+    return list.map(adaptarReservaMine);
+  }
   const hoje = isoDateFromToday(0);
   return mockResponse(
     buildMockReservas()
@@ -138,8 +188,13 @@ export function getMinhasReservas(docenteId) {
   );
 }
 
-// GET /api/reservas?docente=me&periodo=historico  (ainda não existe no backend)
-export function getHistorico(docenteId) {
+// GET /api/reservations/mine?periodo=historico
+export async function getHistorico(docenteId, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    const response = await get('/api/reservations/mine?periodo=historico');
+    const list = response?.data ?? response ?? [];
+    return list.map(adaptarReservaMine);
+  }
   const hoje = isoDateFromToday(0);
   return mockResponse(
     buildMockReservas()
@@ -148,13 +203,151 @@ export function getHistorico(docenteId) {
   );
 }
 
-// GET /api/reservas?status=PENDENTE  (ainda não existe no backend; Técnico e Coordenação)
-export function getReservasPendentes() {
-  return mockResponse(
-    buildMockReservas()
-      .filter((r) => r.status === 'PENDENTE')
-      .sort(porDataHora),
-  );
+// GET /api/reservations?status=&area=&laboratorio_id=&data=
+export async function getReservas(filtros = {}, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    const params = new URLSearchParams();
+    if (filtros.status && filtros.status !== 'TODAS') {
+      params.set('status', filtros.status);
+    }
+    if (filtros.area && filtros.area !== 'TODAS') {
+      params.set('area', filtros.area);
+    }
+    if (filtros.laboratorio_id) {
+      params.set('laboratorio_id', String(filtros.laboratorio_id));
+    }
+    if (filtros.data) {
+      params.set('data', filtros.data);
+    }
+
+    const queryStr = params.toString() ? `?${params.toString()}` : '';
+    const response = await get(`/api/reservations${queryStr}`);
+    const list = response?.data ?? response ?? [];
+    return list.map(adaptarReservaListagem);
+  }
+
+  let lista = buildMockReservas();
+  if (filtros.status && filtros.status !== 'TODAS') {
+    lista = lista.filter((r) => r.status === filtros.status);
+  }
+  if (filtros.area && filtros.area !== 'TODAS') {
+    lista = lista.filter((r) => (r.laboratorio?.area_codigo || r.area_codigo) === filtros.area);
+  }
+  if (filtros.laboratorio_id) {
+    lista = lista.filter(
+      (r) => Number(r.laboratorio?.id ?? r.laboratorio_id) === Number(filtros.laboratorio_id),
+    );
+  }
+  if (filtros.data) {
+    lista = lista.filter((r) => r.data === filtros.data);
+  }
+  return mockResponse(lista.sort(porDataHora));
+}
+
+// GET /api/reservations?status=PENDENTE (retrocompatibilidade)
+export async function getReservasPendentes(filtros = {}, opcoes = {}) {
+  return getReservas({ ...filtros, status: filtros?.status || 'PENDENTE' }, opcoes);
+}
+
+// GET /api/reservations/:id/pap
+export async function downloadPap(id, nomeArquivo = 'pap.pdf', opcoes = {}) {
+  const url = deveUsarMocks(opcoes)
+    ? URL.createObjectURL(new Blob(['PAP Simulado SERLabs'], { type: 'application/pdf' }))
+    : URL.createObjectURL(await getBlob(`/api/reservations/${id}/pap`));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = nomeArquivo;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  if (typeof window !== 'undefined' && window.navigator?.userAgent?.includes('jsdom')) {
+    link.addEventListener('click', (e) => e.preventDefault());
+  }
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  return true;
+}
+
+// GET /api/reservations/:id
+export async function getReserva(id, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    const response = await get(`/api/reservations/${id}`);
+    const reserva = response?.data ?? response;
+    return {
+      ...reserva,
+      laboratorio: {
+        id: reserva.laboratorio_id,
+        nome: reserva.laboratorio_nome,
+        area_codigo: reserva.area,
+      },
+    };
+  }
+  const reserva = buildMockReservas().find((r) => Number(r.id) === Number(id));
+  if (!reserva) {
+    return mockError('Reserva não encontrada', 404);
+  }
+  return mockResponse(reserva);
+}
+
+// PATCH /api/reservations/:id/approve
+export async function aprovarReserva(id, justificativa = null, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    return await patch(`/api/reservations/${id}/approve`, {
+      justificativa: justificativa || undefined,
+    });
+  }
+  atualizarStatusReservaMock(id, 'APROVADA', justificativa);
+  return mockResponse({ message: 'Reserva aprovada com sucesso' });
+}
+
+// PATCH /api/reservations/:id/reject
+export async function rejeitarReserva(id, justificativa, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    return await patch(`/api/reservations/${id}/reject`, {
+      justificativa,
+    });
+  }
+  atualizarStatusReservaMock(id, 'REJEITADA', justificativa);
+  return mockResponse({ message: 'Reserva rejeitada com sucesso' });
+}
+
+// PATCH /api/reservations/:id/cancel
+export async function cancelarReserva(id, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    return await patch(`/api/reservations/${id}/cancel`);
+  }
+  atualizarStatusReservaMock(id, 'CANCELADA');
+  return mockResponse({ message: 'Reserva cancelada com sucesso' });
+}
+
+// POST /api/reserva-blocos/:id/inicio (indisponível no backend real)
+export async function iniciarAula(id, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    throw new ApiError('Funcionalidade de iniciar aula ainda não disponível no servidor.', 501);
+  }
+  return mockResponse(iniciarAulaMock(id));
+}
+
+// POST /api/reserva-blocos/:id/fim (indisponível no backend real)
+export async function finalizarAula(id, opcoes = {}) {
+  if (!deveUsarMocks(opcoes)) {
+    throw new ApiError('Funcionalidade de finalizar aula ainda não disponível no servidor.', 501);
+  }
+  return mockResponse(finalizarAulaMock(id));
+}
+
+// POST /api/feedbacks (indisponível no backend real)
+export async function enviarFeedback({ reservaId, nota, comentario = null }, opcoes = {}) {
+  if (!nota || Number(nota) < 1 || Number(nota) > 5) {
+    return mockError('A nota de avaliação deve ser entre 1 e 5.', 400);
+  }
+  if (!deveUsarMocks(opcoes)) {
+    throw new ApiError(
+      'Funcionalidade de envio de feedback ainda não disponível no servidor.',
+      501,
+    );
+  }
+  return mockResponse(enviarFeedbackMock(reservaId, { nota, comentario }));
 }
 
 function deveUsarMocks(opcoes = {}) {

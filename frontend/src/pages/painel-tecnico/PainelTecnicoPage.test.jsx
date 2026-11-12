@@ -76,7 +76,9 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
 
       fireEvent.click(screen.getByRole('tab', { name: 'Aprovações' }));
 
-      expect(screen.getByText('Em construção')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: /Fila de aprovação/i }),
+      ).toBeInTheDocument();
     });
 
     it('abre direto na aba pedida (volta do dashboard de um laboratório)', async () => {
