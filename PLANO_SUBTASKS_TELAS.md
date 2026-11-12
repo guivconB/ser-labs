@@ -579,9 +579,9 @@ atualizarMeuPerfil(dados) PUT /api/users/:id   ⚠️ hoje só a Coordenação p
 | --- | ----------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- | :--: | :--------: |
 | O1  | **Busca expansível do Histórico**: lupa vira campo de texto             | `Frame 241` 358:127; aberta em 263:863, 300:1583, 263:1175 | Já é parte do **C4**; usar o `SearchField` (U11)                |  —   |    U11     |
 | O2  | **Toggle de visualização** "cards × calendário" sob "Meus Laboratórios" | 98:378, 263:235, 263:1175; ícones em 332:392 e 332:393     | Só se Q-O1 confirmar a visão de calendário (**não há desenho**) |  M   | Q-O1, U12  |
-| O3  | **Página 404** de verdade (hoje é um `<h1>` inline no `App.jsx`)        | ❌                                                         | Página com logo, texto e link para o painel                     |  P   |     —      |
+| O3  | **Página 404** de verdade (hoje é um `<h1>` inline no `App.jsx`)        | ✅ Feito (PR `feat/gestao-turmas`): página com logo, texto e botão para o início |  P   |     —      |
 | O4  | **Ilustração dos cards por área** (Saúde × Tecnologia)                  | `Frame 68` 166:461, `Frame 69` 166:456                     | Imagens no `ReservaCard` (C1)                                   |  P   |     C1     |
-| O5  | **Rota sem permissão** (403): hoje o `ProtectedRoute` redireciona       | —                                                          | Mensagem amigável em vez de redirecionar sem explicar           |  P   |     —      |
+| O5  | **Rota sem permissão** (403): hoje o `ProtectedRoute` redireciona       | ✅ Feito (PR `feat/gestao-turmas`): mensagem amigável com botão para o painel   |  P   |     —      |
 
 ---
 
@@ -622,10 +622,10 @@ getMinhasTurmas()                            GET    /api/turmas/minhas  (as turm
 
 | #   | Subtask                                                                                                                                             | Entrega                                        | Tam. |               Depende de               |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | :--: | :------------------------------------: |
-| T1  | `turmaApi` (mock em memória + real quando houver rota) + testes; o `getMinhasTurmas` do W2 passa a sair daqui                                       | Funções acima                                  |  P   |                   W2                   |
-| T2  | Lista de turmas: busca (curso, disciplina, código), filtros de turno e situação, tabela no desktop e cards no celular                               | Aba "Turmas"                                   |  M   |         T1, R2 (mesmo padrão)          |
-| T3  | Modal criar/editar com validação (código único, horário com fim depois do início, ao menos um dia, docente responsável) e desativar com confirmação | Form validado                                  |  M   |          T2, U3, U4, U13, U16          |
-| T4  | Importação de turmas por CSV (opcional, útil para carregar a instituição inteira)                                                                   | Upload + prévia + relatório de erros por linha |  M   | T2, U17, rota de importação no backend |
+| T1  | `turmaApi` (mock em memória + real quando houver rota) + testes; o `getMinhasTurmas` do W2 passa a sair daqui                                       | Funções acima                                                                    |  P   |                   W2                   |
+| T2  | Lista de turmas: busca (curso, disciplina, código), filtros de turno e situação, tabela no desktop e cards no celular                               | ✅ Feito (PR `feat/gestao-turmas`): aba "Turmas" (tabela desktop, cards mobile) |  M   |         T1, R2 (mesmo padrão)          |
+| T3  | Modal criar/editar com validação (código único, horário com fim depois do início, ao menos um dia, docente responsável) e desativar com confirmação | ✅ Feito (PR `feat/gestao-turmas`): modal validado e ConfirmDialog              |  M   |          T2, U3, U4, U13, U16          |
+| T4  | Importação de turmas por CSV (opcional, útil para carregar a instituição inteira)                                                                   | Upload + prévia + relatório de erros por linha                                   |  M   | T2, U17, rota de importação no backend |
 
 ---
 
