@@ -21,12 +21,12 @@ describe('tabsConfig', () => {
 
   it('retorna apenas as abas do Docente', () => {
     const tabs = getTabsForPerfil(PERFIS.DOCENTE);
-    expect(tabs.map((t) => t.id)).toEqual(['meus-labs', 'historico']);
+    expect(tabs.map((t) => t.id)).toEqual(['meus-labs', 'historico', 'calendario']);
   });
 
   it('retorna apenas as abas do Técnico, sem relatórios, turmas ou usuários', () => {
     const tabs = getTabsForPerfil(PERFIS.TECNICO);
-    expect(tabs.map((t) => t.id)).toEqual(['ao-vivo', 'laboratorios', 'aprovacoes']);
+    expect(tabs.map((t) => t.id)).toEqual(['ao-vivo', 'laboratorios', 'aprovacoes', 'calendario']);
   });
 
   it('retorna todas as abas para a Coordenação, incluindo Turmas entre Relatórios e Usuários', () => {
@@ -35,6 +35,7 @@ describe('tabsConfig', () => {
       'ao-vivo',
       'laboratorios',
       'aprovacoes',
+      'calendario',
       'relatorios',
       'turmas',
       'usuarios',

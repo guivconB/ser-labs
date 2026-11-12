@@ -35,11 +35,15 @@ describe('AppShell (Bloco B)', () => {
     window.localStorage.clear();
   });
 
-  it('exibe apenas as abas do Docente (Meus Laboratórios e Histórico)', () => {
+  it('exibe apenas as abas do Docente (Meus Laboratórios, Histórico e Calendário)', () => {
     renderShellWithPerfil('DOCENTE');
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Meus Laboratórios', 'Histórico']);
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      'Meus Laboratórios',
+      'Histórico',
+      'Calendário',
+    ]);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -51,6 +55,7 @@ describe('AppShell (Bloco B)', () => {
       'Painel ao vivo',
       'Laboratórios',
       'Aprovações',
+      'Calendário',
     ]);
   });
 
@@ -62,6 +67,7 @@ describe('AppShell (Bloco B)', () => {
       'Painel ao vivo',
       'Laboratórios',
       'Aprovações',
+      'Calendário',
       'Relatórios',
       'Turmas',
       'Usuários',
