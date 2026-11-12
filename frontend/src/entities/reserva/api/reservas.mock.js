@@ -28,13 +28,19 @@ const ANATOMIA_2 = { id: 3, nome: 'Anatomia 2', area_codigo: 'SAUDE' };
 const LAB_01 = { id: 1, nome: 'Informática LAB 01', area_codigo: 'TI' };
 
 let reservasCriadasEmMemoria = [];
+let statusOverrides = new Map();
 let sequenciaCodigo = 42;
 let ultimoIdGerado = 0;
 
 export function resetMockReservas() {
   reservasCriadasEmMemoria = [];
+  statusOverrides = new Map();
   sequenciaCodigo = 42;
   ultimoIdGerado = 0;
+}
+
+export function atualizarStatusReservaMock(id, novoStatus, justificativa = null) {
+  statusOverrides.set(Number(id), { status: novoStatus, justificativa });
 }
 
 export function registrarReservaMock({
@@ -219,5 +225,14 @@ function buildBaseMockReservas() {
 }
 
 export function buildMockReservas() {
-  return [...buildBaseMockReservas(), ...reservasCriadasEmMemoria];
+  const todas = [...buildBaseMockReservas(), ...reservasCriadasEmMemoria];
+  return todas.map((r) => {
+    const override = statusOverrides.get(Number(r.id));
+    if (!override) return r;
+    return {
+      ...r,
+      status: override.status,
+      justificativa: override.justificativa,
+    };
+  });
 }

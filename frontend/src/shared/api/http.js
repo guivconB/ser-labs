@@ -71,6 +71,38 @@ export async function put(path, body) {
   return request('PUT', path, body);
 }
 
+export async function patch(path, body) {
+  return request('PATCH', path, body);
+}
+
 export async function del(path) {
   return request('DELETE', path);
+}
+
+export async function getBlob(path) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response;
+  try {
+    response = await fetch(path, { method: 'GET', headers });
+  } catch {
+    throw new ApiError(
+      'Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.',
+      0,
+    );
+  }
+
+  if (response.status === 401 && token && !isAuthRoute(path)) {
+    clearSession();
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(data?.error ?? 'Não foi possível baixar o arquivo.', response.status);
+  }
+
+  return await response.blob();
 }

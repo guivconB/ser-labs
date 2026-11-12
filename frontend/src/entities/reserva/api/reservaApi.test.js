@@ -1,9 +1,13 @@
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import {
+  aprovarReserva,
+  cancelarReserva,
   criarReserva,
+  downloadPap,
   getHistorico,
   getMinhasReservas,
   getReservasPendentes,
+  rejeitarReserva,
   resetMockReservas,
 } from './reservaApi.js';
 
@@ -33,10 +37,50 @@ describe('API mockada de reservas', () => {
     expect(historico[0].data >= historico.at(-1).data).toBe(true);
   });
 
-  it('pendentes: todas com status PENDENTE', async () => {
+  it('pendentes: todas com status PENDENTE e filtra por área', async () => {
     const pendentes = await getReservasPendentes();
     expect(pendentes.length).toBeGreaterThan(0);
     expect(pendentes.every((r) => r.status === 'PENDENTE')).toBe(true);
+
+    const pendentesSaude = await getReservasPendentes({ area: 'SAUDE' });
+    expect(pendentesSaude.length).toBeGreaterThan(0);
+    expect(
+      pendentesSaude.every((r) => (r.laboratorio?.area_codigo || r.area_codigo) === 'SAUDE'),
+    ).toBe(true);
+
+    const pendentesTI = await getReservasPendentes({ area: 'TI' });
+    expect(pendentesTI.length).toBeGreaterThan(0);
+    expect(pendentesTI.every((r) => (r.laboratorio?.area_codigo || r.area_codigo) === 'TI')).toBe(
+      true,
+    );
+  });
+
+  it('aprovar, rejeitar e cancelar reserva atualizam o status no modo mock', async () => {
+    const pendentesAntes = await getReservasPendentes();
+    const idParaAprovar = pendentesAntes[0].id;
+    const idParaRejeitar = pendentesAntes[1].id;
+    const idParaCancelar = pendentesAntes[2]?.id ?? 104;
+
+    await aprovarReserva(idParaAprovar, 'Aprovado pelo técnico');
+    await rejeitarReserva(idParaRejeitar, 'Horário indisponível');
+    await cancelarReserva(idParaCancelar);
+
+    const pendentesDepois = await getReservasPendentes();
+    expect(pendentesDepois.some((r) => r.id === idParaAprovar)).toBe(false);
+    expect(pendentesDepois.some((r) => r.id === idParaRejeitar)).toBe(false);
+    expect(pendentesDepois.some((r) => r.id === idParaCancelar)).toBe(false);
+  });
+
+  it('downloadPap dispara o fluxo de download sem erros', async () => {
+    const createObjectURL = jest.fn().mockReturnValue('blob:http://localhost/test');
+    const revokeObjectURL = jest.fn();
+    globalThis.URL.createObjectURL = createObjectURL;
+    globalThis.URL.revokeObjectURL = revokeObjectURL;
+
+    const res = await downloadPap(104, 'pap-104.pdf');
+    expect(res).toBe(true);
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalled();
   });
 
   describe('criarReserva (Modo Mock)', () => {

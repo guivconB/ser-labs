@@ -9,6 +9,10 @@ import {
   updateUser,
 } from './userApi.js';
 
+jest.mock('@/shared/config/env.js', () => ({
+  env: { useMocks: false, dev: true },
+}));
+
 jest.mock('@/shared/api', () => ({
   __esModule: true,
   get: jest.fn(),

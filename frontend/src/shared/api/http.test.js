@@ -1,6 +1,6 @@
 import { clearSession, saveSession } from '@/shared/lib';
 import { getToken } from '@/shared/lib';
-import { ApiError, del, get, post, put, SESSION_EXPIRED_EVENT } from './http.js';
+import { ApiError, del, get, getBlob, patch, post, put, SESSION_EXPIRED_EVENT } from './http.js';
 
 describe('http client', () => {
   const originalFetch = window.fetch;
@@ -76,6 +76,30 @@ describe('http client', () => {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    expect(result).toEqual(mockResponse);
+  });
+
+  it('faz patch com method, headers e body corretos', async () => {
+    saveSession({ token: 'token-patch', user: { id: 1 } });
+    const payload = { justificativa: 'Aprovado' };
+    const mockResponse = { message: 'Reserva aprovada com sucesso' };
+
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => mockResponse,
+    });
+
+    const result = await patch('/api/reservations/5/approve', payload);
+
+    expect(window.fetch).toHaveBeenCalledWith('/api/reservations/5/approve', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer token-patch',
       },
       body: JSON.stringify(payload),
     });
@@ -183,6 +207,41 @@ describe('http client', () => {
 
       window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
       expect(onExpired).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getBlob', () => {
+    it('baixa blob com cabeçalho de autenticação quando logado', async () => {
+      saveSession({ token: 'jwt-pap', user: { id: 1 } });
+      const mockBlob = new Blob(['conteudo'], { type: 'application/pdf' });
+      window.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        blob: async () => mockBlob,
+      });
+
+      const result = await getBlob('/api/reservations/1/pap');
+
+      expect(window.fetch).toHaveBeenCalledWith('/api/reservations/1/pap', {
+        method: 'GET',
+        headers: {
+          Authorization: 'Bearer jwt-pap',
+        },
+      });
+      expect(result).toBe(mockBlob);
+    });
+
+    it('lança ApiError com mensagem do erro quando status não é ok', async () => {
+      window.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: async () => ({ error: 'PAP não encontrado' }),
+      });
+
+      await expect(getBlob('/api/reservations/99/pap')).rejects.toMatchObject({
+        message: 'PAP não encontrado',
+        status: 404,
+      });
     });
   });
 });

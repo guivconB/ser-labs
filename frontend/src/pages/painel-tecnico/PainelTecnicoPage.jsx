@@ -4,6 +4,7 @@ import { useSession } from '@/entities/user';
 import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
 import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
+import { FilaAprovacoes } from '@/widgets/fila-aprovacoes';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import { EmptyState } from '@/shared/ui/State';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
@@ -23,13 +24,7 @@ function EmConstrucao({ id, titulo, descricao }) {
 const PAINEIS = {
   'ao-vivo': () => <PainelAoVivo />,
   laboratorios: () => <GradeLaboratorios />,
-  aprovacoes: () => (
-    <EmConstrucao
-      id="titulo-aprovacoes"
-      titulo="Aprovações"
-      descricao="Aqui o Técnico vai aprovar ou rejeitar os pedidos de agendamento."
-    />
-  ),
+  aprovacoes: () => <FilaAprovacoes />,
   relatorios: () => (
     <EmConstrucao
       id="titulo-relatorios"

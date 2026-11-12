@@ -6,10 +6,16 @@ export {
   TURNOS_HORARIOS,
 } from './api/disponibilidadeApi.js';
 export {
+  adaptarReservaMine,
+  aprovarReserva,
+  cancelarReserva,
   criarReserva,
+  downloadPap,
   getHistorico,
   getMinhasReservas,
+  getReserva,
   getReservasPendentes,
+  rejeitarReserva,
 } from './api/reservaApi.js';
 export { getStatusLabel, getStatusModifier } from './model/labels.js';
 export {
