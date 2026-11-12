@@ -34,6 +34,38 @@ function formatarTamanhoArquivo(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
 }
 
+function getPassoAlvoPorErro(mensagem) {
+  if (!mensagem || typeof mensagem !== 'string') return null;
+  const texto = mensagem.toLowerCase();
+  if (
+    texto.includes('horário') ||
+    texto.includes('horario') ||
+    texto.includes('antecedência') ||
+    texto.includes('antecedencia') ||
+    texto.includes('buffer') ||
+    texto.includes('sobrepor') ||
+    texto.includes('50 minutos') ||
+    texto.includes('grupo')
+  ) {
+    return { id: 'data', label: 'Corrigir data e horário' };
+  }
+  if (texto.includes('pap') || texto.includes('arquivo')) {
+    return { id: 'pap', label: 'Corrigir PAP' };
+  }
+  if (
+    texto.includes('turma') ||
+    texto.includes('curso') ||
+    texto.includes('disciplina') ||
+    texto.includes('qtd_alunos')
+  ) {
+    return { id: 'turma', label: 'Corrigir turma' };
+  }
+  if (texto.includes('laboratório') || texto.includes('laboratorio')) {
+    return { id: 'laboratorio', label: 'Corrigir laboratório' };
+  }
+  return null;
+}
+
 export function PassoRevisao({
   rascunho,
   dispatch,
@@ -126,6 +158,20 @@ export function PassoRevisao({
       {erroEnvio && !erroConflito && (
         <div className="passo-revisao__banner passo-revisao__banner--error" role="alert">
           <div className="passo-revisao__banner-content">{erroEnvio}</div>
+          {(() => {
+            const passoAlvo = getPassoAlvoPorErro(erroEnvio);
+            return (
+              passoAlvo && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navegarParaPasso?.(passoAlvo.id)}
+                >
+                  {passoAlvo.label}
+                </Button>
+              )
+            );
+          })()}
         </div>
       )}
 

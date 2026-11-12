@@ -6,6 +6,10 @@ import {
   TURNOS_HORARIOS,
 } from './disponibilidadeApi.js';
 
+jest.mock('@/shared/config/env.js', () => ({
+  env: { useMocks: true, dev: true },
+}));
+
 describe('API mockada de disponibilidade (disponibilidadeApi.js)', () => {
   describe('Função pura classificarTurno', () => {
     it('Lab 3, terça, manhã: 100 de 310 min (<= 50% e cabe bloco) → LIVRE', () => {
@@ -267,6 +271,55 @@ describe('API mockada de disponibilidade (disponibilidadeApi.js)', () => {
       await expect(getDisponibilidadeDia(1, '')).rejects.toMatchObject({
         status: 400,
       });
+    });
+  });
+
+  describe('Modo Real (useMocks: false)', () => {
+    beforeEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('getDisponibilidadeMes busca no endpoint real com ?mes=', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ data: '2026-11-20', turnos: { MANHA: 'LIVRE' } }],
+        }),
+      });
+
+      const res = await getDisponibilidadeMes(4, '2026-11', { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/laboratorios/4/disponibilidade?mes=2026-11'),
+        expect.any(Object),
+      );
+      expect(res).toHaveLength(1);
+    });
+
+    it('getDisponibilidadeDia busca no endpoint real com ?data=', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            {
+              id: 1,
+              hora_inicio: '08:00',
+              hora_fim: '09:40',
+              status: 'PENDENTE',
+              codigo: 'SAU-2026-00001',
+            },
+          ],
+        }),
+      });
+
+      const res = await getDisponibilidadeDia(4, '2026-11-20', { useMocks: false });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/laboratorios/4/disponibilidade?data=2026-11-20'),
+        expect.any(Object),
+      );
+      expect(res[0].status).toBe('PENDENTE');
+      expect(res[0].codigo).toBe('SAU-2026-00001');
     });
   });
 });

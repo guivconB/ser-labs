@@ -1,4 +1,5 @@
-import { mockError, mockResponse } from '@/shared/api';
+import { get, mockError, mockResponse } from '@/shared/api';
+import { env } from '@/shared/config/env.js';
 import { validarId } from '@/shared/lib';
 import { MOCK_LABORATORIOS } from '@/entities/laboratorio';
 import { parseDateParts } from '../model/regras.js';
@@ -14,10 +15,16 @@ export { classificarTurno, STATUS_TURNO, TURNOS_HORARIOS };
 
 // GET /api/laboratorios/:id/disponibilidade?mes=YYYY-MM
 // Ocupação agregada de cada dia do mês por turno (MANHA, TARDE, NOITE: LIVRE | QUASE_OCUPADO | OCUPADO)
-export function getDisponibilidadeMes(laboratorioId, anoMes) {
+export async function getDisponibilidadeMes(laboratorioId, anoMes, opcoes = {}) {
   const labId = validarId(laboratorioId);
   if (labId === null) {
     return mockError('ID do laboratório inválido', 400);
+  }
+
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    const res = await get(`/api/laboratorios/${labId}/disponibilidade?mes=${anoMes}`);
+    return res?.data ?? res ?? [];
   }
 
   const lab = MOCK_LABORATORIOS.find((l) => l.id === labId);
@@ -39,10 +46,16 @@ export function getDisponibilidadeMes(laboratorioId, anoMes) {
 
 // GET /api/laboratorios/:id/disponibilidade?data=YYYY-MM-DD
 // Lista dos blocos já ocupados no laboratório na data escolhida
-export function getDisponibilidadeDia(laboratorioId, dataISO) {
+export async function getDisponibilidadeDia(laboratorioId, dataISO, opcoes = {}) {
   const labId = validarId(laboratorioId);
   if (labId === null) {
     return mockError('ID do laboratório inválido', 400);
+  }
+
+  const useMocks = typeof opcoes?.useMocks === 'boolean' ? opcoes.useMocks : env.useMocks;
+  if (!useMocks) {
+    const res = await get(`/api/laboratorios/${labId}/disponibilidade?data=${dataISO}`);
+    return res?.data ?? res ?? [];
   }
 
   const lab = MOCK_LABORATORIOS.find((l) => l.id === labId);

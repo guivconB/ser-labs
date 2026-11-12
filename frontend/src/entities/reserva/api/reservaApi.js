@@ -5,7 +5,7 @@ import { ApiError, get, getBlob, mockError, mockResponse, patch, post } from '@/
 import { env } from '@/shared/config/env.js';
 import { getUser } from '@/shared/lib';
 import { isoDateFromToday } from '@/shared/lib/date.js';
-import { timeToMinutes, validarReserva } from '../model/regras.js';
+import { validarReserva } from '../model/regras.js';
 import { buildMockDisponibilidadeDia } from './disponibilidade.mock.js';
 import {
   atualizarStatusReservaMock,
@@ -66,32 +66,9 @@ function nomeDoArquivoPap(pap) {
   return pap?.name || null;
 }
 
-// Os grupos seguem a sequência que o backend do PR #14 gera sozinho?
-// (mesma duração do grupo 1, cada um começando buffer_min depois do fim do anterior)
-function gruposEmSequenciaAutomatica(horarios, bufferMin) {
-  const [primeiro] = horarios;
-  const inicio1 = timeToMinutes(primeiro.hora_inicio);
-  const duracao = timeToMinutes(primeiro.hora_fim) - inicio1;
-  return horarios.every((h, index) => {
-    const esperadoInicio = inicio1 + index * (duracao + bufferMin);
-    return (
-      (h.data ?? primeiro.data) === primeiro.data &&
-      timeToMinutes(h.hora_inicio) === esperadoInicio &&
-      timeToMinutes(h.hora_fim) === esperadoInicio + duracao
-    );
-  });
-}
-
 /**
- * Monta o corpo do POST /api/reservations no contrato atual do backend (PR #14), só com os
- * dados que o Wizard já tem no rascunho (sem consultar mocks).
- *
- * Pontes até o backend alinhar com as decisões da PO (PLANO_INTEGRACAO_RESERVAS.md, D1–D4):
- * - D3/D4: curso, disciplina e qtd_alunos saem da turma escolhida.
- * - D2: o arquivo da PAP ainda não sobe; vai pap.codigo (o código digitado ou o nome do arquivo).
- * - D1: o backend replica os grupos em sequência a partir de um horário. Se o Docente manteve a
- *   sequência sugerida, mandamos só o grupo 1. Se mudou algum grupo, o envio é bloqueado com
- *   mensagem (enviar só o grupo 1 gravaria horários diferentes dos escolhidos).
+ * Monta o corpo do POST /api/reservations (W10), enviando todos os grupos explícitos
+ * e utilizando FormData com o arquivo da PAP quando for Saúde e houver anexo.
  */
 export function montarPayloadBackend(dadosReserva, horarios) {
   const { turma, laboratorio, area } = dadosReserva;
@@ -100,39 +77,72 @@ export function montarPayloadBackend(dadosReserva, horarios) {
   if (!turma || !laboratorioId || !area) {
     throw erroDeEnvio('Dados da turma, do laboratório ou da área ausentes no pedido.');
   }
-  if (horarios.length === 0) {
+  if (!horarios || horarios.length === 0) {
     throw erroDeEnvio('Informe ao menos um horário para a reserva.');
   }
 
-  let horariosEnviados = horarios;
-  if (horarios.length > 1) {
-    const bufferMin = Number(area.buffer_min ?? 0);
-    if (!gruposEmSequenciaAutomatica(horarios, bufferMin)) {
-      throw erroDeEnvio(
-        `Por enquanto o servidor só aceita os grupos em sequência, cada um começando ${bufferMin} minutos depois do anterior. Volte ao passo de horário e use os horários sugeridos.`,
-      );
+  const ehSaude = area?.codigo === 'SAUDE' || laboratorio?.area_codigo === 'SAUDE';
+  const papArquivo =
+    dadosReserva.pap instanceof File
+      ? dadosReserva.pap
+      : dadosReserva.pap?.arquivo instanceof File
+        ? dadosReserva.pap.arquivo
+        : null;
+
+  if (ehSaude && papArquivo) {
+    if (papArquivo.size > 5 * 1024 * 1024) {
+      throw erroDeEnvio('Arquivo do PAP não pode exceder 5 MB.');
     }
-    horariosEnviados = [horarios[0]];
   }
 
-  const ehSaude = area.codigo === 'SAUDE';
-  const nomeArquivo = nomeDoArquivoPap(dadosReserva.pap);
+  const nomeArquivo = papArquivo?.name || nomeDoArquivoPap(dadosReserva.pap);
   const codigoPap = (dadosReserva.pap_codigo || nomeArquivo?.replace(/\.[^/.]+$/, '') || '')
     .trim()
     .slice(0, 30);
+
+  const totalAlunos = Number(turma.qtd_alunos ?? 0);
+  const horariosCompletos = horarios.map((h, idx) => {
+    const grupo = h.grupo != null ? Number(h.grupo) : idx + 1;
+    let qtdAlunos = h.qtd_alunos;
+    if (qtdAlunos === undefined || qtdAlunos === null) {
+      if (horarios.length === 1) {
+        qtdAlunos = totalAlunos;
+      } else {
+        const base = Math.floor(totalAlunos / horarios.length);
+        const resto = totalAlunos % horarios.length;
+        qtdAlunos = idx === 0 ? base + resto : base;
+      }
+    }
+    return {
+      data: h.data ?? dadosReserva.data,
+      hora_inicio: h.hora_inicio,
+      hora_fim: h.hora_fim,
+      grupo,
+      qtd_alunos: Number(qtdAlunos),
+    };
+  });
+
+  if (ehSaude && papArquivo) {
+    const formData = new FormData();
+    formData.append('laboratorio_id', String(laboratorioId));
+    if (turma.curso) formData.append('curso', turma.curso);
+    if (turma.disciplina) formData.append('disciplina', turma.disciplina);
+    formData.append('qtd_alunos', String(totalAlunos));
+    if (dadosReserva.observacao) formData.append('observacao', dadosReserva.observacao);
+    if (codigoPap) formData.append('pap_codigo', codigoPap);
+    formData.append('pap_arquivo', papArquivo);
+    formData.append('horarios', JSON.stringify(horariosCompletos));
+    return formData;
+  }
 
   return {
     laboratorio_id: laboratorioId,
     curso: turma.curso ?? null,
     disciplina: turma.disciplina ?? null,
-    qtd_alunos: turma.qtd_alunos ?? null,
+    qtd_alunos: totalAlunos || null,
     observacao: dadosReserva.observacao || null,
     pap: ehSaude && codigoPap ? { codigo: codigoPap } : null,
-    horarios: horariosEnviados.map((h) => ({
-      data: h.data ?? dadosReserva.data,
-      hora_inicio: h.hora_inicio,
-      hora_fim: h.hora_fim,
-    })),
+    horarios: horariosCompletos,
   };
 }
 

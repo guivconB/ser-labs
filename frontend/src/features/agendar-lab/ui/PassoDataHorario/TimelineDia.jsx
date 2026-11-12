@@ -96,6 +96,12 @@ export function TimelineDia({ ocupados = [], gruposSelecionados = [] }) {
                           {oc.disciplina || 'Aula reservada'}
                         </strong>
                         <span className="timeline-dia__slot-meta">
+                          {oc.codigo && (
+                            <>
+                              <code>{oc.codigo}</code>
+                              {' · '}
+                            </>
+                          )}
                           {oc.docente_nome && `${oc.docente_nome} · `}
                           {oc.hora_inicio || oc.inicio} – {oc.hora_fim || oc.fim}
                         </span>
