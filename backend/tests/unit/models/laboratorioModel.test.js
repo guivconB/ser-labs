@@ -151,6 +151,33 @@ describe('laboratorioModel', () => {
       expect(paramsDaChamada()).toEqual([5]);
     });
   });
+
+  describe('status ao vivo e dashboard', () => {
+    it('findLiveStatus consulta laboratórios ativos em tempo real', async () => {
+      query.mockResolvedValueOnce([{ laboratorio_id: 1 }]);
+      await expect(laboratorioModel.findLiveStatus()).resolves.toEqual([{ laboratorio_id: 1 }]);
+      expect(sqlDaChamada()).toMatch(/CURDATE\(\)/);
+      expect(sqlDaChamada()).toMatch(/CURTIME\(\)/);
+    });
+
+    it('countAgendamentosPeriodo, findProfessoresFrequentes, findHorariosMaisSolicitados e findAgendamentosSemana', async () => {
+      query
+        .mockResolvedValueOnce([{ total: 5 }])
+        .mockResolvedValueOnce([{ docente_id: 2, docente_nome: 'Prof', total: 3 }])
+        .mockResolvedValueOnce([{ hora_inicio: '18:30', total: 2 }])
+        .mockResolvedValueOnce([{ reserva_id: 9 }]);
+
+      const periodo = { inicio: '2026-11-01', fim: '2026-11-30' };
+      const semana = { inicioSemana: '2026-11-09', fimSemana: '2026-11-14' };
+
+      await expect(laboratorioModel.countAgendamentosPeriodo(5, periodo)).resolves.toBe(5);
+      await expect(laboratorioModel.findProfessoresFrequentes(5, periodo)).resolves.toHaveLength(1);
+      await expect(laboratorioModel.findHorariosMaisSolicitados(5, periodo)).resolves.toHaveLength(
+        1,
+      );
+      await expect(laboratorioModel.findAgendamentosSemana(5, semana)).resolves.toHaveLength(1);
+    });
+  });
 });
 
 describe('areaModel', () => {

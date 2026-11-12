@@ -242,3 +242,25 @@ export async function getDisponibilidade(req, res) {
   }
   return res.status(200).json({ data: dias });
 }
+
+export async function getStatusAoVivo(_req, res) {
+  const status = await laboratorioService.getStatusAoVivo();
+  return res.status(200).json({ data: status });
+}
+
+export async function getDashboard(req, res) {
+  const id = parseId(req, res);
+  if (id === null) return res;
+
+  const { error, periodo } = laboratorioService.parsePeriodoDashboard(req.query.periodo);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  const dashboard = await laboratorioService.getDashboardLaboratorio(id, periodo);
+  if (!dashboard) {
+    return res.status(404).json({ error: 'Laboratório não encontrado' });
+  }
+
+  return res.status(200).json(dashboard);
+}

@@ -8,6 +8,7 @@ import areaRoutes from './routes/areaRoutes.js';
 import laboratorioRoutes from './routes/laboratorioRoutes.js';
 import reservationRoutes from './routes/reservationRoutes.js';
 import turmaRoutes from './routes/turmaRoutes.js';
+import relatorioRoutes from './routes/relatorioRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
@@ -26,6 +27,7 @@ app.use('/api/areas', areaRoutes);
 app.use('/api/laboratorios', laboratorioRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/turmas', turmaRoutes);
+app.use('/api/relatorios', relatorioRoutes);
 
 // Rota inexistente: responde em JSON, no mesmo formato de erro do resto da API.
 app.use((req, res) => {
