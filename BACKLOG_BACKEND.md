@@ -29,7 +29,7 @@ O que ainda falta no backend do SERLabs e as decisões de arquitetura já tomada
 
 - [ ] **`reservas.turma_id`.** Hoje a reserva ainda guarda `curso`, `disciplina` e `qtd_alunos` soltos, e o front envia os dados da turma escolhida. Quando existir, o Wizard passa a enviar só o id.
 - [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
-- [ ] **Início e fim real da aula** (botões Começar/Finalizar, seção 3.3 do `PLANO_SUBTASKS_TELAS.md`). Ainda não há tabela nem rota. Sugestão:
+- [ ] **Início e fim real da aula e feedbacks** (botões Começar/Finalizar e modal de feedback, seção 3.3 do `PLANO_SUBTASKS_TELAS.md`). No front-end a funcionalidade completa de interface já foi entregue no PR #68 (com mocks dinâmicos em memória). No backend, ainda é necessário criar a tabela `uso_laboratorio` e `feedbacks`, com as respectivas rotas de persistência. Sugestão:
   ```sql
   CREATE TABLE uso_laboratorio (
     id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,

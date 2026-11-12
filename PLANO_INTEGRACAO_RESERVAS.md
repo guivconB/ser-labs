@@ -7,23 +7,30 @@
 
 ## 0. Resumo (veredito, 11/11/2026)
 
-**O backend de reservas está praticamente pronto. O que falta é ligar o front às rotas reais.**
+**O front-end e o backend de reservas foram integrados nos PRs #67 e #68. O sistema está pronto para homologação E2E com `VITE_USE_MOCKS=false`.**
 
 | O quê | Backend | Front |
 |---|---|---|
-| Criar reserva (`POST /api/reservations`) | ✅ Pronto (PRs #14, #63 e #64) | ✅ O Wizard (PR #59) chama o backend com `VITE_USE_MOCKS=false` |
-| Aprovar / rejeitar / cancelar (`PATCH`) | ✅ Pronto | ⏳ Falta a fila de aprovação e o `patch` no `http.js` |
-| "Minhas reservas" do Docente | ✅ `GET /api/reservations/mine` | ⏳ `getMinhasReservas` e `getHistorico` ainda são só mock |
-| Fila de pendentes do Técnico | ✅ `GET /api/reservations` (filtrada pela área do Técnico) | ⏳ Só mock |
-| Disponibilidade (calendário e timeline) | ✅ `GET /api/laboratorios/:id/disponibilidade` | ⏳ `disponibilidadeApi` ainda é só mock |
-| Turmas (passo 1 do Wizard) | ✅ Tabela `turmas` e `/api/turmas` | ⏳ `turmaApi` ainda é só mock |
-| PAP como arquivo | ✅ Upload e `GET /api/reservations/:id/pap` | ✅ `FileUpload` (U17) |
+| Criar reserva (`POST /api/reservations`) | ✅ Pronto (PRs #14, #63 e #64) | ✅ Wizard com `FormData` multipart + PAP e fallback mock (PR #59 e #68) |
+| Aprovar / rejeitar / cancelar (`PATCH`) | ✅ Pronto | ✅ Fila de aprovação, modal de decisão e cancelamento no detalhe (PR #68) |
+| "Minhas reservas" do Docente | ✅ `GET /api/reservations/mine` | ✅ Integrado no Painel do Docente com fallback (PR #68) |
+| Fila de pendentes do Técnico / Coordenação | ✅ `GET /api/reservations/pending` | ✅ Fila com filtros por área, busca e decisão técnica (PR #68) |
+| Ver detalhes e download da PAP | ✅ `GET /api/reservations/:id/pap` | ✅ Modal completo de detalhes com download de PAP (PR #68) |
+| Começar / Finalizar aula e Feedback | ⏳ Backend em memória no mock (seção 2 do backlog) | ✅ Cards dinâmicos e modal "Deixar feedback" (PR #68) |
+| Relatórios de ocupação | ⏳ Mock na develop | ✅ Widget com filtros de área e período (PR #67) |
+| Gestão de laboratórios e softwares | ✅ Rotas existentes | ✅ CRUD completo de labs/softwares com permissões (PR #67) |
+| Disponibilidade (calendário e timeline) | ✅ `GET /api/laboratorios/:id/disponibilidade` | ⏳ `disponibilidadeApi` ainda usa mock |
+| Turmas (passo 1 do Wizard) | ✅ Tabela `turmas` e `/api/turmas` | ⏳ `turmaApi` ainda usa mock |
 
 ---
 
 ## 1. Branches e PRs
 
-Todas as branches deste plano já foram mergeadas na `develop` (PRs #14, #51 a #59, #61, #63 e #64). Em aberto: o PR #62 (`feat/emails-transacionais`, JPablo) e a branch `feat/notificacoes-email-reservas` (Geovana, sem PR). O histórico de cada PR está no GitHub.
+Status das branches principais em 11/11/2026:
+- **PR #68** (`feat/integracao-reservas-fila-aprovacao`): Integração das rotas reais de reservas, Fila de Aprovação, Detalhes da Reserva com Cancelamento e fluxo de Começar/Finalizar aula com Feedback pós-aula.
+- **PR #67** (`guivconb-feat-relatorios-gestao-laboratorios`): Relatórios de ocupação da Coordenação e CRUD de Gestão de Laboratórios e Softwares.
+- **PR #62** (`feat/emails-transacionais`): E-mails transacionais e redefinição de senha por link (sob responsabilidade de outro colega).
+- **PR #66** (`feat/notificacoes-email-reservas`): Outbox de notificações de reserva no backend.
 
 ---
 
@@ -183,22 +190,26 @@ Assim que W8 estiver pronto, **o Docente já cria reservas reais** (com `VITE_US
 
 ### Fase 4 — Ligar as listas (depende de B2 e B6)
 
-**Situação (11/11/2026):** ⏳ pendente. O backend já está pronto; falta ligar as listas e criar a fila de aprovação.
+**Situação (11/11/2026):** ✅ Concluída no PR #68.
 
-| # | Tarefa |
-|---|---|
-| L1 | Painel do Docente e Histórico com `GET /mine` (via I4); botão **Cancelar** no detalhe da reserva (`ConfirmDialog` + `PATCH /:id/cancel`) |
-| L2 | Fila de aprovação (Q1–Q4 do plano de telas): lista com `GET /api/reservations?status=PENDENTE`, modal com Aprovar / Rejeitar (justificativa obrigatória), tratamento do `409` de conflito |
-| L3 | Ver detalhes (V1/V2) com `GET /:id` |
-| L4 | Novo card "Pendente" aparece no carrossel depois do envio (recarregar a lista) |
+| # | Tarefa | Status |
+|---|---|:---:|
+| L1 | Painel do Docente e Histórico com `GET /mine` (via I4); botão **Cancelar** no detalhe da reserva (`ConfirmDialog` + `PATCH /:id/cancel`) | ✅ Entregue no PR #68 |
+| L2 | Fila de aprovação (Q1–Q4 do plano de telas): lista com `GET /api/reservations?status=PENDENTE` (ou `/pending`), modal com Aprovar / Rejeitar (justificativa obrigatória), tratamento do `409` de conflito | ✅ Entregue no PR #68 |
+| L3 | Ver detalhes (V1/V2) com modal completo (`ReservaDetalhesModal`) | ✅ Entregue no PR #68 |
+| L4 | Novo card "Pendente" aparece no carrossel depois do envio (recarregar a lista via reloadTick) | ✅ Entregue no PR #68 |
 
-### Fase 5 — Virar a chave
+### Fase 5 — Virar a chave e Homologação E2E
 
-**Situação (11/11/2026):** ⏳ pendente.
+**Situação (11/11/2026):** 🚀 Próxima etapa após o merge dos PRs #67 e #68 na `develop`.
 
-- Testar de ponta a ponta com `VITE_USE_MOCKS=false`: Docente cria (TI e Saúde) → Técnico vê na fila → aprova → aparece aprovada no painel do Docente → Docente cancela.
-- Casos de erro: menos de 72 h, além de 15 dias, conflito na aprovação, laboratório inativo, sem token (401), Docente abrindo reserva de outro (403).
-- Atualizar `COMO_RODAR.md` com o passo da flag e os usuários de teste.
+- Subir o ambiente completo (`docker compose up -d` + backend porta 3000 + frontend `npm run dev:real`).
+- Executar o roteiro de homologação E2E integrado:
+  1. Docente agenda lab via Wizard com anexo real de PAP.
+  2. Técnico/Coordenação analisa reserva na Fila de Aprovação, visualiza PAP e aprova/rejeita com justificativa.
+  3. Docente acompanha status atualizado no carrossel, abre detalhes e testa cancelamento.
+  4. No dia da aula, Docente testa fluxo "Começar aula" ➔ "Finalizar aula" ➔ envio de feedback com avaliação em chips e comentário.
+  5. Coordenação acessa a aba de Relatórios e de Laboratórios para validar as entregas do PR #67.
 
 ---
 

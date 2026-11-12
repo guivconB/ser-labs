@@ -146,9 +146,11 @@ npm run dev
 
 #### ✅ Checklist de homologação E2E (modo real)
 
-0. **Banco já existente?** Rode `backend/db/migrations/2026-11-11_usuarios_must_change_password.sql` (o `schema.sql` só roda na criação do volume).
+0. **Banco já existente?** Aplique as migrations pendentes em `backend/db/migrations/` (o `schema.sql` só roda na criação do volume).
 1. Suba o MySQL (`docker compose up -d`) e o backend (`npm run dev` em `backend/`).
 2. Suba o frontend com `npm run dev:real` e abra [http://localhost:5173/login](http://localhost:5173/login).
+
+##### A. Gestão de Usuários (Coordenação)
 3. Entre com a Coordenação seed: `coordenacao@serlabs.edu.br` / `coordenacao123`.
 4. Abra a aba **Usuários**: a lista vem do banco, com a **Área** e a tag **Matrícula** preenchidas.
 5. Crie um **Técnico** escolhendo área e turno; copie a **senha temporária** exibida.
@@ -156,6 +158,28 @@ npm run dev
 7. Desative o usuário pela tabela. Em outra janela anônima, entre com ele antes de desativar e, depois, repita qualquer ação: a próxima requisição deve responder 401 e o app volta para `/login?expirado=true` com o aviso de sessão expirada.
 8. Entre com o técnico criado usando a senha temporária: o app abre `/trocar-senha` e bloqueia o resto até a senha ser trocada. O bloqueio também vale no backend: com o token dessa conta, qualquer outra rota da API (ex.: `GET /api/users`) responde 403 com `code: PASSWORD_CHANGE_REQUIRED`; só `PUT /api/users/me/password` funciona. Depois da troca, o painel abre normalmente e o login com a senha nova funciona.
 9. Confirme que `/registrar` cai na página 404 e que a tela de login não tem mais o link "Primeira vez?" (não existe cadastro público).
+
+##### B. Fluxo Completo de Reservas, Aprovação e Feedback (PR #68)
+10. Entre como **Docente** (`docente@serlabs.edu.br` / `docente123`).
+11. Na seção **Meus Laboratórios**, clique em `+ Agendar Lab` e solicite uma aula:
+    - Selecione a turma, área e laboratório (em Saúde, anexe o arquivo da PAP).
+    - Escolha data e horário, e envie o pedido no passo de Revisão.
+12. A nova reserva aparecerá no carrossel com status **Pendente**.
+13. Clique no botão **Detalhes** do card para abrir o modal completo, conferir os dados e testar o download do arquivo PAP.
+14. Em outra aba/navegador, entre como **Técnico** (`tecnico@serlabs.edu.br` / `tecnico123`):
+    - Acesse a aba **Aprovações**: a reserva pendente estará listada.
+    - Baixe a PAP para conferência e clique em **Aprovar** (ou **Rejeitar**, fornecendo justificativa obrigatória).
+15. De volta à sessão do Docente:
+    - O card é atualizado para **Aprovada**.
+    - No dia da aula (`Hoje`), teste o botão gradiente **Começar aula** (o card exibe o badge pulsante **Em andamento**).
+    - Clique em **Finalizar aula** para encerrar a atividade e acionar o modal **Deixar feedback**.
+    - Selecione a avaliação em chips (`Péssimo` a `Excelente`), adicione um comentário opcional e conclua.
+    - Teste também o cancelamento de uma reserva pelo modal de Detalhes com confirmação de segurança.
+
+##### C. Relatórios e Gestão de Laboratórios (PR #67)
+16. Entre como **Coordenação**:
+    - Acesse a aba **Relatórios**: consulte a taxa de ocupação dos laboratórios com filtros por área e período.
+    - Acesse a aba **Laboratórios**: cadastre um novo laboratório físico, edite capacidades/equipamentos e gerencie softwares instalados.
 
 ---
 
