@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SESSION_EXPIRED_EVENT } from '@/shared/api';
+import { getDashboardLaboratorio, getStatusAoVivo } from '@/entities/laboratorio';
 import { changeOwnPassword, getMeuPerfil } from '@/entities/user';
 import { getToken, getUser, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
@@ -7,6 +8,11 @@ import { loginUser } from '@/features/login/api/loginUser.js';
 import App from './App.jsx';
 
 jest.mock('@/features/login/api/loginUser.js');
+jest.mock('@/entities/laboratorio', () => ({
+  ...jest.requireActual('@/entities/laboratorio'),
+  getDashboardLaboratorio: jest.fn(),
+  getStatusAoVivo: jest.fn(),
+}));
 jest.mock('@/entities/user', () => ({
   ...jest.requireActual('@/entities/user'),
   changeOwnPassword: jest.fn(),
@@ -33,6 +39,20 @@ describe('App (rotas)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     jest.resetAllMocks();
+    getStatusAoVivo.mockResolvedValue([]);
+    getDashboardLaboratorio.mockResolvedValue({
+      laboratorio: {
+        id: 1,
+        nome: 'Informática LAB 01',
+        localizacao: 'Sala 701',
+        area_codigo: 'TI',
+      },
+      periodo: 'SEMANA',
+      total_agendamentos: 5,
+      professores_frequentes: [],
+      horarios_mais_solicitados: [],
+      agendamentos_semana: [],
+    });
   });
 
   it('renderiza a Intro em "/"', () => {

@@ -30,13 +30,44 @@ function deveUsarMocks(opcoes = {}) {
   return Boolean(env.useMocks);
 }
 
-export async function getRelatorioOcupacao({ area = 'TODAS', mesAno } = {}, opcoes = {}) {
+function montarQueryRelatorio({ area = 'TODAS', area_codigo, mesAno, mes_ano } = {}) {
+  const params = new URLSearchParams();
+  const areaValor = area_codigo ?? area;
+  const mesValor = mes_ano ?? mesAno;
+  if (area_codigo && area_codigo !== 'TODAS') {
+    params.set('area_codigo', area_codigo);
+  } else if (areaValor && areaValor !== 'TODAS') {
+    params.set('area', areaValor);
+  }
+  if (mesValor) params.set('mes_ano', mesValor);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+function normalizarPorStatus(porStatus = {}) {
+  const aprovadas = porStatus.aprovadas ?? porStatus.APROVADA ?? 0;
+  const pendentes = porStatus.pendentes ?? porStatus.PENDENTE ?? 0;
+  const rejeitadas = porStatus.rejeitadas ?? porStatus.REJEITADA ?? 0;
+  const canceladas = porStatus.canceladas ?? porStatus.CANCELADA ?? 0;
+  return {
+    ...porStatus,
+    APROVADA: porStatus.APROVADA ?? aprovadas,
+    PENDENTE: porStatus.PENDENTE ?? pendentes,
+    REJEITADA: porStatus.REJEITADA ?? rejeitadas,
+    CANCELADA: porStatus.CANCELADA ?? canceladas,
+    aprovadas,
+    pendentes,
+    rejeitadas,
+    canceladas,
+  };
+}
+
+export async function getRelatorioOcupacao(filtros = {}, opcoes = {}) {
+  const { area = 'TODAS', area_codigo } = filtros;
+  const areaEfetiva = area_codigo ?? area;
   if (!deveUsarMocks(opcoes)) {
-    const params = new URLSearchParams();
-    if (area && area !== 'TODAS') params.set('area', area);
-    if (mesAno) params.set('mes_ano', mesAno);
-    const query = params.toString();
-    const res = await get(`/api/relatorios/ocupacao${query ? `?${query}` : ''}`);
+    const query = montarQueryRelatorio(filtros);
+    const res = await get(`/api/relatorios/ocupacao${query}`);
     return res?.data ?? res;
   }
 
@@ -46,38 +77,44 @@ export async function getRelatorioOcupacao({ area = 'TODAS', mesAno } = {}, opco
     docentesTop: [...MOCK_RELATORIO.docentesTop],
     horariosPico: [...MOCK_RELATORIO.horariosPico],
   };
-  if (area === 'SAUDE') {
+  if (areaEfetiva === 'SAUDE') {
     result.ocupacaoGeral.percentual = result.ocupacaoGeral.saude;
     result.horasReservadas = 301;
-  } else if (area === 'TI') {
+  } else if (areaEfetiva === 'TI') {
     result.ocupacaoGeral.percentual = result.ocupacaoGeral.tecnologia;
     result.horasReservadas = 185;
   }
   return mockResponse(result);
 }
 
-export async function getMetricas({ area = 'TODAS', mesAno } = {}, opcoes = {}) {
+export async function getMetricas(filtros = {}, opcoes = {}) {
   if (!deveUsarMocks(opcoes)) {
-    const params = new URLSearchParams();
-    if (area && area !== 'TODAS') params.set('area', area);
-    if (mesAno) params.set('mes_ano', mesAno);
-    const query = params.toString();
-    const res = await get(`/api/relatorios/metricas${query ? `?${query}` : ''}`);
-    return res?.data ?? res;
+    const query = montarQueryRelatorio(filtros);
+    const res = await get(`/api/relatorios/metricas${query}`);
+    const dados = res?.data ?? res;
+    if (dados && typeof dados === 'object') {
+      return {
+        ...dados,
+        porStatus: normalizarPorStatus(dados.porStatus),
+      };
+    }
+    return dados;
   }
 
-  return mockResponse(MOCK_METRICAS);
+  return mockResponse({
+    ...MOCK_METRICAS,
+    porStatus: normalizarPorStatus(MOCK_METRICAS.porStatus),
+  });
 }
 
-export async function exportarRelatorio({ area = 'TODAS', mesAno } = {}, opcoes = {}) {
-  const nomeArquivo = `relatorio-reservas-${mesAno || 'mes'}.csv`;
+export async function exportarRelatorio(filtros = {}, opcoes = {}) {
+  const { mesAno, mes_ano } = filtros;
+  const mesEfetivo = mes_ano ?? mesAno;
+  const nomeArquivo = `relatorio-reservas-${mesEfetivo || 'mes'}.csv`;
   let blob;
   if (!deveUsarMocks(opcoes)) {
-    const params = new URLSearchParams();
-    if (area && area !== 'TODAS') params.set('area', area);
-    if (mesAno) params.set('mes_ano', mesAno);
-    const query = params.toString();
-    blob = await getBlob(`/api/relatorios/exportar${query ? `?${query}` : ''}`);
+    const query = montarQueryRelatorio(filtros);
+    blob = await getBlob(`/api/relatorios/exportar${query}`);
   } else {
     const conteudoMock =
       '\uFEFFCodigo;Data;Hora Inicio;Hora Fim;Laboratorio;Area;Docente;Curso;Disciplina;Qtd Alunos;Status\n' +
