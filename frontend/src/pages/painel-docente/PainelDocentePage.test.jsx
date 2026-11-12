@@ -291,6 +291,7 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     await waitFor(() => {
       expect(spyFeedback).toHaveBeenCalledWith({
         reservaId: 101,
+        reservaBlocoId: 101,
         nota: 5,
         comentario: null,
       });
@@ -327,14 +328,26 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     });
   });
 
-  it('no modo real (env.useMocks: false), os botões Começar aula não aparecem', async () => {
+  it('no modo real (env.useMocks: false), executa o ciclo completo de aula e feedback simulado', async () => {
     env.useMocks = false;
     try {
+      const spyIniciar = jest
+        .spyOn(reservaApi, 'iniciarAula')
+        .mockResolvedValue({ bloco_id: 101, situacao_aula: 'EM_ANDAMENTO' });
+      const spyFinalizar = jest
+        .spyOn(reservaApi, 'finalizarAula')
+        .mockResolvedValue({ bloco_id: 101, situacao_aula: 'FINALIZADA' });
+      const spyFeedback = jest
+        .spyOn(reservaApi, 'enviarFeedback')
+        .mockResolvedValue({ id: 1, reserva_bloco_id: 101, nota: 5 });
+
       jest.spyOn(reservaApi, 'getMinhasReservas').mockResolvedValue([
         {
           id: 101,
+          bloco_id: 101,
           codigo: 'FFB172730402',
           status: 'APROVADA',
+          situacao_aula: 'NAO_INICIADA',
           laboratorio: { id: 6, nome: 'Farmacotécnica', area_codigo: 'SAUDE' },
           data: isoDateFromToday(0),
           hora_inicio: '14:30',
@@ -348,11 +361,97 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
       renderPainelDocente();
       await screen.findByRole('heading', { name: 'Meus Laboratórios' });
 
-      expect(screen.getByText('FFB172730402')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Começar aula' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
+      // Inicia a aula
+      const btnComecar = screen.getByRole('button', { name: 'Começar aula' });
+      fireEvent.click(btnComecar);
+
+      await waitFor(() => {
+        expect(spyIniciar).toHaveBeenCalledWith(101);
+        expect(screen.getByText('Em andamento')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Finalizar aula' })).toBeInTheDocument();
+      });
+
+      // Finaliza a aula
+      fireEvent.click(screen.getByRole('button', { name: 'Finalizar aula' }));
+
+      await waitFor(() => {
+        expect(spyFinalizar).toHaveBeenCalledWith(101);
+        expect(screen.getByRole('dialog', { name: 'Deixar feedback' })).toBeInTheDocument();
+      });
+
+      // Envia feedback
+      fireEvent.click(screen.getByRole('radio', { name: 'Excelente' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }));
+
+      await waitFor(() => {
+        expect(spyFeedback).toHaveBeenCalledWith({
+          reservaId: 101,
+          reservaBlocoId: 101,
+          nota: 5,
+          comentario: null,
+        });
+      });
+
+      // Conclui modal
+      fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+      await waitFor(() => {
+        expect(screen.getByText('Aula concluída')).toBeInTheDocument();
+      });
     } finally {
       env.useMocks = true;
     }
+  });
+
+  it('exibe erro ao tentar iniciar aula duplicada (409) e recarrega lista', async () => {
+    const erro409 = new Error('Esta aula já foi iniciada.');
+    erro409.status = 409;
+    jest.spyOn(reservaApi, 'iniciarAula').mockRejectedValue(erro409);
+    const spyGetMinhas = jest.spyOn(reservaApi, 'getMinhasReservas');
+
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+    const btnComecar = screen.getAllByRole('button', { name: 'Começar aula' })[0];
+    fireEvent.click(btnComecar);
+
+    await waitFor(() => {
+      expect(screen.getByText('Esta aula já foi iniciada.')).toBeInTheDocument();
+      expect(spyGetMinhas).toHaveBeenCalled();
+    });
+  });
+
+  it('exibe erro ao tentar finalizar aula já encerrada (409) e recarrega lista', async () => {
+    const erro409 = new Error('Esta aula já foi finalizada.');
+    erro409.status = 409;
+    jest.spyOn(reservaApi, 'finalizarAula').mockRejectedValue(erro409);
+    const spyGetMinhas = jest.spyOn(reservaApi, 'getMinhasReservas');
+
+    // Inicializa direto como em andamento
+    jest.spyOn(reservaApi, 'getMinhasReservas').mockResolvedValue([
+      {
+        id: 101,
+        bloco_id: 101,
+        codigo: 'FFB172730402',
+        status: 'APROVADA',
+        situacao_aula: 'EM_ANDAMENTO',
+        laboratorio: { id: 6, nome: 'Farmacotécnica', area_codigo: 'SAUDE' },
+        data: isoDateFromToday(0),
+        hora_inicio: '14:30',
+        hora_fim: '15:20',
+        disciplina: 'Banco de Dados',
+        periodo_turma: '6º A',
+      },
+    ]);
+
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+
+    const btnFinalizar = screen.getByRole('button', { name: 'Finalizar aula' });
+    fireEvent.click(btnFinalizar);
+
+    await waitFor(() => {
+      expect(screen.getByText('Esta aula já foi finalizada.')).toBeInTheDocument();
+      expect(spyGetMinhas).toHaveBeenCalled();
+    });
   });
 });

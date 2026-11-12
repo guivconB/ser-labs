@@ -12,7 +12,6 @@ import {
 import { useSession } from '@/entities/user';
 import { AgendarLabModal } from '@/features/agendar-lab';
 import { ModalFeedbackLab } from '@/features/feedback-aula';
-import { env } from '@/shared/config/env.js';
 import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Carousel } from '@/shared/ui/Carousel';
@@ -42,31 +41,37 @@ export function PainelDocentePage() {
   const [feedbackModalReserva, setFeedbackModalReserva] = useState(null);
 
   const handleComecarAula = async (reserva) => {
+    const blocoId = reserva.bloco_id ?? reserva.id;
     try {
-      await iniciarAula(reserva.id);
+      await iniciarAula(blocoId);
       setProximas((prev) =>
         prev.map((item) =>
-          item.id === reserva.id ? { ...item, situacao_aula: 'EM_ANDAMENTO' } : item,
+          (item.bloco_id ?? item.id) === blocoId
+            ? { ...item, situacao_aula: 'EM_ANDAMENTO' }
+            : item,
         ),
       );
       toast.success(`Aula iniciada em ${reserva.laboratorio?.nome || 'laboratório'}!`);
     } catch (err) {
       toast.error(err?.message || 'Erro ao iniciar aula.');
+      setReloadTick((prev) => prev + 1);
     }
   };
 
   const handleFinalizarAula = async (reserva) => {
+    const blocoId = reserva.bloco_id ?? reserva.id;
     try {
-      await finalizarAula(reserva.id);
+      await finalizarAula(blocoId);
       setProximas((prev) =>
         prev.map((item) =>
-          item.id === reserva.id ? { ...item, situacao_aula: 'FINALIZADA' } : item,
+          (item.bloco_id ?? item.id) === blocoId ? { ...item, situacao_aula: 'FINALIZADA' } : item,
         ),
       );
       toast.success('Aula finalizada com sucesso!');
       setFeedbackModalReserva(reserva);
     } catch (err) {
       toast.error(err?.message || 'Erro ao finalizar aula.');
+      setReloadTick((prev) => prev + 1);
     }
   };
 
@@ -201,12 +206,12 @@ export function PainelDocentePage() {
                         <Carousel ariaLabel="Próximas reservas">
                           {proximas.map((reserva) => (
                             <ReservaCard
-                              key={reserva.id}
+                              key={reserva.bloco_id ?? reserva.id}
                               reserva={reserva}
                               variant="proxima"
                               onVerDetalhes={setReservaSelecionada}
-                              onComecarAula={env.useMocks ? handleComecarAula : undefined}
-                              onFinalizarAula={env.useMocks ? handleFinalizarAula : undefined}
+                              onComecarAula={handleComecarAula}
+                              onFinalizarAula={handleFinalizarAula}
                             />
                           ))}
                         </Carousel>
@@ -273,7 +278,7 @@ export function PainelDocentePage() {
                     <Carousel ariaLabel="Histórico de reservas">
                       {historicoFiltrado.map((reserva) => (
                         <ReservaCard
-                          key={reserva.id}
+                          key={reserva.bloco_id ?? reserva.id}
                           reserva={reserva}
                           variant="historico"
                           onVerDetalhes={setReservaSelecionada}

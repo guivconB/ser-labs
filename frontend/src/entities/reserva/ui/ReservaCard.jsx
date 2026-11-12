@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { env } from '@/shared/config/env.js';
 import { formatRelativeDate } from '@/shared/lib';
 import { getAreaLabel, getStatusLabel, getStatusModifier } from '../model/labels.js';
 import './ReservaCard.css';
@@ -52,7 +51,6 @@ export function ReservaCard({
   const dataRelativa = formatRelativeDate(reserva.data);
   const isHoje = dataRelativa === 'Hoje';
   const podeGerenciarAula =
-    Boolean(env.useMocks) &&
     variant === 'proxima' &&
     reserva.status === 'APROVADA' &&
     isHoje &&

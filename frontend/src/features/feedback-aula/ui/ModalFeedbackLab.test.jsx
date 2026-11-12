@@ -101,11 +101,13 @@ describe('ModalFeedbackLab', () => {
     await waitFor(() => {
       expect(spyEnviar).toHaveBeenCalledWith({
         reservaId: 10,
+        reservaBlocoId: 10,
         nota: 5,
         comentario: 'Laboratório estava perfeitamente esterilizado e limpo.',
       });
       expect(onFeedbackEnviado).toHaveBeenCalledWith(10, {
         reservaId: 10,
+        reservaBlocoId: 10,
         nota: 5,
         comentario: 'Laboratório estava perfeitamente esterilizado e limpo.',
       });
@@ -117,6 +119,23 @@ describe('ModalFeedbackLab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('trata erro 409 de feedback duplicado', async () => {
+    const erro409 = new Error('Você já enviou feedback para esta aula.');
+    erro409.status = 409;
+    jest.spyOn(reservaApi, 'enviarFeedback').mockRejectedValue(erro409);
+
+    renderModal();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Bom' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Você já enviou feedback para esta aula.')).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('dialog', { name: 'Deixar feedback' })).toBeInTheDocument();
   });
 
   it('trata erro na requisição de envio de feedback', async () => {
