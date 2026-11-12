@@ -22,6 +22,7 @@ O que ainda falta no backend do SERLabs e as decisões de arquitetura já tomada
 - [x] **PAP como arquivo.** `paps` guarda `nome_arquivo` e `mime_type`, o `codigo` ficou opcional e o arquivo é baixado em `GET /api/reservations/:id/pap`.
 - [x] **Troca de senha no primeiro acesso.** `usuarios.must_change_password` e `PUT /api/users/me/password`.
 - [x] **Quantidade de alunos** vem da turma (`turmas.qtd_alunos`), então não precisa ser obrigatória em `reservas`.
+- [x] **Justificativa obrigatória na rejeição.** `PATCH /api/reservations/:id/reject` exige justificativa não vazia de até 2000 caracteres (D8).
 
 ---
 

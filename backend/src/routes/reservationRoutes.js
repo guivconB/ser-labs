@@ -360,14 +360,17 @@ router.patch(
  *         schema:
  *           type: integer
  *     requestBody:
- *       required: false
+ *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
+ *             required:
+ *               - justificativa
  *             properties:
  *               justificativa:
  *                 type: string
+ *                 minLength: 1
  *                 maxLength: 2000
  *     responses:
  *       '200':

@@ -347,7 +347,20 @@ export async function rejectReservation(id, user, justification = null) {
     error.code = 'RESERVATION_FORBIDDEN';
     throw error;
   }
-  const args = [id, Number(user.id), justification];
+  if (justification === undefined || justification === null) {
+    throw invalidReservation('justificativa é obrigatória para rejeitar uma reserva');
+  }
+  if (typeof justification !== 'string') {
+    throw invalidReservation('justificativa deve ser um texto de até 2000 caracteres');
+  }
+  const trimmed = justification.trim();
+  if (trimmed.length === 0) {
+    throw invalidReservation('justificativa é obrigatória para rejeitar uma reserva');
+  }
+  if (trimmed.length > 2000) {
+    throw invalidReservation('justificativa deve ser um texto de até 2000 caracteres');
+  }
+  const args = [id, Number(user.id), trimmed];
   if (user.perfil === 'TECNICO') args.push(user.area_id);
   return await reservationModel.rejectById(...args);
 }
