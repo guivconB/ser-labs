@@ -30,28 +30,30 @@ O que ainda falta no backend do SERLabs e as decisões de arquitetura já tomada
 - [ ] **`reservas.turma_id`.** Hoje a reserva ainda guarda `curso`, `disciplina` e `qtd_alunos` soltos, e o front envia os dados da turma escolhida. Quando existir, o Wizard passa a enviar só o id.
 - [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
 - [ ] **Relatórios de ocupação** (aba Relatórios da Coordenação). A interface do PR #67 chama `GET /api/relatorios/ocupacao?area=&mes_ano=` e espera `{ ocupacaoGeral: { percentual, saude, tecnologia }, horasReservadas, docentesTop: [{ nome, horas }], horariosPico: [{ horario, solicitacoes }] }`. Dá para calcular tudo a partir de `reserva_blocos` com status `APROVADA`. Confirmar o contrato com o front antes de criar a rota.
-- [ ] **Início e fim real da aula e feedbacks** (botões Começar/Finalizar e modal de feedback, seção 3.3 do `PLANO_SUBTASKS_TELAS.md`). A interface está no PR #68 e chama `POST /api/reserva-blocos/:id/inicio`, `POST /api/reserva-blocos/:id/fim` e `POST /api/feedbacks` (`{ reserva_id, nota 1–5, comentario? }`). Nenhuma dessas rotas existe ainda; faltam as tabelas `uso_laboratorio` e `feedbacks`. Sugestão:
+- [x] **Início e fim real da aula e feedbacks** (botões Começar/Finalizar e modal de feedback, seção 3.3 do `PLANO_SUBTASKS_TELAS.md`). Implementado com rotas `POST /api/reserva-blocos/:id/inicio`, `POST /api/reserva-blocos/:id/fim` e `POST /api/feedbacks`, tabelas `uso_laboratorio` e `feedbacks`. O cron foi descartado: a situação da aula (`NAO_INICIADA`, `EM_ANDAMENTO`, `FINALIZADA`) e a ocupação ao vivo são calculadas dinamicamente na consulta.
   ```sql
   CREATE TABLE uso_laboratorio (
     id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    reserva_bloco_id INT UNSIGNED NOT NULL UNIQUE,
     laboratorio_id INT UNSIGNED NOT NULL,
-    reserva_bloco_id INT UNSIGNED NULL,
     iniciado_em DATETIME NOT NULL,
-    fim_previsto DATETIME NOT NULL,
+    iniciado_por INT UNSIGNED NOT NULL,
     encerrado_em DATETIME NULL,
-    encerrado_por ENUM('TECNICO','SISTEMA') NULL,
-    tecnico_id INT UNSIGNED NULL,
+    encerrado_por INT UNSIGNED NULL,
     INDEX idx_aberto (laboratorio_id, encerrado_em),
-    FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id),
-    FOREIGN KEY (reserva_bloco_id) REFERENCES reserva_blocos(id),
-    FOREIGN KEY (tecnico_id) REFERENCES usuarios(id)
+    FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id) ON DELETE CASCADE,
+    FOREIGN KEY (reserva_bloco_id) REFERENCES reserva_blocos(id) ON DELETE CASCADE,
+    FOREIGN KEY (iniciado_por) REFERENCES usuarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (encerrado_por) REFERENCES usuarios(id) ON DELETE SET NULL
   );
   ```
-  Como é uma tabela nova, entra como um arquivo novo em `backend/db/migrations/` **e** no `schema.sql`.
+  Entrou como migration `backend/db/migrations/2026-11-12_aula_e_feedback.sql` **e** no `schema.sql`.
 
 ---
 
 ## 3. Status ao vivo e cron
+
+> **Atualização:** O cron foi descartado. O status ao vivo e a situação da aula são calculados dinamicamente na consulta, sem tabela de cron nem agendamento em background.
 
 Ainda não existe rota de status ao vivo, nem o `node-cron` está instalado.
 
