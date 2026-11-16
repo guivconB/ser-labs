@@ -34,8 +34,23 @@ CREATE TABLE usuarios (
   area_id TINYINT UNSIGNED NULL,                         -- área de atuação (técnico/coordenação)
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,   -- TRUE enquanto a senha for a temporária
+  anonimizado_em DATETIME NULL,                          -- preenchido quando o titular solicita exclusão/anonimização (LGPD)
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (area_id) REFERENCES areas(id)
+);
+
+-- Registro de consentimento explícito do titular (LGPD Art. 7º e 8º)
+CREATE TABLE consentimentos_lgpd (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  tipo ENUM('TERMOS_USO', 'POLITICA_PRIVACIDADE') NOT NULL,
+  versao VARCHAR(20) NOT NULL,
+  aceito BOOLEAN NOT NULL DEFAULT TRUE,
+  ip_origem VARCHAR(45) NULL,
+  user_agent VARCHAR(255) NULL,
+  aceito_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_consentimentos_usuario (usuario_id, tipo, aceito_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
 -- "Esqueci a senha": cada pedido gera um token de uso único enviado por email.
@@ -58,6 +73,9 @@ CREATE TABLE laboratorios (
   localizacao VARCHAR(120) NULL,
   capacidade SMALLINT UNSIGNED NOT NULL,
   descricao TEXT NULL,
+  foto_url VARCHAR(500) NULL,
+  foto_blob LONGBLOB NULL,
+  foto_mime VARCHAR(50) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
   UNIQUE (area_id, nome),
   FOREIGN KEY (area_id) REFERENCES areas(id)

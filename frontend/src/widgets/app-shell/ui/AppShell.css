@@ -23,7 +23,20 @@
 .app-shell__brand {
   display: flex;
   align-items: center;
+  gap: 16px;
   flex-shrink: 0;
+}
+
+.app-shell__brand-sep {
+  width: 1px;
+  height: 28px;
+  background: var(--color-border);
+}
+
+.app-shell__instituicao {
+  display: block;
+  height: 28px;
+  width: auto;
 }
 
 .app-shell__logo {
@@ -261,5 +274,19 @@
 
   .app-shell__profile-info {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-shell__brand {
+    gap: 10px;
+  }
+
+  .app-shell__instituicao {
+    height: 22px;
+  }
+
+  .app-shell__brand-sep {
+    height: 22px;
   }
 }

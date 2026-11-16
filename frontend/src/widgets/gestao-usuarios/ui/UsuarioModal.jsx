@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createUser, PERFIL_LABEL, updateUser } from '@/entities/user';
+import { ROUTES } from '@/shared/config/routes.js';
 import { getToken, getUser, saveSession } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { SelectField, TextField } from '@/shared/ui/Field';
@@ -45,6 +46,7 @@ function UsuarioFormContent({
   const [setor, setSetor] = useState(usuario?.setor ?? '');
   const [turno, setTurno] = useState(usuario?.turno ?? '');
   const [areaId, setAreaId] = useState(usuario?.area_id ? String(usuario.area_id) : '');
+  const [aceiteLgpd, setAceiteLgpd] = useState(false);
 
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState(null);
@@ -95,6 +97,11 @@ function UsuarioFormContent({
 
       if (perfil === 'TECNICO' && !areaId) {
         novosErros.areaId = 'Selecione a área de atuação do técnico.';
+      }
+
+      if (!aceiteLgpd) {
+        novosErros.aceiteLgpd =
+          'É obrigatório confirmar a ciência dos Termos de Uso e da Política de Privacidade.';
       }
     }
 
@@ -277,6 +284,37 @@ function UsuarioFormContent({
                 />
               </>
             )}
+
+            <div className="gestao-usuarios__lgpd">
+              <label className="gestao-usuarios__lgpd-label" htmlFor="user-aceite-lgpd">
+                <input
+                  id="user-aceite-lgpd"
+                  type="checkbox"
+                  checked={aceiteLgpd}
+                  onChange={(e) => {
+                    setAceiteLgpd(e.target.checked);
+                    setErros((prev) => ({ ...prev, aceiteLgpd: undefined }));
+                  }}
+                  disabled={loadingParent}
+                />
+                <span>
+                  Confirmo a ciência dos{' '}
+                  <a href={ROUTES.TERMOS_USO} target="_blank" rel="noopener noreferrer">
+                    Termos de Uso
+                  </a>{' '}
+                  e da{' '}
+                  <a href={ROUTES.POLITICA_PRIVACIDADE} target="_blank" rel="noopener noreferrer">
+                    Política de Privacidade
+                  </a>{' '}
+                  para o tratamento dos dados pessoais deste cadastro.
+                </span>
+              </label>
+              {erros.aceiteLgpd && (
+                <p className="gestao-usuarios__lgpd-erro" role="alert">
+                  {erros.aceiteLgpd}
+                </p>
+              )}
+            </div>
           </>
         )}
       </div>

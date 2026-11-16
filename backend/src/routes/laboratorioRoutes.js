@@ -1,4 +1,5 @@
 import express from 'express';
+import multer from 'multer';
 
 import {
   createLaboratorio,
@@ -10,10 +11,47 @@ import {
   getDisponibilidade,
   getStatusAoVivo,
   getDashboard,
+  uploadFoto,
+  getFoto,
+  deleteFoto,
 } from '../controllers/laboratorioController.js';
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+
+const FOTO_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
+
+const fotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    if (!FOTO_TIPOS.includes(file.mimetype)) {
+      const error = new Error('Tipo de foto não permitido');
+      error.code = 'FOTO_TIPO_INVALIDO';
+      return callback(error);
+    }
+    return callback(null, true);
+  },
+});
+
+// O handler central só conhece as mensagens da PAP; aqui os erros do multer viram mensagens da foto.
+function receberFoto(req, res, next) {
+  fotoUpload.single('foto')(req, res, (error) => {
+    if (!error) {
+      return next();
+    }
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'A foto deve ter no máximo 5 MB' });
+    }
+    if (error.code === 'FOTO_TIPO_INVALIDO') {
+      return res.status(400).json({ error: 'A foto deve ser JPG, PNG ou WEBP' });
+    }
+    if (error.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({ error: 'Envie a foto no campo "foto"' });
+    }
+    return next(error);
+  });
+}
 
 const router = express.Router();
 
@@ -440,5 +478,110 @@ router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLabor
  *         description: Laboratório não encontrado ou já ativo
  */
 router.patch('/:id/reativar', authMiddleware, roleMiddleware('COORDENACAO'), reactivateLaboratorio);
+/**
+ * @openapi
+ * /laboratorios/{id}/foto:
+ *   get:
+ *     summary: Foto do laboratório
+ *     description: Devolve a imagem. É pública (sem token) para poder ser usada direto em uma tag de imagem.
+ *     tags:
+ *       - Laboratórios
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       '200':
+ *         description: Imagem (JPG, PNG ou WEBP)
+ *         content:
+ *           image/*:
+ *             schema:
+ *               type: string
+ *               format: binary
+ *       '400':
+ *         description: ID inválido
+ *       '404':
+ *         description: O laboratório não tem foto
+ *   post:
+ *     summary: Enviar ou trocar a foto do laboratório (Técnico e Coordenação)
+ *     description: Envio multipart no campo `foto`. JPG, PNG ou WEBP, até 5 MB.
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [foto]
+ *             properties:
+ *               foto:
+ *                 type: string
+ *                 format: binary
+ *     responses:
+ *       '200':
+ *         description: Foto atualizada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   $ref: '#/components/schemas/Laboratorio'
+ *       '400':
+ *         description: ID inválido, foto ausente ou tipo não permitido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Laboratório não encontrado
+ *       '413':
+ *         description: Foto maior que 5 MB
+ *   delete:
+ *     summary: Remover a foto do laboratório (Técnico e Coordenação)
+ *     tags:
+ *       - Laboratórios
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       '200':
+ *         description: Foto removida
+ *       '400':
+ *         description: ID inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Laboratório não encontrado
+ */
+router.get('/:id/foto', getFoto);
+router.post(
+  '/:id/foto',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  receberFoto,
+  uploadFoto,
+);
+router.delete('/:id/foto', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), deleteFoto);
 
 export default router;

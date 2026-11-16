@@ -18,6 +18,7 @@ import { Carousel } from '@/shared/ui/Carousel';
 import { Modal } from '@/shared/ui/Modal';
 import { useToast } from '@/shared/ui/Toast';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
+import { CalendarioReservas } from '@/widgets/calendario-reservas';
 import './PainelDocentePage.css';
 
 export function PainelDocentePage() {
@@ -133,7 +134,7 @@ export function PainelDocentePage() {
       {({ activeTab }) => (
         <div className="painel-docente">
           {/* Estado de Erro (C5) */}
-          {error && (
+          {activeTab !== 'calendario' && error && (
             <section
               className="painel-docente__state-card painel-docente__state-card--error"
               role="alert"
@@ -147,7 +148,7 @@ export function PainelDocentePage() {
           )}
 
           {/* Estado Carregando / Skeleton (C5) */}
-          {loading && !error && (
+          {activeTab !== 'calendario' && loading && !error && (
             <div
               className="painel-docente__skeleton-wrapper"
               role="status"
@@ -160,6 +161,13 @@ export function PainelDocentePage() {
                 <div className="painel-docente__skeleton-card" />
                 <div className="painel-docente__skeleton-card" />
               </div>
+            </div>
+          )}
+
+          {/* Calendário de reservas: busca os próprios dados, então não espera as listas acima */}
+          {activeTab === 'calendario' && (
+            <div role="tabpanel" id="tabpanel-calendario" aria-labelledby="tab-calendario">
+              <CalendarioReservas />
             </div>
           )}
 

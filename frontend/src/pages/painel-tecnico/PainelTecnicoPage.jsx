@@ -5,6 +5,7 @@ import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
 import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
 import { GestaoTurmas } from '@/widgets/gestao-turmas';
+import { CalendarioReservas } from '@/widgets/calendario-reservas';
 import { FilaAprovacoes } from '@/widgets/fila-aprovacoes';
 import { RelatoriosOcupacao } from '@/widgets/relatorios-ocupacao';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
@@ -14,6 +15,7 @@ const PAINEIS = {
   'ao-vivo': () => <PainelAoVivo />,
   laboratorios: () => <GradeLaboratorios />,
   aprovacoes: () => <FilaAprovacoes />,
+  calendario: () => <CalendarioReservas />,
   relatorios: () => <RelatoriosOcupacao />,
   turmas: () => <GestaoTurmas />,
   usuarios: () => <GestaoUsuarios />,

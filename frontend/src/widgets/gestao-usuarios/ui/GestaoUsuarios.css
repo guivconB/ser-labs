@@ -382,3 +382,38 @@
   letter-spacing: 1px;
   color: var(--color-brand-deep);
 }
+
+.gestao-usuarios__lgpd {
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.gestao-usuarios__lgpd-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-strong);
+  cursor: pointer;
+}
+
+.gestao-usuarios__lgpd-label input[type='checkbox'] {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.gestao-usuarios__lgpd-label a {
+  color: var(--color-brand-deep);
+  font-weight: 600;
+}
+
+.gestao-usuarios__lgpd-erro {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--color-error);
+  font-weight: 500;
+}

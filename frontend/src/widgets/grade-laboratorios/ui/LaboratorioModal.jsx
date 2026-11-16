@@ -5,10 +5,13 @@ import {
   atualizarLaboratorio,
   criarLaboratorio,
   interpretarErroDoBackend,
+  removerFotoLaboratorio,
+  uploadFotoLaboratorio,
   validarLaboratorio,
 } from '@/entities/laboratorio';
 import { Button } from '@/shared/ui/Button';
 import { SelectField, TextArea, TextField } from '@/shared/ui/Field';
+import { FileUpload } from '@/shared/ui/FileUpload';
 import { Modal } from '@/shared/ui/Modal';
 import { useToast } from '@/shared/ui/Toast';
 
@@ -46,6 +49,8 @@ function LaboratorioFormContent({
   );
   const [localizacao, setLocalizacao] = useState(laboratorio?.localizacao ?? '');
   const [descricao, setDescricao] = useState(laboratorio?.descricao ?? '');
+  const [arquivoFoto, setArquivoFoto] = useState(null);
+  const [removerFoto, setRemoverFoto] = useState(false);
 
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState(null);
@@ -85,9 +90,15 @@ function LaboratorioFormContent({
 
     setLoading(true);
     try {
-      const salvo = isEdit
+      let salvo = isEdit
         ? await atualizarLaboratorio(laboratorio.id, dados)
         : await criarLaboratorio(dados);
+
+      if (arquivoFoto) {
+        salvo = await uploadFotoLaboratorio(salvo.id, arquivoFoto);
+      } else if (isEdit && removerFoto && laboratorio?.foto_url) {
+        salvo = await removerFotoLaboratorio(salvo.id);
+      }
 
       toast.success(
         isEdit ? 'Laboratório atualizado com sucesso!' : 'Laboratório criado com sucesso!',
@@ -204,6 +215,39 @@ function LaboratorioFormContent({
         showCount
         disabled={loading}
       />
+
+      <div className="grade-laboratorios__foto-campo">
+        {isEdit && laboratorio?.foto_url && !arquivoFoto && !removerFoto && (
+          <div className="grade-laboratorios__foto-atual">
+            <img
+              src={laboratorio.foto_url}
+              alt={`Foto atual de ${laboratorio.nome}`}
+              className="grade-laboratorios__foto-preview"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRemoverFoto(true)}
+              disabled={loading}
+            >
+              Remover foto atual
+            </Button>
+          </div>
+        )}
+        <FileUpload
+          id="laboratorio-foto"
+          label="Foto do laboratório (opcional)"
+          accept={['image/jpeg', 'image/png', 'image/webp']}
+          value={arquivoFoto}
+          onChange={(arquivo) => {
+            setArquivoFoto(arquivo);
+            if (arquivo) setRemoverFoto(false);
+          }}
+          hint="JPG, PNG ou WEBP até 5 MB. Exibida no wizard de agendamento."
+          disabled={loading}
+        />
+      </div>
     </form>
   );
 }

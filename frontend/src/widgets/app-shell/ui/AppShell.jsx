@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useSession } from '@/entities/user';
+import logoInstituicao from '@/shared/assets/brand/logo-uninassau.svg';
+import { Footer } from '@/shared/ui/Footer';
 import { Logo } from '@/shared/ui/Logo';
 import { getTabsForPerfil } from '../model/tabsConfig.js';
 import { HeaderActions } from './HeaderActions.jsx';
@@ -51,6 +53,8 @@ export function AppShell({ titulo, activeTab, onTabChange, children }) {
       <header className="app-shell__header">
         <div className="app-shell__brand">
           <Logo className="app-shell__logo" />
+          <span className="app-shell__brand-sep" aria-hidden="true" />
+          <img className="app-shell__instituicao" src={logoInstituicao} alt="UNINASSAU" />
         </div>
 
         {tabs.length > 0 && (
@@ -89,6 +93,8 @@ export function AppShell({ titulo, activeTab, onTabChange, children }) {
           ? children({ activeTab: currentTab, setActiveTab: handleSelectTab, tabs })
           : children}
       </main>
+
+      <Footer />
     </div>
   );
 }

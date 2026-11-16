@@ -8,6 +8,8 @@ export {
   getLaboratorios,
   getStatusAoVivo,
   reativarLaboratorio,
+  removerFotoLaboratorio,
+  uploadFotoLaboratorio,
 } from './api/laboratorioApi.js';
 export {
   AREA_LABEL,

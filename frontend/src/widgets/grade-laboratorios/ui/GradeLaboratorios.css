@@ -105,6 +105,27 @@
   color: var(--color-text-muted);
 }
 
+.grade-laboratorios__foto-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grade-laboratorios__foto-atual {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.grade-laboratorios__foto-preview {
+  width: 96px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
 .grade-laboratorios__modal-actions {
   display: flex;
   justify-content: flex-end;

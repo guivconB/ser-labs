@@ -107,3 +107,17 @@ export async function getDashboardLaboratorio(id, periodo = 'SEMANA') {
   );
   return extrairData(response);
 }
+
+// POST /api/laboratorios/:id/foto (Técnico e Coordenação)
+export async function uploadFotoLaboratorio(id, arquivo) {
+  const formData = new FormData();
+  formData.append('foto', arquivo);
+  const response = await post(`${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}/foto`, formData);
+  return extrairData(response);
+}
+
+// DELETE /api/laboratorios/:id/foto (Técnico e Coordenação)
+export async function removerFotoLaboratorio(id) {
+  const response = await del(`${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}/foto`);
+  return extrairData(response);
+}

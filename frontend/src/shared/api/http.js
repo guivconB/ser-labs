@@ -76,8 +76,8 @@ export async function patch(path, body) {
   return request('PATCH', path, body);
 }
 
-export async function del(path) {
-  return request('DELETE', path);
+export async function del(path, body) {
+  return request('DELETE', path, body);
 }
 
 export async function getBlob(path) {
