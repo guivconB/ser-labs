@@ -59,7 +59,12 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
 
       expect(await screen.findByText('Informática LAB 01')).toBeInTheDocument();
       expect(screen.getByRole('tabpanel')).toHaveAttribute('id', 'tabpanel-ao-vivo');
-      expect(nomesDasAbas()).toEqual(['Painel ao vivo', 'Laboratórios', 'Aprovações']);
+      expect(nomesDasAbas()).toEqual([
+        'Painel ao vivo',
+        'Laboratórios',
+        'Aprovações',
+        'Calendário',
+      ]);
     });
 
     it('troca o conteúdo ao mudar de aba', async () => {
@@ -118,6 +123,7 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
         'Painel ao vivo',
         'Laboratórios',
         'Aprovações',
+        'Calendário',
         'Relatórios',
         'Turmas',
         'Usuários',
