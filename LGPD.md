@@ -1,0 +1,61 @@
+# 🔒 LGPD no SERLabs
+
+Como o sistema trata dados pessoais, registra o consentimento e atende o direito do titular de ver e excluir os próprios dados (Lei nº 13.709/2018, Art. 18). O contrato exato das rotas está no Swagger (`/api-docs`).
+
+---
+
+## 1. Dados pessoais tratados
+
+- **Cadastro** (tabela `usuarios`): nome, e-mail, matrícula, curso vinculado, setor e turno.
+- **Histórico de uso:** reservas, aprovações, ocorrências e feedbacks ligados ao usuário pelo ID.
+
+---
+
+## 2. Consentimento
+
+Cada aceite fica registrado na tabela `consentimentos_lgpd`: tipo (`TERMOS_USO` ou `POLITICA_PRIVACIDADE`), versão, se foi aceito, IP, _user agent_ e data e hora.
+
+- **Rota:** `POST /api/lgpd/consentimentos`. Ela funciona também no primeiro acesso, quando o usuário ainda está com a senha temporária.
+- **Onde o aceite é exigido no front:**
+  - no **primeiro acesso**, junto com a troca da senha temporária (`ChangePasswordForm`);
+  - no **cadastro de usuário pela Coordenação** (`UsuarioModal`), que confirma a ciência dos termos.
+- **Páginas públicas:** `/privacidade` e `/termos` (`frontend/src/pages/legal`).
+- **Aviso de armazenamento local:** o `CookieBanner` (`frontend/src/widgets/cookie-banner`) guarda a escolha no navegador, na chave `serlabs.cookie_consent` (versão `1.0`), em `frontend/src/shared/lib/cookieConsent.js`.
+
+---
+
+## 3. Direitos do titular
+
+Ficam na página **Minha conta** (`DireitosLgpdCard`) e usam as rotas abaixo. Valem para qualquer perfil logado.
+
+| Rota                          | O que faz                                                                                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/lgpd/meus-dados`    | Devolve os dados do titular, o histórico de consentimentos, um resumo dos registros operacionais ligados a ele e a versão atual dos termos.          |
+| `DELETE /api/lgpd/meus-dados` | Exclui a conta por **anonimização**. Exige `senha_atual` e `confirmacao: true` no corpo; sem isso responde 400, e com a senha errada, erro de senha. |
+
+### O que a anonimização faz
+
+Tudo acontece numa **única transação**: ou muda tudo, ou nada.
+
+- `nome` vira `Usuário Anonimizado #<id>` e `email` vira `anonimizado-<id>@anon.serlabs.local`.
+- `matricula`, `curso_vinculado`, `setor` e `turno` ficam vazios.
+- A senha é trocada por um hash que ninguém consegue usar, e a conta fica inativa (`ativo = FALSE`). A data fica em `usuarios.anonimizado_em`.
+- Os tokens de redefinição de senha da pessoa são apagados.
+- **Nada é apagado das reservas, aprovações e ocorrências:** elas continuam apontando para o mesmo ID, para não quebrar o histórico e a auditoria. Só deixa de existir quem a pessoa era.
+
+Uma conta já anonimizada não pode ser anonimizada de novo.
+
+---
+
+## 4. Atenção
+
+- **Banco já existente:** aplique `backend/db/migrations/2026-11-12_lgpd_conformidade.sql` (veja a seção "Migrations" do [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md)). Num volume novo, o `schema.sql` já traz tudo.
+- **Não há trava para a última Coordenação.** Qualquer perfil pode anonimizar a própria conta, inclusive a única conta de Coordenação, e o sistema ficaria sem quem cadastre usuários. Vale decidir uma regra (por exemplo, exigir outra Coordenação ativa) antes de ir para produção.
+- **Os textos de `/termos` e `/privacidade`** devem ser revisados pela instituição antes de produção. O código registra a **versão** aceita, então uma mudança de texto pede uma versão nova.
+
+---
+
+## 5. Testes
+
+- Backend: `backend/tests/api/lgpd.api.test.js` e `backend/tests/unit/models/lgpdModel.test.js`.
+- Frontend: `CookieBanner.test.jsx` e `LegalPages.test.jsx`.
