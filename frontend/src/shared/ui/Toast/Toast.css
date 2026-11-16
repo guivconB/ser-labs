@@ -19,7 +19,7 @@
   padding: 12px 18px;
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-elevated);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 500;
   line-height: 1.4;
   animation: ui-toast-slide-in var(--transition-fast) ease-out;
@@ -67,7 +67,7 @@
   background: transparent;
   color: currentColor;
   opacity: 0.7;
-  font-size: 18px;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;

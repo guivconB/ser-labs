@@ -17,7 +17,7 @@
 }
 
 .laboratorio-card__area {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -29,12 +29,12 @@
   border-radius: var(--radius-pill);
   background: var(--color-status-muted-bg);
   color: var(--color-status-muted-text);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   font-weight: 700;
 }
 
 .laboratorio-card__name {
-  font-size: 18px;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
   font-weight: 700;
   line-height: 1.25;
   color: var(--color-text);
@@ -51,7 +51,7 @@
 }
 
 .laboratorio-card__details dt {
-  font-size: 11px;
+  font-size: calc(11px * var(--a11y-font-scale, 1));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -60,13 +60,13 @@
 
 .laboratorio-card__details dd {
   margin: 2px 0 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 400;
   color: var(--color-text);
 }
 
 .laboratorio-card__description {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 400;
   line-height: 1.5;
   color: var(--color-text-muted);

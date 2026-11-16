@@ -14,7 +14,7 @@
   align-items: center;
   gap: 8px;
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 600;
 }
 .relatorios-ocupacao__month input {
@@ -49,11 +49,11 @@
 .relatorios-ocupacao__card span,
 .relatorios-ocupacao__card small {
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
 }
 .relatorios-ocupacao__card strong {
   color: var(--color-brand-deep);
-  font-size: 32px;
+  font-size: calc(32px * var(--a11y-font-scale, 1));
 }
 .relatorios-ocupacao__lists {
   grid-template-columns: repeat(2, minmax(0, 1fr));

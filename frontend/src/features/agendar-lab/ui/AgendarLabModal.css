@@ -12,7 +12,7 @@
 
 .agendar-lab-modal__step-title {
   margin: 0;
-  font-size: 20px;
+  font-size: calc(20px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text-strong);
 }
@@ -27,7 +27,7 @@
   background: var(--color-status-busy-bg);
   color: var(--color-status-busy-text);
   border: 1px solid var(--color-status-busy);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
 }
 
 .agendar-lab-modal__validation-list {
@@ -55,13 +55,13 @@
 }
 
 .agendar-lab-modal__placeholder-title {
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-strong);
 }
 
 .agendar-lab-modal__placeholder-text {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 

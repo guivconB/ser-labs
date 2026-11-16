@@ -14,7 +14,7 @@
 
 .ui-section-header__subtitle {
   margin-top: 8px;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   font-weight: 400;
   line-height: 1.5;
   color: var(--color-text-muted);

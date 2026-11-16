@@ -62,14 +62,14 @@
 }
 
 .ui-modal__title {
-  font-size: 22px;
+  font-size: calc(22px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text);
   line-height: 1.3;
 }
 
 .ui-modal__description {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   line-height: 1.5;
   color: var(--color-text-muted);
 }
@@ -85,7 +85,7 @@
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 24px;
+  font-size: calc(24px * var(--a11y-font-scale, 1));
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;

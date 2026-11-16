@@ -19,7 +19,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
 }
 
 .modal-decisao__rotulo {
@@ -35,7 +35,7 @@
 
 .modal-decisao__aviso {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   line-height: 1.5;
   padding: 10px 14px;
   border-radius: var(--radius-sm, 6px);
@@ -55,7 +55,7 @@
 
 .modal-decisao__erro-conflito {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   line-height: 1.5;
   padding: 12px 14px;
   border-radius: var(--radius-sm, 6px);

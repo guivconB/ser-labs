@@ -11,7 +11,7 @@
   gap: 12px;
   padding: 12px 16px;
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
 }
 
 .passo-revisao__banner--error {
@@ -37,7 +37,7 @@
 .passo-revisao__alert {
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 500;
 }
 
@@ -74,7 +74,7 @@
 
 .passo-revisao__card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text-strong);
 }
@@ -87,14 +87,14 @@
 }
 
 .passo-revisao__dl dt {
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
   margin-bottom: 2px;
 }
 
 .passo-revisao__dl dd {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text);
 }
@@ -106,14 +106,14 @@
 }
 
 .passo-revisao__lab-name {
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-strong);
 }
 
 .passo-revisao__lab-meta,
 .passo-revisao__lab-capacity {
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
@@ -131,7 +131,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
 }
 
 .passo-revisao__pap-label {
@@ -150,12 +150,12 @@
 }
 
 .passo-revisao__pap-code {
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
 }
 
 .passo-revisao__date-text {
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-text-strong);
 }
@@ -170,20 +170,20 @@
 }
 
 .passo-revisao__grupo-item {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   color: var(--color-text);
   font-weight: 500;
 }
 
 .passo-revisao__blocos-total {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 600;
   color: var(--color-brand-deep);
 }
 
 .passo-revisao__empty {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   color: var(--color-text-muted);
   font-style: italic;
 }

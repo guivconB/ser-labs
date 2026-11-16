@@ -7,7 +7,7 @@
 .painel-laboratorio__voltar {
   align-self: flex-start;
   color: var(--color-brand-deep);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 600;
   text-decoration: none;
 }

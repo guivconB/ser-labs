@@ -7,7 +7,7 @@
 
 .feedback-modal__subtitulo {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
   line-height: 1.5;
   color: var(--color-text, #222222);
   font-weight: 500;
@@ -29,7 +29,7 @@
   justify-content: center;
   gap: 8px;
   padding: 12px 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
   font-weight: 600;
   border-radius: var(--radius-md, 8px);
   border: 2px solid var(--color-border, #e5e7eb);
@@ -128,14 +128,14 @@
 
 .feedback-modal__sucesso-titulo {
   margin: 0;
-  font-size: 18px;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: #065f46;
 }
 
 .feedback-modal__sucesso-texto {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   line-height: 1.5;
   color: var(--color-text-muted, #4b5563);
   max-width: 380px;

@@ -64,6 +64,7 @@ export function HeaderActions() {
           className="app-shell__icon-btn"
           aria-label="Informações"
           aria-expanded={openMenu === 'info'}
+          aria-haspopup="dialog"
           onClick={() => toggleMenu('info')}
           title="Informações do sistema"
         >
@@ -103,6 +104,7 @@ export function HeaderActions() {
             className="app-shell__icon-btn"
             aria-label="Mensagens"
             aria-expanded={openMenu === 'mensagens'}
+            aria-haspopup="dialog"
             onClick={() => toggleMenu('mensagens')}
             title="Mensagens internas"
           >
@@ -141,6 +143,7 @@ export function HeaderActions() {
             className="app-shell__icon-btn"
             aria-label="Notificações"
             aria-expanded={openMenu === 'notificacoes'}
+            aria-haspopup="dialog"
             onClick={() => toggleMenu('notificacoes')}
             title="Notificações"
           >
@@ -179,6 +182,7 @@ export function HeaderActions() {
           className="app-shell__profile-btn"
           aria-label="Menu do perfil"
           aria-expanded={openMenu === 'perfil'}
+          aria-haspopup="menu"
           onClick={() => toggleMenu('perfil')}
         >
           <span className="app-shell__avatar" aria-hidden="true">

@@ -24,18 +24,18 @@
 }
 
 .ui-state__title {
-  font-size: 18px;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
   font-weight: 700;
   color: var(--color-text);
 }
 
 .ui-state__title--error {
-  font-size: 20px;
+  font-size: calc(20px * var(--a11y-font-scale, 1));
   color: var(--color-status-busy-text);
 }
 
 .ui-state__text {
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
   font-weight: 400;
   line-height: 1.5;
   color: var(--color-text-muted);
