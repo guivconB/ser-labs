@@ -124,6 +124,68 @@ export async function updateLaboratorio(req, res, next) {
   }
 }
 
+export async function uploadFoto(req, res, next) {
+  try {
+    const id = parseId(req, res);
+    if (id === null) return res;
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'Selecione uma imagem (JPG, PNG ou WEBP).' });
+    }
+
+    const existing = await laboratorioService.getLaboratorioById(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Laboratório não encontrado' });
+    }
+
+    const laboratorio = await laboratorioService.uploadFotoLaboratorio(id, req.file);
+    return res.status(200).json({
+      message: 'Foto do laboratório atualizada com sucesso',
+      data: laboratorio,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getFoto(req, res, next) {
+  try {
+    const id = parseId(req, res);
+    if (id === null) return res;
+
+    const foto = await laboratorioService.getFotoLaboratorio(id);
+    if (!foto?.foto_blob) {
+      return res.status(404).json({ error: 'Foto não encontrada' });
+    }
+
+    res.set('Content-Type', foto.foto_mime || 'image/jpeg');
+    res.set('Cache-Control', 'public, max-age=3600');
+    return res.status(200).send(foto.foto_blob);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteFoto(req, res, next) {
+  try {
+    const id = parseId(req, res);
+    if (id === null) return res;
+
+    const existing = await laboratorioService.getLaboratorioById(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Laboratório não encontrado' });
+    }
+
+    const laboratorio = await laboratorioService.removerFotoLaboratorio(id);
+    return res.status(200).json({
+      message: 'Foto do laboratório removida com sucesso',
+      data: laboratorio,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 // Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
 export async function deleteLaboratorio(req, res) {
   const id = parseId(req, res);
