@@ -1,7 +1,7 @@
 # 🎨 Plano de Implementação: Frontend do SERLabs
 
 Documento vivo com o mapa das telas do Figma, as decisões de produto, o que já foi feito e o que falta.
-Última atualização: **12/11/2026**.
+Última atualização: **16/11/2026**.
 
 > **Documentos complementares:**
 >
@@ -214,7 +214,7 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Subtasks integr
 | Solicitação de troca de horário       | Docente                             | **Adiado** (decisão de 12/11/2026): sem desenho e com perguntas Q-X1 a Q-X4 em aberto                                                                                                                                                                                                                                                                                                                                              |
 | Integração com o backend              | Todos                               | ✅ **Concluída**. Todas as chamadas em `entities/*/api` conectadas ao backend real sem mocks (seção 7).                                                                                                                                                                                                                                                       |
 
-**Adiado para depois do MVP (decisão de 12/11/2026):** notificações e mensagens (hoje o sino e o chat são caixas com texto fixo), troca de horário, CRUD de equipamentos, metas do Docente e importação de turmas por CSV. Veja a seção 6 do [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md). **Em revisão:** visão em calendário (PR #84), LGPD (PR #85), acessibilidade com VLibras e foto do laboratório.
+**Adiado para depois do MVP (decisão de 12/11/2026):** notificações e mensagens (hoje o sino e o chat são caixas com texto fixo), troca de horário, CRUD de equipamentos, metas do Docente e importação de turmas por CSV. Veja a seção 6 do [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md). **Entregues depois (16/11/2026):** visão em calendário como aba **Calendário** (PR #84), LGPD (PR #85, veja o [`LGPD.md`](./LGPD.md)), acessibilidade com VLibras (PR #88, veja o [`ACESSIBILIDADE.md`](./ACESSIBILIDADE.md)) e foto do laboratório (PR #87).
 
 ---
 
