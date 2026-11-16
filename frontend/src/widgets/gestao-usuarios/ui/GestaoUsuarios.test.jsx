@@ -245,6 +245,7 @@ describe('GestaoUsuarios Widget', () => {
     fireEvent.change(screen.getByPlaceholderText('E-mail institucional'), {
       target: { value: 'ana@serlabs.edu.br' },
     });
+    fireEvent.click(screen.getByRole('checkbox'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
 
@@ -305,6 +306,7 @@ describe('GestaoUsuarios Widget', () => {
     fireEvent.change(screen.getByPlaceholderText('Setor (ex.: Acadêmico)'), {
       target: { value: 'Administrativo' },
     });
+    fireEvent.click(screen.getByRole('checkbox'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
 
@@ -386,6 +388,7 @@ describe('GestaoUsuarios Widget', () => {
     fireEvent.change(screen.getByPlaceholderText('E-mail institucional'), {
       target: { value: 'duplicado@serlabs.edu.br' },
     });
+    fireEvent.click(screen.getByRole('checkbox'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Criar usuário' }));
 

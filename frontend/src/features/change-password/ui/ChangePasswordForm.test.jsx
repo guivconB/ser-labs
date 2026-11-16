@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { changeOwnPassword } from '@/entities/user';
+import { changeOwnPassword, registrarConsentimentoLgpd } from '@/entities/user';
 import {
   SENHA_ATUAL_TERMO,
   mapearErroDoBackend,
@@ -8,7 +8,10 @@ import {
 import { MODO } from '../model/modo.js';
 import { ChangePasswordForm } from './ChangePasswordForm.jsx';
 
-jest.mock('@/entities/user', () => ({ changeOwnPassword: jest.fn() }));
+jest.mock('@/entities/user', () => ({
+  changeOwnPassword: jest.fn(),
+  registrarConsentimentoLgpd: jest.fn().mockResolvedValue({ message: 'ok' }),
+}));
 
 function fill(label, value) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -18,6 +21,7 @@ function preencherValido() {
   fill('Senha temporária', 'temp-123456');
   fill('Nova senha', 'minha-senha-nova');
   fill('Confirmar nova senha', 'minha-senha-nova');
+  fireEvent.click(screen.getByRole('checkbox'));
 }
 
 function erroDoBackend(message, status = 400) {
@@ -109,7 +113,10 @@ describe('mapearErroDoBackend', () => {
 });
 
 describe('ChangePasswordForm', () => {
-  beforeEach(() => jest.resetAllMocks());
+  beforeEach(() => {
+    jest.resetAllMocks();
+    registrarConsentimentoLgpd.mockResolvedValue({ message: 'ok' });
+  });
 
   it('mostra erros de validação e não chama a API', () => {
     render(<ChangePasswordForm />);

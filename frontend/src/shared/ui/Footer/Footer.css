@@ -23,6 +23,22 @@
   text-align: center;
 }
 
+.ui-footer__links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-footer__link {
+  color: var(--color-brand-deep);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.ui-footer__link:hover {
+  text-decoration: underline;
+}
+
 @media (max-width: 480px) {
   .ui-footer__logo {
     height: 24px;
