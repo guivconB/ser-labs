@@ -9,7 +9,8 @@ Este repositório é estruturado como um **Monorepo** contendo os projetos de Fr
 > Para subir e rodar a aplicação localmente (Banco + Backend + Frontend), siga o [Guia de Execução Local](./COMO_RODAR.md).  
 > Para rodar e escrever testes, veja o [Guia de Testes](./TESTES.md).  
 > Para entender o banco MySQL no Docker, conectar com Workbench/DBeaver e resolver problemas de porta, veja o [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md).  
-> O que ainda falta no backend (pendências, modelagem, status ao vivo, cron e endpoints) está no [Backlog do Backend](./BACKLOG_BACKEND.md).
+> O que ainda falta no backend (o que já foi entregue, pendências, decisões de arquitetura e endpoints) está no [Backlog do Backend](./BACKLOG_BACKEND.md).  
+> Para a conformidade com a LGPD (consentimento e direitos do titular), veja o [Guia da LGPD](./LGPD.md); para acessibilidade e VLibras, o [Guia de Acessibilidade](./ACESSIBILIDADE.md).
 
 ## 🎯 Escopo (MVP)
 

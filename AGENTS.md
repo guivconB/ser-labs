@@ -18,15 +18,17 @@ Contexto para quem trabalha no projeto com uma ferramenta de IA (Claude Code, Cu
 
 ## 3. Onde está cada coisa
 
-| Preciso de...                                                | Leia                                                                                                                            |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Fluxo de trabalho, regras de branch e de PR, arquitetura FSD | [`ONBOARDING.md`](./ONBOARDING.md)                                                                                              |
-| Subir o banco, o backend e o front e testar de ponta a ponta | [`COMO_RODAR.md`](./COMO_RODAR.md)                                                                                              |
-| Escrever testes e as armadilhas conhecidas                   | [`TESTES.md`](./TESTES.md)                                                                                                      |
-| Banco, Docker e migrations                                   | [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md)                                                                                      |
-| O que o backend já tem, o que falta e as decisões            | [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md)                                                                                    |
-| Telas, decisões de produto e status do front                 | [`PLANO_IMPLEMENTACAO_FRONTEND.md`](./PLANO_IMPLEMENTACAO_FRONTEND.md) e [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md) |
-| Contrato exato de cada rota                                  | Swagger (`/api-docs`) com o backend no ar                                                                                       |
+| Preciso de...                                                 | Leia                                                                                                                            |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Fluxo de trabalho, regras de branch e de PR, arquitetura FSD  | [`ONBOARDING.md`](./ONBOARDING.md)                                                                                              |
+| Subir o banco, o backend e o front e testar de ponta a ponta  | [`COMO_RODAR.md`](./COMO_RODAR.md)                                                                                              |
+| Escrever testes e as armadilhas conhecidas                    | [`TESTES.md`](./TESTES.md)                                                                                                      |
+| Banco, Docker e migrations                                    | [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md)                                                                                      |
+| O que o backend já tem, o que falta e as decisões             | [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md)                                                                                    |
+| Telas, decisões de produto e status do front                  | [`PLANO_IMPLEMENTACAO_FRONTEND.md`](./PLANO_IMPLEMENTACAO_FRONTEND.md) e [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md) |
+| Conformidade com a LGPD (consentimento e direitos do titular) | [`LGPD.md`](./LGPD.md)                                                                                                          |
+| Acessibilidade, VLibras e como manter                         | [`ACESSIBILIDADE.md`](./ACESSIBILIDADE.md)                                                                                      |
+| Contrato exato de cada rota                                   | Swagger (`/api-docs`) com o backend no ar                                                                                       |
 
 ## 4. Diretrizes
 
@@ -36,3 +38,4 @@ Contexto para quem trabalha no projeto com uma ferramenta de IA (Claude Code, Cu
 4. **Uma tarefa, uma branch, um PR.** Para trazer a `develop` a um PR já revisado, use merge, não rebase. Mudou o `schema.sql`? Crie a migration em `backend/db/migrations/` no mesmo PR e avise o time.
 5. **Mudou um contrato** (rota, tabela, regra)? Atualize o Swagger e o `BACKLOG_BACKEND.md` no mesmo PR.
 6. **Escreva documentação que qualquer pessoa do time consiga ler.** Não cite conversas, prompts, IDs de sessão nem arquivos que só existem no seu computador, e não use caminhos absolutos como `C:\...` ou `file:///...`. Cite o PR, a branch ou o arquivo do repositório.
+7. **Telas e componentes novos:** cores pelas variáveis do `global.css` e foco de teclado preservado (veja o `ACESSIBILIDADE.md`). Dado pessoal novo pede atenção à LGPD (veja o `LGPD.md`).

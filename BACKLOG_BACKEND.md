@@ -6,7 +6,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md): telas do frontend e o contrato de dados que cada uma espera;
 - [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md): como subir, recriar e migrar o banco.
 
-> Levantamento atualizado em **15/11/2026** sobre a `develop` (`5e33622`, PR #83). O contrato exato de cada rota está no Swagger (`/api-docs`). Quando um item for resolvido, marque o checkbox e cite o PR.
+> Levantamento atualizado em **16/11/2026** sobre a `develop` (`e41f122`, PR #88). O contrato exato de cada rota está no Swagger (`/api-docs`). Quando um item for resolvido, marque o checkbox e cite o PR.
 
 ---
 
@@ -36,6 +36,13 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Status ao vivo e dashboard do laboratório** (PR #71): `GET /api/laboratorios/status-ao-vivo` e `GET /api/laboratorios/:id/dashboard`.
 - [x] **Relatórios** (PR #71): `GET /api/relatorios/ocupacao`, `/metricas` e `/exportar` (CSV), só para a Coordenação.
 - [x] **Equipamentos** (PR #73): o detalhe do laboratório devolve `equipamentos[]`, só leitura.
+- [x] **Foto do laboratório** (PR #87): `POST`, `GET` e `DELETE /api/laboratorios/:id/foto`, com testes e Swagger. Migration `2026-11-12_laboratorios_foto.sql`.
+
+**Conformidade, acessibilidade e calendário**
+
+- [x] **LGPD** (PR #85): consentimento, `GET` e `DELETE /api/lgpd/meus-dados` (anonimização) e páginas `/privacidade` e `/termos`. Migration `2026-11-12_lgpd_conformidade.sql`. Veja o [`LGPD.md`](./LGPD.md).
+- [x] **Acessibilidade e VLibras** (PR #88): menu de acessibilidade, teclado e leitor de tela. Só frontend. Veja o [`ACESSIBILIDADE.md`](./ACESSIBILIDADE.md).
+- [x] **Calendário de reservas** (PR #84): nova aba **Calendário** para Docente, Técnico e Coordenação. Só frontend.
 
 ---
 
@@ -43,6 +50,8 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 - [ ] **`reservas.turma_id`.** A reserva ainda guarda `curso`, `disciplina` e `qtd_alunos` soltos, e o Wizard envia os dados da turma escolhida. Quando existir, o Wizard passa a enviar só o id.
 - [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
+- [ ] **Trava para a última Coordenação na LGPD.** Qualquer perfil pode anonimizar a própria conta, inclusive a única conta de Coordenação, e o sistema ficaria sem quem cadastre usuários. Decidir uma regra (por exemplo, exigir outra Coordenação ativa) antes de ir para produção.
+- [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção.
 - [ ] **Confirmar a validação de e-mail** no cadastro e na importação de usuários: domínio institucional e e-mail sempre em minúsculas.
 
 ---
@@ -68,7 +77,6 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 5. Testes que faltam
 
-- [ ] **Rotas de foto do laboratório** (`POST`, `GET` e `DELETE /api/laboratorios/:id/foto`, branch `feat/laboratorios-foto`): o commit original não trouxe testes, e o controller e o model novos ficaram com cerca de 75% de cobertura.
 - [ ] Testes que dependem de horário usando data fixa ou `jest.useFakeTimers().setSystemTime(...)`, para passarem a qualquer hora do dia (veja as armadilhas no [`TESTES.md`](./TESTES.md)).
 
 ---
@@ -86,18 +94,10 @@ Nada disto será feito agora. Fica registrado para não se perder.
 | **Metas do Docente** e barra do semestre | Em stand-by                                                    | Decisão e desenho                                                                                                     |
 | **Importação de turmas por CSV** (T4)    | Opcional                                                       | Rota de importação e prévia no front                                                                                  |
 
-## 7. Em revisão agora (15/11/2026)
-
-- **Calendário de reservas nos painéis** (PR #84, moVieira): visão em calendário, que antes estava no backlog adiado.
-- **LGPD** (PR #85): controles de conformidade no backend e no frontend.
-- **Acessibilidade e VLibras**: branch `feat/acessibilidade-a11y`, ainda sem PR.
-- **Foto do laboratório**: branch `feat/laboratorios-foto` (upload, leitura e remoção; migration `2026-11-12_laboratorios_foto.sql`).
-- Nenhuma dessas branches traz documentação própria. Depois do merge, registrar LGPD, acessibilidade e a nova migration nos guias.
-
 ---
 
 ## Ordem sugerida
 
-1. Revisar e mergear #84, #85, acessibilidade e fotos, cada um no seu PR.
+1. Decidir a trava da última Coordenação na LGPD e a revisão dos textos legais.
 2. `reservas.turma_id`.
 3. Busca por código, reativar usuário e importação de usuários por CSV (depois do MVP).
