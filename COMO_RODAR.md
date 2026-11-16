@@ -213,7 +213,7 @@ npm run dev
     - Abra o modal de detalhes/decisão de um pedido de Saúde e baixe a PAP anexada;
     - Aprove um pedido (justificativa opcional);
     - Tente rejeitar outro sem justificativa (o sistema bloqueia); preencha a justificativa e confirme a rejeição;
-    - Caso haja dois pedidos concorrendo pelo mesmo horário em laboratório de Saúde, aprovar o segundo retornará conflito 409 no modal, mantendo o pedido pendente.
+    - **Conflito de horário:** crie um pedido no Wizard e depois outro no mesmo horário e laboratório. O **segundo recebe 409 já no envio**, porque o `POST` checa conflito com pedidos pendentes e aprovados. Por isso não existem dois pedidos pendentes para o mesmo horário, e o 409 na hora de aprovar só acontece em casos raros.
 14. **Técnico de TI** (`tecnico.ti@serlabs.edu.br` / `tecnico123`):
     - A aba **Aprovações** lista apenas pedidos da área de TI.
 15. **Docente** (`docente@serlabs.edu.br`):
