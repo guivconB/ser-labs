@@ -3,6 +3,8 @@ import { createRes } from '../../helpers/factories.js';
 
 jest.unstable_mockModule('../../../src/services/turmaServices.js', () => ({
   validateTurma: jest.fn(),
+  // Função pura: fica com a regra de verdade (o resetMocks zeraria um jest.fn).
+  isValidTurmaId: (id) => Number.isSafeInteger(id) && id > 0,
   getMinhasTurmas: jest.fn(),
   getTurmas: jest.fn(),
   createTurma: jest.fn(),
@@ -80,4 +82,20 @@ describe('turmaController', () => {
     await turmaController.deleteTurma({ params: { id: '8' } }, missingDeleteRes);
     expect(missingDeleteRes.status).toHaveBeenCalledWith(404);
   });
+
+  it.each(['abc', '0', '-1', '1.5', ''])(
+    'responde 400 com ID "%s" sem chamar o serviço',
+    async (id) => {
+      const updateRes = createRes();
+      await turmaController.updateTurma({ params: { id }, body: {} }, updateRes);
+      expect(updateRes.status).toHaveBeenCalledWith(400);
+
+      const deleteRes = createRes();
+      await turmaController.deleteTurma({ params: { id } }, deleteRes);
+      expect(deleteRes.status).toHaveBeenCalledWith(400);
+
+      expect(turmaService.updateTurma).not.toHaveBeenCalled();
+      expect(turmaService.deleteTurma).not.toHaveBeenCalled();
+    },
+  );
 });

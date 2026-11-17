@@ -39,7 +39,10 @@ export default {
   // Opções de cobertura são globais no Jest (não valem dentro de `projects`).
   // src/scripts fica de fora: são comandos de terminal, cobertos pelo teste de integração.
   collectCoverageFrom: ['src/**/*.js', '!src/server.js', '!src/scripts/**'],
+  //   ./src/        -> o backend todo somado (o mesmo patamar de antes).
+  //   ./src/**/*.js -> piso para cada arquivo: um arquivo novo sem teste não se esconde na média.
   coverageThreshold: {
-    global: { statements: 90, branches: 85, functions: 90, lines: 90 },
+    './src/': { statements: 90, branches: 85, functions: 90, lines: 90 },
+    './src/**/*.js': { statements: 80, branches: 50, functions: 80, lines: 80 },
   },
 };

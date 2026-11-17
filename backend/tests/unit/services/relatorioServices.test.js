@@ -167,6 +167,25 @@ describe('relatorioServices', () => {
     });
   });
 
+  describe('formatCsvField', () => {
+    it.each([
+      ['=HYPERLINK("http://x")', `"'=HYPERLINK(""http://x"")"`],
+      ['+5+cmd', "'+5+cmd"],
+      ['-2+3', "'-2+3"],
+      ['@SUM(A1)', "'@SUM(A1)"],
+      ['\tcomeça com tab', "'\tcomeça com tab"],
+    ])('neutraliza texto que viraria fórmula na planilha (%j)', (entrada, saida) => {
+      expect(relatorioService.formatCsvField(entrada)).toBe(saida);
+    });
+
+    it('não mexe em texto comum, números, vazio e hífen no meio', () => {
+      expect(relatorioService.formatCsvField('Anatomia - Prática')).toBe('Anatomia - Prática');
+      expect(relatorioService.formatCsvField(30)).toBe('30');
+      expect(relatorioService.formatCsvField(null)).toBe('');
+      expect(relatorioService.formatCsvField('')).toBe('');
+    });
+  });
+
   describe('gerarCsvRelatorio', () => {
     it('gera CSV com BOM UTF-8, cabeçalho e campos escapados com ponto e vírgula', async () => {
       relatorioModel.getDadosExportacao.mockResolvedValue([

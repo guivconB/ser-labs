@@ -56,8 +56,50 @@ describe('turmaServices', () => {
     [{ ...valido, qtd_alunos: 0 }, 'qtd_alunos'],
     [{ ...valido, turno: 'INVALIDO' }, 'turno'],
     [{ ...valido, ativo: 'sim' }, 'ativo'],
+    // Tipos errados: antes viravam TypeError (500) ou passavam convertidos.
+    [{ ...valido, docente_id: true }, 'docente_id'],
+    [{ ...valido, docente_id: '3abc' }, 'docente_id'],
+    [{ ...valido, docente_id: 2.5 }, 'docente_id'],
+    [{ ...valido, curso: 42 }, 'curso deve ser um texto'],
+    [{ ...valido, disciplina: 42 }, 'disciplina deve ser um texto'],
+    [{ ...valido, lider: ['a'] }, 'lider deve ser um texto'],
+    [{ ...valido, qtd_alunos: '1.5' }, 'qtd_alunos'],
+    [{ ...valido, qtd_alunos: true }, 'qtd_alunos'],
+    // Limites das colunas: antes estouravam no MySQL (500).
+    [{ ...valido, curso: 'x'.repeat(121) }, 'curso deve ter no máximo 120'],
+    [{ ...valido, turma: 'x'.repeat(61) }, 'turma deve ter no máximo 60'],
+    [{ ...valido, periodo: 'x'.repeat(31) }, 'periodo deve ter no máximo 30'],
+    [{ ...valido, dias_semana: 'x'.repeat(61) }, 'dias_semana deve ter no máximo 60'],
+    [{ ...valido, qtd_alunos: 65_536 }, 'qtd_alunos'],
   ])('rejeita dados inválidos (%s)', (body, trecho) => {
     expect(turmaService.validateTurma(body).error).toMatch(new RegExp(trecho));
+  });
+
+  it.each([null, undefined, 'texto', [valido]])('rejeita corpo que não é objeto (%p)', (body) => {
+    expect(turmaService.validateTurma(body).error).toBe('Dados da turma inválidos');
+  });
+
+  it('aceita os limites exatos das colunas e campos opcionais vazios como null', () => {
+    const { data, error } = turmaService.validateTurma({
+      ...valido,
+      curso: 'x'.repeat(120),
+      turma: 'x'.repeat(60),
+      qtd_alunos: 65_535,
+      disciplina: '   ',
+      lider: null,
+    });
+    expect(error).toBeUndefined();
+    expect(data.curso).toHaveLength(120);
+    expect(data.qtd_alunos).toBe(65_535);
+    expect(data.disciplina).toBeNull();
+    expect(data.lider).toBeNull();
+  });
+
+  it('isValidTurmaId só aceita inteiro positivo', () => {
+    expect(turmaService.isValidTurmaId(1)).toBe(true);
+    for (const id of [0, -1, 1.5, Number.NaN, '1']) {
+      expect(turmaService.isValidTurmaId(id)).toBe(false);
+    }
   });
 
   it('cria turma somente para docente existente e força ativo', async () => {
