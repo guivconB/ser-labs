@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import { query, withTransaction } from '../config/db.js';
 
 export async function createConsentimento({
@@ -58,7 +59,13 @@ export async function findResumoTratamentoByUsuario(usuario_id) {
 
 // Anonimiza os dados pessoais do titular mantendo a integridade referencial de reservas,
 // aprovações e ocorrências vinculadas ao ID histórico, conforme Art. 18, VI da LGPD.
-export async function anonymizeUsuarioById(usuario_id, senha_hash_inutilizavel) {
+// Os horários que ainda não começaram são liberados, para a conta apagada não continuar
+// segurando laboratório; reservas que ficam sem nenhum horário passam a CANCELADA.
+export async function anonymizeUsuarioById(usuario_id, senha_hash_inutilizavel, agora = null) {
+  const agoraSql = (agora ?? DateTime.now().setZone('America/Maceio')).toFormat(
+    'yyyy-MM-dd HH:mm:ss',
+  );
+
   return await withTransaction(async (connection) => {
     const [updateResult] = await connection.execute(
       `UPDATE usuarios
@@ -84,6 +91,28 @@ export async function anonymizeUsuarioById(usuario_id, senha_hash_inutilizavel) 
     await connection.execute('DELETE FROM tokens_redefinicao_senha WHERE usuario_id = ?', [
       usuario_id,
     ]);
+
+    await connection.execute(
+      `UPDATE reserva_blocos rb
+       JOIN reservas r ON r.id = rb.reserva_id
+       SET rb.ativo = FALSE
+       WHERE r.docente_id = ?
+         AND r.status IN ('PENDENTE', 'APROVADA')
+         AND rb.ativo = TRUE
+         AND TIMESTAMP(rb.data, rb.hora_inicio) > ?`,
+      [usuario_id, agoraSql],
+    );
+
+    await connection.execute(
+      `UPDATE reservas r
+       SET r.status = 'CANCELADA'
+       WHERE r.docente_id = ?
+         AND r.status IN ('PENDENTE', 'APROVADA')
+         AND NOT EXISTS (
+           SELECT 1 FROM reserva_blocos rb WHERE rb.reserva_id = r.id AND rb.ativo = TRUE
+         )`,
+      [usuario_id],
+    );
 
     return true;
   });

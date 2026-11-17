@@ -426,6 +426,10 @@ describe('reservationModel', () => {
 
       expect(query.mock.calls[0][0]).toMatch(/JOIN usuarios u ON u\.id = r\.docente_id/);
       expect(query.mock.calls[0][1]).toEqual([8]);
+      // Conta anonimizada pela LGPD sai sem email, e o aviso não é enviado.
+      expect(query.mock.calls[0][0]).toMatch(
+        /CASE WHEN u\.anonimizado_em IS NULL THEN u\.email END AS docente_email/,
+      );
       expect(query.mock.calls[1][0]).toMatch(/FROM reserva_blocos/);
       expect(query.mock.calls[1][1]).toEqual([8]);
     });

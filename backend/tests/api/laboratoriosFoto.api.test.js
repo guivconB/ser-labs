@@ -35,6 +35,12 @@ const TECNICO = { id: 2, perfil: 'TECNICO' };
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0]);
+const WEBP = Buffer.concat([
+  Buffer.from('RIFF', 'latin1'),
+  Buffer.from([0x10, 0, 0, 0]),
+  Buffer.from('WEBPVP8 ', 'latin1'),
+]);
 const CINCO_MB = 5 * 1024 * 1024;
 
 beforeEach(() => {
@@ -73,7 +79,7 @@ describe('API POST /api/laboratorios/:id/foto', () => {
     await request(app)
       .post('/api/laboratorios/5/foto')
       .set('Authorization', bearer(COORDENACAO))
-      .attach('foto', JPEG, { filename: 'lab.png', contentType: 'image/png' })
+      .attach('foto', PNG, { filename: 'lab.png', contentType: 'image/png' })
       .expect(200);
   });
 
@@ -139,6 +145,32 @@ describe('API POST /api/laboratorios/:id/foto', () => {
     expect(res.body.error).toBe('A foto deve ser JPG, PNG ou WEBP');
   });
 
+  it('aceita WEBP', async () => {
+    laboratorioModel.findById.mockResolvedValue(buildLaboratorio());
+    laboratorioModel.saveFoto.mockResolvedValue(buildLaboratorio());
+
+    await request(app)
+      .post('/api/laboratorios/5/foto')
+      .set('Authorization', bearer(TECNICO))
+      .attach('foto', WEBP, { filename: 'lab.webp', contentType: 'image/webp' })
+      .expect(200);
+  });
+
+  it.each([
+    ['texto com tipo de JPG', Buffer.from('<html>oi</html>'), 'image/jpeg'],
+    ['JPG declarado como PNG', JPEG, 'image/png'],
+    ['PNG declarado como WEBP', PNG, 'image/webp'],
+  ])('recusa arquivo cujo conteúdo não bate com o tipo (%s)', async (_caso, arquivo, tipo) => {
+    const res = await request(app)
+      .post('/api/laboratorios/5/foto')
+      .set('Authorization', bearer(TECNICO))
+      .attach('foto', arquivo, { filename: 'foto', contentType: tipo })
+      .expect(400);
+
+    expect(res.body.error).toBe('A foto deve ser JPG, PNG ou WEBP');
+    expect(laboratorioModel.saveFoto).not.toHaveBeenCalled();
+  });
+
   it('recusa foto acima de 5 MB com a mensagem da foto', async () => {
     const res = await request(app)
       .post('/api/laboratorios/5/foto')
@@ -160,7 +192,10 @@ describe('API POST /api/laboratorios/:id/foto', () => {
     await request(app)
       .post('/api/laboratorios/5/foto')
       .set('Authorization', bearer(TECNICO))
-      .attach('foto', Buffer.alloc(CINCO_MB), { filename: 'limite.jpg', contentType: 'image/jpeg' })
+      .attach('foto', Buffer.concat([JPEG, Buffer.alloc(CINCO_MB - JPEG.length)]), {
+        filename: 'limite.jpg',
+        contentType: 'image/jpeg',
+      })
       .expect(200);
   });
 
@@ -195,6 +230,7 @@ describe('API GET /api/laboratorios/:id/foto', () => {
 
     expect(res.headers['content-type']).toMatch(/image\/png/);
     expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(Buffer.from(res.body).equals(JPEG)).toBe(true);
   });
 

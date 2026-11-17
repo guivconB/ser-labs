@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { DateTime } from 'luxon';
 
 const executeMock = jest.fn();
 
@@ -71,17 +72,29 @@ describe('lgpdModel', () => {
   });
 
   describe('anonymizeUsuarioById', () => {
-    it('anonimiza o usuário e remove tokens de redefinição em transação', async () => {
-      executeMock.mockResolvedValueOnce([{ affectedRows: 1 }]).mockResolvedValueOnce([{}]);
+    it('anonimiza o usuário, remove tokens e libera as reservas futuras em transação', async () => {
+      executeMock.mockResolvedValueOnce([{ affectedRows: 1 }]).mockResolvedValue([{}]);
+      const agora = DateTime.fromISO('2026-11-17T10:30:00', { zone: 'America/Maceio' });
 
-      const ok = await lgpdModel.anonymizeUsuarioById(9, 'hash_inutilizavel');
+      const ok = await lgpdModel.anonymizeUsuarioById(9, 'hash_inutilizavel', agora);
 
       expect(ok).toBe(true);
-      expect(executeMock).toHaveBeenCalledTimes(2);
+      expect(executeMock).toHaveBeenCalledTimes(4);
       expect(executeMock.mock.calls[0][0]).toMatch(/UPDATE usuarios/);
       expect(executeMock.mock.calls[0][1]).toEqual(['hash_inutilizavel', 9]);
       expect(executeMock.mock.calls[1][0]).toMatch(/DELETE FROM tokens_redefinicao_senha/);
       expect(executeMock.mock.calls[1][1]).toEqual([9]);
+
+      // Só os horários que ainda não começaram são liberados.
+      expect(executeMock.mock.calls[2][0]).toMatch(/UPDATE reserva_blocos/);
+      expect(executeMock.mock.calls[2][0]).toMatch(/r\.status IN \('PENDENTE', 'APROVADA'\)/);
+      expect(executeMock.mock.calls[2][0]).toMatch(/TIMESTAMP\(rb\.data, rb\.hora_inicio\) > \?/);
+      expect(executeMock.mock.calls[2][1]).toEqual([9, '2026-11-17 10:30:00']);
+
+      // Reserva que ficou sem nenhum horário ativo vira CANCELADA.
+      expect(executeMock.mock.calls[3][0]).toMatch(/SET r\.status = 'CANCELADA'/);
+      expect(executeMock.mock.calls[3][0]).toMatch(/NOT EXISTS/);
+      expect(executeMock.mock.calls[3][1]).toEqual([9]);
     });
 
     it('retorna false quando o usuário não existe ou já foi anonimizado', async () => {

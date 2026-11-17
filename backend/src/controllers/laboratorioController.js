@@ -160,6 +160,7 @@ export async function getFoto(req, res, next) {
 
     res.set('Content-Type', foto.foto_mime || 'image/jpeg');
     res.set('Cache-Control', 'public, max-age=3600');
+    res.set('X-Content-Type-Options', 'nosniff');
     return res.status(200).send(foto.foto_blob);
   } catch (error) {
     return next(error);

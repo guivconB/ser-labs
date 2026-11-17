@@ -34,10 +34,32 @@ const fotoUpload = multer({
   },
 });
 
+// O tipo que o multer informa vem do próprio cliente. Como a PAP, a foto também confere os
+// primeiros bytes do arquivo, para não gravar como imagem algo que não é.
+function assinaturaDeImagemValida(buffer, mimetype) {
+  if (!Buffer.isBuffer(buffer)) return false;
+  if (mimetype === 'image/jpeg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimetype === 'image/png') {
+    return buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  }
+  if (mimetype === 'image/webp') {
+    return (
+      buffer.subarray(0, 4).toString('latin1') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('latin1') === 'WEBP'
+    );
+  }
+  return false;
+}
+
 // O handler central só conhece as mensagens da PAP; aqui os erros do multer viram mensagens da foto.
 function receberFoto(req, res, next) {
   fotoUpload.single('foto')(req, res, (error) => {
     if (!error) {
+      if (req.file && !assinaturaDeImagemValida(req.file.buffer, req.file.mimetype)) {
+        return res.status(400).json({ error: 'A foto deve ser JPG, PNG ou WEBP' });
+      }
       return next();
     }
     if (error.code === 'LIMIT_FILE_SIZE') {
