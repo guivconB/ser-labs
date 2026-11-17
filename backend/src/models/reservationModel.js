@@ -461,7 +461,8 @@ export async function findNotificationDataById(id) {
         r.curso,
         r.disciplina,
         u.nome AS docente_nome,
-        u.email AS docente_email,
+        -- Conta anonimizada (LGPD) não recebe mais email.
+        CASE WHEN u.anonimizado_em IS NULL THEN u.email END AS docente_email,
         l.nome AS laboratorio_nome,
         l.localizacao AS laboratorio_localizacao,
         (

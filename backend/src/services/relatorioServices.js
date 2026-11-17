@@ -137,9 +137,17 @@ export async function getMetricas({ area_codigo = null, mes_ano }) {
   };
 }
 
+// Texto que começa com = + - @ (ou tab/CR) vira fórmula quando o CSV é aberto no Excel ou no
+// LibreOffice. Curso, disciplina e justificativa são digitados por usuários, então o campo
+// ganha um apóstrofo na frente e é mostrado como texto.
+const INICIO_DE_FORMULA = /^[=+\-@\t\r]/;
+
 export function formatCsvField(value) {
   if (value === null || value === undefined) return '';
-  const texto = String(value);
+  let texto = String(value);
+  if (typeof value === 'string' && INICIO_DE_FORMULA.test(texto)) {
+    texto = `'${texto}`;
+  }
   if (/[;"\r\n]/.test(texto)) {
     return `"${texto.replace(/"/g, '""')}"`;
   }

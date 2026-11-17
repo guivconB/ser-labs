@@ -86,9 +86,71 @@ describe('API /api/lgpd', () => {
 
       expect(res.status).toBe(400);
     });
+
+    it.each([[[]], [['MARKETING']], [['TERMOS_USO', 'OUTRO']]])(
+      'rejeita lista de tipos vazia ou com tipo desconhecido (%j)',
+      async (tipos) => {
+        const res = await request(app)
+          .post('/api/lgpd/consentimentos')
+          .set('Authorization', bearer(DOCENTE))
+          .send({ aceito: true, tipos })
+          .expect(400);
+
+        expect(res.body.error).toMatch(/tipos inválidos/);
+        expect(lgpdModel.createConsentimento).not.toHaveBeenCalled();
+      },
+    );
+
+    it('guarda só os 20 primeiros caracteres da versão e não repete tipo duplicado', async () => {
+      lgpdModel.createConsentimento.mockImplementation(async (dados) => ({ id: 1, ...dados }));
+
+      await request(app)
+        .post('/api/lgpd/consentimentos')
+        .set('Authorization', bearer(DOCENTE))
+        .send({ aceito: true, tipos: ['TERMOS_USO', 'TERMOS_USO'], versao: 'v'.repeat(50) })
+        .expect(201);
+
+      expect(lgpdModel.createConsentimento).toHaveBeenCalledTimes(1);
+      expect(lgpdModel.createConsentimento.mock.calls[0][0].versao).toHaveLength(20);
+    });
+
+    it('falha do banco vira 500 sem vazar detalhes', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      lgpdModel.createConsentimento.mockRejectedValue(new Error('ER_LOCK_DEADLOCK interno'));
+
+      const res = await request(app)
+        .post('/api/lgpd/consentimentos')
+        .set('Authorization', bearer(DOCENTE))
+        .send({ aceito: true })
+        .expect(500);
+
+      expect(JSON.stringify(res.body)).not.toMatch(/ER_LOCK|DEADLOCK/);
+    });
   });
 
   describe('GET /api/lgpd/meus-dados', () => {
+    it('responde 404 quando o titular não existe mais', async () => {
+      userModel.findById.mockResolvedValueOnce(null);
+
+      await request(app)
+        .get('/api/lgpd/meus-dados')
+        .set('Authorization', bearer(DOCENTE))
+        .expect(404);
+      expect(lgpdModel.findConsentimentosByUsuario).not.toHaveBeenCalled();
+    });
+
+    it('falha do banco vira 500', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      userModel.findById.mockRejectedValue(new Error('banco fora'));
+
+      await request(app)
+        .get('/api/lgpd/meus-dados')
+        .set('Authorization', bearer(DOCENTE))
+        .expect(500);
+    });
+  });
+
+  describe('GET /api/lgpd/meus-dados com dados', () => {
     it('retorna os dados do titular, consentimentos e resumo de tratamento', async () => {
       const user = buildUser({ id: 3, perfil: 'DOCENTE' });
       userModel.findById.mockResolvedValueOnce(user);
@@ -139,6 +201,45 @@ describe('API /api/lgpd', () => {
 
       expect(res.status).toBe(400);
       expect(lgpdModel.anonymizeUsuarioById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ confirmacao: true }, /senha_atual/],
+      [{ senha_atual: 123, confirmacao: true }, /senha_atual/],
+      [{ senha_atual: 'MinhaSenha123' }, /confirmacao/],
+      [{ senha_atual: 'MinhaSenha123', confirmacao: 'true' }, /confirmacao/],
+    ])('exige senha_atual em texto e confirmacao: true (%j)', async (corpo, mensagem) => {
+      const res = await request(app)
+        .delete('/api/lgpd/meus-dados')
+        .set('Authorization', bearer(DOCENTE))
+        .send(corpo)
+        .expect(400);
+
+      expect(res.body.error).toMatch(mensagem);
+      expect(userModel.findPasswordHashById).not.toHaveBeenCalled();
+      expect(lgpdModel.anonymizeUsuarioById).not.toHaveBeenCalled();
+    });
+
+    it('responde 404 quando a conta já foi anonimizada', async () => {
+      userModel.findPasswordHashById.mockResolvedValueOnce(await bcrypt.hash('MinhaSenha123', 4));
+      lgpdModel.anonymizeUsuarioById.mockResolvedValueOnce(false);
+
+      await request(app)
+        .delete('/api/lgpd/meus-dados')
+        .set('Authorization', bearer(DOCENTE))
+        .send({ senha_atual: 'MinhaSenha123', confirmacao: true })
+        .expect(404);
+    });
+
+    it('falha do banco vira 500', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      userModel.findPasswordHashById.mockRejectedValue(new Error('banco fora'));
+
+      await request(app)
+        .delete('/api/lgpd/meus-dados')
+        .set('Authorization', bearer(DOCENTE))
+        .send({ senha_atual: 'MinhaSenha123', confirmacao: true })
+        .expect(500);
     });
   });
 });

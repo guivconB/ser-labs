@@ -126,6 +126,10 @@ Regras da casa:
 
 Nova rota? O mínimo esperado em `tests/api/`: o caminho feliz, 401 sem token, 403 para cada perfil sem permissão, 400 para cada validação, 404 e 500.
 
+- **Matriz de permissões** (`tests/api/permissoes.api.test.js`): lê todas as rotas de `src/routes/` e confere 401, 403 e senha temporária em cada uma. Rota nova que não estiver na `MATRIZ` quebra o teste, então ao criar a rota diga ali quem pode acessá-la.
+- **Cobertura por arquivo:** além do mínimo do backend somado (90% de linhas), cada arquivo de `src/` precisa de pelo menos 80% de linhas e funções e 50% de branches. Arquivo novo sem teste não passa no `npm run test:coverage` nem no CI.
+- **Validação x banco:** se a rota grava texto ou número, teste o maior valor que a coluna aceita e o primeiro que ela recusa. O segundo tem que dar 400 na validação, não 500 no MySQL (veja `tests/integration/turmas.int.test.js`).
+
 ---
 
 ## ⚛️ Escrevendo testes no frontend
