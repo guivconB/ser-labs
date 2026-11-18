@@ -1,0 +1,13 @@
+.painel-tecnico__subnav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 640px) {
+  .painel-tecnico__subnav {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+}

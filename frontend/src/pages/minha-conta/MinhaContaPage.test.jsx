@@ -432,9 +432,9 @@ describe('MinhaContaPage', () => {
       renderPagina('COORDENACAO');
       await screen.findByText('coordenacao@serlabs.edu.br');
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Usuários' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
 
-      expect(screen.getByTestId('local')).toHaveTextContent('/painel/tecnico|usuarios');
+      expect(screen.getByTestId('local')).toHaveTextContent('/painel/tecnico|gestao');
     });
   });
 });

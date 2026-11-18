@@ -232,17 +232,19 @@ describe('App (rotas)', () => {
       );
     });
 
-    it('só a coordenação vê as abas extras (Relatórios e Usuários)', () => {
+    it('só a coordenação vê as abas extras (Relatórios e sub-aba Usuários em Gestão)', () => {
       loginAs('TECNICO');
       const { unmount } = renderAt('/painel/tecnico');
       expect(screen.queryByRole('tab', { name: 'Relatórios' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Usuários' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
+      expect(screen.queryByRole('radio', { name: 'Usuários' })).not.toBeInTheDocument();
       unmount();
 
       loginAs('COORDENACAO');
       renderAt('/painel/tecnico');
       expect(screen.getByRole('tab', { name: 'Relatórios' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Usuários' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
+      expect(screen.getByRole('radio', { name: 'Usuários' })).toBeInTheDocument();
     });
 
     it('o técnico abre o dashboard de um laboratório', async () => {
@@ -350,14 +352,11 @@ describe('App (rotas)', () => {
       renderAt('/minha-conta');
       await screen.findByText('coord@serlabs.edu.br');
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Laboratórios' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
 
       expect(window.location.pathname).toBe('/painel/tecnico');
       expect(screen.getByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Laboratórios' })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
+      expect(screen.getByRole('tab', { name: 'Gestão' })).toHaveAttribute('aria-selected', 'true');
     });
   });
 });
