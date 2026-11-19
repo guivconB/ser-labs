@@ -8,6 +8,11 @@ jest.unstable_mockModule('../../../src/models/relatorioModel.js', () => ({
   getContagemPorStatus: jest.fn(),
   getTempoMedioAprovacao: jest.fn(),
   getDadosExportacao: jest.fn(),
+  getOcupacaoPorLaboratorio: jest.fn(),
+  getUsoAulas: jest.fn(),
+  getFeedbackResumo: jest.fn(),
+  getResumoInfraestrutura: jest.fn(),
+  getTopCursos: jest.fn(),
 }));
 
 const relatorioModel = await import('../../../src/models/relatorioModel.js');
@@ -217,6 +222,93 @@ describe('relatorioServices', () => {
       expect(linhas[1]).toBe(
         'SAU-2026-00001;2026-11-20;18:30;20:10;Anatomia 1;SAUDE;Profa. Marina Costa;Enfermagem;"Anatomia; Básica";30;APROVADA;2026-11-10 14:00:00;APROVADA;"Aprovado ""ok"""',
       );
+    });
+  });
+
+  describe('getRelatorioCompleto e gerarPdfRelatorio', () => {
+    beforeEach(() => {
+      relatorioModel.getHorasPorArea.mockResolvedValue([
+        { area_codigo: 'SAUDE', total_laboratorios: 1, horas_reservadas: 80 },
+        { area_codigo: 'TI', total_laboratorios: 1, horas_reservadas: 40 },
+      ]);
+      relatorioModel.getDocentesTop.mockResolvedValue([{ nome: 'Profa. Marina', horas: 40 }]);
+      relatorioModel.getHorariosPico.mockResolvedValue([
+        { horario: '18:30 - 20:10', solicitacoes: 10 },
+      ]);
+      relatorioModel.getContagemPorStatus.mockResolvedValue([{ status: 'APROVADA', total: 10 }]);
+      relatorioModel.getTempoMedioAprovacao.mockResolvedValue(2.5);
+      relatorioModel.getOcupacaoPorLaboratorio.mockResolvedValue([
+        {
+          id: 1,
+          nome: 'Anatomia 1',
+          area_codigo: 'SAUDE',
+          capacidade: 40,
+          horas_reservadas: 80,
+          total_reservas: 5,
+          total_alunos: 150,
+        },
+      ]);
+      relatorioModel.getUsoAulas.mockResolvedValue({
+        blocos_aprovados: 10,
+        aulas_iniciadas: 8,
+        aulas_finalizadas: 7,
+        duracao_media_min: 95.4,
+      });
+      relatorioModel.getFeedbackResumo.mockResolvedValue({
+        total_avaliacoes: 6,
+        nota_media: 4.56,
+      });
+      relatorioModel.getResumoInfraestrutura.mockResolvedValue({
+        operacionais: 20,
+        em_manutencao: 2,
+        abertas: 1,
+        resolvidas: 4,
+      });
+      relatorioModel.getTopCursos.mockResolvedValue([
+        { curso: 'Enfermagem', solicitacoes: 5, horas: 40, alunos: 150 },
+      ]);
+      relatorioModel.getDadosExportacao.mockResolvedValue([]);
+    });
+
+    it('consolida todos os indicadores de BI em getRelatorioCompleto', async () => {
+      const completo = await relatorioService.getRelatorioCompleto({ mes_ano: '2026-11' });
+
+      expect(completo.ocupacaoPorLaboratorio).toEqual([
+        {
+          id: 1,
+          nome: 'Anatomia 1',
+          area_codigo: 'SAUDE',
+          capacidade: 40,
+          horasReservadas: 80,
+          percentualOcupacao: 50,
+          totalReservas: 5,
+          totalAlunos: 150,
+        },
+      ]);
+      expect(completo.usoAulas).toEqual({
+        blocosAprovados: 10,
+        aulasIniciadas: 8,
+        aulasFinalizadas: 7,
+        taxaComparecimento: 80,
+        duracaoMediaMin: 95,
+      });
+      expect(completo.feedbacks).toEqual({ totalAvaliacoes: 6, notaMedia: 4.6 });
+      expect(completo.infraestrutura).toEqual({
+        equipamentosOperacionais: 20,
+        equipamentosManutencao: 2,
+        ocorrenciasAbertas: 1,
+        ocorrenciasResolvidas: 4,
+      });
+      expect(completo.cursosTop).toEqual([
+        { curso: 'Enfermagem', solicitacoes: 5, horas: 40, alunos: 150 },
+      ]);
+    });
+
+    it('gera um buffer PDF válido em gerarPdfRelatorio', async () => {
+      const pdfBuffer = await relatorioService.gerarPdfRelatorio({ mes_ano: '2026-11' });
+
+      expect(Buffer.isBuffer(pdfBuffer)).toBe(true);
+      expect(pdfBuffer.subarray(0, 4).toString()).toBe('%PDF');
     });
   });
 });

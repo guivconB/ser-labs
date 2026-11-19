@@ -41,7 +41,7 @@ function App() {
               <Route path={ROUTES.PAINEL} element={<PainelRedirect />} />
               <Route path={ROUTES.MINHA_CONTA} element={<MinhaContaPage />} />
             </Route>
-            <Route element={<ProtectedRoute permissao={PERMISSOES.SOLICITAR_AGENDAMENTO} />}>
+            <Route element={<ProtectedRoute permissao={PERMISSOES.VER_PROPRIO_HISTORICO} />}>
               <Route path={ROUTES.PAINEL_DOCENTE} element={<PainelDocentePage />} />
             </Route>
             <Route element={<ProtectedRoute permissao={PERMISSOES.VER_PAINEL_AO_VIVO} />}>

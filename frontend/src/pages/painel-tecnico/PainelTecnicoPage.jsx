@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { PERMISSOES, hasPermission, useSession } from '@/entities/user';
+import { PERMISSOES, hasPermission, usePermission, useSession } from '@/entities/user';
+import { AgendarLabModal } from '@/features/agendar-lab';
+import { Button } from '@/shared/ui/Button';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import { CalendarioReservas } from '@/widgets/calendario-reservas';
@@ -110,10 +112,13 @@ export function PainelTecnicoPage() {
   const { state } = useLocation();
   const { user } = useSession();
   const perfil = user?.perfil;
+  const podeAgendar = usePermission(PERMISSOES.SOLICITAR_AGENDAMENTO);
 
   const [inicial] = useState(() => resolverNavegacaoInicial(state, perfil));
   const [aba, setAba] = useState(inicial.aba);
   const [subAbas, setSubAbas] = useState(inicial.subAbas);
+  const [agendarAberto, setAgendarAberto] = useState(false);
+  const [agendamentoTick, setAgendamentoTick] = useState(0);
 
   const alterarSubAba = (tabId, novaSubAba) => {
     setSubAbas((prev) => ({ ...prev, [tabId]: novaSubAba }));
@@ -133,20 +138,32 @@ export function PainelTecnicoPage() {
       ? subAbas[activeTab]
       : permitidas[0].value;
     const Selecionada = permitidas.find((item) => item.value === subAbaAtual)?.Componente;
+    const mostrarBotaoAgendar = activeTab === 'agendamentos' && podeAgendar;
 
     return (
       <>
-        {permitidas.length > 1 && (
+        {(permitidas.length > 1 || mostrarBotaoAgendar) && (
           <div className="painel-tecnico__subnav">
-            <SegmentedControl
-              ariaLabel={grupo.ariaLabel}
-              options={permitidas.map(({ value, label }) => ({ value, label }))}
-              value={subAbaAtual}
-              onChange={(valor) => alterarSubAba(activeTab, valor)}
-            />
+            {permitidas.length > 1 && (
+              <SegmentedControl
+                ariaLabel={grupo.ariaLabel}
+                options={permitidas.map(({ value, label }) => ({ value, label }))}
+                value={subAbaAtual}
+                onChange={(valor) => alterarSubAba(activeTab, valor)}
+              />
+            )}
+            {mostrarBotaoAgendar && (
+              <Button variant="primary" size="sm" onClick={() => setAgendarAberto(true)}>
+                + Agendar Lab
+              </Button>
+            )}
           </div>
         )}
-        {Selecionada && <Selecionada />}
+        {Selecionada && (
+          <Selecionada
+            key={activeTab === 'agendamentos' ? `${subAbaAtual}-${agendamentoTick}` : subAbaAtual}
+          />
+        )}
       </>
     );
   };
@@ -156,6 +173,13 @@ export function PainelTecnicoPage() {
       {({ activeTab }) => (
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
           {renderConteudo(activeTab)}
+          {podeAgendar && (
+            <AgendarLabModal
+              open={agendarAberto}
+              onClose={() => setAgendarAberto(false)}
+              onCriada={() => setAgendamentoTick((prev) => prev + 1)}
+            />
+          )}
         </div>
       )}
     </AppShell>

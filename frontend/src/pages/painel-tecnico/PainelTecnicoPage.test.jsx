@@ -83,6 +83,11 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
       const subnav = screen.getByRole('radiogroup', { name: 'Seções de Agendamentos' });
       expect(within(subnav).getByRole('radio', { name: 'Aprovações' })).toBeChecked();
       expect(within(subnav).getByRole('radio', { name: 'Calendário' })).toBeInTheDocument();
+
+      const btnAgendar = screen.getByRole('button', { name: '+ Agendar Lab' });
+      expect(btnAgendar).toBeInTheDocument();
+      fireEvent.click(btnAgendar);
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
     });
 
     it('abre direto na aba Gestão/Laboratórios (volta do dashboard de um laboratório)', async () => {

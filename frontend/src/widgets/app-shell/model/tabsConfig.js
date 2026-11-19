@@ -9,6 +9,7 @@ export const DASHBOARD_TABS = Object.freeze([
     id: 'meus-labs',
     label: 'Meus Laboratórios',
     permissao: PERMISSOES.SOLICITAR_AGENDAMENTO,
+    perfis: [PERFIS.DOCENTE],
   },
   {
     id: 'historico',

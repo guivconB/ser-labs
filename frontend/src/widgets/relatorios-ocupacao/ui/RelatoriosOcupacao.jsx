@@ -1,10 +1,21 @@
 import { useEffect, useState } from 'react';
-import { exportarRelatorio, getMetricas, getRelatorioOcupacao } from '@/entities/relatorio';
+import {
+  exportarRelatorio,
+  exportarRelatorioPdf,
+  getMetricas,
+  getRelatorioCompleto,
+  getRelatorioOcupacao,
+} from '@/entities/relatorio';
 import { Button } from '@/shared/ui/Button';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
+import {
+  GraficoBarrasOcupacao,
+  GraficoColunasHorarios,
+  GraficoRoscaStatus,
+} from './GraficosRelatorio.jsx';
 import './RelatoriosOcupacao.css';
 
 const AREAS = [
@@ -26,8 +37,10 @@ export function RelatoriosOcupacao() {
   const [mesAno, setMesAno] = useState(currentMonth);
   const [resultado, setResultado] = useState(null);
   const [metricas, setMetricas] = useState(null);
+  const [completo, setCompleto] = useState(null);
   const [tentativa, setTentativa] = useState(0);
-  const [exportando, setExportando] = useState(false);
+  const [exportandoCsv, setExportandoCsv] = useState(false);
+  const [exportandoPdf, setExportandoPdf] = useState(false);
   const requestKey = `${area}-${mesAno}-${tentativa}`;
 
   useEffect(() => {
@@ -36,11 +49,15 @@ export function RelatoriosOcupacao() {
     Promise.all([
       getRelatorioOcupacao({ area, mesAno }),
       getMetricas({ area, mesAno }).catch(() => null),
+      typeof getRelatorioCompleto === 'function'
+        ? getRelatorioCompleto({ area, mesAno }).catch(() => null)
+        : Promise.resolve(null),
     ])
-      .then(([dadosOcupacao, dadosMetricas]) => {
+      .then(([dadosOcupacao, dadosMetricas, dadosCompleto]) => {
         if (!ativo) return;
         setResultado({ key: requestKey, dados: dadosOcupacao });
-        if (dadosMetricas) setMetricas(dadosMetricas);
+        setMetricas(dadosMetricas);
+        setCompleto(dadosCompleto);
       })
       .catch((error) => {
         if (!ativo) return;
@@ -55,28 +72,53 @@ export function RelatoriosOcupacao() {
     };
   }, [area, mesAno, tentativa, requestKey]);
 
-  const handleExportar = async () => {
-    setExportando(true);
+  const handleExportarCsv = async () => {
+    setExportandoCsv(true);
     try {
       await exportarRelatorio({ area, mesAno });
       toast.success('Relatório CSV baixado com sucesso!');
     } catch (err) {
       toast.error(err?.message || 'Erro ao exportar relatório CSV.');
     } finally {
-      setExportando(false);
+      setExportandoCsv(false);
+    }
+  };
+
+  const handleExportarPdf = async () => {
+    setExportandoPdf(true);
+    try {
+      await exportarRelatorioPdf({ area, mesAno });
+      toast.success('Relatório PDF baixado com sucesso!');
+    } catch (err) {
+      toast.error(err?.message || 'Erro ao exportar relatório PDF.');
+    } finally {
+      setExportandoPdf(false);
     }
   };
 
   const carregando = resultado?.key !== requestKey;
   const erro = carregando ? null : resultado?.erro;
   const relatorio = carregando ? null : resultado?.dados;
+  const exportando = exportandoCsv || exportandoPdf;
+
+  const porStatus = metricas?.porStatus ?? {};
+  const aprovadas = porStatus.APROVADA ?? porStatus.aprovadas ?? 0;
+  const pendentes = porStatus.PENDENTE ?? porStatus.pendentes ?? 0;
+  const rejeitadas = porStatus.REJEITADA ?? porStatus.rejeitadas ?? 0;
+  const canceladas = porStatus.CANCELADA ?? porStatus.canceladas ?? 0;
+
+  const usoAulas = completo?.usoAulas;
+  const feedbacks = completo?.feedbacks;
+  const infraestrutura = completo?.infraestrutura;
+  const labsOcupacao = completo?.ocupacaoPorLaboratorio ?? [];
+  const cursosTop = completo?.cursosTop ?? [];
 
   return (
     <section className="relatorios-ocupacao" aria-labelledby="titulo-relatorios">
       <SectionHeader
         id="titulo-relatorios"
         title="Relatórios"
-        subtitle="Acompanhe a utilização dos laboratórios e os padrões de solicitação"
+        subtitle="Acompanhe a utilização dos laboratórios, execução das aulas e indicadores de BI"
       >
         <div className="relatorios-ocupacao__filters">
           <SegmentedControl
@@ -93,15 +135,26 @@ export function RelatoriosOcupacao() {
               onChange={(event) => setMesAno(event.target.value)}
             />
           </label>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportar}
-            loading={exportando}
-            disabled={carregando || exportando}
-          >
-            Exportar CSV
-          </Button>
+          <div className="relatorios-ocupacao__exports">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportarCsv}
+              loading={exportandoCsv}
+              disabled={carregando || exportando}
+            >
+              Exportar CSV
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleExportarPdf}
+              loading={exportandoPdf}
+              disabled={carregando || exportando}
+            >
+              Exportar PDF
+            </Button>
+          </div>
         </div>
       </SectionHeader>
 
@@ -131,46 +184,127 @@ export function RelatoriosOcupacao() {
                   <span>Taxa de aprovação</span>
                   <strong>{metricas.taxaAprovacao ?? 0}%</strong>
                   <small>
-                    {metricas.porStatus?.APROVADA ?? metricas.porStatus?.aprovadas ?? 0} aprovadas
-                    de{' '}
-                    {(metricas.porStatus?.APROVADA ?? metricas.porStatus?.aprovadas ?? 0) +
-                      (metricas.porStatus?.REJEITADA ?? metricas.porStatus?.rejeitadas ?? 0)}
+                    {aprovadas} aprovadas · {pendentes} pendentes · {rejeitadas} rejeitadas ·{' '}
+                    {canceladas} canceladas
                   </small>
                 </article>
 
                 <article className="relatorios-ocupacao__card">
                   <span>Tempo médio de aprovação</span>
                   <strong>{metricas.tempoMedioAprovacaoHoras ?? 0}h</strong>
-                  <small>Desde a solicitação até a decisão</small>
+                  <small>Taxa de rejeição: {metricas.taxaRejeicao ?? 0}%</small>
                 </article>
               </>
             )}
+
+            {usoAulas && (
+              <article className="relatorios-ocupacao__card">
+                <span>Execução das aulas</span>
+                <strong>{usoAulas.taxaComparecimento ?? 0}%</strong>
+                <small>
+                  {usoAulas.aulasIniciadas ?? 0} iniciadas · {usoAulas.aulasFinalizadas ?? 0}{' '}
+                  finalizadas de {usoAulas.blocosAprovados ?? 0} blocos (média{' '}
+                  {usoAulas.duracaoMediaMin ?? 0} min)
+                </small>
+              </article>
+            )}
+
+            {(feedbacks || infraestrutura) && (
+              <article className="relatorios-ocupacao__card">
+                <span>Qualidade e infraestrutura</span>
+                <strong>{feedbacks?.notaMedia ?? 0}/5</strong>
+                <small>
+                  {feedbacks?.totalAvaliacoes ?? 0} avaliações ·{' '}
+                  {infraestrutura?.equipamentosManutencao ?? 0} equip. em manutenção ·{' '}
+                  {infraestrutura?.ocorrenciasAbertas ?? 0} ocorrências abertas
+                </small>
+              </article>
+            )}
           </div>
 
-          {relatorio.docentesTop?.length > 0 && relatorio.horariosPico?.length > 0 ? (
+          <div className="graficos-relatorio">
+            {metricas && <GraficoRoscaStatus porStatus={metricas.porStatus} />}
+            <GraficoBarrasOcupacao laboratorios={labsOcupacao} />
+            <GraficoColunasHorarios horariosPico={relatorio.horariosPico} />
+          </div>
+
+          {labsOcupacao.length > 0 && (
+            <article className="relatorios-ocupacao__panel">
+              <h3>Ocupação por laboratório</h3>
+              <div className="relatorios-ocupacao__table-wrap">
+                <table className="relatorios-ocupacao__table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Laboratório</th>
+                      <th scope="col">Área</th>
+                      <th scope="col">Horas</th>
+                      <th scope="col">Ocupação</th>
+                      <th scope="col">Reservas</th>
+                      <th scope="col">Alunos</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {labsOcupacao.map((lab) => (
+                      <tr key={lab.id}>
+                        <td>{lab.nome}</td>
+                        <td>{lab.area_codigo}</td>
+                        <td>{lab.horasReservadas}h</td>
+                        <td>{lab.percentualOcupacao}%</td>
+                        <td>{lab.totalReservas}</td>
+                        <td>{lab.totalAlunos}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          )}
+
+          {relatorio.docentesTop?.length > 0 ||
+          relatorio.horariosPico?.length > 0 ||
+          cursosTop.length > 0 ? (
             <div className="relatorios-ocupacao__lists">
-              <article className="relatorios-ocupacao__panel">
-                <h3>Docentes que mais reservam</h3>
-                <ol>
-                  {relatorio.docentesTop.map((item) => (
-                    <li key={item.nome}>
-                      <span>{item.nome}</span>
-                      <strong>{item.horas}h</strong>
-                    </li>
-                  ))}
-                </ol>
-              </article>
-              <article className="relatorios-ocupacao__panel">
-                <h3>Horários de pico</h3>
-                <ol>
-                  {relatorio.horariosPico.map((item) => (
-                    <li key={item.horario}>
-                      <span>{item.horario}</span>
-                      <strong>{item.solicitacoes} solicitações</strong>
-                    </li>
-                  ))}
-                </ol>
-              </article>
+              {relatorio.docentesTop?.length > 0 && (
+                <article className="relatorios-ocupacao__panel">
+                  <h3>Docentes que mais reservam</h3>
+                  <ol>
+                    {relatorio.docentesTop.map((item) => (
+                      <li key={item.nome}>
+                        <span>{item.nome}</span>
+                        <strong>{item.horas}h</strong>
+                      </li>
+                    ))}
+                  </ol>
+                </article>
+              )}
+              {relatorio.horariosPico?.length > 0 && (
+                <article className="relatorios-ocupacao__panel">
+                  <h3>Horários de pico</h3>
+                  <ol>
+                    {relatorio.horariosPico.map((item) => (
+                      <li key={item.horario}>
+                        <span>{item.horario}</span>
+                        <strong>{item.solicitacoes} solicitações</strong>
+                      </li>
+                    ))}
+                  </ol>
+                </article>
+              )}
+              {cursosTop.length > 0 && (
+                <article className="relatorios-ocupacao__panel">
+                  <h3>Cursos com maior demanda</h3>
+                  <ol>
+                    {cursosTop.map((item) => (
+                      <li key={item.curso}>
+                        <span>{item.curso}</span>
+                        <strong>
+                          {item.horas}h ({item.alunos} alunos)
+                        </strong>
+                      </li>
+                    ))}
+                  </ol>
+                </article>
+              )}
             </div>
           ) : (
             <EmptyState title="Sem dados para o período">

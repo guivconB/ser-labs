@@ -10,6 +10,10 @@ function parseId(req, res) {
 }
 
 export async function listMinhasTurmas(req, res) {
+  if (req.user.perfil === 'TECNICO' || req.user.perfil === 'COORDENACAO') {
+    const todas = await turmaService.getTurmas();
+    return res.status(200).json({ data: todas.filter((t) => Boolean(t.ativo)) });
+  }
   return res.status(200).json({ data: await turmaService.getMinhasTurmas(Number(req.user.id)) });
 }
 

@@ -31,7 +31,7 @@ describe('permissões por perfil', () => {
   it('o técnico vê o painel ao vivo e aprova, mas não tem as áreas da coordenação', () => {
     expect(hasPermission(TECNICO, P.VER_PAINEL_AO_VIVO)).toBe(true);
     expect(hasPermission(TECNICO, P.APROVAR_AGENDAMENTOS)).toBe(true);
-    expect(hasPermission(TECNICO, P.SOLICITAR_AGENDAMENTO)).toBe(false);
+    expect(hasPermission(TECNICO, P.SOLICITAR_AGENDAMENTO)).toBe(true);
     expect(hasPermission(TECNICO, P.VER_RELATORIOS)).toBe(false);
     expect(hasPermission(TECNICO, P.GERENCIAR_TURMAS)).toBe(false);
     expect(hasPermission(TECNICO, P.GERENCIAR_USUARIOS)).toBe(false);

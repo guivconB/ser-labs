@@ -65,7 +65,7 @@ const MATRIZ = {
   'POST /api/reserva-blocos/:id/fim': LOGADO,
   'POST /api/feedbacks': LOGADO,
 
-  'GET /api/turmas/minhas': ['DOCENTE'],
+  'GET /api/turmas/minhas': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
   'GET /api/turmas': ['COORDENACAO'],
   'POST /api/turmas': ['COORDENACAO'],
   'PUT /api/turmas/:id': ['COORDENACAO'],
@@ -74,6 +74,8 @@ const MATRIZ = {
   'GET /api/relatorios/ocupacao': ['COORDENACAO'],
   'GET /api/relatorios/metricas': ['COORDENACAO'],
   'GET /api/relatorios/exportar': ['COORDENACAO'],
+  'GET /api/relatorios/completo': ['COORDENACAO'],
+  'GET /api/relatorios/exportar-pdf': ['COORDENACAO'],
 
   'POST /api/lgpd/consentimentos': LOGADO_COM_SENHA_PENDENTE,
   'GET /api/lgpd/meus-dados': LOGADO,
