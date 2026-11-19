@@ -1,23 +1,85 @@
 import { useEffect, useState } from 'react';
-import { ReservaCard, getHistorico, getMinhasReservas } from '@/entities/reserva';
+import { useLocation } from 'react-router-dom';
+import {
+  ReservaCard,
+  ReservaDetalhesModal,
+  finalizarAula,
+  getHistorico,
+  getMinhasReservas,
+  getStatusLabel,
+  iniciarAula,
+} from '@/entities/reserva';
 import { useSession } from '@/entities/user';
+import { AgendarLabModal } from '@/features/agendar-lab';
+import { ModalFeedbackLab } from '@/features/feedback-aula';
 import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Carousel } from '@/shared/ui/Carousel';
-import { AppShell } from '@/widgets/app-shell';
+import { Modal } from '@/shared/ui/Modal';
+import { useToast } from '@/shared/ui/Toast';
+import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
+import { CalendarioReservas } from '@/widgets/calendario-reservas';
 import './PainelDocentePage.css';
 
 export function PainelDocentePage() {
   const { user } = useSession();
   const userId = user?.id;
+  const toast = useToast();
+  // Quem vem da página "Minha conta" chega com a aba pedida em location.state
+  const { state } = useLocation();
+  const abaPedida = state?.tab;
+  const abaPermitida = getTabsForPerfil(user?.perfil).some((tab) => tab.id === abaPedida);
+  const [aba, setAba] = useState(abaPermitida ? abaPedida : undefined);
   const [proximas, setProximas] = useState([]);
   const [historico, setHistorico] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [buscaHistorico, setBuscaHistorico] = useState('');
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [detalhesAbertos, setDetalhesAbertos] = useState(null); // null | 'lista' | objeto reserva
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [historicoListaAberto, setHistoricoListaAberto] = useState(false);
+  const [reservaSelecionada, setReservaSelecionada] = useState(null);
+  const [feedbackModalReserva, setFeedbackModalReserva] = useState(null);
+
+  const handleComecarAula = async (reserva) => {
+    const blocoId = reserva.bloco_id ?? reserva.id;
+    try {
+      await iniciarAula(blocoId);
+      setProximas((prev) =>
+        prev.map((item) =>
+          (item.bloco_id ?? item.id) === blocoId
+            ? { ...item, situacao_aula: 'EM_ANDAMENTO' }
+            : item,
+        ),
+      );
+      toast.success(`Aula iniciada em ${reserva.laboratorio?.nome || 'laboratório'}!`);
+    } catch (err) {
+      toast.error(err?.message || 'Erro ao iniciar aula.');
+      setReloadTick((prev) => prev + 1);
+    }
+  };
+
+  const handleFinalizarAula = async (reserva) => {
+    const blocoId = reserva.bloco_id ?? reserva.id;
+    try {
+      await finalizarAula(blocoId);
+      setProximas((prev) =>
+        prev.map((item) =>
+          (item.bloco_id ?? item.id) === blocoId ? { ...item, situacao_aula: 'FINALIZADA' } : item,
+        ),
+      );
+      toast.success('Aula finalizada com sucesso!');
+      setFeedbackModalReserva(reserva);
+    } catch (err) {
+      toast.error(err?.message || 'Erro ao finalizar aula.');
+      setReloadTick((prev) => prev + 1);
+    }
+  };
+
+  const handleReservaCancelada = (id) => {
+    setProximas((prev) => prev.filter((item) => item.id !== id));
+    setReloadTick((prev) => prev + 1);
+  };
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -68,18 +130,11 @@ export function PainelDocentePage() {
     : historico;
 
   return (
-    <AppShell titulo="Painel do Docente">
+    <AppShell titulo="Painel do Docente" activeTab={aba} onTabChange={setAba}>
       {({ activeTab }) => (
-        <div
-          className={[
-            'painel-docente',
-            activeTab === 'historico' && 'painel-docente--historico-first',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
+        <div className="painel-docente">
           {/* Estado de Erro (C5) */}
-          {error && (
+          {activeTab !== 'calendario' && error && (
             <section
               className="painel-docente__state-card painel-docente__state-card--error"
               role="alert"
@@ -93,7 +148,7 @@ export function PainelDocentePage() {
           )}
 
           {/* Estado Carregando / Skeleton (C5) */}
-          {loading && !error && (
+          {activeTab !== 'calendario' && loading && !error && (
             <div
               className="painel-docente__skeleton-wrapper"
               role="status"
@@ -109,261 +164,223 @@ export function PainelDocentePage() {
             </div>
           )}
 
+          {/* Calendário de reservas: busca os próprios dados, então não espera as listas acima */}
+          {activeTab === 'calendario' && (
+            <div role="tabpanel" id="tabpanel-calendario" aria-labelledby="tab-calendario">
+              <CalendarioReservas />
+            </div>
+          )}
+
           {/* Conteúdo Principal (C3 e C4) */}
           {!loading && !error && (
             <>
               {/* Seção C3: Meus Laboratórios */}
-              <section
-                id="tabpanel-meus-labs"
-                className="painel-docente__section painel-docente__section--proximas"
-                aria-labelledby="heading-meus-labs"
-              >
-                <div className="painel-docente__section-header">
-                  <div>
-                    <h2 id="heading-meus-labs" className="painel-docente__section-title">
-                      Meus Laboratórios
-                    </h2>
-                    <p className="painel-docente__section-subtitle">
-                      Solicite novos agendamentos e acompanhe suas próximas aulas práticas
-                    </p>
-                  </div>
-                </div>
-
-                <div className="painel-docente__proximas-grid">
-                  {/* Card "+ Agendar Lab" */}
-                  <button
-                    type="button"
-                    className="painel-docente__agendar-card"
-                    onClick={() => setWizardOpen(true)}
-                  >
-                    <span className="painel-docente__agendar-icon" aria-hidden="true">
-                      +
-                    </span>
-                    <span className="painel-docente__agendar-title">+ Agendar Lab</span>
-                    <span className="painel-docente__agendar-hint">
-                      Escolha turma, laboratório, data e horário
-                    </span>
-                  </button>
-
-                  {proximas.length > 0 ? (
-                    <div className="painel-docente__carousel-col">
-                      <Carousel ariaLabel="Próximas reservas">
-                        {proximas.map((reserva) => (
-                          <ReservaCard
-                            key={reserva.id}
-                            reserva={reserva}
-                            variant="proxima"
-                            onVerDetalhes={(item) => setDetalhesAbertos(item)}
-                          />
-                        ))}
-                      </Carousel>
+              {activeTab === 'meus-labs' && (
+                <section
+                  id="tabpanel-meus-labs"
+                  role="tabpanel"
+                  aria-labelledby="tab-meus-labs"
+                  className="painel-docente__section painel-docente__section--proximas"
+                >
+                  <div className="painel-docente__section-header">
+                    <div>
+                      <h2 id="heading-meus-labs" className="painel-docente__section-title">
+                        Meus Laboratórios
+                      </h2>
+                      <p className="painel-docente__section-subtitle">
+                        Solicite novos agendamentos e acompanhe suas próximas aulas práticas
+                      </p>
                     </div>
+                  </div>
+
+                  <div className="painel-docente__proximas-grid">
+                    {/* Card "+ Agendar Lab" */}
+                    <button
+                      type="button"
+                      className="painel-docente__agendar-card"
+                      onClick={() => setIsModalOpen(true)}
+                    >
+                      <span className="painel-docente__agendar-icon" aria-hidden="true">
+                        +
+                      </span>
+                      <span className="painel-docente__agendar-title">+ Agendar Lab</span>
+                      <span className="painel-docente__agendar-hint">
+                        Escolha turma, laboratório, data e horário
+                      </span>
+                    </button>
+
+                    {proximas.length > 0 ? (
+                      <div className="painel-docente__carousel-col">
+                        <Carousel ariaLabel="Próximas reservas">
+                          {proximas.map((reserva) => (
+                            <ReservaCard
+                              key={reserva.bloco_id ?? reserva.id}
+                              reserva={reserva}
+                              variant="proxima"
+                              onVerDetalhes={setReservaSelecionada}
+                              onComecarAula={handleComecarAula}
+                              onFinalizarAula={handleFinalizarAula}
+                            />
+                          ))}
+                        </Carousel>
+                      </div>
+                    ) : (
+                      <div className="painel-docente__empty-box">
+                        <p className="painel-docente__empty-title">
+                          Nenhuma reserva para os próximos dias
+                        </p>
+                        <p className="painel-docente__empty-text">
+                          Clique em <strong>+ Agendar Lab</strong> ao lado para solicitar um
+                          laboratório.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* Seção C4: Histórico */}
+              {activeTab === 'historico' && (
+                <section
+                  id="tabpanel-historico"
+                  role="tabpanel"
+                  aria-labelledby="tab-historico"
+                  className="painel-docente__section painel-docente__section--historico"
+                >
+                  <div className="painel-docente__section-header">
+                    <div>
+                      <h2 id="heading-historico" className="painel-docente__section-title">
+                        Histórico
+                      </h2>
+                      <p className="painel-docente__section-subtitle">
+                        Consulte reservas anteriores, códigos de agendamento e status
+                      </p>
+                    </div>
+
+                    <div className="painel-docente__historico-controls">
+                      <div className="painel-docente__search-wrapper">
+                        <label htmlFor="busca-historico" className="sr-only">
+                          Buscar no histórico
+                        </label>
+                        <input
+                          id="busca-historico"
+                          type="search"
+                          className="painel-docente__search-input"
+                          placeholder="Buscar por disciplina, lab ou código..."
+                          value={buscaHistorico}
+                          onChange={(e) => setBuscaHistorico(e.target.value)}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        className="painel-docente__ver-detalhes-btn"
+                        onClick={() => setHistoricoListaAberto(true)}
+                      >
+                        Ver Detalhes
+                      </button>
+                    </div>
+                  </div>
+
+                  {historicoFiltrado.length > 0 ? (
+                    <Carousel ariaLabel="Histórico de reservas">
+                      {historicoFiltrado.map((reserva) => (
+                        <ReservaCard
+                          key={reserva.bloco_id ?? reserva.id}
+                          reserva={reserva}
+                          variant="historico"
+                          onVerDetalhes={setReservaSelecionada}
+                        />
+                      ))}
+                    </Carousel>
                   ) : (
                     <div className="painel-docente__empty-box">
                       <p className="painel-docente__empty-title">
-                        Nenhuma reserva para os próximos dias
+                        Nenhum agendamento encontrado no histórico
                       </p>
                       <p className="painel-docente__empty-text">
-                        Clique em <strong>+ Agendar Lab</strong> ao lado para solicitar um
-                        laboratório.
+                        {buscaHistorico
+                          ? `Não encontramos resultados para "${buscaHistorico}".`
+                          : 'Suas reservas concluídas aparecerão aqui.'}
                       </p>
+                      {buscaHistorico && (
+                        <button
+                          type="button"
+                          className="painel-docente__clear-search-btn"
+                          onClick={() => setBuscaHistorico('')}
+                        >
+                          Limpar busca
+                        </button>
+                      )}
                     </div>
                   )}
-                </div>
-              </section>
-
-              {/* Seção C4: Histórico */}
-              <section
-                id="tabpanel-historico"
-                className="painel-docente__section painel-docente__section--historico"
-                aria-labelledby="heading-historico"
-              >
-                <div className="painel-docente__section-header">
-                  <div>
-                    <h2 id="heading-historico" className="painel-docente__section-title">
-                      Histórico
-                    </h2>
-                    <p className="painel-docente__section-subtitle">
-                      Consulte reservas anteriores, códigos de agendamento e status
-                    </p>
-                  </div>
-
-                  <div className="painel-docente__historico-controls">
-                    <div className="painel-docente__search-wrapper">
-                      <label htmlFor="busca-historico" className="sr-only">
-                        Buscar no histórico
-                      </label>
-                      <input
-                        id="busca-historico"
-                        type="search"
-                        className="painel-docente__search-input"
-                        placeholder="Buscar por disciplina, lab ou código..."
-                        value={buscaHistorico}
-                        onChange={(e) => setBuscaHistorico(e.target.value)}
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      className="painel-docente__ver-detalhes-btn"
-                      onClick={() => setDetalhesAbertos('lista')}
-                    >
-                      Ver Detalhes
-                    </button>
-                  </div>
-                </div>
-
-                {historicoFiltrado.length > 0 ? (
-                  <Carousel ariaLabel="Histórico de reservas">
-                    {historicoFiltrado.map((reserva) => (
-                      <ReservaCard
-                        key={reserva.id}
-                        reserva={reserva}
-                        variant="historico"
-                        onVerDetalhes={(item) => setDetalhesAbertos(item)}
-                      />
-                    ))}
-                  </Carousel>
-                ) : (
-                  <div className="painel-docente__empty-box">
-                    <p className="painel-docente__empty-title">
-                      Nenhum agendamento encontrado no histórico
-                    </p>
-                    <p className="painel-docente__empty-text">
-                      {buscaHistorico
-                        ? `Não encontramos resultados para "${buscaHistorico}".`
-                        : 'Suas reservas concluídas aparecerão aqui.'}
-                    </p>
-                    {buscaHistorico && (
-                      <button
-                        type="button"
-                        className="painel-docente__clear-search-btn"
-                        onClick={() => setBuscaHistorico('')}
-                      >
-                        Limpar busca
-                      </button>
-                    )}
-                  </div>
-                )}
-              </section>
+                </section>
+              )}
             </>
           )}
 
-          {/* Modal Placeholder do Wizard "+ Agendar Lab" (C3) */}
-          {wizardOpen && (
-            <div
-              className="painel-docente__modal-backdrop"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="modal-wizard-title"
-            >
-              <div className="painel-docente__modal">
-                <h3 id="modal-wizard-title" className="painel-docente__modal-title">
-                  Agendar Laboratório
-                </h3>
-                <p className="painel-docente__modal-text">
-                  O assistente em 3 passos (1. Turma → 2. Laboratório → 3. Data e Horário) será
-                  habilitado na próxima etapa de implementação.
-                </p>
-                <div className="painel-docente__modal-actions">
-                  <Button onClick={() => setWizardOpen(false)}>Fechar</Button>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Modal do Wizard "+ Agendar Lab" (C3 / W1) */}
+          <AgendarLabModal
+            open={isModalOpen}
+            onClose={() => setIsModalOpen(false)}
+            onCriada={() => setReloadTick((prev) => prev + 1)}
+          />
 
-          {/* Modal "Ver Detalhes" do Histórico ou de uma Reserva (C4) */}
-          {detalhesAbertos && (
-            <div
-              className="painel-docente__modal-backdrop"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="modal-detalhes-title"
-            >
-              <div className="painel-docente__modal painel-docente__modal--wide">
-                {detalhesAbertos === 'lista' ? (
-                  <>
-                    <h3 id="modal-detalhes-title" className="painel-docente__modal-title">
-                      Detalhes do Histórico ({historicoFiltrado.length})
-                    </h3>
-                    <div className="painel-docente__table-wrapper">
-                      <table className="painel-docente__table">
-                        <thead>
-                          <tr>
-                            <th>Código</th>
-                            <th>Laboratório</th>
-                            <th>Disciplina / Turma</th>
-                            <th>Data e Hora</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {historicoFiltrado.map((item) => (
-                            <tr key={item.id}>
-                              <td>
-                                <code>{item.codigo}</code>
-                              </td>
-                              <td>{item.laboratorio?.nome}</td>
-                              <td>
-                                {item.disciplina} ({item.periodo_turma})
-                              </td>
-                              <td>
-                                {formatRelativeDate(item.data)} · {item.hora_inicio}–{item.hora_fim}
-                              </td>
-                              <td>{item.status}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <h3 id="modal-detalhes-title" className="painel-docente__modal-title">
-                      Reserva {detalhesAbertos.codigo}
-                    </h3>
-                    <dl className="painel-docente__modal-dl">
-                      <div>
-                        <dt>Laboratório</dt>
-                        <dd>{detalhesAbertos.laboratorio?.nome}</dd>
-                      </div>
-                      <div>
-                        <dt>Data e Horário</dt>
-                        <dd>
-                          {formatRelativeDate(detalhesAbertos.data)} ({detalhesAbertos.hora_inicio}{' '}
-                          – {detalhesAbertos.hora_fim})
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Curso / Disciplina</dt>
-                        <dd>
-                          {detalhesAbertos.curso} · {detalhesAbertos.disciplina}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Turma / Qtd. Alunos</dt>
-                        <dd>
-                          {detalhesAbertos.periodo_turma} · {detalhesAbertos.qtd_alunos} alunos
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>PAPS</dt>
-                        <dd>{detalhesAbertos.pap_codigo ?? 'Não aplicável'}</dd>
-                      </div>
-                      <div>
-                        <dt>Status</dt>
-                        <dd>{detalhesAbertos.status}</dd>
-                      </div>
-                    </dl>
-                  </>
-                )}
-
-                <div className="painel-docente__modal-actions">
-                  <Button onClick={() => setDetalhesAbertos(null)}>Fechar</Button>
-                </div>
-              </div>
+          {/* Modal "Ver Detalhes" do Histórico (C4) */}
+          <Modal
+            open={historicoListaAberto}
+            onClose={() => setHistoricoListaAberto(false)}
+            size="lg"
+            title={`Detalhes do Histórico (${historicoFiltrado.length})`}
+            footer={<Button onClick={() => setHistoricoListaAberto(false)}>Fechar</Button>}
+          >
+            <div className="painel-docente__table-wrapper">
+              <table className="painel-docente__table">
+                <thead>
+                  <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Laboratório</th>
+                    <th scope="col">Disciplina / Turma</th>
+                    <th scope="col">Data e Hora</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historicoFiltrado.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <code>{item.codigo}</code>
+                      </td>
+                      <td>{item.laboratorio?.nome}</td>
+                      <td>
+                        {item.disciplina} ({item.periodo_turma})
+                      </td>
+                      <td>
+                        {formatRelativeDate(item.data)} · {item.hora_inicio}–{item.hora_fim}
+                      </td>
+                      <td>{getStatusLabel(item.status)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
+          </Modal>
+
+          {/* Modal Completo de Detalhes da Reserva com Cancelamento */}
+          <ReservaDetalhesModal
+            open={Boolean(reservaSelecionada)}
+            reserva={reservaSelecionada}
+            onClose={() => setReservaSelecionada(null)}
+            onCancelada={handleReservaCancelada}
+          />
+
+          {/* Modal de Feedback pós-aula */}
+          <ModalFeedbackLab
+            open={Boolean(feedbackModalReserva)}
+            reserva={feedbackModalReserva}
+            onClose={() => setFeedbackModalReserva(null)}
+            onFeedbackEnviado={() => setReloadTick((prev) => prev + 1)}
+          />
         </div>
       )}
     </AppShell>

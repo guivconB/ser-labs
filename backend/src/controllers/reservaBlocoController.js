@@ -1,0 +1,53 @@
+import * as reservaBlocoService from '../services/reservaBlocoServices.js';
+
+const STATUS_POR_CODIGO = {
+  INVALID_BLOCO_ID: 400,
+  BLOCK_NOT_FOUND: 404,
+  RESERVATION_NOT_APPROVED: 409,
+  BLOCK_INACTIVE: 409,
+  CLASS_DATE_MISMATCH: 409,
+  CLASS_ALREADY_STARTED: 409,
+  CLASS_NOT_STARTED: 409,
+  CLASS_ALREADY_FINISHED: 409,
+};
+
+function respondWithError(res, error) {
+  if (!Object.hasOwn(STATUS_POR_CODIGO, error.code ?? '')) return null;
+  return res.status(STATUS_POR_CODIGO[error.code]).json({ error: error.message });
+}
+
+export async function iniciar(req, res, next) {
+  try {
+    const blocoId = Number(req.params.id);
+    if (!reservaBlocoService.isValidBlocoId(blocoId)) {
+      return res.status(400).json({ error: 'ID do bloco inválido' });
+    }
+
+    const data = await reservaBlocoService.iniciarAula(blocoId, Number(req.user.id));
+
+    return res.status(200).json({
+      message: 'Aula iniciada com sucesso',
+      data,
+    });
+  } catch (error) {
+    return respondWithError(res, error) ?? next(error);
+  }
+}
+
+export async function finalizar(req, res, next) {
+  try {
+    const blocoId = Number(req.params.id);
+    if (!reservaBlocoService.isValidBlocoId(blocoId)) {
+      return res.status(400).json({ error: 'ID do bloco inválido' });
+    }
+
+    const data = await reservaBlocoService.finalizarAula(blocoId, Number(req.user.id));
+
+    return res.status(200).json({
+      message: 'Aula finalizada com sucesso',
+      data,
+    });
+  } catch (error) {
+    return respondWithError(res, error) ?? next(error);
+  }
+}

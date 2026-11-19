@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PERFIL_LABEL, PERMISSOES, hasPermission, useSession } from '@/entities/user';
+import { ROUTES } from '@/shared/config/routes.js';
 
 function getInitials(nome = '') {
   const parts = String(nome).trim().split(/\s+/).filter(Boolean);
@@ -10,12 +12,11 @@ function getInitials(nome = '') {
 
 export function HeaderActions() {
   const { user, signOut } = useSession();
+  const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
-  const [configNotice, setConfigNotice] = useState(false);
   const containerRef = useRef(null);
 
   const toggleMenu = (menuName) => {
-    setConfigNotice(false);
     setOpenMenu((prev) => (prev === menuName ? null : menuName));
   };
 
@@ -25,14 +26,12 @@ export function HeaderActions() {
     function handleClickOutside(event) {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
         setOpenMenu(null);
-        setConfigNotice(false);
       }
     }
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setOpenMenu(null);
-        setConfigNotice(false);
       }
     }
 
@@ -51,6 +50,11 @@ export function HeaderActions() {
   const canVerConfiguracoes = hasPermission(user.perfil, PERMISSOES.VER_CONFIGURACOES);
   const perfilLabel = PERFIL_LABEL[user.perfil] ?? user.perfil;
 
+  const abrirMinhaConta = () => {
+    setOpenMenu(null);
+    navigate(ROUTES.MINHA_CONTA);
+  };
+
   return (
     <div className="app-shell__actions" ref={containerRef}>
       {/* Ícone de Informações */}
@@ -60,6 +64,7 @@ export function HeaderActions() {
           className="app-shell__icon-btn"
           aria-label="Informações"
           aria-expanded={openMenu === 'info'}
+          aria-haspopup="dialog"
           onClick={() => toggleMenu('info')}
           title="Informações do sistema"
         >
@@ -84,8 +89,8 @@ export function HeaderActions() {
           <div className="app-shell__dropdown" role="dialog" aria-label="Informações do SERLabs">
             <h3 className="app-shell__dropdown-title">Sobre os Agendamentos</h3>
             <p className="app-shell__dropdown-text">
-              As solicitações de laboratório devem respeitar antecedência mínima de{' '}
-              <strong>72 horas</strong> e máxima de <strong>15 dias</strong>.
+              Antecedência mínima de <strong>72 horas</strong>. Na <strong>Saúde</strong>, máxima de{' '}
+              <strong>15 dias</strong>; em <strong>Tecnologia</strong> não há limite máximo.
             </p>
           </div>
         )}
@@ -99,6 +104,7 @@ export function HeaderActions() {
             className="app-shell__icon-btn"
             aria-label="Mensagens"
             aria-expanded={openMenu === 'mensagens'}
+            aria-haspopup="dialog"
             onClick={() => toggleMenu('mensagens')}
             title="Mensagens internas"
           >
@@ -137,6 +143,7 @@ export function HeaderActions() {
             className="app-shell__icon-btn"
             aria-label="Notificações"
             aria-expanded={openMenu === 'notificacoes'}
+            aria-haspopup="dialog"
             onClick={() => toggleMenu('notificacoes')}
             title="Notificações"
           >
@@ -175,6 +182,7 @@ export function HeaderActions() {
           className="app-shell__profile-btn"
           aria-label="Menu do perfil"
           aria-expanded={openMenu === 'perfil'}
+          aria-haspopup="menu"
           onClick={() => toggleMenu('perfil')}
         >
           <span className="app-shell__avatar" aria-hidden="true">
@@ -202,16 +210,10 @@ export function HeaderActions() {
                 type="button"
                 role="menuitem"
                 className="app-shell__menu-item"
-                onClick={() => setConfigNotice((prev) => !prev)}
+                onClick={abrirMinhaConta}
               >
                 Configurações
               </button>
-            )}
-
-            {configNotice && (
-              <p className="app-shell__dropdown-notice" role="status">
-                Painel de configurações da conta disponível em breve.
-              </p>
             )}
 
             <button
@@ -225,11 +227,6 @@ export function HeaderActions() {
           </div>
         )}
       </div>
-
-      {/* Botão rápido de Sair para acessibilidade direta */}
-      <button type="button" className="app-shell__logout-btn" onClick={signOut}>
-        Sair
-      </button>
     </div>
   );
 }

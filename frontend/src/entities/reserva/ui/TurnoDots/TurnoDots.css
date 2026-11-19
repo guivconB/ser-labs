@@ -1,0 +1,31 @@
+.turno-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.turno-dots__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.turno-dots__dot--livre {
+  background-color: var(--color-status-free, #76f086);
+}
+
+.turno-dots__dot--quase-ocupado {
+  background-color: var(--color-status-pending, #e8f076);
+}
+
+.turno-dots__dot--ocupado {
+  background-color: var(--color-status-busy, #ff8383);
+}
+
+.turno-dots__dot--indisponivel {
+  background-color: var(--color-border, #d4dfe8);
+}

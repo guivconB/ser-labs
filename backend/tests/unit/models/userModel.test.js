@@ -75,6 +75,45 @@ describe('userModel', () => {
 
       expect(sqlDaChamada()).not.toMatch(/senha_hash|\*/);
     });
+
+    it('findAll expõe somente os campos necessários à tela de gerenciamento', async () => {
+      query.mockResolvedValue([]);
+      await userModel.findAll();
+      expect(sqlDaChamada()).toMatch(
+        /SELECT id, nome, email, matricula, perfil, area_id, ativo FROM usuarios/,
+      );
+      expect(sqlDaChamada()).not.toMatch(/senha_hash|curso_vinculado|setor|turno|criado_em/i);
+    });
+  });
+
+  it('create marca a conta para trocar a senha temporária no primeiro acesso', async () => {
+    query.mockResolvedValueOnce({ insertId: 1 }).mockResolvedValueOnce([buildUser()]);
+
+    await userModel.create({ nome: 'N', email: 'e', senha_hash: 'h', perfil: 'DOCENTE' });
+
+    expect(sqlDaChamada(0)).toMatch(/must_change_password\)\s+VALUES \(.*TRUE\)/s);
+  });
+
+  it('updatePasswordById troca o hash e zera must_change_password', async () => {
+    query.mockResolvedValue({ affectedRows: 1 });
+
+    await expect(userModel.updatePasswordById(7, 'novo-hash')).resolves.toBe(true);
+
+    expect(sqlDaChamada()).toMatch(/SET senha_hash = \?, must_change_password = FALSE/);
+    expect(paramsDaChamada()).toEqual(['novo-hash', 7]);
+  });
+
+  it('updatePasswordById devolve false quando nenhuma conta ativa é atualizada', async () => {
+    query.mockResolvedValue({ affectedRows: 0 });
+
+    await expect(userModel.updatePasswordById(7, 'h')).resolves.toBe(false);
+  });
+
+  it('findPasswordHashById devolve o hash ou null', async () => {
+    query.mockResolvedValueOnce([{ senha_hash: 'abc' }]).mockResolvedValueOnce([]);
+
+    await expect(userModel.findPasswordHashById(1)).resolves.toBe('abc');
+    await expect(userModel.findPasswordHashById(2)).resolves.toBeNull();
   });
 
   it('findAll devolve todas as linhas', async () => {
@@ -106,6 +145,17 @@ describe('userModel', () => {
 
       await expect(userModel[fn]('valor')).resolves.toBeNull();
     });
+  });
+
+  it('findActiveById consulta área e troca de senha pendente sem expor senha', async () => {
+    const row = { id: 3, perfil: 'TECNICO', area_id: 2, ativo: 1, must_change_password: 0 };
+    query.mockResolvedValue([row]);
+    await expect(userModel.findActiveById(3)).resolves.toBe(row);
+    expect(sqlDaChamada()).toMatch(
+      /SELECT id, perfil, area_id, ativo, must_change_password FROM usuarios WHERE id = \? LIMIT 1/,
+    );
+    expect(sqlDaChamada()).not.toMatch(/senha_hash/);
+    expect(paramsDaChamada()).toEqual([3]);
   });
 
   it('updateById atualiza nome e email e devolve o usuário atualizado', async () => {

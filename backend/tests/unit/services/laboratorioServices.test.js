@@ -1,11 +1,21 @@
 import { jest } from '@jest/globals';
+import { DateTime } from 'luxon';
 
 jest.unstable_mockModule('../../../src/models/laboratorioModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
+  findEquipamentos: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  reactivateById: jest.fn(),
+  availability: jest.fn(),
+  availabilityRules: jest.fn(),
+  findLiveStatus: jest.fn(),
+  countAgendamentosPeriodo: jest.fn(),
+  findProfessoresFrequentes: jest.fn(),
+  findHorariosMaisSolicitados: jest.fn(),
+  findAgendamentosSemana: jest.fn(),
 }));
 
 const laboratorioModel = await import('../../../src/models/laboratorioModel.js');
@@ -31,6 +41,41 @@ describe('laboratorioServices', () => {
           capacidade: 35,
           descricao: 'Bancadas novas',
         },
+      });
+    });
+
+    it('na edição (exigeArea: false) aceita o corpo sem area_id', () => {
+      const semArea = { nome: VALIDO.nome, capacidade: VALIDO.capacidade };
+
+      const result = service.validateLaboratorio(semArea, { exigeArea: false });
+
+      expect(result.error).toBeUndefined();
+      expect(result.data.area_id).toBeUndefined();
+    });
+
+    it('na edição continua exigindo nome e capacidade', () => {
+      expect(service.validateLaboratorio({ nome: 'Lab' }, { exigeArea: false })).toEqual({
+        error: 'nome e capacidade são obrigatórios',
+      });
+    });
+
+    it('na edição recusa area_id null (para manter a área, o campo deve ser omitido)', () => {
+      expect(
+        service.validateLaboratorio({ ...VALIDO, area_id: null }, { exigeArea: false }),
+      ).toEqual({
+        error: 'area_id não pode ser nulo; omita o campo para manter a área atual',
+      });
+    });
+
+    it('no cadastro, area_id null continua caindo na mensagem de obrigatórios', () => {
+      expect(service.validateLaboratorio({ ...VALIDO, area_id: null })).toEqual({
+        error: 'nome, area_id e capacidade são obrigatórios',
+      });
+    });
+
+    it('na edição ainda valida o area_id quando ele vem', () => {
+      expect(service.validateLaboratorio({ ...VALIDO, area_id: 0 }, { exigeArea: false })).toEqual({
+        error: 'area_id inválido',
       });
     });
 
@@ -91,6 +136,10 @@ describe('laboratorioServices', () => {
   describe('validateTrocaDeArea', () => {
     it('aceita a mesma área do laboratório', () => {
       expect(service.validateTrocaDeArea({ area_id: 1 }, 1)).toEqual({});
+    });
+
+    it('aceita quando a área não foi enviada', () => {
+      expect(service.validateTrocaDeArea({ area_id: 1 }, undefined)).toEqual({});
     });
 
     it('rejeita outra área', () => {
@@ -154,6 +203,12 @@ describe('laboratorioServices', () => {
       expect(laboratorioModel.findById).toHaveBeenCalledWith(3);
     });
 
+    it('getEquipamentosDoLaboratorio', async () => {
+      laboratorioModel.findEquipamentos.mockResolvedValue([]);
+      await expect(service.getEquipamentosDoLaboratorio(3)).resolves.toEqual([]);
+      expect(laboratorioModel.findEquipamentos).toHaveBeenCalledWith(3);
+    });
+
     it('updateLaboratorio', async () => {
       laboratorioModel.updateById.mockResolvedValue('atualizado');
       await expect(service.updateLaboratorio(3, VALIDO)).resolves.toBe('atualizado');
@@ -164,6 +219,170 @@ describe('laboratorioServices', () => {
       laboratorioModel.deactivateById.mockResolvedValue(true);
       await expect(service.deactivateLaboratorio(3)).resolves.toBe(true);
       expect(laboratorioModel.deactivateById).toHaveBeenCalledWith(3);
+    });
+
+    it('reactivateLaboratorio reativa e devolve o laboratório atualizado', async () => {
+      laboratorioModel.reactivateById.mockResolvedValue(true);
+      laboratorioModel.findById.mockResolvedValue({ id: 3, ativo: true });
+
+      await expect(service.reactivateLaboratorio(3)).resolves.toEqual({ id: 3, ativo: true });
+      expect(laboratorioModel.reactivateById).toHaveBeenCalledWith(3);
+      expect(laboratorioModel.findById).toHaveBeenCalledWith(3);
+    });
+
+    it('reactivateLaboratorio devolve null sem buscar quando não reativou', async () => {
+      laboratorioModel.reactivateById.mockResolvedValue(false);
+
+      await expect(service.reactivateLaboratorio(3)).resolves.toBeNull();
+      expect(laboratorioModel.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('parsePeriodoDashboard e calcularIntervaloPeriodo', () => {
+    it.each([
+      [undefined, { periodo: 'SEMANA' }],
+      ['', { periodo: 'SEMANA' }],
+      ['dia', { periodo: 'DIA' }],
+      ['SEMANA', { periodo: 'SEMANA' }],
+      ['mes', { periodo: 'MES' }],
+    ])('parsePeriodoDashboard(%j) -> %j', (entrada, esperado) => {
+      expect(service.parsePeriodoDashboard(entrada)).toEqual(esperado);
+    });
+
+    it('rejeita período inválido', () => {
+      expect(service.parsePeriodoDashboard('ANO')).toEqual({
+        error: 'periodo deve ser DIA, SEMANA ou MES',
+      });
+    });
+
+    it('calcula intervalos de DIA, SEMANA e MES em America/Maceio', () => {
+      const ref = DateTime.fromISO('2026-11-12T10:00:00', { zone: 'America/Maceio' });
+
+      expect(service.calcularIntervaloPeriodo('DIA', ref)).toEqual({
+        inicio: '2026-11-12',
+        fim: '2026-11-12',
+        inicioSemana: '2026-11-09',
+        fimSemana: '2026-11-14',
+      });
+
+      expect(service.calcularIntervaloPeriodo('SEMANA', ref)).toEqual({
+        inicio: '2026-11-09',
+        fim: '2026-11-14',
+        inicioSemana: '2026-11-09',
+        fimSemana: '2026-11-14',
+      });
+
+      expect(service.calcularIntervaloPeriodo('MES', ref)).toEqual({
+        inicio: '2026-11-01',
+        fim: '2026-11-30',
+        inicioSemana: '2026-11-09',
+        fimSemana: '2026-11-14',
+      });
+    });
+  });
+
+  describe('getStatusAoVivo', () => {
+    it('classifica laboratórios EM_AULA e LIVRE', async () => {
+      laboratorioModel.findLiveStatus.mockResolvedValue([
+        {
+          laboratorio_id: 1,
+          docente: 'Prof. Diego',
+          disciplina: 'Banco de Dados',
+          hora_inicio: '18:30',
+          hora_fim: '20:10',
+          proxima_reserva: '20:15',
+        },
+        {
+          laboratorio_id: 2,
+          docente: null,
+          disciplina: null,
+          hora_inicio: null,
+          hora_fim: null,
+          proxima_reserva: null,
+        },
+      ]);
+
+      await expect(service.getStatusAoVivo()).resolves.toEqual([
+        {
+          laboratorio_id: 1,
+          situacao: 'EM_AULA',
+          docente: 'Prof. Diego',
+          disciplina: 'Banco de Dados',
+          hora_inicio: '18:30',
+          hora_fim: '20:10',
+          proxima_reserva: '20:15',
+        },
+        {
+          laboratorio_id: 2,
+          situacao: 'LIVRE',
+          docente: null,
+          disciplina: null,
+          hora_inicio: null,
+          hora_fim: null,
+          proxima_reserva: null,
+        },
+      ]);
+    });
+  });
+
+  describe('getDashboardLaboratorio', () => {
+    it('retorna null quando o laboratório não existe', async () => {
+      laboratorioModel.findById.mockResolvedValue(null);
+      await expect(service.getDashboardLaboratorio(99, 'SEMANA')).resolves.toBeNull();
+    });
+
+    it('agrega métricas do laboratório e agendamentos da semana', async () => {
+      const ref = DateTime.fromISO('2026-11-12T10:00:00', { zone: 'America/Maceio' });
+      laboratorioModel.findById.mockResolvedValue({
+        id: 5,
+        nome: 'Anatomia 1',
+        localizacao: 'Sala 701',
+        area_codigo: 'SAUDE',
+      });
+      laboratorioModel.countAgendamentosPeriodo.mockResolvedValue(4);
+      laboratorioModel.findProfessoresFrequentes.mockResolvedValue([
+        { docente_id: 3, docente_nome: 'Profa. Marina', total: '3' },
+      ]);
+      laboratorioModel.findHorariosMaisSolicitados.mockResolvedValue([
+        { hora_inicio: '18:30:00', total: '2' },
+      ]);
+      laboratorioModel.findAgendamentosSemana.mockResolvedValue([
+        {
+          reserva_id: 11,
+          data: '2026-11-12',
+          hora_inicio: '18:30:00',
+          hora_fim: '20:10:00',
+          docente_nome: 'Profa. Marina',
+          disciplina: 'Anatomia',
+          status: 'APROVADA',
+        },
+      ]);
+
+      const result = await service.getDashboardLaboratorio(5, 'SEMANA', ref);
+
+      expect(result).toEqual({
+        laboratorio: {
+          id: 5,
+          nome: 'Anatomia 1',
+          localizacao: 'Sala 701',
+          area_codigo: 'SAUDE',
+        },
+        periodo: 'SEMANA',
+        total_agendamentos: 4,
+        professores_frequentes: [{ docente_id: 3, docente_nome: 'Profa. Marina', total: 3 }],
+        horarios_mais_solicitados: [{ hora_inicio: '18:30', total: 2 }],
+        agendamentos_semana: [
+          {
+            reserva_id: 11,
+            data: '2026-11-12',
+            hora_inicio: '18:30',
+            hora_fim: '20:10',
+            docente_nome: 'Profa. Marina',
+            disciplina: 'Anatomia',
+            status: 'APROVADA',
+          },
+        ],
+      });
     });
   });
 });

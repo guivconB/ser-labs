@@ -1,0 +1,32 @@
+.ui-confirm-dialog__body {
+  padding: 8px 0;
+}
+
+.ui-confirm-dialog__message {
+  margin: 0;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.ui-confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.ui-confirm-dialog__actions .ui-button {
+  min-width: 120px;
+}
+
+@media (max-width: 480px) {
+  .ui-confirm-dialog__actions {
+    flex-direction: column-reverse;
+  }
+
+  .ui-confirm-dialog__actions .ui-button {
+    width: 100%;
+    min-width: 0;
+  }
+}

@@ -8,6 +8,10 @@ import { testDb } from './testDb.js';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'segredo-usado-somente-nos-testes';
 
+// Envio de email desligado: mesmo que o backend/.env local tenha um SMTP de verdade,
+// nenhum teste manda email para fora.
+process.env.SMTP_HOST = '';
+
 // Mesmo nos testes unitários (em que o banco é mockado) o db.js exige credenciais
 // para ser importado. Apontar para o banco de testes garante que, se algum teste
 // esquecer um mock, ele nunca toque no banco de desenvolvimento.

@@ -1,9 +1,5 @@
+import { DateTime } from 'luxon';
 import * as laboratorioService from '../services/laboratorioServices.js';
-
-function respondWithInternalError(res, message, error) {
-  console.error(message, error);
-  return res.status(500).json({ error: message });
-}
 
 // Erros de constraint do MySQL que viram respostas de cliente (4xx)
 function respondWithConstraintError(res, error) {
@@ -29,7 +25,7 @@ function parseId(req, res) {
   return id;
 }
 
-export async function createLaboratorio(req, res) {
+export async function createLaboratorio(req, res, next) {
   try {
     const { error, data } = laboratorioService.validateLaboratorio(req.body);
 
@@ -44,68 +40,62 @@ export async function createLaboratorio(req, res) {
       data: laboratorio,
     });
   } catch (error) {
-    return (
-      respondWithConstraintError(res, error) ??
-      respondWithInternalError(res, 'Não foi possível criar o laboratório', error)
-    );
+    return respondWithConstraintError(res, error) ?? next(error);
   }
 }
 
 export async function listLaboratorios(req, res) {
-  try {
-    const { error, filtros } = laboratorioService.parseFiltros(req.query);
+  const { error, filtros } = laboratorioService.parseFiltros(req.query);
 
-    if (error) {
-      return res.status(400).json({ error });
-    }
-
-    if (filtros.ativo !== true && !laboratorioService.podeVerInativos(req.user.perfil)) {
-      return res.status(403).json({
-        error: 'Somente Técnico e Coordenação podem listar laboratórios inativos',
-      });
-    }
-
-    const laboratorios = await laboratorioService.getLaboratorios(filtros);
-
-    return res.status(200).json({
-      message: 'Lista de laboratórios retornada com sucesso',
-      data: laboratorios,
-    });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível listar os laboratórios', error);
+  if (error) {
+    return res.status(400).json({ error });
   }
+
+  if (filtros.ativo !== true && !laboratorioService.podeVerInativos(req.user.perfil)) {
+    return res.status(403).json({
+      error: 'Somente Técnico e Coordenação podem listar laboratórios inativos',
+    });
+  }
+
+  const laboratorios = await laboratorioService.getLaboratorios(filtros);
+
+  return res.status(200).json({
+    message: 'Lista de laboratórios retornada com sucesso',
+    data: laboratorios,
+  });
 }
 
 export async function getLaboratorio(req, res) {
-  try {
-    const id = parseId(req, res);
-    if (id === null) return res;
+  const id = parseId(req, res);
+  if (id === null) return res;
 
-    const laboratorio = await laboratorioService.getLaboratorioById(id);
+  const laboratorio = await laboratorioService.getLaboratorioById(id);
 
-    // Mesma regra da listagem: para o Docente, um laboratório inativo não existe.
-    const oculto =
-      laboratorio && !laboratorio.ativo && !laboratorioService.podeVerInativos(req.user.perfil);
+  // Mesma regra da listagem: para o Docente, um laboratório inativo não existe.
+  const oculto =
+    laboratorio && !laboratorio.ativo && !laboratorioService.podeVerInativos(req.user.perfil);
 
-    if (!laboratorio || oculto) {
-      return res.status(404).json({ error: 'Laboratório não encontrado' });
-    }
-
-    return res.status(200).json({
-      message: 'Laboratório encontrado com sucesso',
-      data: laboratorio,
-    });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível buscar o laboratório', error);
+  if (!laboratorio || oculto) {
+    return res.status(404).json({ error: 'Laboratório não encontrado' });
   }
+
+  // Só o detalhe traz os equipamentos; as respostas de listagem, cadastro e edição não.
+  const equipamentos = await laboratorioService.getEquipamentosDoLaboratorio(id);
+
+  return res.status(200).json({
+    message: 'Laboratório encontrado com sucesso',
+    data: { ...laboratorio, equipamentos },
+  });
 }
 
-export async function updateLaboratorio(req, res) {
+export async function updateLaboratorio(req, res, next) {
   try {
     const id = parseId(req, res);
     if (id === null) return res;
 
-    const { error, data } = laboratorioService.validateLaboratorio(req.body);
+    const { error, data } = laboratorioService.validateLaboratorio(req.body, {
+      exigeArea: false,
+    });
 
     if (error) {
       return res.status(400).json({ error });
@@ -130,27 +120,210 @@ export async function updateLaboratorio(req, res) {
       data: laboratorio,
     });
   } catch (error) {
-    return (
-      respondWithConstraintError(res, error) ??
-      respondWithInternalError(res, 'Não foi possível atualizar o laboratório', error)
-    );
+    return respondWithConstraintError(res, error) ?? next(error);
+  }
+}
+
+export async function uploadFoto(req, res, next) {
+  try {
+    const id = parseId(req, res);
+    if (id === null) return res;
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'Selecione uma imagem (JPG, PNG ou WEBP).' });
+    }
+
+    const existing = await laboratorioService.getLaboratorioById(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Laboratório não encontrado' });
+    }
+
+    const laboratorio = await laboratorioService.uploadFotoLaboratorio(id, req.file);
+    return res.status(200).json({
+      message: 'Foto do laboratório atualizada com sucesso',
+      data: laboratorio,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getFoto(req, res, next) {
+  try {
+    const id = parseId(req, res);
+    if (id === null) return res;
+
+    const foto = await laboratorioService.getFotoLaboratorio(id);
+    if (!foto?.foto_blob) {
+      return res.status(404).json({ error: 'Foto não encontrada' });
+    }
+
+    res.set('Content-Type', foto.foto_mime || 'image/jpeg');
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.set('X-Content-Type-Options', 'nosniff');
+    return res.status(200).send(foto.foto_blob);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteFoto(req, res, next) {
+  try {
+    const id = parseId(req, res);
+    if (id === null) return res;
+
+    const existing = await laboratorioService.getLaboratorioById(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Laboratório não encontrado' });
+    }
+
+    const laboratorio = await laboratorioService.removerFotoLaboratorio(id);
+    return res.status(200).json({
+      message: 'Foto do laboratório removida com sucesso',
+      data: laboratorio,
+    });
+  } catch (error) {
+    return next(error);
   }
 }
 
 // Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
 export async function deleteLaboratorio(req, res) {
-  try {
-    const id = parseId(req, res);
-    if (id === null) return res;
+  const id = parseId(req, res);
+  if (id === null) return res;
 
-    const deactivated = await laboratorioService.deactivateLaboratorio(id);
+  const deactivated = await laboratorioService.deactivateLaboratorio(id);
 
-    if (!deactivated) {
-      return res.status(404).json({ error: 'Laboratório não encontrado ou já desativado' });
-    }
-
-    return res.status(200).json({ message: 'Laboratório desativado com sucesso' });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível desativar o laboratório', error);
+  if (!deactivated) {
+    return res.status(404).json({ error: 'Laboratório não encontrado ou já desativado' });
   }
+
+  return res.status(200).json({ message: 'Laboratório desativado com sucesso' });
+}
+
+// Permissão (COORDENACAO) é checada pelo roleMiddleware na rota.
+// Volta o laboratório para a lista de reserváveis; é o caminho para "recriar" um laboratório
+// desativado, já que UNIQUE(area_id, nome) impede cadastrar outro com o mesmo nome.
+export async function reactivateLaboratorio(req, res) {
+  const id = parseId(req, res);
+  if (id === null) return res;
+
+  const laboratorio = await laboratorioService.reactivateLaboratorio(id);
+
+  if (!laboratorio) {
+    return res.status(404).json({ error: 'Laboratório não encontrado ou já ativo' });
+  }
+
+  return res.status(200).json({
+    message: 'Laboratório reativado com sucesso',
+    data: laboratorio,
+  });
+}
+
+export async function getDisponibilidade(req, res) {
+  const id = parseId(req, res);
+  if (id === null) return res;
+  const { mes, data } = req.query;
+  if ((mes && data) || (!mes && !data)) {
+    return res.status(400).json({ error: 'Informe mes ou data' });
+  }
+  const mesValido =
+    mes &&
+    /^\d{4}-\d{2}$/.test(mes) &&
+    DateTime.fromFormat(mes, 'yyyy-MM', { zone: 'America/Maceio' }).isValid;
+  const dataValida =
+    data &&
+    /^\d{4}-\d{2}-\d{2}$/.test(data) &&
+    DateTime.fromFormat(data, 'yyyy-MM-dd', { zone: 'America/Maceio' }).isValid;
+  if (mes && !mesValido) {
+    return res.status(400).json({ error: 'mes deve estar no formato AAAA-MM' });
+  }
+  if (data && !dataValida) {
+    return res.status(400).json({ error: 'data deve estar no formato AAAA-MM-DD' });
+  }
+  const disponibilidade = await laboratorioService.getDisponibilidade(id, { mes, data });
+  if (!disponibilidade) return res.status(404).json({ error: 'Laboratório não encontrado' });
+  if (data) return res.status(200).json({ data: disponibilidade });
+  const regras = await laboratorioService.getRegrasDisponibilidade(id);
+
+  const dias = [];
+  const inicioMes = DateTime.fromFormat(mes, 'yyyy-MM', { zone: 'America/Maceio' }).startOf(
+    'month',
+  );
+  const turnos = {
+    MANHA: { inicio: '07:30', fim: '12:40' },
+    TARDE: { inicio: '13:00', fim: '17:20' },
+    NOITE: { inicio: '18:30', fim: '22:00' },
+  };
+  const timeToMinutes = (value) => {
+    const [hours, minutes] = String(value).slice(0, 5).split(':').map(Number);
+    return hours * 60 + minutes;
+  };
+  const classificar = (
+    blocos,
+    faixa,
+    duracaoBloco = Number(regras?.duracao_bloco_min) || 50,
+    buffer = Number(regras?.buffer_min) || 5,
+  ) => {
+    const start = timeToMinutes(faixa.inicio);
+    const end = timeToMinutes(faixa.fim);
+    const intervals = blocos
+      .map((block) => [
+        Math.max(start, timeToMinutes(block.hora_inicio)),
+        Math.min(end, timeToMinutes(block.hora_fim)),
+      ])
+      .filter(([from, to]) => to > from)
+      .sort((left, right) => left[0] - right[0]);
+    if (intervals.length === 0) return 'LIVRE';
+    const merged = [intervals[0]];
+    for (const interval of intervals.slice(1)) {
+      const last = merged[merged.length - 1];
+      if (interval[0] <= last[1]) last[1] = Math.max(last[1], interval[1]);
+      else merged.push(interval);
+    }
+    const occupied = merged.reduce((sum, [from, to]) => sum + to - from, 0);
+    const fits = merged.some(
+      ([from, to], index) =>
+        (index === 0 && from - start >= duracaoBloco + buffer) ||
+        (index > 0 && from - merged[index - 1][1] >= duracaoBloco + 2 * buffer) ||
+        (index === merged.length - 1 && end - to >= duracaoBloco + buffer),
+    );
+    if (!fits) return 'OCUPADO';
+    return occupied / (end - start) > 0.5 ? 'QUASE_OCUPADO' : 'LIVRE';
+  };
+  for (let index = 0; index < inicioMes.daysInMonth; index += 1) {
+    const iso = inicioMes.plus({ days: index }).toFormat('yyyy-MM-dd');
+    const blocos = disponibilidade.filter((block) => block.data === iso);
+    dias.push({
+      data: iso,
+      turnos: {
+        MANHA: classificar(blocos, turnos.MANHA),
+        TARDE: classificar(blocos, turnos.TARDE),
+        NOITE: classificar(blocos, turnos.NOITE),
+      },
+    });
+  }
+  return res.status(200).json({ data: dias });
+}
+
+export async function getStatusAoVivo(_req, res) {
+  const status = await laboratorioService.getStatusAoVivo();
+  return res.status(200).json({ data: status });
+}
+
+export async function getDashboard(req, res) {
+  const id = parseId(req, res);
+  if (id === null) return res;
+
+  const { error, periodo } = laboratorioService.parsePeriodoDashboard(req.query.periodo);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  const dashboard = await laboratorioService.getDashboardLaboratorio(id, periodo);
+  if (!dashboard) {
+    return res.status(404).json({ error: 'Laboratório não encontrado' });
+  }
+
+  return res.status(200).json(dashboard);
 }

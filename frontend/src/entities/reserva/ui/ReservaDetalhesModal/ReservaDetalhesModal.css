@@ -1,0 +1,308 @@
+.reserva-detalhes__conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 0;
+}
+
+.reserva-detalhes__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--color-border, #e5e5e5);
+}
+
+.reserva-detalhes__codigo-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reserva-detalhes__rotulo {
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-text-muted, #666666);
+}
+
+.reserva-detalhes__codigo-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reserva-detalhes__codigo-val {
+  font-family: monospace;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+  color: var(--color-brand-deep, #003366);
+  background: var(--color-chip, #e6f0fa);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm, 4px);
+}
+
+.reserva-detalhes__btn-copiar {
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-primary, #0066cc);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 6px;
+  text-decoration: underline;
+}
+
+.reserva-detalhes__badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reserva-detalhes__area-chip {
+  padding: 4px 10px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  border-radius: var(--radius-pill, 9999px);
+  text-transform: uppercase;
+}
+
+.reserva-detalhes__area-chip--saude {
+  background: #e6f7ed;
+  color: #15803d;
+}
+
+.reserva-detalhes__area-chip--ti {
+  background: #e6f0fa;
+  color: #0369a1;
+}
+
+.reserva-detalhes__status {
+  padding: 4px 10px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  border-radius: var(--radius-pill, 9999px);
+}
+
+.reserva-detalhes__status--aprovada {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.reserva-detalhes__status--pendente {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.reserva-detalhes__status--rejeitada {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.reserva-detalhes__status--cancelada {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.reserva-detalhes__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  background-color: var(--color-surface, #f9fafb);
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: var(--radius-md, 8px);
+  padding: 16px;
+}
+
+@media (max-width: 580px) {
+  .reserva-detalhes__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.reserva-detalhes__item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.reserva-detalhes__item--full {
+  grid-column: 1 / -1;
+}
+
+.reserva-detalhes__label {
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.reserva-detalhes__valor {
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-text, #111827);
+}
+
+.reserva-detalhes__valor--destaque {
+  font-size: calc(16px * var(--a11y-font-scale, 1));
+  color: var(--color-brand-deep, #003366);
+}
+
+.reserva-detalhes__sub {
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted, #4b5563);
+}
+
+.reserva-detalhes__pap-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.reserva-detalhes__btn-pap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-primary, #0066cc);
+  background: var(--color-chip, #e6f0fa);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill, 9999px);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.reserva-detalhes__btn-pap:hover:not(:disabled) {
+  background: #d0e4ff;
+}
+
+.reserva-detalhes__grupos {
+  padding: 12px 14px;
+  background-color: #f8fafc;
+  border: 1px dashed var(--color-border, #cbd5e1);
+  border-radius: var(--radius-md, 8px);
+}
+
+.reserva-detalhes__secao-titulo {
+  margin: 0 0 8px 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-text-muted, #475569);
+}
+
+.reserva-detalhes__grupos-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reserva-detalhes__grupo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+}
+
+.reserva-detalhes__grupo-num {
+  font-weight: 600;
+  color: var(--color-brand-deep, #003366);
+}
+
+.reserva-detalhes__grupo-hora {
+  font-weight: 500;
+}
+
+.reserva-detalhes__grupo-qtd {
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted, #64748b);
+}
+
+.reserva-detalhes__observacao {
+  padding: 12px 14px;
+  background: #fffbeb;
+  border-left: 3px solid #f59e0b;
+  border-radius: 4px;
+}
+
+.reserva-detalhes__observacao-texto {
+  margin: 4px 0 0 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-style: italic;
+  color: #92400e;
+}
+
+.reserva-detalhes__justificativa {
+  padding: 12px 14px;
+  border-radius: 6px;
+}
+
+.reserva-detalhes__justificativa--rejeitada {
+  background: #fff1f2;
+  border-left: 3px solid #e11d48;
+}
+
+.reserva-detalhes__justificativa--rejeitada .reserva-detalhes__label {
+  color: #9f1239;
+}
+
+.reserva-detalhes__justificativa--rejeitada .reserva-detalhes__justificativa-texto {
+  margin: 4px 0 0 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  color: #881337;
+  font-weight: 500;
+}
+
+.reserva-detalhes__justificativa--aprovada {
+  background: #f0fdf4;
+  border-left: 3px solid #16a34a;
+}
+
+.reserva-detalhes__justificativa--aprovada .reserva-detalhes__label {
+  color: #166534;
+}
+
+.reserva-detalhes__justificativa--aprovada .reserva-detalhes__justificativa-texto {
+  margin: 4px 0 0 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  color: #14532d;
+}
+
+.reserva-detalhes__feedback {
+  padding: 12px 14px;
+  background: #f0fdfa;
+  border-left: 3px solid #0d9488;
+  border-radius: 4px;
+}
+
+.reserva-detalhes__feedback-texto {
+  margin: 4px 0 0 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  color: #115e59;
+}
+
+.reserva-detalhes__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.reserva-detalhes__btn-cancelar {
+  border-color: #fca5a5 !important;
+  color: var(--color-danger, #dc3545) !important;
+  margin-right: auto;
+}
+
+.reserva-detalhes__btn-cancelar:hover:not(:disabled) {
+  background: #fef2f2 !important;
+}

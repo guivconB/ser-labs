@@ -55,7 +55,7 @@ describe('Integração: laboratórios com MySQL real', () => {
           duracao_bloco_min: 50,
           buffer_min: 5,
         }),
-        expect.objectContaining({ id: TI, codigo: 'TI', antecedencia_max_dias: null }),
+        expect.objectContaining({ id: TI, codigo: 'TI', antecedencia_max_dias: 15 }),
       ]),
     );
   });
@@ -83,6 +83,7 @@ describe('Integração: laboratórios com MySQL real', () => {
     const busca = await autenticado(request(app).get(`/api/laboratorios/${id}`));
     expect(busca.status).toBe(200);
     expect(busca.body.data.nome).toBe(nome('Anatomia'));
+    expect(busca.body.data.equipamentos).toEqual([]);
 
     // 3. Edita a capacidade (mesma área)
     const editar = (dados) =>
@@ -127,6 +128,18 @@ describe('Integração: laboratórios com MySQL real', () => {
     // 6. Desativar de novo responde 404
     const deNovo = await autenticado(request(app).delete(`/api/laboratorios/${id}`));
     expect(deNovo.status).toBe(404);
+
+    // 7. Reativa: volta para a lista padrão; reativar de novo responde 404
+    const reativar = () => autenticado(request(app).patch(`/api/laboratorios/${id}/reativar`));
+
+    const reativacao = await reativar();
+    expect(reativacao.status).toBe(200);
+    expect(reativacao.body.data.ativo).toBe(true);
+
+    const ativosDeNovo = await listar({});
+    expect(ativosDeNovo.body.data.map((lab) => lab.id)).toContain(id);
+
+    expect((await reativar()).status).toBe(404);
   });
 
   it('nome repetido na mesma área responde 409, mas é permitido em outra área', async () => {

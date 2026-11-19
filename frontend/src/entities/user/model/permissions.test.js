@@ -1,5 +1,11 @@
 import { PERFIS } from './perfis.js';
-import { PERMISSOES, getHomePath, getPermissions, hasPermission } from './permissions.js';
+import {
+  PERMISSAO_LABEL,
+  PERMISSOES,
+  getHomePath,
+  getPermissions,
+  hasPermission,
+} from './permissions.js';
 
 const { DOCENTE, TECNICO, COORDENACAO } = PERFIS;
 const P = PERMISSOES;
@@ -19,6 +25,7 @@ describe('permissões por perfil', () => {
     expect(hasPermission(DOCENTE, P.VER_PAINEL_AO_VIVO)).toBe(false);
     expect(hasPermission(DOCENTE, P.APROVAR_AGENDAMENTOS)).toBe(false);
     expect(hasPermission(DOCENTE, P.VER_RELATORIOS)).toBe(false);
+    expect(hasPermission(DOCENTE, P.GERENCIAR_TURMAS)).toBe(false);
   });
 
   it('o técnico vê o painel ao vivo e aprova, mas não tem as áreas da coordenação', () => {
@@ -26,15 +33,29 @@ describe('permissões por perfil', () => {
     expect(hasPermission(TECNICO, P.APROVAR_AGENDAMENTOS)).toBe(true);
     expect(hasPermission(TECNICO, P.SOLICITAR_AGENDAMENTO)).toBe(false);
     expect(hasPermission(TECNICO, P.VER_RELATORIOS)).toBe(false);
+    expect(hasPermission(TECNICO, P.GERENCIAR_TURMAS)).toBe(false);
     expect(hasPermission(TECNICO, P.GERENCIAR_USUARIOS)).toBe(false);
   });
 
-  it('a coordenação herda tudo do técnico e tem relatórios e usuários', () => {
+  it('a coordenação herda tudo do técnico e tem relatórios, turmas e usuários', () => {
     for (const permissao of getPermissions(TECNICO)) {
       expect(hasPermission(COORDENACAO, permissao)).toBe(true);
     }
     expect(hasPermission(COORDENACAO, P.VER_RELATORIOS)).toBe(true);
+    expect(hasPermission(COORDENACAO, P.GERENCIAR_TURMAS)).toBe(true);
     expect(hasPermission(COORDENACAO, P.GERENCIAR_USUARIOS)).toBe(true);
+  });
+
+  it('PERMISSAO_LABEL possui rótulo correto para GERENCIAR_TURMAS', () => {
+    expect(PERMISSAO_LABEL[P.GERENCIAR_TURMAS]).toBe('Gerenciar turmas');
+  });
+
+  it('só a coordenação desativa e reativa laboratórios; técnico gerencia mas não exclui', () => {
+    expect(hasPermission(COORDENACAO, P.EXCLUIR_LABORATORIO)).toBe(true);
+    expect(hasPermission(TECNICO, P.GERENCIAR_LABORATORIOS)).toBe(true);
+    expect(hasPermission(TECNICO, P.EXCLUIR_LABORATORIO)).toBe(false);
+    expect(hasPermission(DOCENTE, P.GERENCIAR_LABORATORIOS)).toBe(false);
+    expect(hasPermission(DOCENTE, P.EXCLUIR_LABORATORIO)).toBe(false);
   });
 
   it('perfil desconhecido ou ausente não tem nenhuma permissão', () => {

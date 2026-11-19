@@ -4,12 +4,19 @@ function isValidUserId(id) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
-function respondWithInternalError(res, message, error) {
-  console.error(message, error);
-  return res.status(500).json({ error: message });
+function userSummary(user) {
+  return {
+    id: user.id,
+    nome: user.nome,
+    email: user.email,
+    matricula: user.matricula ?? null,
+    perfil: user.perfil,
+    area_id: user.area_id ?? null,
+    ativo: Boolean(Number(user.ativo)),
+  };
 }
 
-export async function createUser(req, res) {
+export async function createUser(req, res, next) {
   try {
     const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
       req.body ?? {};
@@ -66,11 +73,11 @@ export async function createUser(req, res) {
       });
     }
 
-    return respondWithInternalError(res, 'Não foi possível criar a conta', error);
+    return next(error);
   }
 }
 
-export async function loginUser(req, res) {
+export async function loginUser(req, res, next) {
   try {
     const { email, senha } = req.body ?? {};
 
@@ -95,51 +102,123 @@ export async function loginUser(req, res) {
       return res.status(401).json({ error: error.message });
     }
 
-    return respondWithInternalError(res, 'Não foi possível realizar o login', error);
+    return next(error);
+  }
+}
+
+// Troca a própria senha (usada no primeiro acesso, com a senha temporária como senha atual).
+// Erros de senha respondem 400, nunca 401: o 401 faz o frontend encerrar a sessão.
+export async function changeOwnPassword(req, res, next) {
+  try {
+    const { senha_atual, senha_nova } = req.body ?? {};
+
+    if (typeof senha_atual !== 'string' || typeof senha_nova !== 'string' || !senha_atual) {
+      return res.status(400).json({ error: 'senha_atual e senha_nova são obrigatórias' });
+    }
+
+    if (senha_nova.length < userService.SENHA_MIN || senha_nova.length > userService.SENHA_MAX) {
+      return res.status(400).json({
+        error: `A nova senha deve ter entre ${userService.SENHA_MIN} e ${userService.SENHA_MAX} caracteres`,
+      });
+    }
+
+    await userService.changePassword(Number(req.user.id), { senha_atual, senha_nova });
+
+    return res.status(200).json({ message: 'Senha alterada com sucesso' });
+  } catch (error) {
+    if (error instanceof userService.SenhaInvalidaError) {
+      return res.status(400).json({ error: error.message });
+    }
+
+    return next(error);
+  }
+}
+
+// Rota pública. A resposta é sempre a mesma, exista ou não uma conta com o email informado.
+export async function forgotPassword(req, res) {
+  const { email } = req.body ?? {};
+
+  if (typeof email !== 'string' || !email.trim() || email.length > 160) {
+    return res.status(400).json({ error: 'email é obrigatório' });
+  }
+
+  await userService.requestPasswordReset(email.trim());
+
+  return res.status(200).json({
+    message: 'Se o email estiver cadastrado, enviaremos um link para redefinir a senha',
+  });
+}
+
+export async function resetPassword(req, res, next) {
+  try {
+    const { token, senha_nova } = req.body ?? {};
+
+    if (typeof token !== 'string' || !token.trim() || token.length > 200) {
+      return res.status(400).json({ error: 'token é obrigatório' });
+    }
+
+    // O limite é em bytes porque é assim que o bcrypt conta (acentos ocupam mais de um).
+    if (
+      typeof senha_nova !== 'string' ||
+      senha_nova.length < userService.SENHA_MIN ||
+      Buffer.byteLength(senha_nova) > userService.SENHA_MAX
+    ) {
+      return res.status(400).json({
+        error: `A nova senha deve ter entre ${userService.SENHA_MIN} e ${userService.SENHA_MAX} caracteres`,
+      });
+    }
+
+    await userService.resetPassword({ token: token.trim(), novaSenha: senha_nova });
+
+    return res.status(200).json({ message: 'Senha redefinida com sucesso' });
+  } catch (error) {
+    if (error.code === 'INVALID_RESET_TOKEN') {
+      return res.status(400).json({ error: error.message });
+    }
+
+    return next(error);
   }
 }
 
 export async function listUsers(req, res) {
-  try {
-    const users = await userService.getUsers();
+  const users = await userService.getUsers();
 
-    return res.status(200).json({
-      message: 'Lista de usuários retornada com sucesso',
-      data: users,
-    });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível listar os usuários', error);
-  }
+  return res.status(200).json({
+    message: 'Lista de usuários retornada com sucesso',
+    data: users.map(userSummary),
+  });
 }
 
 export async function getUser(req, res) {
-  try {
-    const userId = Number(req.params.id);
+  const userId = Number(req.params.id);
 
-    if (!isValidUserId(userId)) {
-      return res.status(400).json({
-        error: 'ID do usuário inválido',
-      });
-    }
-
-    const user = await userService.getUserById(userId);
-
-    if (!user) {
-      return res.status(404).json({
-        error: 'Usuário não encontrado',
-      });
-    }
-
-    return res.status(200).json({
-      message: 'Usuário encontrado com sucesso',
-      data: user,
+  if (!isValidUserId(userId)) {
+    return res.status(400).json({
+      error: 'ID do usuário inválido',
     });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível buscar o usuário', error);
   }
+
+  if (Number(req.user.id) !== userId && req.user.perfil !== 'COORDENACAO') {
+    return res.status(403).json({ error: 'Acesso não autorizado' });
+  }
+
+  const user = await userService.getUserById(userId);
+
+  if (!user) {
+    return res.status(404).json({
+      error: 'Usuário não encontrado',
+    });
+  }
+
+  user.ativo = Boolean(Number(user.ativo));
+
+  return res.status(200).json({
+    message: 'Usuário encontrado com sucesso',
+    data: user,
+  });
 }
 
-export async function updateUser(req, res) {
+export async function updateUser(req, res, next) {
   try {
     const userId = Number(req.params.id);
 
@@ -170,6 +249,8 @@ export async function updateUser(req, res) {
       email,
     });
 
+    user.ativo = Boolean(Number(user.ativo));
+
     return res.status(200).json({
       message: 'Usuário atualizado com sucesso',
       data: user,
@@ -181,39 +262,35 @@ export async function updateUser(req, res) {
       });
     }
 
-    return respondWithInternalError(res, 'Não foi possível atualizar o usuário', error);
+    return next(error);
   }
 }
 
 // Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
 export async function deleteUser(req, res) {
-  try {
-    const userId = Number(req.params.id);
+  const userId = Number(req.params.id);
 
-    if (!isValidUserId(userId)) {
-      return res.status(400).json({
-        error: 'ID do usuário inválido',
-      });
-    }
-
-    if (Number(req.user.id) === userId) {
-      return res.status(403).json({
-        error: 'Você não pode desativar a própria conta',
-      });
-    }
-
-    const deactivated = await userService.deactivateUser(userId);
-
-    if (!deactivated) {
-      return res.status(404).json({
-        error: 'Usuário não encontrado ou já desativado',
-      });
-    }
-
-    return res.status(200).json({
-      message: 'Usuário desativado com sucesso',
+  if (!isValidUserId(userId)) {
+    return res.status(400).json({
+      error: 'ID do usuário inválido',
     });
-  } catch (error) {
-    return respondWithInternalError(res, 'Não foi possível desativar o usuário', error);
   }
+
+  if (Number(req.user.id) === userId) {
+    return res.status(403).json({
+      error: 'Você não pode desativar a própria conta',
+    });
+  }
+
+  const deactivated = await userService.deactivateUser(userId);
+
+  if (!deactivated) {
+    return res.status(404).json({
+      error: 'Usuário não encontrado ou já desativado',
+    });
+  }
+
+  return res.status(200).json({
+    message: 'Usuário desativado com sucesso',
+  });
 }

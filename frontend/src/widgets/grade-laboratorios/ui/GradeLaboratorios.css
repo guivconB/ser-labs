@@ -1,0 +1,145 @@
+.grade-laboratorios {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.grade-laboratorios__grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+}
+
+.grade-laboratorios__link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-brand-deep);
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.grade-laboratorios__link:hover {
+  background: var(--color-chip);
+}
+
+/* Filtros: no celular cada grupo rola na horizontal em vez de estourar a tela */
+.grade-laboratorios__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+
+.grade-laboratorios__filtro {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 2px;
+  scrollbar-width: none;
+}
+
+.grade-laboratorios__filtro::-webkit-scrollbar {
+  display: none;
+}
+
+.grade-laboratorios__filtro .ui-segmented {
+  flex-shrink: 0;
+}
+
+.grade-laboratorios__lista:focus {
+  outline: none;
+}
+
+.grade-laboratorios__lista:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}
+
+.grade-laboratorios__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Modal de cadastro e edição */
+.grade-laboratorios__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.grade-laboratorios__form-alert {
+  padding: 12px 16px;
+  background: var(--color-status-busy-bg);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  font-weight: 500;
+  outline: none;
+}
+
+.grade-laboratorios__form-alert:focus {
+  box-shadow: 0 0 0 2px var(--color-danger);
+}
+
+.grade-laboratorios__form-area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  color: var(--color-text);
+}
+
+.grade-laboratorios__form-hint {
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted);
+}
+
+.grade-laboratorios__foto-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grade-laboratorios__foto-atual {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.grade-laboratorios__foto-preview {
+  width: 96px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.grade-laboratorios__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.grade-laboratorios__modal-actions .ui-button {
+  min-width: 130px;
+}
+
+@media (max-width: 480px) {
+  .grade-laboratorios__modal-actions .ui-button {
+    min-width: 0;
+    flex: 1;
+  }
+}

@@ -1,0 +1,103 @@
+# 🗂️ Backlog do Backend
+
+O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões de arquitetura já tomadas. Complementa:
+
+- [`PLANO_IMPLEMENTACAO_BACKEND.md`](./PLANO_IMPLEMENTACAO_BACKEND.md): setup inicial (MVC, Docker, Swagger, testes);
+- [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md): telas do frontend e o contrato de dados que cada uma espera;
+- [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md): como subir, recriar e migrar o banco.
+
+> Levantamento atualizado em **16/11/2026** sobre a `develop` (`e41f122`, PR #88). O contrato exato de cada rota está no Swagger (`/api-docs`). Quando um item for resolvido, marque o checkbox e cite o PR.
+
+---
+
+## 1. Já resolvido (para não refazer)
+
+**Base e segurança**
+
+- [x] **`GET /api/users/:id`** só responde para o próprio usuário ou para a Coordenação (PR #58).
+- [x] **Auto-cadastro público removido.** Só a Coordenação cria contas (`POST /api/users`).
+- [x] **Troca de senha no primeiro acesso.** `usuarios.must_change_password` e `PUT /api/users/me/password`; enquanto a senha for a temporária, as outras rotas respondem 403 `PASSWORD_CHANGE_REQUIRED`.
+- [x] **"Esqueci a senha" por link e e-mails** (PRs #62, #66 e #81): `POST /api/users/esqueci-senha` e `/redefinir-senha`, tabelas `tokens_redefinicao_senha` e `notification_outbox`, e a tela de redefinição no front.
+- [x] **Migrations.** A pasta `backend/db/migrations/` é aplicada em ordem sobre um banco já existente (leia o `README.md` dela e faça backup antes). Veja a seção "Migrations" do [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md).
+- [x] **Fuso horário.** O `backend/src/config/env.js` fixa `TZ=America/Maceio` por padrão e o `docker-compose.yml` faz o mesmo no MySQL.
+- [x] **Seed de homologação** (PR #70): `npm run db:seed` em `backend/`.
+
+**Reservas**
+
+- [x] **Código do agendamento** (`reservas.codigo`, único), no formato `SAU-2026-00042`.
+- [x] **Turmas.** Tabela `turmas`, `GET /api/turmas/minhas` (Docente) e CRUD `/api/turmas` (Coordenação), com a tela de gestão no front (PR #79). A quantidade de alunos vem da turma.
+- [x] **PAP como arquivo.** `paps` guarda `nome_arquivo` e `mime_type`, o `codigo` é opcional e o arquivo é baixado em `GET /api/reservations/:id/pap`.
+- [x] **Justificativa obrigatória na rejeição** (PR #77): `PATCH /api/reservations/:id/reject` exige texto não vazio de até 2000 caracteres.
+- [x] **Início e fim de aula e feedback** (PR #78): `POST /api/reserva-blocos/:id/inicio`, `POST /api/reserva-blocos/:id/fim` e `POST /api/feedbacks`, com as tabelas `uso_laboratorio` e `feedbacks` (migration `2026-11-12_aula_e_feedback.sql` e `schema.sql`).
+
+**Laboratórios e relatórios**
+
+- [x] **Reativar laboratório** (PR #15): `PATCH /api/laboratorios/:id/reativar`.
+- [x] **Status ao vivo e dashboard do laboratório** (PR #71): `GET /api/laboratorios/status-ao-vivo` e `GET /api/laboratorios/:id/dashboard`.
+- [x] **Relatórios** (PR #71): `GET /api/relatorios/ocupacao`, `/metricas` e `/exportar` (CSV), só para a Coordenação.
+- [x] **Equipamentos** (PR #73): o detalhe do laboratório devolve `equipamentos[]`, só leitura.
+- [x] **Foto do laboratório** (PR #87): `POST`, `GET` e `DELETE /api/laboratorios/:id/foto`, com testes e Swagger. Migration `2026-11-12_laboratorios_foto.sql`.
+
+**Conformidade, acessibilidade e calendário**
+
+- [x] **LGPD** (PR #85): consentimento, `GET` e `DELETE /api/lgpd/meus-dados` (anonimização) e páginas `/privacidade` e `/termos`. Migration `2026-11-12_lgpd_conformidade.sql`. Veja o [`LGPD.md`](./LGPD.md).
+- [x] **Acessibilidade e VLibras** (PR #88): menu de acessibilidade, teclado e leitor de tela. Só frontend. Veja o [`ACESSIBILIDADE.md`](./ACESSIBILIDADE.md).
+- [x] **Calendário de reservas** (PR #84): nova aba **Calendário** para Docente, Técnico e Coordenação. Só frontend.
+
+---
+
+## 2. Pendências
+
+- [ ] **`reservas.turma_id`.** A reserva ainda guarda `curso`, `disciplina` e `qtd_alunos` soltos, e o Wizard envia os dados da turma escolhida. Quando existir, o Wizard passa a enviar só o id.
+- [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
+- [ ] **Trava para a última Coordenação na LGPD.** Qualquer perfil pode anonimizar a própria conta, inclusive a única conta de Coordenação, e o sistema ficaria sem quem cadastre usuários. Decidir uma regra (por exemplo, exigir outra Coordenação ativa) antes de ir para produção.
+- [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção.
+- [ ] **Confirmar a validação de e-mail** no cadastro e na importação de usuários: domínio institucional e e-mail sempre em minúsculas.
+
+---
+
+## 3. Decisões de arquitetura
+
+- **"Ocupado" e a situação da aula são calculados na consulta, não guardados como estado.** A rota de status ao vivo cruza `reserva_blocos` aprovados com `uso_laboratorio`, e `GET /api/reservations/mine` devolve `situacao_aula` (`NAO_INICIADA`, `EM_ANDAMENTO`, `FINALIZADA`).
+- **Não há cron.** Uma aula iniciada e nunca finalizada deixa de contar assim que passa do `hora_fim` do bloco, então nada precisa "fechar" o uso. O `node-cron` não está instalado, e o desenho antigo (`POST /api/laboratorios/:id/iniciar` e `/encerrar`, com `encerrado_por = 'SISTEMA'`) foi **descartado**.
+- **Decisão da PO (12/11/2026):** qualquer perfil logado (Docente, Técnico ou Coordenação) pode iniciar e finalizar uma aula, sem restrição de dono nem de área. O `:id` das rotas é o `bloco_id` que o `/mine` devolve: cada card do Docente é um bloco.
+- **Feedback:** só depois de a aula estar finalizada, nota de 1 a 5, comentário opcional e um feedback por usuário e por bloco.
+
+---
+
+## 4. Depois do MVP (endpoints)
+
+| Método | Rota                               | Quem pode       | Observação                                                                                                          |
+| ------ | ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/reservations/codigo/:codigo` | todos os perfis | Busca por código; o Docente só encontra as próprias reservas                                                        |
+| POST   | `/api/users/import`                | COORDENACAO     | Upload de CSV (`multer` já está instalado; falta o `csv-parse`); responde `{ criados, erros: [{ linha, motivo }] }` |
+| PATCH  | `/api/users/:id/reativar`          | COORDENACAO     | Hoje só dá para desativar usuário                                                                                   |
+
+---
+
+## 5. Testes que faltam
+
+- [ ] Testes que dependem de horário usando data fixa ou `jest.useFakeTimers().setSystemTime(...)`, para passarem a qualquer hora do dia (veja as armadilhas no [`TESTES.md`](./TESTES.md)).
+
+---
+
+## 6. Backlog adiado (fora do MVP, decisão de 12/11/2026)
+
+Nada disto será feito agora. Fica registrado para não se perder.
+
+| Item                                     | Situação                                                       | O que falta                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Notificações** (sino do header)        | Sem tabela nem rota; o dropdown é só texto fixo                | Tabela `notificacoes`, `GET /api/notificacoes`, `PATCH /api/notificacoes/:id`. O outbox de e-mails pode virar a fonte |
+| **Mensagens internas** (chat)            | Sem tabela nem rota; o dropdown é só texto fixo                | Tabelas de conversas e mensagens, `/api/mensagens` e a decisão Q-H2                                                   |
+| **Troca de horário** (tela X)            | Sem desenho no Figma e perguntas Q-X1 a Q-X4 em aberto         | Respostas da PO, desenho, tabela e rotas                                                                              |
+| **CRUD de equipamentos** (inventário I3) | O detalhe do laboratório já lista os equipamentos (só leitura) | `POST/PUT/DELETE` de equipamentos e a tela de gestão                                                                  |
+| **Metas do Docente** e barra do semestre | Em stand-by                                                    | Decisão e desenho                                                                                                     |
+| **Importação de turmas por CSV** (T4)    | Opcional                                                       | Rota de importação e prévia no front                                                                                  |
+
+---
+
+## Ordem sugerida
+
+1. Decidir a trava da última Coordenação na LGPD e a revisão dos textos legais.
+2. `reservas.turma_id`.
+3. Busca por código, reativar usuário e importação de usuários por CSV (depois do MVP).

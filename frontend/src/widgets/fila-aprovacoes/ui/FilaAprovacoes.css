@@ -1,0 +1,374 @@
+.fila-aprovacoes {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.fila-aprovacoes__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.fila-aprovacoes__filtros {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fila-aprovacoes__busca {
+  flex: 1;
+  min-width: 260px;
+  max-width: 520px;
+}
+
+.fila-aprovacoes__busca-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 16px;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  color: var(--color-text);
+  background-color: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #d9d9d9);
+  border-radius: var(--radius-pill, 9999px);
+  outline: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.fila-aprovacoes__busca-input:focus {
+  border-color: var(--color-primary, #0066cc);
+  box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.15);
+}
+
+.fila-aprovacoes__busca-input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.fila-aprovacoes__lab {
+  min-width: 220px;
+}
+
+.fila-aprovacoes__contador {
+  display: flex;
+  align-items: center;
+}
+
+.fila-aprovacoes__badge-contador {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-brand-deep, #003366);
+  background-color: var(--color-chip, #e6f0fa);
+  border-radius: var(--radius-pill, 9999px);
+}
+
+.fila-aprovacoes__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 480px) {
+  .fila-aprovacoes__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Card da Fila */
+.fila-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 20px;
+  border-radius: var(--radius-lg, 12px);
+  border: 1px solid var(--color-border, #e5e5e5);
+  background: var(--color-surface, #ffffff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+
+.fila-card:hover {
+  border-color: var(--color-primary, #0066cc);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.fila-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.fila-card__badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fila-card__area-chip {
+  padding: 4px 10px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  border-radius: var(--radius-pill, 9999px);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.fila-card__area-chip--saude {
+  background: #e6f7ed;
+  color: #15803d;
+}
+
+.fila-card__area-chip--ti {
+  background: #e6f0fa;
+  color: #0369a1;
+}
+
+.fila-card__status-chip {
+  padding: 4px 10px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  border-radius: var(--radius-pill, 9999px);
+  letter-spacing: 0.02em;
+}
+
+.fila-card__status-chip--pendente {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.fila-card__status-chip--aprovada {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.fila-card__status-chip--rejeitada {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.fila-card__status-chip--cancelada {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.fila-card__codigo {
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-family: monospace;
+  font-weight: 600;
+  color: var(--color-text-muted, #666666);
+}
+
+.fila-card__datetime {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.fila-card__data-badge {
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-brand-deep, #003366);
+}
+
+.fila-card__horario {
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted, #777777);
+}
+
+.fila-card__corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.fila-card__lab-nome {
+  margin: 0;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+  color: var(--color-text, #111111);
+  line-height: 1.3;
+}
+
+.fila-card__docente {
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  color: var(--color-text, #222222);
+}
+
+.fila-card__docente-nome {
+  font-weight: 600;
+  color: var(--color-brand-deep, #003366);
+}
+
+.fila-card__rotulo {
+  font-weight: 600;
+  color: var(--color-text-muted, #666666);
+}
+
+.fila-card__detalhes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin: 4px 0 0 0;
+  padding: 10px 12px;
+  background-color: #fafbfc;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid #f0f0f0;
+}
+
+.fila-card__detalhe-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fila-card__detalhe-item dt {
+  font-size: calc(11px * var(--a11y-font-scale, 1));
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  color: var(--color-text-muted, #777777);
+}
+
+.fila-card__detalhe-item dd {
+  margin: 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 500;
+  color: var(--color-text, #222222);
+  word-break: break-word;
+}
+
+.fila-card__detalhe-item--pap {
+  grid-column: 1 / -1;
+}
+
+.fila-card__pap-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fila-card__btn-pap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-primary, #0066cc);
+  background-color: var(--color-chip, #e6f0fa);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill, 9999px);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.fila-card__btn-pap:hover:not(:disabled) {
+  background-color: #d0e4ff;
+}
+
+.fila-card__btn-pap:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fila-card__grupos {
+  padding: 10px 12px;
+  background-color: #f8fafc;
+  border: 1px dashed var(--color-border, #d1d5db);
+  border-radius: var(--radius-sm, 6px);
+}
+
+.fila-card__grupos-titulo {
+  margin: 0 0 6px 0;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-text-muted, #555555);
+}
+
+.fila-card__grupos-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fila-card__grupo-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+}
+
+.fila-card__grupo-num {
+  font-weight: 600;
+  color: var(--color-brand-deep, #003366);
+}
+
+.fila-card__grupo-hora {
+  font-weight: 500;
+}
+
+.fila-card__grupo-qtd {
+  color: var(--color-text-muted, #777777);
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+}
+
+.fila-card__observacao {
+  padding: 10px 12px;
+  background: #fffbeb;
+  border-left: 3px solid #f59e0b;
+  border-radius: 4px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+}
+
+.fila-card__observacao-texto {
+  margin: 4px 0 0 0;
+  font-style: italic;
+  color: #92400e;
+}
+
+.fila-card__acoes {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border, #f0f0f0);
+}
+
+.fila-card__acoes .ui-button {
+  flex: 1;
+}
+
+.fila-card__btn-rejeitar {
+  border-color: #fca5a5 !important;
+  color: var(--color-danger, #dc3545) !important;
+}
+
+.fila-card__btn-rejeitar:hover:not(:disabled) {
+  background-color: #fef2f2 !important;
+  border-color: var(--color-danger, #dc3545) !important;
+}

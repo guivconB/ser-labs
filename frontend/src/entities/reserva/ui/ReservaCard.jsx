@@ -1,39 +1,67 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatRelativeDate } from '@/shared/lib';
+import { getAreaLabel, getStatusLabel, getStatusModifier } from '../model/labels.js';
 import './ReservaCard.css';
 
-const AREA_LABEL = Object.freeze({
-  SAUDE: 'Saúde',
-  TI: 'Tecnologia',
-});
+async function copyToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Falha da API assíncrona; tenta fallback síncrono abaixo
+    }
+  }
 
-const STATUS_LABEL = Object.freeze({
-  APROVADA: 'Aprovada',
-  PENDENTE: 'Pendente',
-  REJEITADA: 'Rejeitada',
-  CANCELADA: 'Cancelada',
-});
+  // Fallback para quando a página não está em HTTPS (ex.: acesso por IP na rede)
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  textarea.style.top = '0';
+  textarea.setAttribute('readonly', '');
+  document.body.appendChild(textarea);
+  try {
+    textarea.select();
+    return Boolean(document.execCommand('copy'));
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+  }
+}
 
-export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
-  const [copied, setCopied] = useState(false);
+export function ReservaCard({
+  reserva,
+  variant = 'proxima',
+  onVerDetalhes,
+  onComecarAula,
+  onFinalizarAula,
+}) {
+  const [copyFeedback, setCopyFeedback] = useState('idle');
+  // Um timer por vez: um clique novo reinicia a contagem, e o unmount cancela
+  const feedbackTimerRef = useRef(null);
 
-  const areaCodigo = reserva.laboratorio?.area_codigo ?? 'TI';
-  const areaNome = AREA_LABEL[areaCodigo] ?? areaCodigo;
-  const statusKey = (reserva.status ?? 'APROVADA').toUpperCase();
-  const statusLabel = STATUS_LABEL[statusKey] ?? reserva.status;
+  useEffect(() => () => clearTimeout(feedbackTimerRef.current), []);
+
+  const areaCodigo = reserva.laboratorio?.area_codigo;
+  const areaNome = getAreaLabel(areaCodigo);
+  const statusLabel = getStatusLabel(reserva.status);
+  const statusClass = `reserva-card__status--${getStatusModifier(reserva.status)}`;
   const dataRelativa = formatRelativeDate(reserva.data);
+  const isHoje = dataRelativa === 'Hoje';
+  const podeGerenciarAula =
+    variant === 'proxima' &&
+    reserva.status === 'APROVADA' &&
+    isHoje &&
+    Boolean(onComecarAula || onFinalizarAula);
 
   const handleCopyCodigo = async () => {
     if (!reserva.codigo) return;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(reserva.codigo);
-      }
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
+    const ok = await copyToClipboard(reserva.codigo);
+    clearTimeout(feedbackTimerRef.current);
+    setCopyFeedback(ok ? 'copied' : 'manual');
+    feedbackTimerRef.current = setTimeout(() => setCopyFeedback('idle'), 2000);
   };
 
   return (
@@ -41,7 +69,7 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
       className={[
         'reserva-card',
         `reserva-card--${variant}`,
-        `reserva-card--area-${areaCodigo.toLowerCase()}`,
+        areaCodigo ? `reserva-card--area-${areaCodigo.toLowerCase()}` : null,
       ]
         .filter(Boolean)
         .join(' ')}
@@ -51,22 +79,16 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
         <span
           className={[
             'reserva-card__area-chip',
-            areaCodigo === 'SAUDE'
-              ? 'reserva-card__area-chip--saude'
-              : 'reserva-card__area-chip--ti',
-          ].join(' ')}
+            areaCodigo === 'SAUDE' && 'reserva-card__area-chip--saude',
+            areaCodigo === 'TI' && 'reserva-card__area-chip--ti',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           {areaNome}
         </span>
 
-        <span
-          className={[
-            'reserva-card__status',
-            `reserva-card__status--${statusKey.toLowerCase()}`,
-          ].join(' ')}
-        >
-          {statusLabel}
-        </span>
+        <span className={`reserva-card__status ${statusClass}`}>{statusLabel}</span>
       </header>
 
       <div className="reserva-card__lab-section">
@@ -101,6 +123,38 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
         </div>
       </dl>
 
+      {podeGerenciarAula && (
+        <div className="reserva-card__aula-section">
+          {reserva.situacao_aula === 'EM_ANDAMENTO' ? (
+            <div className="reserva-card__aula-row">
+              <span className="reserva-card__em-andamento-badge">
+                <span className="reserva-card__em-andamento-dot" aria-hidden="true" />
+                Em andamento
+              </span>
+              <button
+                type="button"
+                className="reserva-card__aula-btn reserva-card__aula-btn--finalizar"
+                onClick={() => onFinalizarAula?.(reserva)}
+              >
+                Finalizar aula
+              </button>
+            </div>
+          ) : reserva.situacao_aula === 'FINALIZADA' ? (
+            <div className="reserva-card__aula-row">
+              <span className="reserva-card__aula-concluida-badge">Aula concluída</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="reserva-card__aula-btn reserva-card__aula-btn--comecar"
+              onClick={() => onComecarAula?.(reserva)}
+            >
+              Começar aula
+            </button>
+          )}
+        </div>
+      )}
+
       <footer className="reserva-card__footer">
         <div className="reserva-card__code-box">
           <span className="reserva-card__code-label">Cód. Agendamento</span>
@@ -112,7 +166,11 @@ export function ReservaCard({ reserva, variant = 'proxima', onVerDetalhes }) {
               onClick={handleCopyCodigo}
               aria-label={`Copiar código ${reserva.codigo}`}
             >
-              {copied ? 'Copiado!' : 'Copiar'}
+              {copyFeedback === 'copied'
+                ? 'Copiado!'
+                : copyFeedback === 'manual'
+                  ? 'Copie manualmente'
+                  : 'Copiar'}
             </button>
           </div>
         </div>

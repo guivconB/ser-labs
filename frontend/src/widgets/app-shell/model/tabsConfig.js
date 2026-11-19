@@ -1,9 +1,9 @@
 import { PERMISSOES, hasPermission } from '@/entities/user';
 
 // Configuração única das abas do header por permissão (Bloco B2).
-// Docente: Meus Labs / Histórico
-// Técnico: Painel ao vivo / Laboratórios / Aprovações
-// Coordenação: herda Técnico + Relatórios / Usuários
+// Docente: Meus Labs / Histórico / Calendário
+// Técnico: Painel ao vivo / Laboratórios / Aprovações / Calendário
+// Coordenação: herda Técnico + Relatórios / Turmas / Usuários
 export const DASHBOARD_TABS = Object.freeze([
   {
     id: 'meus-labs',
@@ -31,9 +31,19 @@ export const DASHBOARD_TABS = Object.freeze([
     permissao: PERMISSOES.APROVAR_AGENDAMENTOS,
   },
   {
+    id: 'calendario',
+    label: 'Calendário',
+    permissao: PERMISSOES.VER_CALENDARIO,
+  },
+  {
     id: 'relatorios',
     label: 'Relatórios',
     permissao: PERMISSOES.VER_RELATORIOS,
+  },
+  {
+    id: 'turmas',
+    label: 'Turmas',
+    permissao: PERMISSOES.GERENCIAR_TURMAS,
   },
   {
     id: 'usuarios',

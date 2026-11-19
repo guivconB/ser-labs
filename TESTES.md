@@ -73,6 +73,27 @@ TEST_DB_PORT=3309 npm run test:integration
 
 ---
 
+### Aplicar migration em banco já existente
+
+`backend/db/schema.sql` só é executado na criação inicial do volume. Para atualizar um banco persistente criado antes da outbox, aplique a migration versionada **uma vez**. No banco `db` do Docker Compose, a partir da raiz do repositório, copie o SQL para o container e abra o cliente MySQL; informe a senha no prompt interativo:
+
+```bash
+docker compose cp backend/db/migrations/2026-11-11_notification_outbox.sql db:/tmp/2026-11-11_notification_outbox.sql
+docker compose exec db mysql --user=root --password serlabs_db
+```
+
+No prompt do MySQL, execute:
+
+```sql
+SOURCE /tmp/2026-11-11_notification_outbox.sql;
+```
+
+Não coloque a senha na linha de comando. A migration não é idempotente: não a execute se `notification_outbox` já existir. Bancos novos recebem a tabela por `backend/db/schema.sql` e não precisam dessa migration.
+
+O banco descartável `db-test` é recriado a partir do schema inicial. Para carregá-lo com o schema atualizado, dentro de `backend/` execute `npm run db:test:down` e depois `npm run db:test:up`; isso remove somente o container de testes.
+
+---
+
 ## ✍️ Escrevendo testes no backend
 
 O backend usa **ES Modules nativo** (sem Babel). A única diferença prática em relação aos exemplos comuns de Jest é **como fazer mock de um módulo**:
@@ -105,6 +126,10 @@ Regras da casa:
 
 Nova rota? O mínimo esperado em `tests/api/`: o caminho feliz, 401 sem token, 403 para cada perfil sem permissão, 400 para cada validação, 404 e 500.
 
+- **Matriz de permissões** (`tests/api/permissoes.api.test.js`): lê todas as rotas de `src/routes/` e confere 401, 403 e senha temporária em cada uma. Rota nova que não estiver na `MATRIZ` quebra o teste, então ao criar a rota diga ali quem pode acessá-la.
+- **Cobertura por arquivo:** além do mínimo do backend somado (90% de linhas), cada arquivo de `src/` precisa de pelo menos 80% de linhas e funções e 50% de branches. Arquivo novo sem teste não passa no `npm run test:coverage` nem no CI.
+- **Validação x banco:** se a rota grava texto ou número, teste o maior valor que a coluna aceita e o primeiro que ela recusa. O segundo tem que dar 400 na validação, não 500 no MySQL (veja `tests/integration/turmas.int.test.js`).
+
 ---
 
 ## ⚛️ Escrevendo testes no frontend
@@ -113,6 +138,16 @@ Nova rota? O mínimo esperado em `tests/api/`: o caminho feliz, 401 sem token, 4
 - Babel + jsdom + Testing Library; `jest.mock()` funciona normalmente aqui.
 - Imports com `@/` e arquivos `.css` já são resolvidos pela configuração do Jest.
 - Busque elementos como o usuário enxerga: `getByRole`, `getByLabelText`. Evite seletores de CSS.
+
+### Armadilhas conhecidas (o teste passa, o navegador não)
+
+Todas já custaram tempo em revisões. Quando o teste cobre foco, horário ou configuração, **confira também no navegador**.
+
+- **Foco de botão desabilitado.** No navegador, um botão que vira `disabled` com o foco nele **perde o foco**. O jsdom não reproduz isso, então o teste passa mesmo com o bug. Se a tela desativa algo logo depois de um clique, teste no navegador (sem isso, o foco cai no `body` e quem usa teclado se perde).
+- **Clique feito por script não move o foco.** `fireEvent.click` e `element.click()` não focam o elemento como um clique real. O `@testing-library/user-event` **não está instalado** no projeto: para testar foco, chame `.focus()` antes ou valide no navegador.
+- **`useToast` precisa do `ToastProvider`.** Fora dele o hook lança erro. Envolva o componente testado em `<ToastProvider>` (veja `GestaoUsuarios.test.jsx`).
+- **No Jest, o `env.js` é trocado por `env.jest.js`.** Por isso um código que depende de `env.dev` pode passar no teste e nunca funcionar no navegador (foi o que aconteceu com o aviso de acessibilidade do `Switch`). Ao mexer em `env`, atualize os dois arquivos e confira no navegador.
+- **Fuso e horário.** Para testar data e hora em outro fuso, mude `process.env.TZ` **dentro do processo do Node**; no Windows, mudar o fuso do sistema não adianta. Testes que usam "agora + 1 hora" quebram depois das 23h: use uma data fixa ou `jest.useFakeTimers().setSystemTime(...)`.
 
 ---
 

@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import mysql from 'mysql2/promise';
 
 const { DB_USER, DB_PASSWORD } = process.env;
@@ -13,18 +13,42 @@ const pool = mysql.createPool({
   user: DB_USER,
   password: DB_PASSWORD,
   database: process.env.DB_NAME || 'serlabs_db',
+  dateStrings: ['DATE'],
   waitForConnections: true,
   connectionLimit: 10,
 });
 
+// Os erros do driver sobem sem log aqui: quem registra é o handler central (com a rota),
+// assim cada falha aparece uma vez só no terminal.
 export async function query(sql, values) {
+  // pool.execute pega e libera a conexão automaticamente
+  const [results] =
+    values !== undefined ? await pool.execute(sql, values) : await pool.execute(sql);
+  return results;
+}
+
+export async function withTransaction(work) {
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+
   try {
-    // pool.execute pega e libera a conexão automaticamente
-    const [results] = await pool.execute(sql, values);
-    return results;
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const result = await work(connection);
+    await connection.commit();
+    transactionStarted = false;
+    return result;
   } catch (error) {
-    console.error('Erro na query:', error);
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('Falha ao reverter a transação do banco:', rollbackError);
+      }
+    }
     throw error;
+  } finally {
+    connection.release();
   }
 }
 

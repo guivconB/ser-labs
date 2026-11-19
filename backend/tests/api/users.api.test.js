@@ -12,21 +12,56 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findAll: jest.fn(),
   findByEmail: jest.fn(),
   findById: jest.fn(),
+  findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findPasswordHashById: jest.fn(),
+  updatePasswordById: jest.fn(),
+}));
+
+jest.unstable_mockModule('../../src/models/passwordResetModel.js', () => ({
+  createToken: jest.fn(),
+  hasRecentToken: jest.fn(),
+  resetPasswordWithToken: jest.fn(),
 }));
 
 const userModel = await import('../../src/models/userModel.js');
+const passwordResetModel = await import('../../src/models/passwordResetModel.js');
 const { default: app } = await import('../../src/app.js');
 
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
 const TECNICO = { id: 2, perfil: 'TECNICO' };
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
+const resumo = (user) => ({
+  id: user.id,
+  nome: user.nome,
+  email: user.email,
+  matricula: user.matricula ?? null,
+  perfil: user.perfil,
+  area_id: user.area_id ?? null,
+  ativo: Boolean(Number(user.ativo)),
+});
+const perfilCompleto = (user) => ({
+  id: user.id,
+  nome: user.nome,
+  email: user.email,
+  matricula: user.matricula,
+  perfil: user.perfil,
+  curso_vinculado: user.curso_vinculado,
+  setor: user.setor,
+  turno: user.turno,
+  area_id: user.area_id,
+  ativo: Boolean(Number(user.ativo)),
+  criado_em: user.criado_em,
+});
 
-// Os erros 500 são logados no console pelo controller; aqui o log só polui a saída.
-function silenciarLogDeErro() {
-  return jest.spyOn(console, 'error').mockImplementation(() => {});
-}
+beforeEach(() => {
+  userModel.findActiveById.mockImplementation(async (id) => ({
+    id,
+    perfil: { 1: 'COORDENACAO', 2: 'TECNICO', 3: 'DOCENTE' }[id],
+    ativo: 1,
+  }));
+});
 
 describe('API /api/users', () => {
   describe('POST /login', () => {
@@ -89,7 +124,6 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 sem vazar detalhes internos quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.findByEmail.mockRejectedValue(new Error('ECONNREFUSED 10.0.0.5:3306'));
 
       const res = await request(app)
@@ -97,7 +131,7 @@ describe('API /api/users', () => {
         .send({ email: 'a@b.com', senha: 'x' })
         .expect(500);
 
-      expect(res.body).toEqual({ error: 'Não foi possível realizar o login' });
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 
@@ -160,28 +194,27 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 para erros inesperados', async () => {
-      silenciarLogDeErro();
       userModel.create.mockRejectedValue(new Error('boom'));
 
       const res = await cadastrar(novoUsuario).expect(500);
 
-      expect(res.body).toEqual({ error: 'Não foi possível criar a conta' });
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 
   describe('GET / (listagem)', () => {
-    it.each([TECNICO, COORDENACAO])('lista os usuários para o perfil $perfil', async (claims) => {
+    it('lista os usuários para Coordenação', async () => {
       const usuarios = [buildUser({ id: 1 }), buildUser({ id: 2 })];
       userModel.findAll.mockResolvedValue(usuarios);
 
-      const res = await request(app).get('/api/users').set('Authorization', bearer(claims));
+      const res = await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO));
 
       expect(res.status).toBe(200);
-      expect(res.body.data).toEqual(usuarios);
+      expect(res.body.data).toEqual(usuarios.map(resumo));
     });
 
-    it('responde 403 para Docente', async () => {
-      await request(app).get('/api/users').set('Authorization', bearer(DOCENTE)).expect(403);
+    it.each([DOCENTE, TECNICO])('responde 403 para listagem do perfil $perfil', async (claims) => {
+      await request(app).get('/api/users').set('Authorization', bearer(claims)).expect(403);
       expect(userModel.findAll).not.toHaveBeenCalled();
     });
 
@@ -189,11 +222,27 @@ describe('API /api/users', () => {
       await request(app).get('/api/users').expect(401);
     });
 
+    it('rejeita token de conta que foi desativada depois do login', async () => {
+      userModel.findActiveById.mockResolvedValue({
+        id: COORDENACAO.id,
+        perfil: COORDENACAO.perfil,
+        ativo: 0,
+      });
+      await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO)).expect(401);
+      expect(userModel.findAll).not.toHaveBeenCalled();
+    });
+
+    it('rejeita token sem usuário correspondente no banco', async () => {
+      userModel.findActiveById.mockResolvedValue(null);
+
+      await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO)).expect(401);
+      expect(userModel.findAll).not.toHaveBeenCalled();
+    });
+
     it('responde 500 quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.findAll.mockRejectedValue(new Error('boom'));
 
-      await request(app).get('/api/users').set('Authorization', bearer(TECNICO)).expect(500);
+      await request(app).get('/api/users').set('Authorization', bearer(COORDENACAO)).expect(500);
     });
   });
 
@@ -201,14 +250,39 @@ describe('API /api/users', () => {
     const buscar = (id, claims = DOCENTE) =>
       request(app).get(`/api/users/${id}`).set('Authorization', bearer(claims));
 
-    it('qualquer perfil autenticado consegue buscar um usuário', async () => {
+    it('o usuário consulta o próprio perfil completo', async () => {
+      const usuario = buildUser({ id: DOCENTE.id });
+      userModel.findById.mockResolvedValue(usuario);
+
+      const res = await buscar(DOCENTE.id).expect(200);
+
+      expect(res.body.data).toEqual(perfilCompleto(usuario));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
+      expect(userModel.findById).toHaveBeenCalledWith(DOCENTE.id);
+    });
+
+    it('o Técnico consulta o próprio perfil', async () => {
+      const usuario = buildUser({ id: TECNICO.id, perfil: TECNICO.perfil });
+      userModel.findById.mockResolvedValue(usuario);
+
+      const res = await buscar(TECNICO.id, TECNICO).expect(200);
+
+      expect(res.body.data).toEqual(perfilCompleto(usuario));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
+    });
+
+    it('impede consultar o perfil de outra pessoa sem permissão administrativa', async () => {
+      await buscar(9).expect(403);
+      expect(userModel.findById).not.toHaveBeenCalled();
+    });
+
+    it('permite à Coordenação consultar outro perfil completo', async () => {
       const usuario = buildUser({ id: 9 });
       userModel.findById.mockResolvedValue(usuario);
 
-      const res = await buscar(9).expect(200);
-
-      expect(res.body.data).toEqual(usuario);
-      expect(userModel.findById).toHaveBeenCalledWith(9);
+      const res = await buscar(9, COORDENACAO).expect(200);
+      expect(res.body.data).toEqual(perfilCompleto(usuario));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
     });
 
     it.each(['abc', '0', '-1', '1.5', '9007199254740993'])(
@@ -222,7 +296,7 @@ describe('API /api/users', () => {
     it('responde 404 quando o usuário não existe', async () => {
       userModel.findById.mockResolvedValue(null);
 
-      await buscar(999).expect(404);
+      await buscar(999, COORDENACAO).expect(404);
     });
 
     it('responde 401 sem token', async () => {
@@ -230,10 +304,9 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.findById.mockRejectedValue(new Error('boom'));
 
-      await buscar(1).expect(500);
+      await buscar(1, COORDENACAO).expect(500);
     });
   });
 
@@ -249,7 +322,8 @@ describe('API /api/users', () => {
 
       const res = await editar(9).expect(200);
 
-      expect(res.body.data).toEqual(atualizado);
+      expect(res.body.data).toEqual(perfilCompleto(atualizado));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
       expect(userModel.updateById).toHaveBeenCalledWith(9, dados);
     });
 
@@ -299,7 +373,6 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 para erros inesperados', async () => {
-      silenciarLogDeErro();
       userModel.findById.mockRejectedValue(new Error('boom'));
 
       await editar(9).expect(500);
@@ -342,10 +415,195 @@ describe('API /api/users', () => {
     });
 
     it('responde 500 quando o banco falha', async () => {
-      silenciarLogDeErro();
       userModel.deactivateById.mockRejectedValue(new Error('boom'));
 
       await desativar(9).expect(500);
+    });
+  });
+
+  describe('conta com senha temporária (must_change_password)', () => {
+    beforeEach(() => {
+      userModel.findActiveById.mockImplementation(async (id) => ({
+        id,
+        perfil: 'COORDENACAO',
+        ativo: 1,
+        must_change_password: 1,
+      }));
+    });
+
+    it('bloqueia as rotas comuns com 403 e code PASSWORD_CHANGE_REQUIRED', async () => {
+      const res = await request(app)
+        .get('/api/users')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(403);
+
+      expect(res.body).toEqual({
+        error: 'Defina sua senha para continuar',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    });
+
+    it('deixa trocar a própria senha, a única rota liberada', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash('temp-123456', 4));
+      userModel.updatePasswordById.mockResolvedValue(true);
+
+      await request(app)
+        .put('/api/users/me/password')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ senha_atual: 'temp-123456', senha_nova: 'nova-senha-456' })
+        .expect(200);
+    });
+  });
+
+  describe('PUT /me/password', () => {
+    const SENHA = 'senha-correta-123';
+    const trocar = (body, claims = DOCENTE) =>
+      request(app).put('/api/users/me/password').set('Authorization', bearer(claims)).send(body);
+
+    it('troca a própria senha usando a senha atual', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash(SENHA, 4));
+      userModel.updatePasswordById.mockResolvedValue(true);
+
+      const res = await trocar({ senha_atual: SENHA, senha_nova: 'nova-senha-456' }).expect(200);
+
+      expect(res.body).toEqual({ message: 'Senha alterada com sucesso' });
+      expect(userModel.updatePasswordById).toHaveBeenCalledWith(DOCENTE.id, expect.any(String));
+      expect(userModel.findPasswordHashById).toHaveBeenCalledWith(DOCENTE.id);
+    });
+
+    it('responde 400 (nunca 401) para senha atual incorreta', async () => {
+      userModel.findPasswordHashById.mockResolvedValue(await bcrypt.hash(SENHA, 4));
+
+      const res = await trocar({ senha_atual: 'errada', senha_nova: 'nova-senha-456' }).expect(400);
+
+      expect(res.body).toEqual({ error: 'Senha atual incorreta' });
+      expect(userModel.updatePasswordById).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sem corpo', undefined],
+      ['sem senha nova', { senha_atual: SENHA }],
+      ['com senha nova curta', { senha_atual: SENHA, senha_nova: 'curta' }],
+      ['com senha nova longa demais', { senha_atual: SENHA, senha_nova: 'x'.repeat(73) }],
+      ['com tipos inválidos', { senha_atual: 123, senha_nova: ['abc'] }],
+    ])('responde 400 %s', async (_caso, body) => {
+      await trocar(body).expect(400);
+      expect(userModel.findPasswordHashById).not.toHaveBeenCalled();
+    });
+
+    it('responde 401 sem token', async () => {
+      await request(app)
+        .put('/api/users/me/password')
+        .send({ senha_atual: SENHA, senha_nova: 'nova-senha-456' })
+        .expect(401);
+    });
+  });
+
+  describe('POST /esqueci-senha', () => {
+    const pedir = (body) => request(app).post('/api/users/esqueci-senha').send(body);
+    const MENSAGEM = 'Se o email estiver cadastrado, enviaremos um link para redefinir a senha';
+
+    it('registra o pedido de uma conta ativa, sem exigir login', async () => {
+      userModel.findByEmail.mockResolvedValue(buildUserRow({ id: 3 }));
+      passwordResetModel.hasRecentToken.mockResolvedValue(false);
+
+      const res = await pedir({ email: '  maria@faculdade.edu.br ' }).expect(200);
+
+      expect(res.body).toEqual({ message: MENSAGEM });
+      expect(userModel.findByEmail).toHaveBeenCalledWith('maria@faculdade.edu.br');
+      expect(passwordResetModel.createToken).toHaveBeenCalledWith(
+        3,
+        expect.stringMatching(/^[0-9a-f]{64}$/),
+        60,
+      );
+    });
+
+    it('responde igual quando o email não está cadastrado', async () => {
+      userModel.findByEmail.mockResolvedValue(null);
+
+      const res = await pedir({ email: 'ninguem@x.com' }).expect(200);
+
+      expect(res.body).toEqual({ message: MENSAGEM });
+      expect(passwordResetModel.createToken).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sem corpo', undefined],
+      ['sem email', {}],
+      ['email vazio', { email: '   ' }],
+      ['email que não é texto', { email: 123 }],
+      ['email longo demais', { email: `${'a'.repeat(160)}@x.com` }],
+    ])('400: %s', async (_caso, body) => {
+      const res = await pedir(body).expect(400);
+
+      expect(res.body).toEqual({ error: 'email é obrigatório' });
+      expect(userModel.findByEmail).not.toHaveBeenCalled();
+    });
+
+    it('500 genérico quando o banco falha', async () => {
+      userModel.findByEmail.mockRejectedValue(new Error('conexão recusada'));
+
+      const res = await pedir({ email: 'maria@faculdade.edu.br' }).expect(500);
+
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
+    });
+  });
+
+  describe('POST /redefinir-senha', () => {
+    const redefinir = (body) => request(app).post('/api/users/redefinir-senha').send(body);
+    const valido = { token: 'token-recebido-por-email', senha_nova: 'nova-senha-123' };
+
+    it('troca a senha com um token válido, sem exigir login', async () => {
+      passwordResetModel.resetPasswordWithToken.mockResolvedValue(buildUser({ id: 3 }));
+
+      const res = await redefinir(valido).expect(200);
+
+      expect(res.body).toEqual({ message: 'Senha redefinida com sucesso' });
+      const [tokenHash, senhaHash] = passwordResetModel.resetPasswordWithToken.mock.calls[0];
+      expect(tokenHash).toMatch(/^[0-9a-f]{64}$/);
+      await expect(bcrypt.compare(valido.senha_nova, senhaHash)).resolves.toBe(true);
+    });
+
+    it('400 quando o link é inválido, expirou ou já foi usado', async () => {
+      passwordResetModel.resetPasswordWithToken.mockResolvedValue(null);
+
+      const res = await redefinir(valido).expect(400);
+
+      expect(res.body).toEqual({ error: 'Link de redefinição inválido ou expirado' });
+    });
+
+    it.each([
+      ['sem corpo', undefined],
+      ['sem token', { senha_nova: valido.senha_nova }],
+      ['token vazio', { ...valido, token: '  ' }],
+      ['token que não é texto', { ...valido, token: 42 }],
+      ['token longo demais', { ...valido, token: 'a'.repeat(201) }],
+    ])('400 (token): %s', async (_caso, body) => {
+      const res = await redefinir(body).expect(400);
+
+      expect(res.body).toEqual({ error: 'token é obrigatório' });
+      expect(passwordResetModel.resetPasswordWithToken).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['sem senha_nova', { token: valido.token }],
+      ['senha curta', { ...valido, senha_nova: '1234567' }],
+      ['senha que não é texto', { ...valido, senha_nova: 12345678 }],
+      ['senha acima do limite do bcrypt', { ...valido, senha_nova: 'a'.repeat(73) }],
+      ['senha acima do limite em bytes', { ...valido, senha_nova: 'ç'.repeat(37) }],
+    ])('400 (senha): %s', async (_caso, body) => {
+      const res = await redefinir(body).expect(400);
+
+      expect(res.body).toEqual({ error: 'A nova senha deve ter entre 8 e 72 caracteres' });
+      expect(passwordResetModel.resetPasswordWithToken).not.toHaveBeenCalled();
+    });
+
+    it('500 genérico quando o banco falha', async () => {
+      passwordResetModel.resetPasswordWithToken.mockRejectedValue(new Error('conexão recusada'));
+
+      const res = await redefinir(valido).expect(500);
+
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
 });

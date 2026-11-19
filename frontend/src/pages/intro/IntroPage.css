@@ -1,0 +1,140 @@
+/* Figma: Prototype → Pag_Intro Button (node 92:273), frame de 1920×1080 */
+.intro {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 32px 16px 98px; /* o 98px embaixo sobe o conteúdo, como no Figma */
+  overflow: hidden; /* as bolhas passam da borda; isso evita rolagem */
+  background: linear-gradient(
+    65.5deg,
+    var(--color-brand-gradient-from) 2%,
+    var(--color-brand-gradient-to) 98%
+  );
+}
+
+/* Bolhas: posicionadas pelo centro (translate -50%) e giradas como no Figma */
+.intro__bolhas {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+}
+
+.intro__bolhas--esquerda {
+  top: 170px;
+  left: 34px;
+  width: 759px;
+  height: 793px;
+  transform: translate(-50%, -50%) rotate(60.66deg);
+}
+
+.intro__bolhas--direita {
+  top: calc(100% - 197px);
+  left: calc(100% + 44px);
+  width: 744px;
+  height: 774px;
+  transform: translate(-50%, -50%) rotate(-116.36deg);
+}
+
+/* Fica na frente das bolhas */
+.intro__conteudo {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* Caixa = espaço do símbolo já girado. O margin negativo encosta o título como no Figma */
+.intro__simbolo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 319px;
+  height: 321px;
+  margin-bottom: -58px;
+}
+
+.intro__simbolo img {
+  width: 224px;
+  height: 233px;
+  transform: rotate(-36.95deg);
+}
+
+.intro__titulo {
+  color: var(--color-text-strong);
+  font-size: calc(96px * var(--a11y-font-scale, 1));
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: 0.1em;
+}
+
+.intro__subtitulo {
+  margin-top: 13px;
+  color: #000;
+  font-size: calc(32px * var(--a11y-font-scale, 1));
+  font-weight: 400;
+  line-height: normal;
+}
+
+.intro__acoes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  margin-top: 32px;
+}
+
+/* Ajustes do Figma só para a Intro: cantos de 20px e o botão cresce no hover (194×50 → 208×60) */
+.intro__acoes .intro__botao {
+  border-radius: 20px;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.intro__acoes .intro__botao:hover {
+  transform: scale(1.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro__acoes .intro__botao {
+    transition: none;
+  }
+
+  .intro__acoes .intro__botao:hover {
+    transform: none;
+  }
+}
+
+/* Celular: o Figma só tem desktop; mantemos a mesma composição, menor */
+@media (max-width: 720px) {
+  .intro__simbolo {
+    width: 200px;
+    height: 201px;
+    margin-bottom: -36px;
+  }
+
+  .intro__simbolo img {
+    width: 140px;
+    height: 146px;
+  }
+
+  .intro__titulo {
+    font-size: calc(48px * var(--a11y-font-scale, 1));
+  }
+
+  .intro__subtitulo {
+    font-size: calc(18px * var(--a11y-font-scale, 1));
+  }
+
+  .intro__bolhas--esquerda,
+  .intro__bolhas--direita {
+    width: 400px;
+    height: auto;
+  }
+}

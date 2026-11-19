@@ -1,0 +1,116 @@
+.lab-status-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 168px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.lab-status-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-elevated);
+}
+
+.lab-status-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lab-status-card__area {
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.lab-status-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-status-free-bg);
+  color: var(--color-status-free-text);
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+}
+
+.lab-status-card--em-aula .lab-status-card__badge {
+  background: var(--color-status-busy-bg);
+  color: var(--color-status-busy-text);
+}
+
+.lab-status-card--em-manutencao .lab-status-card__badge {
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
+}
+
+/* Ponto vermelho pulsante do Figma (em aula) */
+.lab-status-card__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-error);
+  animation: lab-status-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes lab-status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.lab-status-card__name {
+  margin-top: 8px;
+  font-size: calc(18px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+.lab-status-card__place {
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.lab-status-card__details {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed var(--color-border);
+}
+
+.lab-status-card__line {
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-status-card {
+    transition: none;
+  }
+
+  .lab-status-card:hover {
+    transform: none;
+  }
+
+  .lab-status-card__dot {
+    animation: none;
+  }
+}

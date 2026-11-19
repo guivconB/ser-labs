@@ -3,13 +3,19 @@ import express from 'express';
 import {
   createUser,
   loginUser,
+  changeOwnPassword,
   listUsers,
   getUser,
   updateUser,
   deleteUser,
+  forgotPassword,
+  resetPassword,
 } from '../controllers/userController.js';
 
-import { authMiddleware } from '../middlewares/authMiddleware.js';
+import {
+  authMiddleware,
+  authMiddlewareAllowPendingPassword,
+} from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
 const router = express.Router();
@@ -59,6 +65,17 @@ const router = express.Router();
  *         criado_em:
  *           type: string
  *           format: date-time
+ *     UsuarioResumo:
+ *       type: object
+ *       required: [id, nome, email, perfil, ativo]
+ *       properties:
+ *         id: { type: integer }
+ *         nome: { type: string }
+ *         email: { type: string }
+ *         matricula: { type: string, nullable: true }
+ *         perfil: { type: string, enum: [DOCENTE, TECNICO, COORDENACAO] }
+ *         area_id: { type: integer, nullable: true }
+ *         ativo: { type: boolean }
  *     Erro:
  *       type: object
  *       properties:
@@ -94,6 +111,62 @@ const router = express.Router();
  *         description: Email ou senha inválidos
  */
 router.post('/login', loginUser);
+
+/**
+ * @openapi
+ * /users/esqueci-senha:
+ *   post:
+ *     summary: Pedir o link de redefinição de senha por email
+ *     description: Rota pública. Se o email for de uma conta ativa, envia um link de uso único que vale por 60 minutos. A resposta é a mesma exista ou não a conta, para não revelar quais emails estão cadastrados. Um novo pedido invalida os links anteriores, e pedidos repetidos em menos de 1 minuto não geram outro email.
+ *     tags:
+ *       - Usuários
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email:
+ *                 type: string
+ *     responses:
+ *       '200':
+ *         description: Pedido registrado (o email só é enviado se a conta existir e estiver ativa)
+ *       '400':
+ *         description: email é obrigatório
+ */
+router.post('/esqueci-senha', forgotPassword);
+
+/**
+ * @openapi
+ * /users/redefinir-senha:
+ *   post:
+ *     summary: Criar uma nova senha com o token recebido por email
+ *     description: Rota pública. O token vem no link enviado por /users/esqueci-senha e só pode ser usado uma vez. Depois da troca, o usuário recebe um email avisando que a senha foi alterada.
+ *     tags:
+ *       - Usuários
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [token, senha_nova]
+ *             properties:
+ *               token:
+ *                 type: string
+ *               senha_nova:
+ *                 type: string
+ *                 minLength: 8
+ *                 maxLength: 72
+ *     responses:
+ *       '200':
+ *         description: Senha redefinida
+ *       '400':
+ *         description: Dados inválidos, ou link inválido, expirado ou já usado
+ */
+router.post('/redefinir-senha', resetPassword);
 
 /**
  * @openapi
@@ -145,7 +218,7 @@ router.post('/login', loginUser);
  *       '409':
  *         description: Email ou matrícula já cadastrados
  *   get:
- *     summary: Listar usuários (Técnico ou Coordenação)
+ *     summary: Listar usuários (somente Coordenação; campos de diretório minimizados)
  *     tags:
  *       - Usuários
  *     security:
@@ -161,14 +234,49 @@ router.post('/login', loginUser);
  *                 data:
  *                   type: array
  *                   items:
- *                     $ref: '#/components/schemas/Usuario'
+ *                     $ref: '#/components/schemas/UsuarioResumo'
  *       '401':
  *         description: Não autenticado
  *       '403':
  *         description: Perfil sem permissão
  */
 router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUser);
-router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUsers);
+router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
+
+/**
+ * @openapi
+ * /users/me/password:
+ *   put:
+ *     summary: Trocar a própria senha (primeiro acesso ou rotina)
+ *     description: Exige a senha atual (a temporária, no primeiro acesso) e encerra a obrigação de troca. Erros de senha respondem 400, nunca 401. É a única rota liberada para quem ainda está com a senha temporária; todas as outras respondem 403 com code PASSWORD_CHANGE_REQUIRED até a troca.
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [senha_atual, senha_nova]
+ *             properties:
+ *               senha_atual:
+ *                 type: string
+ *               senha_nova:
+ *                 type: string
+ *                 minLength: 8
+ *                 maxLength: 72
+ *     responses:
+ *       '200':
+ *         description: Senha alterada
+ *       '400':
+ *         description: Dados inválidos, senha atual incorreta ou nova senha igual à atual
+ *       '401':
+ *         description: Não autenticado
+ */
+// Única rota liberada para quem ainda está com a senha temporária
+router.put('/me/password', authMiddlewareAllowPendingPassword, changeOwnPassword);
 
 /**
  * @openapi
@@ -180,7 +288,7 @@ router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUs
  *       schema:
  *         type: integer
  *   get:
- *     summary: Buscar usuário por id
+ *     summary: Buscar o próprio usuário ou qualquer usuário como Coordenação
  *     tags:
  *       - Usuários
  *     security:
@@ -199,6 +307,8 @@ router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUs
  *         description: ID inválido
  *       '401':
  *         description: Não autenticado
+ *       '403':
+ *         description: Acesso permitido somente ao próprio perfil ou à Coordenação
  *       '404':
  *         description: Usuário não encontrado
  *   put:
@@ -222,6 +332,13 @@ router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listUs
  *     responses:
  *       '200':
  *         description: Usuário atualizado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   $ref: '#/components/schemas/Usuario'
  *       '400':
  *         description: Dados inválidos
  *       '401':

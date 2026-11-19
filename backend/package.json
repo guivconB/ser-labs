@@ -15,6 +15,7 @@
     "test:all": "npm run jest --silent -- --runInBand",
     "db:test:up": "docker compose --profile test up -d --wait db-test",
     "db:test:down": "docker compose --profile test rm --stop --force db-test",
+    "db:seed": "node src/scripts/seedHomologacao.js",
     "lint": "eslint src tests",
     "format": "prettier --write \"{src,tests}/**/*.js\"",
     "format:check": "prettier --check \"{src,tests}/**/*.js\""
@@ -28,7 +29,10 @@
     "dotenv": "^18.0.6",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.24.5"
+    "luxon": "^3.7.2",
+    "multer": "^2.5.0",
+    "mysql2": "^3.24.5",
+    "nodemailer": "^10.5.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

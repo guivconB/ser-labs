@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { SessionProvider } from '@/entities/user';
 import { getToken, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
@@ -10,14 +11,21 @@ const USERS = {
   COORDENACAO: { id: 1, nome: 'Coordenação Geral', perfil: 'COORDENACAO' },
 };
 
+function LocalAtual() {
+  return <p data-testid="local">{useLocation().pathname}</p>;
+}
+
 function renderShellWithPerfil(perfil, props = {}) {
   const user = USERS[perfil];
   saveSession({ token: makeToken({ id: user.id, perfil }), user });
   return render(
     <SessionProvider>
-      <AppShell titulo="Painel Teste" {...props}>
-        {({ activeTab }) => <div data-testid="active-tab">{activeTab}</div>}
-      </AppShell>
+      <MemoryRouter initialEntries={['/painel/docente']}>
+        <AppShell titulo="Painel Teste" {...props}>
+          {({ activeTab }) => <div data-testid="active-tab">{activeTab}</div>}
+        </AppShell>
+        <LocalAtual />
+      </MemoryRouter>
     </SessionProvider>,
   );
 }
@@ -27,11 +35,25 @@ describe('AppShell (Bloco B)', () => {
     window.localStorage.clear();
   });
 
-  it('exibe apenas as abas do Docente (Meus Laboratórios e Histórico)', () => {
+  it('mostra a logo da instituição no cabeçalho e no rodapé', () => {
+    renderShellWithPerfil('DOCENTE');
+
+    const cabecalho = screen.getByRole('banner');
+    expect(within(cabecalho).getByRole('img', { name: 'UNINASSAU' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('contentinfo')).getByRole('img', { name: 'UNINASSAU' }),
+    ).toBeInTheDocument();
+  });
+
+  it('exibe apenas as abas do Docente (Meus Laboratórios, Histórico e Calendário)', () => {
     renderShellWithPerfil('DOCENTE');
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Meus Laboratórios', 'Histórico']);
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      'Meus Laboratórios',
+      'Histórico',
+      'Calendário',
+    ]);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -43,10 +65,11 @@ describe('AppShell (Bloco B)', () => {
       'Painel ao vivo',
       'Laboratórios',
       'Aprovações',
+      'Calendário',
     ]);
   });
 
-  it('exibe todas as abas do Técnico mais Relatórios e Usuários para a Coordenação', () => {
+  it('exibe todas as abas do Técnico mais Relatórios, Turmas e Usuários para a Coordenação', () => {
     renderShellWithPerfil('COORDENACAO');
 
     const tabs = screen.getAllByRole('tab');
@@ -54,18 +77,31 @@ describe('AppShell (Bloco B)', () => {
       'Painel ao vivo',
       'Laboratórios',
       'Aprovações',
+      'Calendário',
       'Relatórios',
+      'Turmas',
       'Usuários',
     ]);
   });
 
-  it('permite alternar entre as abas do header', () => {
+  it('permite alternar entre as abas do header por clique e pelas setas do teclado', () => {
     renderShellWithPerfil('DOCENTE');
 
+    expect(screen.getByRole('link', { name: 'Pular para o conteúdo principal' })).toHaveAttribute(
+      'href',
+      '#main-content',
+    );
     expect(screen.getByTestId('active-tab')).toHaveTextContent('meus-labs');
-    fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+    const tabMeusLabs = screen.getByRole('tab', { name: 'Meus Laboratórios' });
+    const tabHistorico = screen.getByRole('tab', { name: 'Histórico' });
+
+    fireEvent.click(tabHistorico);
     expect(screen.getByTestId('active-tab')).toHaveTextContent('historico');
-    expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true');
+    expect(tabHistorico).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(tabHistorico, { key: 'ArrowLeft' });
+    expect(screen.getByTestId('active-tab')).toHaveTextContent('meus-labs');
+    expect(tabMeusLabs).toHaveFocus();
   });
 
   it('abre dropdowns de informações, mensagens, notificações e perfil e fecha com Escape', () => {
@@ -84,16 +120,27 @@ describe('AppShell (Bloco B)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('abre o menu do perfil, exibe Configurações e permite sair da conta', () => {
+  it('abre o menu do perfil e permite sair da conta', () => {
     renderShellWithPerfil('DOCENTE');
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
     expect(screen.getByRole('menu', { name: /Opções do perfil/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Configurações' }));
-    expect(screen.getByRole('status')).toHaveTextContent(/configurações da conta/i);
-
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sair da conta' }));
     expect(getToken()).toBeNull();
   });
+
+  it.each(['DOCENTE', 'TECNICO', 'COORDENACAO'])(
+    'o item Configurações do menu do perfil leva a /minha-conta (%s) e fecha o menu',
+    (perfil) => {
+      renderShellWithPerfil(perfil);
+      expect(screen.getByTestId('local')).toHaveTextContent('/painel/docente');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Configurações' }));
+
+      expect(screen.getByTestId('local')).toHaveTextContent('/minha-conta');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    },
+  );
 });

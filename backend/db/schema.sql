@@ -1,13 +1,17 @@
 -- SERLabs - schema MySQL 8
 -- Banco: serlabs_db
 
+-- O Docker roda este arquivo pelo cliente mysql, que por padrão lê o texto como latin1.
+-- Sem esta linha, os acentos dos dados iniciais ("Saúde", "Coordenação") ficam corrompidos.
+SET NAMES utf8mb4;
+
 CREATE TABLE areas (
   id TINYINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   codigo ENUM('SAUDE','TI') NOT NULL UNIQUE,
   nome VARCHAR(60) NOT NULL,
   antecedencia_min_horas SMALLINT UNSIGNED NOT NULL DEFAULT 72,
-  antecedencia_max_dias SMALLINT UNSIGNED NULL,          -- Saúde = 15; TI = NULL
-  lotacao_padrao SMALLINT UNSIGNED NULL,                 -- Saúde = 35
+  antecedencia_max_dias SMALLINT UNSIGNED NULL,              -- Saúde e TI = 15
+  lotacao_padrao SMALLINT UNSIGNED NULL,                 -- Capacidade máxima de alunos por grupo
   duracao_bloco_min SMALLINT UNSIGNED NULL,              -- Saúde = 50
   buffer_min SMALLINT UNSIGNED NOT NULL DEFAULT 5,
   max_datas_por_reserva SMALLINT UNSIGNED NOT NULL DEFAULT 10  -- trava de bloqueio em massa
@@ -15,7 +19,7 @@ CREATE TABLE areas (
 
 INSERT INTO areas (codigo, nome, antecedencia_max_dias, lotacao_padrao, duracao_bloco_min) VALUES
   ('SAUDE', 'Saúde', 15, 35, 50),
-  ('TI', 'Tecnologia da Informação', NULL, NULL, NULL);
+  ('TI', 'Tecnologia da Informação', 15, NULL, NULL);
 
 CREATE TABLE usuarios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
@@ -29,8 +33,37 @@ CREATE TABLE usuarios (
   turno ENUM('MANHA','TARDE','NOITE') NULL,              -- Técnico
   area_id TINYINT UNSIGNED NULL,                         -- área de atuação (técnico/coordenação)
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  must_change_password BOOLEAN NOT NULL DEFAULT FALSE,   -- TRUE enquanto a senha for a temporária
+  anonimizado_em DATETIME NULL,                          -- preenchido quando o titular solicita exclusão/anonimização (LGPD)
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (area_id) REFERENCES areas(id)
+);
+
+-- Registro de consentimento explícito do titular (LGPD Art. 7º e 8º)
+CREATE TABLE consentimentos_lgpd (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  tipo ENUM('TERMOS_USO', 'POLITICA_PRIVACIDADE') NOT NULL,
+  versao VARCHAR(20) NOT NULL,
+  aceito BOOLEAN NOT NULL DEFAULT TRUE,
+  ip_origem VARCHAR(45) NULL,
+  user_agent VARCHAR(255) NULL,
+  aceito_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_consentimentos_usuario (usuario_id, tipo, aceito_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+);
+
+-- "Esqueci a senha": cada pedido gera um token de uso único enviado por email.
+-- Só o hash (SHA-256) é guardado; o token em si existe apenas no link.
+CREATE TABLE tokens_redefinicao_senha (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expira_em DATETIME NOT NULL,
+  usado_em DATETIME NULL,                                -- preenchido ao usar ou ao ser substituído por um pedido novo
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_usuario (usuario_id, criado_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
 CREATE TABLE laboratorios (
@@ -40,6 +73,9 @@ CREATE TABLE laboratorios (
   localizacao VARCHAR(120) NULL,
   capacidade SMALLINT UNSIGNED NOT NULL,
   descricao TEXT NULL,
+  foto_url VARCHAR(500) NULL,
+  foto_blob LONGBLOB NULL,
+  foto_mime VARCHAR(50) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
   UNIQUE (area_id, nome),
   FOREIGN KEY (area_id) REFERENCES areas(id)
@@ -73,10 +109,11 @@ CREATE TABLE equipamentos (
 -- Reserva do docente: um laboratório, várias datas (ver reserva_blocos)
 CREATE TABLE reservas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  codigo VARCHAR(20) NULL UNIQUE,
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
-  -- Saúde (texto livre; obrigatórios via aplicação quando área = SAUDE)
+  -- curso é obrigatório para todas as áreas; disciplina é obrigatória para Saúde (validação da aplicação)
   curso VARCHAR(120) NULL,
   disciplina VARCHAR(120) NULL,
   qtd_alunos SMALLINT UNSIGNED NULL,
@@ -87,17 +124,63 @@ CREATE TABLE reservas (
   FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
 );
 
+-- Eventos persistidos junto com a mutação de domínio e processados após o commit.
+CREATE TABLE notification_outbox (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  event_type VARCHAR(64) NOT NULL,
+  reservation_id INT UNSIGNED NOT NULL,
+  actor_id INT UNSIGNED NULL,
+  idempotency_key VARCHAR(191) NOT NULL,
+  payload JSON NOT NULL,
+  status ENUM('PENDING', 'PROCESSING', 'SENT') NOT NULL DEFAULT 'PENDING',
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  available_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  processing_started_at DATETIME(3) NULL,
+  sent_at DATETIME(3) NULL,
+  last_error TEXT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  CONSTRAINT uq_notification_outbox_idempotency_key UNIQUE (idempotency_key),
+  INDEX idx_notification_outbox_available (status, available_at, id),
+  INDEX idx_notification_outbox_processing (status, processing_started_at, id),
+  INDEX idx_notification_outbox_reservation (reservation_id, created_at),
+  FOREIGN KEY (reservation_id) REFERENCES reservas(id),
+  FOREIGN KEY (actor_id) REFERENCES usuarios(id) ON DELETE SET NULL
+);
+
 -- Documento associado à reserva (LabPap); texto livre, 0..1 por reserva
 CREATE TABLE paps (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   reserva_id INT UNSIGNED NOT NULL UNIQUE,
-  codigo VARCHAR(30) NOT NULL,
+  codigo VARCHAR(30) NULL,
   descricao TEXT NULL,
+  nome_arquivo VARCHAR(255) NULL,
+  mime_type VARCHAR(100) NULL,
+  tamanho_bytes INT UNSIGNED NULL,
+  conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
 );
 
--- Cada linha = uma data/horário reservado. Turmas > 35 (Saúde) geram vários grupos na mesma data.
+CREATE TABLE turmas (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  docente_id INT UNSIGNED NOT NULL,
+  curso VARCHAR(120) NOT NULL,
+  disciplina VARCHAR(120) NULL,
+  periodo VARCHAR(30) NULL,
+  turma VARCHAR(60) NOT NULL,
+  qtd_alunos SMALLINT UNSIGNED NOT NULL,
+  lider VARCHAR(120) NULL,
+  turno ENUM('MANHA','TARDE','NOITE') NULL,
+  modalidade VARCHAR(60) NULL,
+  horario VARCHAR(120) NULL,
+  dias_semana VARCHAR(60) NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
+  INDEX idx_turmas_docente (docente_id, ativo)
+);
+
+-- Cada linha = um grupo em uma data/horário. PENDENTE e APROVADA ocupam horário.
 CREATE TABLE reserva_blocos (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   reserva_id INT UNSIGNED NOT NULL,
@@ -105,9 +188,9 @@ CREATE TABLE reserva_blocos (
   data DATE NOT NULL,
   hora_inicio TIME NOT NULL,
   hora_fim TIME NOT NULL,
-  grupo TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  grupo SMALLINT UNSIGNED NOT NULL DEFAULT 1,
   qtd_alunos SMALLINT UNSIGNED NULL,
-  ativo BOOLEAN NOT NULL DEFAULT TRUE,                   -- FALSE se rejeitada/cancelada
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
   CHECK (hora_fim > hora_inicio),
   UNIQUE (reserva_id, data, grupo, hora_inicio),
   INDEX idx_conflito (laboratorio_id, data, hora_inicio, hora_fim),
@@ -125,6 +208,34 @@ CREATE TABLE aprovacoes (
   decidido_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id),
   FOREIGN KEY (avaliador_id) REFERENCES usuarios(id)
+);
+
+CREATE TABLE uso_laboratorio (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  reserva_bloco_id INT UNSIGNED NOT NULL UNIQUE,
+  laboratorio_id INT UNSIGNED NOT NULL,
+  iniciado_em DATETIME NOT NULL,
+  iniciado_por INT UNSIGNED NOT NULL,
+  encerrado_em DATETIME NULL,
+  encerrado_por INT UNSIGNED NULL,
+  INDEX idx_uso_laboratorio_aberto (laboratorio_id, encerrado_em),
+  FOREIGN KEY (reserva_bloco_id) REFERENCES reserva_blocos(id) ON DELETE CASCADE,
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id),
+  FOREIGN KEY (iniciado_por) REFERENCES usuarios(id) ON DELETE CASCADE,
+  FOREIGN KEY (encerrado_por) REFERENCES usuarios(id) ON DELETE SET NULL
+);
+
+CREATE TABLE feedbacks (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  reserva_bloco_id INT UNSIGNED NOT NULL,
+  usuario_id INT UNSIGNED NOT NULL,
+  nota TINYINT UNSIGNED NOT NULL,
+  comentario VARCHAR(500) NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CHECK (nota BETWEEN 1 AND 5),
+  UNIQUE (reserva_bloco_id, usuario_id),
+  FOREIGN KEY (reserva_bloco_id) REFERENCES reserva_blocos(id) ON DELETE CASCADE,
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
 CREATE TABLE ocorrencias (
