@@ -97,8 +97,10 @@ export function validateTurma(body) {
   return { data };
 }
 
-export const getMinhasTurmas = (id) => turmaModel.findMine(id);
-export const getTurmas = () => turmaModel.findAll();
+export const getMinhasTurmas = (id, unidadeId = undefined) =>
+  unidadeId !== undefined ? turmaModel.findMine(id, unidadeId) : turmaModel.findMine(id);
+export const getTurmas = (unidadeId = undefined) =>
+  unidadeId !== undefined ? turmaModel.findAll(unidadeId) : turmaModel.findAll();
 async function validateDocente(docenteId) {
   const docente = await userModel.findById(docenteId);
   if (!docente || docente.perfil !== 'DOCENTE') {
@@ -113,10 +115,14 @@ export async function createTurma(data) {
   return await turmaModel.create({ ...data, ativo: true });
 }
 
-export async function updateTurma(id, data) {
+export async function updateTurma(id, data, unidadeId = undefined) {
   await validateDocente(data.docente_id);
-  const existing = await turmaModel.findById(id);
+  const existing =
+    unidadeId !== undefined
+      ? await turmaModel.findById(id, unidadeId)
+      : await turmaModel.findById(id);
   if (!existing) return null;
   return await turmaModel.update(id, { ...data, ativo: data.ativo ?? existing.ativo });
 }
-export const deleteTurma = (id) => turmaModel.remove(id);
+export const deleteTurma = (id, unidadeId = undefined) =>
+  unidadeId !== undefined ? turmaModel.remove(id, unidadeId) : turmaModel.remove(id);

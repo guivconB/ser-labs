@@ -71,4 +71,42 @@ describe('turmaModel', () => {
     await expect(turmaModel.remove(8)).resolves.toBe(true);
     expect(query.mock.calls[0][1]).toEqual([...Object.values(data), 8]);
   });
+
+  it('filtra e grava unidade_id quando informado em findMine, findAll, create, findById e remove', async () => {
+    query
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce({ insertId: 9 })
+      .mockResolvedValueOnce([{ id: 9, unidade_id: 2 }])
+      .mockResolvedValueOnce([{ id: 9, unidade_id: 2 }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce({ affectedRows: 1 });
+
+    await turmaModel.findMine(3, 2);
+    expect(query.mock.calls[0][1]).toEqual([3, 2]);
+
+    await turmaModel.findAll(2);
+    expect(query.mock.calls[1][1]).toEqual([2]);
+
+    await expect(
+      turmaModel.create({
+        unidade_id: 2,
+        docente_id: 3,
+        curso: 'TI',
+        disciplina: null,
+        periodo: null,
+        turma: 'B',
+        qtd_alunos: 25,
+        lider: null,
+        turno: null,
+        modalidade: null,
+        horario: null,
+        dias_semana: null,
+      }),
+    ).resolves.toEqual({ id: 9, unidade_id: 2 });
+
+    await expect(turmaModel.findById(9, 2)).resolves.toEqual({ id: 9, unidade_id: 2 });
+    await expect(turmaModel.findById(9, 99)).resolves.toBeNull();
+    await expect(turmaModel.remove(9, 2)).resolves.toBe(true);
+  });
 });

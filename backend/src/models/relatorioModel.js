@@ -1,6 +1,8 @@
 import { query } from '../config/db.js';
 
-export async function getHorasPorArea({ mes_ano }) {
+export async function getHorasPorArea({ mes_ano, unidade_id }) {
+  const unitCondition =
+    unidade_id !== undefined && unidade_id !== null ? 'AND l.unidade_id = ?' : '';
   const sql = `
     SELECT
       a.codigo AS area_codigo,
@@ -13,7 +15,7 @@ export async function getHorasPorArea({ mes_ano }) {
         END
       ), 0) AS horas_reservadas
     FROM areas a
-    LEFT JOIN laboratorios l ON l.area_id = a.id AND l.ativo = TRUE
+    LEFT JOIN laboratorios l ON l.area_id = a.id AND l.ativo = TRUE ${unitCondition}
     LEFT JOIN reserva_blocos rb
       ON rb.laboratorio_id = l.id
       AND rb.ativo = TRUE
@@ -25,16 +27,23 @@ export async function getHorasPorArea({ mes_ano }) {
     ORDER BY a.id
   `;
 
-  return await query(sql, [mes_ano]);
+  const params =
+    unidade_id !== undefined && unidade_id !== null ? [unidade_id, mes_ano] : [mes_ano];
+  return await query(sql, params);
 }
 
-export async function getDocentesTop({ mes_ano, area_codigo = null }) {
+export async function getDocentesTop({ mes_ano, area_codigo = null, unidade_id }) {
   const conditions = [
     "r.status = 'APROVADA'",
     'rb.ativo = TRUE',
     "DATE_FORMAT(rb.data, '%Y-%m') = ?",
   ];
   const params = [mes_ano];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -59,13 +68,18 @@ export async function getDocentesTop({ mes_ano, area_codigo = null }) {
   return await query(sql, params);
 }
 
-export async function getHorariosPico({ mes_ano, area_codigo = null }) {
+export async function getHorariosPico({ mes_ano, area_codigo = null, unidade_id }) {
   const conditions = [
     "r.status = 'APROVADA'",
     'rb.ativo = TRUE',
     "DATE_FORMAT(rb.data, '%Y-%m') = ?",
   ];
   const params = [mes_ano];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -89,7 +103,7 @@ export async function getHorariosPico({ mes_ano, area_codigo = null }) {
   return await query(sql, params);
 }
 
-export async function getContagemPorStatus({ mes_ano, area_codigo = null }) {
+export async function getContagemPorStatus({ mes_ano, area_codigo = null, unidade_id }) {
   const conditions = [
     `EXISTS (
       SELECT 1 FROM reserva_blocos rb
@@ -97,6 +111,11 @@ export async function getContagemPorStatus({ mes_ano, area_codigo = null }) {
     )`,
   ];
   const params = [mes_ano];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -117,7 +136,7 @@ export async function getContagemPorStatus({ mes_ano, area_codigo = null }) {
   return await query(sql, params);
 }
 
-export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null }) {
+export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null, unidade_id }) {
   const conditions = [
     `EXISTS (
       SELECT 1 FROM reserva_blocos rb
@@ -125,6 +144,11 @@ export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null }) {
     )`,
   ];
   const params = [mes_ano];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -145,9 +169,14 @@ export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null }) {
   return rows[0]?.tempo_medio_horas ?? null;
 }
 
-export async function getDadosExportacao({ mes_ano, area_codigo = null }) {
+export async function getDadosExportacao({ mes_ano, area_codigo = null, unidade_id }) {
   const conditions = ["DATE_FORMAT(rb.data, '%Y-%m') = ?"];
   const params = [mes_ano];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');

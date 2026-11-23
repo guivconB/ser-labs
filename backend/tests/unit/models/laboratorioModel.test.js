@@ -33,6 +33,23 @@ describe('laboratorioModel', () => {
       expect(paramsDaChamada(1)).toEqual([7]);
       expect(result).toEqual(buildLaboratorio({ id: 7 }));
     });
+
+    it('insere unidade_id explícito quando fornecido', async () => {
+      query
+        .mockResolvedValueOnce({ insertId: 8 })
+        .mockResolvedValueOnce([linhaDoBanco({ id: 8, unidade_id: 2 })]);
+
+      const result = await laboratorioModel.create({
+        unidade_id: 2,
+        area_id: 1,
+        nome: 'Lab Manaus',
+        capacidade: 30,
+      });
+
+      expect(sqlDaChamada(0)).toMatch(/INSERT INTO laboratorios \(unidade_id,/);
+      expect(paramsDaChamada(0)).toEqual([2, 1, 'Lab Manaus', null, 30, null]);
+      expect(result).toMatchObject({ id: 8, unidade_id: 2 });
+    });
   });
 
   describe('findAll', () => {
@@ -64,13 +81,36 @@ describe('laboratorioModel', () => {
       expect(sqlDaChamada()).toMatch(/JOIN areas a ON a\.id = l\.area_id/);
     });
 
-    it('aceita só o filtro de ativo', async () => {
-      query.mockResolvedValueOnce([]);
+    it('aceita só o filtro de ativo e também filtra por unidade_id', async () => {
+      query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
       await laboratorioModel.findAll({ ativo: true });
+      expect(sqlDaChamada(0)).toMatch(/WHERE l\.ativo = \?/);
+      expect(paramsDaChamada(0)).toEqual([true]);
 
-      expect(sqlDaChamada()).toMatch(/WHERE l\.ativo = \?/);
-      expect(paramsDaChamada()).toEqual([true]);
+      await laboratorioModel.findAll({ unidade_id: 2, ativo: true });
+      expect(sqlDaChamada(1)).toMatch(/l\.unidade_id = \?/);
+      expect(paramsDaChamada(1)).toEqual([2, true]);
+    });
+  });
+
+  describe('escopo por unidade em findById, deactivateById, reactivateById e findLiveStatus', () => {
+    it('filtra por unidadeId quando informado', async () => {
+      query
+        .mockResolvedValueOnce([linhaDoBanco({ id: 5, unidade_id: 2 })])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce({ affectedRows: 1 })
+        .mockResolvedValueOnce({ affectedRows: 1 })
+        .mockResolvedValueOnce([{ laboratorio_id: 5 }]);
+
+      await expect(laboratorioModel.findById(5, 2)).resolves.toMatchObject({
+        id: 5,
+        unidade_id: 2,
+      });
+      await expect(laboratorioModel.findById(5, 99)).resolves.toBeNull();
+      await expect(laboratorioModel.deactivateById(5, 2)).resolves.toBe(true);
+      await expect(laboratorioModel.reactivateById(5, 2)).resolves.toBe(true);
+      await expect(laboratorioModel.findLiveStatus(2)).resolves.toEqual([{ laboratorio_id: 5 }]);
     });
   });
 

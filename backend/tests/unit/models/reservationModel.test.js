@@ -67,14 +67,76 @@ describe('reservationModel', () => {
     expect(query.mock.calls[0][1]).toEqual([3, '2026-11-11 12:00:00']);
   });
 
-  it('busca regras da área pelo laboratório', async () => {
-    query.mockResolvedValue([rules]);
+  it('busca regras da área pelo laboratório, com ou sem unidade_id', async () => {
+    query.mockResolvedValueOnce([rules]).mockResolvedValueOnce([rules]);
 
     await expect(reservationModel.getLaboratoryRules(7)).resolves.toEqual(rules);
     expect(query.mock.calls[0][0]).toMatch(/JOIN areas a ON a\.id = l\.area_id/);
     // Sem este campo a validação dos blocos de 50 min de Saúde não roda
     expect(query.mock.calls[0][0]).toMatch(/a\.duracao_bloco_min/);
     expect(query).toHaveBeenCalledWith(expect.stringContaining('WHERE l.id = ?'), [7]);
+
+    await expect(reservationModel.getLaboratoryRules(7, 2)).resolves.toEqual(rules);
+    expect(query.mock.calls[1][1]).toEqual([7, 2]);
+  });
+
+  it('filtra e valida unidade_id em create, findWithFilters, findById, findMine, findPapFile, approveById, rejectById e cancelById', async () => {
+    // create rejeita laboratório de outra unidade
+    connection.execute.mockResolvedValueOnce([[{ ...rules, unidade_id: 1 }], []]);
+    await expect(
+      reservationModel.create(connection, {
+        unidade_id: 2,
+        docente_id: 3,
+        laboratorio_id: 7,
+        horarios: [{ data: '2026-12-01', hora_inicio: '10:00', hora_fim: '10:50' }],
+      }),
+    ).rejects.toMatchObject({ code: 'LABORATORY_NOT_FOUND' });
+
+    // findWithFilters com unidade_id
+    query.mockResolvedValueOnce([]);
+    await reservationModel.findWithFilters({ unidade_id: 2, status: 'PENDENTE' });
+    expect(query.mock.calls[0][1]).toEqual([2, 'PENDENTE']);
+
+    // findById com unidadeId
+    query.mockResolvedValueOnce([]);
+    await expect(reservationModel.findById(8, 2)).resolves.toBeNull();
+    expect(query.mock.calls[1][1]).toEqual([8, 2]);
+
+    // findMine com unidade_id
+    query.mockResolvedValueOnce([]);
+    await reservationModel.findMine(
+      3,
+      'proximas',
+      DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Manaus' }),
+      { unidade_id: 2, timezone: 'America/Manaus' },
+    );
+    expect(query.mock.calls[2][1]).toEqual([3, 2, '2026-11-11 12:00:00']);
+
+    // findPapFile com unidadeId
+    query.mockResolvedValueOnce([]);
+    await expect(reservationModel.findPapFile(8, 2)).resolves.toBeNull();
+    expect(query.mock.calls[3][1]).toEqual([8, 2]);
+
+    // approveById e cancelById retornam false se reserva for de outra unidade
+    connection.execute.mockResolvedValueOnce([
+      [{ id: 8, unidade_id: 1, status: 'PENDENTE', laboratorio_id: 7, laboratorio_ativo: 1 }],
+      [],
+    ]);
+    await expect(reservationModel.approveById(connection, 8, 4, null, null, 2)).resolves.toBe(
+      false,
+    );
+
+    connection.execute.mockResolvedValueOnce([
+      [{ id: 8, unidade_id: 1, docente_id: 3, status: 'PENDENTE' }],
+      [],
+    ]);
+    await expect(
+      reservationModel.cancelById(connection, 8, {
+        usuarioId: 3,
+        perfil: 'DOCENTE',
+        unidadeId: 2,
+      }),
+    ).resolves.toBe(false);
   });
 
   it('cria reserva pendente com blocos ativos para reservar o horário imediatamente', async () => {

@@ -16,6 +16,20 @@ function respondWithError(res, error) {
   return res.status(STATUS_POR_CODIGO[error.code]).json({ error: error.message });
 }
 
+function getScopedOptions(req) {
+  const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+  const scopedUnit =
+    unidadeId !== undefined && unidadeId !== null && Number(unidadeId) !== 1
+      ? Number(unidadeId)
+      : undefined;
+  const timezone = req?.user?.timezone;
+
+  if (scopedUnit !== undefined || timezone) {
+    return { unidadeId: scopedUnit, timezone };
+  }
+  return undefined;
+}
+
 export async function iniciar(req, res, next) {
   try {
     const blocoId = Number(req.params.id);
@@ -23,7 +37,11 @@ export async function iniciar(req, res, next) {
       return res.status(400).json({ error: 'ID do bloco inválido' });
     }
 
-    const data = await reservaBlocoService.iniciarAula(blocoId, Number(req.user.id));
+    const options = getScopedOptions(req);
+    const data =
+      options !== undefined
+        ? await reservaBlocoService.iniciarAula(blocoId, Number(req.user.id), null, options)
+        : await reservaBlocoService.iniciarAula(blocoId, Number(req.user.id));
 
     return res.status(200).json({
       message: 'Aula iniciada com sucesso',
@@ -41,7 +59,11 @@ export async function finalizar(req, res, next) {
       return res.status(400).json({ error: 'ID do bloco inválido' });
     }
 
-    const data = await reservaBlocoService.finalizarAula(blocoId, Number(req.user.id));
+    const options = getScopedOptions(req);
+    const data =
+      options !== undefined
+        ? await reservaBlocoService.finalizarAula(blocoId, Number(req.user.id), null, options)
+        : await reservaBlocoService.finalizarAula(blocoId, Number(req.user.id));
 
     return res.status(200).json({
       message: 'Aula finalizada com sucesso',

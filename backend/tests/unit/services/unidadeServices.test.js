@@ -1,0 +1,83 @@
+import { jest } from '@jest/globals';
+
+jest.unstable_mockModule('../../../src/models/unidadeModel.js', () => ({
+  findByUsuario: jest.fn(),
+  findAll: jest.fn(),
+  findById: jest.fn(),
+  create: jest.fn(),
+  updateById: jest.fn(),
+}));
+
+const unidadeModel = await import('../../../src/models/unidadeModel.js');
+const unidadeService = await import('../../../src/services/unidadeServices.js');
+
+describe('unidadeServices', () => {
+  describe('validateUnidade', () => {
+    const valida = {
+      codigo: 'mao',
+      nome: ' Unidade Manaus ',
+      cidade: ' Manaus ',
+      uf: 'am',
+      timezone: 'America/Manaus',
+    };
+
+    it('normaliza campos válidos e aplica padrão de timezone e instituição', () => {
+      const { data, error } = unidadeService.validateUnidade(valida);
+      expect(error).toBeUndefined();
+      expect(data).toEqual({
+        instituicao_id: 1,
+        codigo: 'MAO',
+        nome: 'Unidade Manaus',
+        cidade: 'Manaus',
+        uf: 'AM',
+        timezone: 'America/Manaus',
+      });
+
+      const semTz = unidadeService.validateUnidade({ ...valida, timezone: '' });
+      expect(semTz.data.timezone).toBe('America/Maceio');
+    });
+
+    it.each([
+      ['corpo inválido', null, /Dados da unidade inválidos/],
+      ['faltando obrigatórios', { codigo: 'AJU' }, /obrigatórios/],
+      ['código inválido', { ...valida, codigo: 'AJU @!' }, /alfanuméricos/],
+      ['nome longo demais', { ...valida, nome: 'x'.repeat(121) }, /no máximo 120/],
+      ['cidade longa demais', { ...valida, cidade: 'x'.repeat(81) }, /no máximo 80/],
+      ['UF inválida', { ...valida, uf: 'SERGIPE' }, /2 letras/],
+      ['timezone inválido', { ...valida, timezone: 'Continente/CidadeFalsa' }, /timezone inválido/],
+      ['instituicao_id inválido', { ...valida, instituicao_id: 0 }, /instituicao_id inválido/],
+      ['ativo não booleano', { ...valida, ativo: 'sim' }, /booleano/, { partial: true }],
+    ])('rejeita %s', (_caso, body, regex, opts = {}) => {
+      const { error } = unidadeService.validateUnidade(body, opts);
+      expect(error).toMatch(regex);
+    });
+  });
+
+  it('delega operações de leitura, criação e atualização para unidadeModel', async () => {
+    unidadeModel.findByUsuario.mockResolvedValue([{ id: 1 }]);
+    await expect(unidadeService.getMinhasUnidades(3)).resolves.toEqual([{ id: 1 }]);
+
+    unidadeModel.findAll.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    await expect(unidadeService.getUnidades({ ativo: true })).resolves.toHaveLength(2);
+
+    unidadeModel.findById.mockResolvedValue({ id: 1, ativo: true });
+    await expect(unidadeService.getUnidadeById(1)).resolves.toEqual({ id: 1, ativo: true });
+
+    unidadeModel.create.mockResolvedValue({ id: 2, codigo: 'MAO' });
+    await expect(unidadeService.createUnidade({ codigo: 'MAO' })).resolves.toEqual({
+      id: 2,
+      codigo: 'MAO',
+    });
+
+    unidadeModel.findById.mockResolvedValueOnce(null);
+    await expect(unidadeService.updateUnidade(99, { nome: 'X' })).resolves.toBeNull();
+
+    unidadeModel.findById.mockResolvedValueOnce({ id: 2, ativo: true });
+    unidadeModel.updateById.mockResolvedValueOnce({ id: 2, nome: 'Atualizada', ativo: true });
+    await expect(unidadeService.updateUnidade(2, { nome: 'Atualizada' })).resolves.toEqual({
+      id: 2,
+      nome: 'Atualizada',
+      ativo: true,
+    });
+  });
+});

@@ -26,7 +26,6 @@ const ERRO_DE_CONSTRAINT_NA_CRIACAO = {
   ],
 };
 
-// Responde o erro de negócio e devolve a resposta; devolve null se o erro for inesperado.
 function respondWithReservationError(res, error) {
   if (!Object.hasOwn(STATUS_POR_CODIGO, error.code ?? '')) return null;
 
@@ -42,6 +41,14 @@ function respondWithCreationConstraintError(res, error) {
 
 function isValidReservationId(id) {
   return Number.isSafeInteger(id) && id > 0 && id <= 4_294_967_295;
+}
+
+function getScopedUnidadeId(req) {
+  const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+  if (unidadeId === undefined || unidadeId === null || Number(unidadeId) === 1) {
+    return undefined;
+  }
+  return Number(unidadeId);
 }
 
 function getJustification(req, res) {
@@ -132,7 +139,8 @@ export async function createReservation(req, res, next) {
       return res.status(400).json({ error: 'laboratorio_id inválido ou não informado' });
     }
 
-    const reservation = await reservationService.createReservation({
+    const unidadeId = getScopedUnidadeId(req);
+    const payload = {
       docente_id: docenteId,
       laboratorio_id: laboratorioId,
       curso,
@@ -141,7 +149,11 @@ export async function createReservation(req, res, next) {
       observacao,
       pap,
       horarios,
-    });
+    };
+    if (unidadeId !== undefined) payload.unidade_id = unidadeId;
+    if (req.user?.timezone) payload.timezone = req.user.timezone;
+
+    const reservation = await reservationService.createReservation(payload);
 
     return res.status(201).json({
       message: 'Reserva criada com sucesso',
@@ -173,12 +185,14 @@ export async function listReservations(req, res) {
   if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
     return res.status(400).json({ error: 'data deve estar no formato AAAA-MM-DD' });
   }
+  const unidadeId = getScopedUnidadeId(req);
   const filters = {
     status,
     area,
     laboratorio_id: laboratorio_id ? Number(laboratorio_id) : undefined,
     data,
     area_id: req.user.perfil === 'TECNICO' ? req.user.area_id : undefined,
+    ...(unidadeId !== undefined ? { unidade_id: unidadeId } : {}),
   };
   const reservations = await reservationService.getReservations(filters);
 
@@ -190,7 +204,14 @@ export async function listReservations(req, res) {
 
 export async function listMine(req, res, next) {
   try {
-    const reservations = await reservationService.getMine(Number(req.user.id), req.query.periodo);
+    const unidadeId = getScopedUnidadeId(req);
+    const hasOptions = unidadeId !== undefined || Boolean(req.user?.timezone);
+    const reservations = hasOptions
+      ? await reservationService.getMine(Number(req.user.id), req.query?.periodo, null, {
+          unidade_id: unidadeId,
+          timezone: req.user?.timezone,
+        })
+      : await reservationService.getMine(Number(req.user.id), req.query?.periodo);
     return res.status(200).json({
       message: 'Minhas reservas retornadas com sucesso',
       data: reservations,
@@ -208,7 +229,11 @@ export async function downloadPap(req, res) {
   if (req.user.perfil === 'TECNICO' && req.user.area_id == null) {
     return res.status(403).json({ error: 'Técnico sem área atribuída' });
   }
-  const pap = await reservationService.getPapFile(reservationId);
+  const unidadeId = getScopedUnidadeId(req);
+  const pap =
+    unidadeId !== undefined
+      ? await reservationService.getPapFile(reservationId, unidadeId)
+      : await reservationService.getPapFile(reservationId);
   if (!pap) return res.status(404).json({ error: 'PAP não encontrado' });
   if (req.user.perfil === 'DOCENTE' && Number(pap.docente_id) !== Number(req.user.id)) {
     return res.status(403).json({ error: 'Você não pode visualizar esta PAP' });
@@ -235,9 +260,18 @@ export async function getReservation(req, res) {
     return res.status(403).json({ error: 'Técnico sem área atribuída' });
   }
 
-  const reservation = await reservationService.getReservationById(reservationId);
+  const unidadeId = getScopedUnidadeId(req);
+  const reservation =
+    unidadeId !== undefined
+      ? await reservationService.getReservationById(reservationId, unidadeId)
+      : await reservationService.getReservationById(reservationId);
 
-  if (!reservation) {
+  if (
+    !reservation ||
+    (reservation.unidade_id != null &&
+      req.unidadeId != null &&
+      Number(reservation.unidade_id) !== Number(req.unidadeId))
+  ) {
     return res.status(404).json({ error: 'Reserva não encontrada' });
   }
 
@@ -269,11 +303,16 @@ export async function approveReservation(req, res, next) {
     const justification = getJustification(req, res);
     if (justification === undefined) return res;
 
-    const approved = await reservationService.approveReservation(
-      reservationId,
-      req.user,
-      justification,
-    );
+    const unidadeId = getScopedUnidadeId(req);
+    const approved =
+      unidadeId !== undefined
+        ? await reservationService.approveReservation(
+            reservationId,
+            req.user,
+            justification,
+            unidadeId,
+          )
+        : await reservationService.approveReservation(reservationId, req.user, justification);
     if (!approved) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
@@ -294,11 +333,16 @@ export async function rejectReservation(req, res, next) {
     const justification = getRejectionJustification(req, res);
     if (justification === undefined) return res;
 
-    const rejected = await reservationService.rejectReservation(
-      reservationId,
-      req.user,
-      justification,
-    );
+    const unidadeId = getScopedUnidadeId(req);
+    const rejected =
+      unidadeId !== undefined
+        ? await reservationService.rejectReservation(
+            reservationId,
+            req.user,
+            justification,
+            unidadeId,
+          )
+        : await reservationService.rejectReservation(reservationId, req.user, justification);
     if (!rejected) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
@@ -317,7 +361,11 @@ export async function cancelReservation(req, res, next) {
       return res.status(400).json({ error: 'ID da reserva inválido' });
     }
 
-    const cancelled = await reservationService.cancelReservation(reservationId, req.user);
+    const unidadeId = getScopedUnidadeId(req);
+    const cancelled =
+      unidadeId !== undefined
+        ? await reservationService.cancelReservation(reservationId, req.user, null, unidadeId)
+        : await reservationService.cancelReservation(reservationId, req.user);
 
     if (!cancelled) {
       return res.status(404).json({ error: 'Reserva não encontrada' });

@@ -18,7 +18,7 @@ function userSummary(user) {
 
 export async function createUser(req, res, next) {
   try {
-    const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
+    const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id, unidade_id } =
       req.body ?? {};
 
     if (!nome || !email || !perfil) {
@@ -39,7 +39,8 @@ export async function createUser(req, res, next) {
       });
     }
 
-    const result = await userService.createUser({
+    const activeUnidadeId = unidade_id ?? req.unidadeId ?? req.user?.unidade_id;
+    const createPayload = {
       nome,
       email,
       perfil,
@@ -48,7 +49,12 @@ export async function createUser(req, res, next) {
       setor,
       turno,
       area_id,
-    });
+    };
+    if (activeUnidadeId !== undefined && activeUnidadeId !== 1) {
+      createPayload.unidade_id = Number(activeUnidadeId);
+    }
+
+    const result = await userService.createUser(createPayload);
 
     return res.status(201).json({
       message: 'Conta criada',
@@ -181,7 +187,11 @@ export async function resetPassword(req, res, next) {
 }
 
 export async function listUsers(req, res) {
-  const users = await userService.getUsers();
+  const unidadeId = req.unidadeId ?? req.user?.unidade_id;
+  const users =
+    unidadeId !== undefined && Number(unidadeId) !== 1
+      ? await userService.getUsers(Number(unidadeId))
+      : await userService.getUsers();
 
   return res.status(200).json({
     message: 'Lista de usuários retornada com sucesso',
