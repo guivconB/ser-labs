@@ -14,6 +14,7 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   deactivateById: jest.fn(),
   findPasswordHashById: jest.fn(),
   updatePasswordById: jest.fn(),
+  countActiveByPerfil: jest.fn(),
 }));
 
 jest.unstable_mockModule('../../src/models/lgpdModel.js', () => ({
@@ -28,6 +29,7 @@ const lgpdModel = await import('../../src/models/lgpdModel.js');
 const { default: app } = await import('../../src/app.js');
 
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
+const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -229,6 +231,48 @@ describe('API /api/lgpd', () => {
         .set('Authorization', bearer(DOCENTE))
         .send({ senha_atual: 'MinhaSenha123', confirmacao: true })
         .expect(404);
+    });
+
+    it('bloqueia com 409 quando for a única conta de Coordenação ativa', async () => {
+      userModel.findActiveById.mockResolvedValue({
+        id: 1,
+        perfil: 'COORDENACAO',
+        area_id: null,
+        ativo: 1,
+        must_change_password: 0,
+      });
+      userModel.findPasswordHashById.mockResolvedValueOnce(await bcrypt.hash('MinhaSenha123', 4));
+      userModel.countActiveByPerfil.mockResolvedValueOnce(1);
+
+      const res = await request(app)
+        .delete('/api/lgpd/meus-dados')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ senha_atual: 'MinhaSenha123', confirmacao: true });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatch(/única conta de Coordenação ativa/i);
+      expect(lgpdModel.anonymizeUsuarioById).not.toHaveBeenCalled();
+    });
+
+    it('permite anonimizar Coordenação quando há outra conta de Coordenação ativa', async () => {
+      userModel.findActiveById.mockResolvedValue({
+        id: 1,
+        perfil: 'COORDENACAO',
+        area_id: null,
+        ativo: 1,
+        must_change_password: 0,
+      });
+      userModel.findPasswordHashById.mockResolvedValueOnce(await bcrypt.hash('MinhaSenha123', 4));
+      userModel.countActiveByPerfil.mockResolvedValueOnce(2);
+      lgpdModel.anonymizeUsuarioById.mockResolvedValueOnce(true);
+
+      const res = await request(app)
+        .delete('/api/lgpd/meus-dados')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ senha_atual: 'MinhaSenha123', confirmacao: true });
+
+      expect(res.status).toBe(200);
+      expect(lgpdModel.anonymizeUsuarioById).toHaveBeenCalledWith(1, expect.any(String));
     });
 
     it('falha do banco vira 500', async () => {

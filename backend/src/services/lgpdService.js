@@ -7,6 +7,8 @@ import { SenhaInvalidaError } from './userServices.js';
 export const TERMOS_VERSAO_ATUAL = '1.0';
 export const TIPOS_CONSENTIMENTO = ['TERMOS_USO', 'POLITICA_PRIVACIDADE'];
 
+export class UltimaCoordenacaoError extends Error {}
+
 export async function registrarConsentimentos({
   usuarioId,
   tipos,
@@ -65,6 +67,16 @@ export async function anonimizarContaPropria(usuarioId, { senha_atual }) {
 
   if (!hashAtual || !(await bcrypt.compare(senha_atual, hashAtual))) {
     throw new SenhaInvalidaError('Senha atual incorreta');
+  }
+
+  const usuario = await userModel.findActiveById(usuarioId);
+  if (usuario?.perfil === 'COORDENACAO') {
+    const totalCoordenacaoAtiva = await userModel.countActiveByPerfil('COORDENACAO');
+    if (totalCoordenacaoAtiva <= 1) {
+      throw new UltimaCoordenacaoError(
+        'Não é possível anonimizar a única conta de Coordenação ativa do sistema. É necessário haver outra conta de Coordenação ativa.',
+      );
+    }
   }
 
   const senhaAleatoria = randomBytes(32).toString('hex');
