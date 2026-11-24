@@ -80,7 +80,7 @@ describe('userModel', () => {
       query.mockResolvedValue([]);
       await userModel.findAll();
       expect(sqlDaChamada()).toMatch(
-        /SELECT id, nome, email, matricula, perfil, area_id, ativo FROM usuarios/,
+        /SELECT id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em FROM usuarios/,
       );
       expect(sqlDaChamada()).not.toMatch(/senha_hash|curso_vinculado|setor|turno|criado_em/i);
     });
@@ -187,6 +187,57 @@ describe('userModel', () => {
       query.mockResolvedValue({ affectedRows });
 
       await expect(userModel.deactivateById(3)).resolves.toBe(esperado);
+    });
+  });
+
+  describe('countActiveByPerfil', () => {
+    it('conta apenas usuários ativos e não anonimizados do perfil informado', async () => {
+      query.mockResolvedValueOnce([{ total: 2 }]);
+
+      await expect(userModel.countActiveByPerfil('COORDENACAO')).resolves.toBe(2);
+
+      expect(sqlDaChamada()).toMatch(/ativo = TRUE AND anonimizado_em IS NULL/);
+      expect(paramsDaChamada()).toEqual(['COORDENACAO']);
+    });
+
+    it('retorna 0 quando a consulta não devolve linhas', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(userModel.countActiveByPerfil('COORDENACAO')).resolves.toBe(0);
+    });
+  });
+
+  describe('findStatusById', () => {
+    it('retorna id, ativo e anonimizado_em ou null quando não encontrado', async () => {
+      const status = { id: 5, ativo: 0, anonimizado_em: null };
+      query.mockResolvedValueOnce([status]).mockResolvedValueOnce([]);
+
+      await expect(userModel.findStatusById(5)).resolves.toEqual(status);
+      expect(sqlDaChamada()).toMatch(
+        /SELECT id, ativo, anonimizado_em FROM usuarios WHERE id = \?/,
+      );
+      await expect(userModel.findStatusById(999)).resolves.toBeNull();
+    });
+  });
+
+  describe('reactivateById', () => {
+    it('reativa usuário não anonimizado e devolve o usuário atualizado sem senha_hash', async () => {
+      const reactivated = buildUser({ id: 5, ativo: 1 });
+      query.mockResolvedValueOnce({ affectedRows: 1 }).mockResolvedValueOnce([reactivated]);
+
+      const result = await userModel.reactivateById(5);
+
+      expect(sqlDaChamada(0)).toMatch(/UPDATE usuarios/);
+      expect(sqlDaChamada(0)).toMatch(/SET ativo = TRUE/);
+      expect(sqlDaChamada(0)).toMatch(/anonimizado_em IS NULL/);
+      expect(paramsDaChamada(0)).toEqual([5]);
+      expect(result).toBe(reactivated);
+    });
+
+    it('retorna null quando nenhuma linha foi atualizada', async () => {
+      query.mockResolvedValueOnce({ affectedRows: 0 });
+
+      await expect(userModel.reactivateById(999)).resolves.toBeNull();
     });
   });
 });

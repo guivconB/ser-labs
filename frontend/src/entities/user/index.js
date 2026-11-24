@@ -10,6 +10,7 @@ export {
   getMeusDadosLgpd,
   getUser,
   listUsers,
+  reactivateUser,
   registrarConsentimentoLgpd,
   updateUser,
 } from './api/index.js';

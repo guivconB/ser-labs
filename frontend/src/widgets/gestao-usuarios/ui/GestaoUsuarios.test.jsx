@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { getAreas } from '@/entities/area';
-import { createUser, deactivateUser, listUsers, updateUser } from '@/entities/user';
+import { createUser, deactivateUser, listUsers, reactivateUser, updateUser } from '@/entities/user';
 import { ApiError } from '@/shared/api';
 import * as sessionLib from '@/shared/lib/session.js';
 import { ToastProvider } from '@/shared/ui/Toast';
@@ -20,6 +20,7 @@ jest.mock('@/entities/user', () => ({
   createUser: jest.fn(),
   updateUser: jest.fn(),
   deactivateUser: jest.fn(),
+  reactivateUser: jest.fn(),
   useSession: jest.fn(() => ({
     user: {
       id: 1,
@@ -505,7 +506,7 @@ describe('GestaoUsuarios Widget', () => {
     });
   });
 
-  it('impede que a Coordenação desative a própria conta e exibe aria-label correto em inativos', async () => {
+  it('impede que a Coordenação desative a própria conta e exibe botão Reativar em inativos não anonimizados', async () => {
     renderWidget();
     await screen.findByRole('table');
 
@@ -518,12 +519,69 @@ describe('GestaoUsuarios Widget', () => {
     const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
     fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Todos' }));
 
-    // Botão de usuário inativo
-    const inativoButtons = screen.getAllByRole('button', {
-      name: 'Usuário já está desativado: Marcos Inativo',
+    // Botão Reativar para usuário inativo não anonimizado
+    const reativarButtons = screen.getAllByRole('button', {
+      name: 'Reativar Marcos Inativo',
     });
-    expect(inativoButtons[0]).toBeDisabled();
-    expect(inativoButtons[0]).toHaveAttribute('title', 'Usuário já está desativado');
+    expect(reativarButtons[0]).toBeEnabled();
+  });
+
+  it('reativa usuário inativo após confirmação no ConfirmDialog e exibe feedback', async () => {
+    reactivateUser.mockResolvedValueOnce({
+      message: 'Usuário reativado com sucesso',
+      data: { ...MOCK_USUARIOS[3], ativo: true },
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
+    fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Inativos' }));
+
+    const reativarBtn = screen.getAllByRole('button', { name: 'Reativar Marcos Inativo' })[0];
+    fireEvent.click(reativarBtn);
+
+    const dialog = screen.getByRole('dialog', { name: 'Reativar usuário' });
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reativar' }));
+
+    await waitFor(() => {
+      expect(reactivateUser).toHaveBeenCalledWith(4);
+    });
+    expect(await screen.findByText('Usuário reativado com sucesso!')).toBeInTheDocument();
+  });
+
+  it('não exibe botão Reativar para usuário anonimizado pela LGPD', async () => {
+    listUsers.mockResolvedValueOnce({
+      data: [
+        ...MOCK_USUARIOS,
+        {
+          id: 6,
+          nome: 'Usuário Anonimizado #6',
+          email: 'anonimizado-6@anon.serlabs.local',
+          matricula: null,
+          perfil: 'DOCENTE',
+          area_id: null,
+          ativo: false,
+          anonimizado: true,
+        },
+      ],
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
+    fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Inativos' }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Reativar Usuário Anonimizado #6' }),
+    ).not.toBeInTheDocument();
+    const anonBtn = screen.getAllByRole('button', {
+      name: 'Conta anonimizada pela LGPD: Usuário Anonimizado #6',
+    })[0];
+    expect(anonBtn).toBeDisabled();
   });
 
   it('editar o próprio e-mail atualiza a sessão salva no storage', async () => {

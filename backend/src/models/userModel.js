@@ -15,7 +15,7 @@ const PUBLIC_COLUMNS = `
   criado_em
 `;
 
-const DIRECTORY_COLUMNS = 'id, nome, email, matricula, perfil, area_id, ativo';
+const DIRECTORY_COLUMNS = 'id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em';
 
 // Toda conta criada aqui nasce com senha temporária, então exige troca no primeiro acesso.
 export async function create({
@@ -126,4 +126,38 @@ export async function deactivateById(id) {
   const result = await query(sql, [id]);
 
   return result.affectedRows > 0;
+}
+
+export async function countActiveByPerfil(perfil) {
+  const results = await query(
+    'SELECT COUNT(*) AS total FROM usuarios WHERE perfil = ? AND ativo = TRUE AND anonimizado_em IS NULL',
+    [perfil],
+  );
+
+  return Number(results[0]?.total ?? 0);
+}
+
+export async function findStatusById(id) {
+  const results = await query(
+    'SELECT id, ativo, anonimizado_em FROM usuarios WHERE id = ? LIMIT 1',
+    [id],
+  );
+
+  return results.length > 0 ? results[0] : null;
+}
+
+export async function reactivateById(id) {
+  const sql = `
+    UPDATE usuarios
+    SET ativo = TRUE
+    WHERE id = ? AND anonimizado_em IS NULL
+  `;
+
+  const result = await query(sql, [id]);
+
+  if (result.affectedRows === 0) {
+    return null;
+  }
+
+  return await findById(id);
 }

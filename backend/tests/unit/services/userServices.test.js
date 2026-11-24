@@ -14,6 +14,8 @@ jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findStatusById: jest.fn(),
+  reactivateById: jest.fn(),
   findPasswordHashById: jest.fn(),
   updatePasswordById: jest.fn(),
 }));
@@ -336,6 +338,46 @@ describe('userServices', () => {
         message: 'Link de redefinição inválido ou expirado',
       });
       expect(dispararEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reactivateUser', () => {
+    it('retorna null quando o usuário não existe', async () => {
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await expect(userService.reactivateUser(999)).resolves.toBeNull();
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('lança UsuarioAnonimizadoError quando a conta foi anonimizada pela LGPD', async () => {
+      userModel.findStatusById.mockResolvedValueOnce({
+        id: 7,
+        ativo: 0,
+        anonimizado_em: '2026-11-12 10:00:00',
+      });
+
+      await expect(userService.reactivateUser(7)).rejects.toThrow(
+        userService.UsuarioAnonimizadoError,
+      );
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('é idempotente quando o usuário já está ativo', async () => {
+      const ativo = buildUser({ id: 7, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 7, ativo: 1, anonimizado_em: null });
+      userModel.findById.mockResolvedValueOnce(ativo);
+
+      await expect(userService.reactivateUser(7)).resolves.toBe(ativo);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('reativa usuário inativo não anonimizado', async () => {
+      const reativado = buildUser({ id: 7, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 7, ativo: 0, anonimizado_em: null });
+      userModel.reactivateById.mockResolvedValueOnce(reativado);
+
+      await expect(userService.reactivateUser(7)).resolves.toBe(reativado);
+      expect(userModel.reactivateById).toHaveBeenCalledWith(7);
     });
   });
 });

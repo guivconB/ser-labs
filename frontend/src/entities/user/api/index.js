@@ -13,5 +13,6 @@ export {
   getMeuPerfil,
   getUser,
   listUsers,
+  reactivateUser,
   updateUser,
 } from './userApi.js';
