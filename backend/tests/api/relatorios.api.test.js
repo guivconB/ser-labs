@@ -82,6 +82,7 @@ describe('API /api/relatorios', () => {
       expect(relatorioModel.getDocentesTop).toHaveBeenCalledWith({
         area_codigo: 'SAUDE',
         mes_ano: '2026-11',
+        unidade_id: 1,
       });
     });
 

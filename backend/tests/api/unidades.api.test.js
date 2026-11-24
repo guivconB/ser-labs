@@ -215,15 +215,44 @@ describe('API /api/unidades e Isolamento Multi-Unidade (Tenant)', () => {
           nome: 'Manaus Nova',
           cidade: 'Manaus',
           uf: 'AM',
-          timezone: 'America/Manaus',
           ativo: true,
         })
         .expect(200);
       expect(updateRes.body.data.nome).toBe('Manaus Nova');
+      expect(unidadeModel.updateById).toHaveBeenCalledWith(
+        2,
+        expect.objectContaining({
+          timezone: 'America/Manaus',
+        }),
+      );
+
+      // Coordenador sem vínculo com a unidade 3 não pode editá-la nem desativá-la
+      await request(app)
+        .put('/api/unidades/3')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({
+          codigo: 'SP1',
+          nome: 'Unidade SP',
+          cidade: 'São Paulo',
+          uf: 'SP',
+          ativo: false,
+        })
+        .expect(403);
     });
   });
 
   describe('Troca de unidade via X-Unidade-Id e bloqueio cross-tenant', () => {
+    it('aplica fuso e valida vínculo em usuario_unidades mesmo sem o header X-Unidade-Id', async () => {
+      userModel.findUserUnitLink.mockResolvedValueOnce(null);
+
+      const semVinculo = await request(app)
+        .get('/api/laboratorios')
+        .set('Authorization', bearer(DOCENTE))
+        .expect(403);
+
+      expect(semVinculo.body.error).toMatch(/vínculo ativo com a unidade/i);
+      expect(laboratorioModel.findAll).not.toHaveBeenCalled();
+    });
     it('bloqueia com 403 quando usuário tenta acessar unidade sem vínculo e 400 para header inválido', async () => {
       const forbidden = await request(app)
         .get('/api/laboratorios')

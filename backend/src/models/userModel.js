@@ -16,7 +16,7 @@ const PUBLIC_COLUMNS = `
   criado_em
 `;
 
-const DIRECTORY_COLUMNS = 'id, nome, email, matricula, perfil, area_id, ativo';
+const DIRECTORY_COLUMNS = 'id, unidade_id, nome, email, matricula, perfil, area_id, ativo';
 
 // Toda conta criada aqui nasce com senha temporária, então exige troca no primeiro acesso.
 export async function create({
@@ -95,14 +95,17 @@ export async function linkUserToUnit({
 export async function findAll(unidadeId = undefined) {
   if (unidadeId !== undefined && unidadeId !== null) {
     const sql = `
-      SELECT u.id, u.nome, u.email, u.matricula,
+      SELECT u.id, u.unidade_id, u.nome, u.email, u.matricula,
              COALESCE(uu.perfil, u.perfil) AS perfil,
              COALESCE(uu.area_id, u.area_id) AS area_id,
              u.ativo
       FROM usuarios u
       LEFT JOIN usuario_unidades uu
-        ON uu.usuario_id = u.id AND uu.unidade_id = ? AND uu.ativo = TRUE
-      WHERE u.unidade_id = ? OR uu.unidade_id = ?
+        ON uu.usuario_id = u.id AND uu.unidade_id = ?
+      WHERE (uu.unidade_id = ? AND uu.ativo = TRUE)
+         OR (uu.id IS NULL AND u.unidade_id = ? AND NOT EXISTS (
+           SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id
+         ))
       ORDER BY u.id
     `;
     return await query(sql, [unidadeId, unidadeId, unidadeId]);
@@ -115,7 +118,28 @@ export async function findAll(unidadeId = undefined) {
 
 export async function findActiveById(id) {
   const results = await query(
-    'SELECT id, unidade_id, perfil, area_id, ativo, must_change_password FROM usuarios WHERE id = ? LIMIT 1',
+    `SELECT
+       id,
+       unidade_id,
+       COALESCE(
+         (SELECT uu.perfil FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE LIMIT 1),
+         perfil
+       ) AS perfil,
+       COALESCE(
+         (SELECT uu.area_id FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE LIMIT 1),
+         area_id
+       ) AS area_id,
+       (SELECT un.timezone FROM unidades un WHERE un.id = usuarios.unidade_id AND un.ativo = TRUE LIMIT 1) AS timezone,
+       CASE
+         WHEN NOT EXISTS (SELECT 1 FROM unidades un WHERE un.id = usuarios.unidade_id AND un.ativo = TRUE) THEN 0
+         WHEN EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = FALSE) THEN 0
+         WHEN EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id)
+              AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE) THEN 0
+         ELSE 1
+       END AS vinculo_ativo,
+       ativo,
+       must_change_password
+     FROM usuarios WHERE id = ? LIMIT 1`,
     [id],
   );
   return results.length > 0 ? results[0] : null;
@@ -145,7 +169,7 @@ export async function findUserUnitLink(usuarioId, unidadeId) {
 
   if (rows.length > 0) return rows[0];
 
-  // Fallback para usuário vinculado diretamente na coluna usuarios.unidade_id
+  // Fallback para usuário legado sem registros em usuario_unidades
   const direct = await query(
     `SELECT
        u.id AS usuario_id,
@@ -163,6 +187,7 @@ export async function findUserUnitLink(usuarioId, unidadeId) {
      FROM usuarios u
      JOIN unidades un ON un.id = u.unidade_id
      WHERE u.id = ? AND u.unidade_id = ? AND u.ativo = TRUE AND un.ativo = TRUE
+       AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu_check WHERE uu_check.usuario_id = u.id)
      LIMIT 1`,
     [usuarioId, unidadeId],
   );
@@ -212,6 +237,7 @@ export async function findUserUnits(usuarioId) {
      FROM usuarios u
      JOIN unidades un ON un.id = u.unidade_id
      WHERE u.id = ? AND un.ativo = TRUE
+       AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu_check WHERE uu_check.usuario_id = u.id)
      LIMIT 1`,
     [usuarioId],
   );

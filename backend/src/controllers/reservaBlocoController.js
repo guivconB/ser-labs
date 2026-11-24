@@ -18,16 +18,11 @@ function respondWithError(res, error) {
 
 function getScopedOptions(req) {
   const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
-  const scopedUnit =
-    unidadeId !== undefined && unidadeId !== null && Number(unidadeId) !== 1
-      ? Number(unidadeId)
-      : undefined;
+  const parsed = Number(unidadeId);
+  const scopedUnit = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
   const timezone = req?.user?.timezone;
 
-  if (scopedUnit !== undefined || timezone) {
-    return { unidadeId: scopedUnit, timezone };
-  }
-  return undefined;
+  return { unidadeId: scopedUnit, ...(timezone ? { timezone } : {}) };
 }
 
 export async function iniciar(req, res, next) {

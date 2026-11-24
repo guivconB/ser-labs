@@ -101,22 +101,39 @@ export const getMinhasTurmas = (id, unidadeId = undefined) =>
   unidadeId !== undefined ? turmaModel.findMine(id, unidadeId) : turmaModel.findMine(id);
 export const getTurmas = (unidadeId = undefined) =>
   unidadeId !== undefined ? turmaModel.findAll(unidadeId) : turmaModel.findAll();
-async function validateDocente(docenteId) {
+async function validateDocente(docenteId, unidadeId = undefined) {
   const docente = await userModel.findById(docenteId);
   if (!docente || docente.perfil !== 'DOCENTE') {
     const error = new Error('docente_id deve corresponder a um Docente existente');
     error.code = 'INVALID_TURMA';
     throw error;
   }
+
+  if (unidadeId !== undefined && unidadeId !== null) {
+    if (typeof userModel.findUserUnitLink === 'function') {
+      const link = await userModel.findUserUnitLink(docenteId, unidadeId);
+      if (!link || link.perfil !== 'DOCENTE') {
+        const error = new Error(
+          'docente_id deve corresponder a um Docente vinculado a esta unidade',
+        );
+        error.code = 'INVALID_TURMA';
+        throw error;
+      }
+    } else if (docente.unidade_id != null && Number(docente.unidade_id) !== Number(unidadeId)) {
+      const error = new Error('docente_id deve corresponder a um Docente vinculado a esta unidade');
+      error.code = 'INVALID_TURMA';
+      throw error;
+    }
+  }
 }
 
 export async function createTurma(data) {
-  await validateDocente(data.docente_id);
+  await validateDocente(data.docente_id, data.unidade_id);
   return await turmaModel.create({ ...data, ativo: true });
 }
 
 export async function updateTurma(id, data, unidadeId = undefined) {
-  await validateDocente(data.docente_id);
+  await validateDocente(data.docente_id, unidadeId);
   const existing =
     unidadeId !== undefined
       ? await turmaModel.findById(id, unidadeId)

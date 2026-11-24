@@ -140,14 +140,15 @@ export async function create(
   }
 
   let result;
-  if (unidade_id !== undefined && unidade_id !== null) {
+  const targetUnidadeId = rules.unidade_id ?? unidade_id;
+  if (targetUnidadeId !== undefined && targetUnidadeId !== null) {
     [result] = await connection.execute(
       `
           INSERT INTO reservas
             (unidade_id, docente_id, laboratorio_id, status, curso, disciplina, qtd_alunos, observacao)
           VALUES (?, ?, ?, 'PENDENTE', ?, ?, ?, ?)
         `,
-      [unidade_id, docente_id, laboratorio_id, curso, disciplina, qtd_alunos, observacao],
+      [targetUnidadeId, docente_id, laboratorio_id, curso, disciplina, qtd_alunos, observacao],
     );
   } else {
     [result] = await connection.execute(

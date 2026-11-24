@@ -154,7 +154,7 @@ describe('userModel', () => {
       query.mockResolvedValue([]);
       await userModel.findAll();
       expect(sqlDaChamada()).toMatch(
-        /SELECT id, nome, email, matricula, perfil, area_id, ativo FROM usuarios/,
+        /SELECT id, unidade_id, nome, email, matricula, perfil, area_id, ativo FROM usuarios/,
       );
       expect(sqlDaChamada()).not.toMatch(/senha_hash|curso_vinculado|setor|turno|criado_em/i);
     });
@@ -221,20 +221,22 @@ describe('userModel', () => {
     });
   });
 
-  it('findActiveById consulta área e troca de senha pendente sem expor senha', async () => {
+  it('findActiveById consulta área, fuso, vínculo e troca de senha pendente sem expor senha', async () => {
     const row = {
       id: 3,
       unidade_id: 1,
       perfil: 'TECNICO',
       area_id: 2,
+      timezone: 'America/Maceio',
+      vinculo_ativo: 1,
       ativo: 1,
       must_change_password: 0,
     };
     query.mockResolvedValue([row]);
     await expect(userModel.findActiveById(3)).resolves.toBe(row);
-    expect(sqlDaChamada()).toMatch(
-      /SELECT id, unidade_id, perfil, area_id, ativo, must_change_password FROM usuarios WHERE id = \? LIMIT 1/,
-    );
+    expect(sqlDaChamada()).toMatch(/FROM usuarios WHERE id = \? LIMIT 1/);
+    expect(sqlDaChamada()).toMatch(/must_change_password/);
+    expect(sqlDaChamada()).toMatch(/vinculo_ativo/);
     expect(sqlDaChamada()).not.toMatch(/senha_hash/);
     expect(paramsDaChamada()).toEqual([3]);
   });

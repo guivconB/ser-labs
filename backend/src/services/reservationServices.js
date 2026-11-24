@@ -317,7 +317,13 @@ export async function createReservation({
     unidade_id !== undefined
       ? await reservationModel.getLaboratoryRules(laboratorio_id, unidade_id)
       : await reservationModel.getLaboratoryRules(laboratorio_id);
-  if (!rules) {
+  if (
+    !rules ||
+    (unidade_id !== undefined &&
+      unidade_id !== null &&
+      rules.unidade_id != null &&
+      Number(rules.unidade_id) !== Number(unidade_id))
+  ) {
     const error = new Error('Laboratório não encontrado');
     error.code = 'LABORATORY_NOT_FOUND';
     throw error;
@@ -332,6 +338,7 @@ export async function createReservation({
   validateReservationTimes(horarios, rules, new Date(), timezone);
 
   return await withTransaction(async (connection) => {
+    const targetUnidadeId = rules.unidade_id ?? unidade_id;
     const payload = {
       docente_id,
       laboratorio_id,
@@ -340,7 +347,7 @@ export async function createReservation({
       observacao: observacao ?? null,
       horarios: createReservationBlocks(horarios, rules, qtd_alunos, timezone),
     };
-    if (unidade_id !== undefined) payload.unidade_id = unidade_id;
+    if (targetUnidadeId !== undefined) payload.unidade_id = targetUnidadeId;
     if (timezone) payload.timezone = timezone;
 
     const reservation = await reservationModel.create(connection, payload);

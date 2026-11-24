@@ -186,6 +186,7 @@ describe('reservationController', () => {
         8,
         user,
         'motivo com espaços',
+        1,
       );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({ message: 'Reserva rejeitada com sucesso' });

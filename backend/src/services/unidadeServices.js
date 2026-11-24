@@ -19,10 +19,17 @@ export function validateUnidade(body, { partial = false } = {}) {
   const nome = typeof body.nome === 'string' ? body.nome.trim() : '';
   const cidade = typeof body.cidade === 'string' ? body.cidade.trim() : '';
   const uf = typeof body.uf === 'string' ? body.uf.trim().toUpperCase() : '';
-  const timezone =
-    body.timezone === undefined || body.timezone === null || String(body.timezone).trim() === ''
-      ? 'America/Maceio'
-      : String(body.timezone).trim();
+  let timezone;
+  if (body.timezone === undefined) {
+    timezone = partial ? undefined : 'America/Maceio';
+  } else if (body.timezone === null || String(body.timezone).trim() === '') {
+    if (partial) {
+      return { error: 'timezone inválido' };
+    }
+    timezone = 'America/Maceio';
+  } else {
+    timezone = String(body.timezone).trim();
+  }
 
   if (!codigo || !nome || !cidade || !uf) {
     return { error: 'codigo, nome, cidade e uf são obrigatórios' };
@@ -46,7 +53,10 @@ export function validateUnidade(body, { partial = false } = {}) {
     return { error: 'uf deve ter 2 letras (ex.: SE, SP, AM)' };
   }
 
-  if (timezone.length > MAX_TIMEZONE || !DateTime.local().setZone(timezone).isValid) {
+  if (
+    timezone !== undefined &&
+    (timezone.length > MAX_TIMEZONE || !DateTime.local().setZone(timezone).isValid)
+  ) {
     return { error: 'timezone inválido' };
   }
 
@@ -69,8 +79,11 @@ export function validateUnidade(body, { partial = false } = {}) {
     nome,
     cidade,
     uf,
-    timezone,
   };
+
+  if (timezone !== undefined) {
+    data.timezone = timezone;
+  }
 
   if (body.ativo !== undefined) {
     data.ativo = Boolean(body.ativo);
@@ -100,6 +113,7 @@ export async function updateUnidade(id, data) {
   if (!existing) return null;
   return await unidadeModel.updateById(id, {
     ...data,
+    timezone: data.timezone ?? existing.timezone,
     ativo: data.ativo ?? existing.ativo,
   });
 }

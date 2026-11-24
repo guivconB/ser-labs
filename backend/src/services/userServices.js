@@ -28,6 +28,10 @@ export async function validateActiveUser(id) {
   return user;
 }
 
+export function hasUnitAccessValidator() {
+  return typeof userModel.findUserUnitLink === 'function';
+}
+
 export async function validateUserUnitAccess(usuarioId, unidadeId) {
   if (typeof userModel.findUserUnitLink !== 'function') {
     return null;

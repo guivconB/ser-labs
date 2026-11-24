@@ -19,15 +19,13 @@ export async function criar(req, res, next) {
     }
 
     const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
-    const scopedUnit =
-      unidadeId !== undefined && unidadeId !== null && Number(unidadeId) !== 1
-        ? Number(unidadeId)
-        : undefined;
+    const parsedUnit = Number(unidadeId);
+    const scopedUnit = Number.isSafeInteger(parsedUnit) && parsedUnit > 0 ? parsedUnit : 1;
 
     const payload = {
       ...data,
       usuario_id: Number(req.user.id),
-      ...(scopedUnit !== undefined ? { unidade_id: scopedUnit } : {}),
+      unidade_id: scopedUnit,
       ...(req.user?.timezone ? { timezone: req.user.timezone } : {}),
     };
 

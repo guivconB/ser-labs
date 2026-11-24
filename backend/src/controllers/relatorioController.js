@@ -2,10 +2,8 @@ import * as relatorioService from '../services/relatorioServices.js';
 
 function getScopedUnidadeId(req) {
   const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
-  if (unidadeId === undefined || unidadeId === null || Number(unidadeId) === 1) {
-    return undefined;
-  }
-  return Number(unidadeId);
+  const parsed = Number(unidadeId);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 
 export async function getOcupacao(req, res) {

@@ -1,4 +1,5 @@
 import * as unidadeService from '../services/unidadeServices.js';
+import * as userService from '../services/userServices.js';
 
 function parseId(req, res) {
   const id = Number(req.params.id);
@@ -19,6 +20,18 @@ function respondWithConstraintError(res, error) {
     return res.status(400).json({ error: 'Instituição não encontrada' });
   }
   return null;
+}
+
+async function canCoordinatorManageUnit(req, targetUnidadeId) {
+  const activeUnitId = Number(req?.unidadeId ?? req?.user?.unidade_id);
+  if (activeUnitId === targetUnidadeId && req?.user?.perfil === 'COORDENACAO') {
+    return true;
+  }
+  if (typeof userService.validateUserUnitAccess === 'function') {
+    const link = await userService.validateUserUnitAccess(Number(req?.user?.id), targetUnidadeId);
+    return Boolean(link && link.perfil === 'COORDENACAO');
+  }
+  return false;
 }
 
 export async function listMinhasUnidades(req, res) {
@@ -82,6 +95,13 @@ export async function updateUnidade(req, res, next) {
   try {
     const id = parseId(req, res);
     if (id === null) return res;
+
+    const allowed = await canCoordinatorManageUnit(req, id);
+    if (!allowed) {
+      return res.status(403).json({
+        error: 'Você só pode editar ou desativar unidades às quais está vinculado como Coordenação',
+      });
+    }
 
     const { error, data } = unidadeService.validateUnidade(req.body, { partial: true });
     if (error) {

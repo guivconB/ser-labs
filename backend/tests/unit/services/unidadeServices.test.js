@@ -35,6 +35,19 @@ describe('unidadeServices', () => {
 
       const semTz = unidadeService.validateUnidade({ ...valida, timezone: '' });
       expect(semTz.data.timezone).toBe('America/Maceio');
+
+      const partialSemTz = unidadeService.validateUnidade(
+        { codigo: 'mao', nome: 'Unidade Manaus', cidade: 'Manaus', uf: 'AM' },
+        { partial: true },
+      );
+      expect(partialSemTz.error).toBeUndefined();
+      expect(partialSemTz.data.timezone).toBeUndefined();
+
+      const partialTzVazio = unidadeService.validateUnidade(
+        { ...valida, timezone: '' },
+        { partial: true },
+      );
+      expect(partialTzVazio.error).toMatch(/timezone inválido/);
     });
 
     it.each([
@@ -72,12 +85,30 @@ describe('unidadeServices', () => {
     unidadeModel.findById.mockResolvedValueOnce(null);
     await expect(unidadeService.updateUnidade(99, { nome: 'X' })).resolves.toBeNull();
 
-    unidadeModel.findById.mockResolvedValueOnce({ id: 2, ativo: true });
-    unidadeModel.updateById.mockResolvedValueOnce({ id: 2, nome: 'Atualizada', ativo: true });
+    unidadeModel.findById.mockResolvedValueOnce({
+      id: 2,
+      timezone: 'America/Manaus',
+      ativo: true,
+    });
+    unidadeModel.updateById.mockResolvedValueOnce({
+      id: 2,
+      nome: 'Atualizada',
+      timezone: 'America/Manaus',
+      ativo: true,
+    });
     await expect(unidadeService.updateUnidade(2, { nome: 'Atualizada' })).resolves.toEqual({
       id: 2,
       nome: 'Atualizada',
+      timezone: 'America/Manaus',
       ativo: true,
     });
+    expect(unidadeModel.updateById).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({
+        nome: 'Atualizada',
+        timezone: 'America/Manaus',
+        ativo: true,
+      }),
+    );
   });
 });

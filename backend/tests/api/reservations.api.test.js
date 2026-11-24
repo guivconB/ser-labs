@@ -317,7 +317,7 @@ describe('API /api/reservations', () => {
 
       expect(response.body.data).toEqual(reserva);
       expect(response.body.data.area).toBe('SAUDE');
-      expect(reservationModel.findById).toHaveBeenCalledWith(21);
+      expect(reservationModel.findById).toHaveBeenCalledWith(21, 1);
     });
 
     it('permite consulta por Técnico e Coordenação', async () => {
@@ -377,6 +377,7 @@ describe('API /api/reservations', () => {
       expect(reservationModel.cancelById).toHaveBeenCalledWith(expect.any(Object), 21, {
         usuarioId: docente.id,
         perfil: docente.perfil,
+        unidadeId: 1,
       });
     });
 
@@ -442,6 +443,7 @@ describe('API /api/reservations', () => {
         tecnico.id,
         'Documentação conferida',
         tecnico.area_id,
+        1,
       );
     });
 
@@ -515,6 +517,8 @@ describe('API /api/reservations', () => {
         21,
         coordenacao.id,
         'Falta autorização',
+        null,
+        1,
       );
     });
 

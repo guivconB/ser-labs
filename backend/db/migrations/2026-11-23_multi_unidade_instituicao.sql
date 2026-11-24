@@ -60,6 +60,7 @@ SELECT id, unidade_id, perfil, area_id, TRUE, ativo FROM usuarios;
 
 ALTER TABLE laboratorios
   ADD COLUMN unidade_id INT UNSIGNED NOT NULL DEFAULT 1 AFTER id,
+  ADD INDEX idx_laboratorios_area (area_id),
   DROP INDEX area_id,
   ADD UNIQUE KEY uq_laboratorios_unidade_area_nome (unidade_id, area_id, nome),
   ADD INDEX idx_laboratorios_unidade (unidade_id, area_id, ativo),

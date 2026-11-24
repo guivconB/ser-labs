@@ -102,7 +102,16 @@ function usuarioDoBanco(id) {
   const pendente = id > PENDENTE_OFFSET;
   const base = PERFIS.find((perfil) => perfil.id === (pendente ? id - PENDENTE_OFFSET : id));
   if (!base) return null;
-  return { id, perfil: base.perfil, area_id: 1, ativo: 1, must_change_password: pendente ? 1 : 0 };
+  return {
+    id,
+    unidade_id: 1,
+    perfil: base.perfil,
+    area_id: 1,
+    timezone: 'America/Maceio',
+    vinculo_ativo: 1,
+    ativo: 1,
+    must_change_password: pendente ? 1 : 0,
+  };
 }
 
 beforeEach(() => {

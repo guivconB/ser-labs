@@ -175,10 +175,28 @@ describe('API /api/users', () => {
       ['sem perfil', { nome: 'A', email: 'a@b.com' }, /obrigatórios/],
       ['com perfil inexistente', { ...novoUsuario, perfil: 'ADMIN' }, /perfil inválido/],
       ['com turno inexistente', { ...novoUsuario, turno: 'MADRUGADA' }, /turno inválido/],
+      [
+        'com unidade_id inválido (texto)',
+        { ...novoUsuario, unidade_id: 'abc' },
+        /unidade_id inválido/,
+      ],
+      ['com unidade_id inválido (zero)', { ...novoUsuario, unidade_id: 0 }, /unidade_id inválido/],
+      [
+        'com unidade_id inválido (booleano)',
+        { ...novoUsuario, unidade_id: true },
+        /unidade_id inválido/,
+      ],
     ])('responde 400 %s', async (_caso, body, mensagem) => {
       const res = await cadastrar(body).expect(400);
 
       expect(res.body.error).toMatch(mensagem);
+      expect(userModel.create).not.toHaveBeenCalled();
+    });
+
+    it('responde 403 quando Coordenação tenta criar usuário em outra unidade sem vínculo', async () => {
+      const res = await cadastrar({ ...novoUsuario, unidade_id: 2 }).expect(403);
+
+      expect(res.body.error).toMatch(/vínculo de Coordenação com a unidade/i);
       expect(userModel.create).not.toHaveBeenCalled();
     });
 

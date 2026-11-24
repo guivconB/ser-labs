@@ -95,6 +95,7 @@ export async function findByUsuario(usuarioId) {
      JOIN unidades un ON un.id = u.unidade_id
      JOIN instituicoes i ON i.id = un.instituicao_id
      WHERE u.id = ? AND un.ativo = TRUE
+       AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu_check WHERE uu_check.usuario_id = u.id)
      LIMIT 1`,
     [usuarioId],
   );

@@ -123,6 +123,22 @@ describe('turmaServices', () => {
     });
   });
 
+  it('rejeita criação e edição para docente de outra unidade', async () => {
+    userModel.findById.mockResolvedValue({ id: 3, perfil: 'DOCENTE', unidade_id: 2 });
+
+    await expect(
+      turmaService.createTurma({ docente_id: 3, curso: 'TI', unidade_id: 1 }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_TURMA',
+      message: 'docente_id deve corresponder a um Docente vinculado a esta unidade',
+    });
+
+    await expect(turmaService.updateTurma(8, { docente_id: 3 }, 1)).rejects.toMatchObject({
+      code: 'INVALID_TURMA',
+      message: 'docente_id deve corresponder a um Docente vinculado a esta unidade',
+    });
+  });
+
   it('preserva ativo na edição quando omitido', async () => {
     userModel.findById.mockResolvedValue({ id: 3, perfil: 'DOCENTE' });
     turmaModel.findById.mockResolvedValue({ id: 8, ativo: false });

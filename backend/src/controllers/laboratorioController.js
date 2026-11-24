@@ -26,11 +26,9 @@ function parseId(req, res) {
 }
 
 function getScopedUnidadeId(req) {
-  const unidadeId = req.unidadeId ?? req.user?.unidade_id;
-  if (unidadeId === undefined || unidadeId === null || Number(unidadeId) === 1) {
-    return undefined;
-  }
-  return Number(unidadeId);
+  const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+  const parsed = Number(unidadeId);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 
 export async function createLaboratorio(req, res, next) {
