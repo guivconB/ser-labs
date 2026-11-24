@@ -225,18 +225,7 @@ export async function downloadPap(req, res) {
   return res.send(pap.conteudo);
 }
 
-export async function getReservation(req, res) {
-  const reservationId = Number(req.params.id);
-
-  if (!isValidReservationId(reservationId)) {
-    return res.status(400).json({ error: 'ID da reserva inválido' });
-  }
-  if (req.user.perfil === 'TECNICO' && req.user.area_id == null) {
-    return res.status(403).json({ error: 'Técnico sem área atribuída' });
-  }
-
-  const reservation = await reservationService.getReservationById(reservationId);
-
+function respondWithReservationReadResult(req, res, reservation) {
   if (!reservation) {
     return res.status(404).json({ error: 'Reserva não encontrada' });
   }
@@ -257,6 +246,36 @@ export async function getReservation(req, res) {
     message: 'Reserva encontrada com sucesso',
     data: reservation,
   });
+}
+
+export async function getReservationByCodigo(req, res) {
+  const codigo = typeof req.params.codigo === 'string' ? req.params.codigo.trim() : '';
+
+  if (!codigo || codigo.length > 30) {
+    return res.status(400).json({ error: 'Código da reserva inválido' });
+  }
+  if (req.user.perfil === 'TECNICO' && req.user.area_id == null) {
+    return res.status(403).json({ error: 'Técnico sem área atribuída' });
+  }
+
+  const reservation = await reservationService.getReservationByCodigo(codigo);
+
+  return respondWithReservationReadResult(req, res, reservation);
+}
+
+export async function getReservation(req, res) {
+  const reservationId = Number(req.params.id);
+
+  if (!isValidReservationId(reservationId)) {
+    return res.status(400).json({ error: 'ID da reserva inválido' });
+  }
+  if (req.user.perfil === 'TECNICO' && req.user.area_id == null) {
+    return res.status(403).json({ error: 'Técnico sem área atribuída' });
+  }
+
+  const reservation = await reservationService.getReservationById(reservationId);
+
+  return respondWithReservationReadResult(req, res, reservation);
 }
 
 export async function approveReservation(req, res, next) {

@@ -16,6 +16,7 @@ jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
   cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
+  findByCodigo: jest.fn(),
   findById: jest.fn(),
   findMine: jest.fn(),
   findNotificationDataById: jest.fn(),
@@ -585,6 +586,24 @@ describe('reservationServices', () => {
         user.id,
         'motivo com espaços',
       );
+    });
+  });
+
+  describe('getReservationByCodigo', () => {
+    it('normaliza espaços e maiúsculas antes de consultar o model', async () => {
+      const reserva = { id: 21, codigo: 'SAU-2026-00021' };
+      reservationModel.findByCodigo.mockResolvedValueOnce(reserva);
+
+      const resultado = await reservationService.getReservationByCodigo('  sau-2026-00021  ');
+
+      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021');
+      expect(resultado).toBe(reserva);
+    });
+
+    it('retorna null sem chamar o model quando código é vazio ou inválido', async () => {
+      await expect(reservationService.getReservationByCodigo('   ')).resolves.toBeNull();
+      await expect(reservationService.getReservationByCodigo(null)).resolves.toBeNull();
+      expect(reservationModel.findByCodigo).not.toHaveBeenCalled();
     });
   });
 });

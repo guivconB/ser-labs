@@ -395,6 +395,11 @@ export async function findById(id) {
   return (await hydrate(rows))[0] ?? null;
 }
 
+export async function findByCodigo(codigo) {
+  const rows = await query(`${RESERVATION_SELECT} WHERE UPPER(r.codigo) = UPPER(?)`, [codigo]);
+  return (await hydrate(rows))[0] ?? null;
+}
+
 export async function findMine(docenteId, periodo, now = null) {
   const agora =
     now == null

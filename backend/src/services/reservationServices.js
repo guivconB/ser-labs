@@ -353,6 +353,14 @@ export async function getReservationById(id) {
   return await reservationModel.findById(id);
 }
 
+export async function getReservationByCodigo(codigo) {
+  const normalized = typeof codigo === 'string' ? codigo.trim().toUpperCase() : '';
+  if (!normalized) {
+    return null;
+  }
+  return await reservationModel.findByCodigo(normalized);
+}
+
 export async function approveReservation(id, user, justification = null) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
