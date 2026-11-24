@@ -8,6 +8,9 @@ import { buildUser, buildUserRow } from '../../helpers/factories.js';
 // por isso o service é carregado com `await import` depois do unstable_mockModule.
 jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   create: jest.fn(),
+  linkUserToUnit: jest.fn(),
+  findUserUnitLink: jest.fn(),
+  findUserUnits: jest.fn(),
   findAll: jest.fn(),
   findByEmail: jest.fn(),
   findById: jest.fn(),
@@ -91,6 +94,42 @@ describe('userServices', () => {
         perfil: 'COORDENACAO',
         must_change_password: false,
       });
+    });
+
+    it('inclui unidade ativa e lista de unidades no login e no getUserById quando presentes', async () => {
+      const unidades = [
+        {
+          id: 2,
+          instituicao_id: 1,
+          codigo: 'MAO',
+          nome: 'Unidade Manaus',
+          timezone: 'America/Manaus',
+          perfil: 'DOCENTE',
+          padrao: true,
+        },
+      ];
+      userModel.findByEmail.mockResolvedValue(
+        buildUserRow({ id: 5, unidade_id: 2, perfil: 'DOCENTE', senha_hash: senhaHash }),
+      );
+      userModel.findUserUnits.mockResolvedValue(unidades);
+
+      const loginRes = await userService.loginUser({ email: 'x@y.com', senha: SENHA });
+      expect(loginRes.user.unidade_id).toBe(2);
+      expect(loginRes.user.unidade).toEqual(unidades[0]);
+      expect(loginRes.user.unidades).toEqual(unidades);
+
+      userModel.findById.mockResolvedValue(buildUser({ id: 5, unidade_id: 2 }));
+      userModel.findUserUnits.mockResolvedValue(unidades);
+      const userById = await userService.getUserById(5);
+      expect(userById.unidade_id).toBe(2);
+      expect(userById.unidades).toEqual(unidades);
+
+      userModel.findUserUnitLink.mockResolvedValue(unidades[0]);
+      await expect(userService.validateUserUnitAccess(5, 2)).resolves.toEqual(unidades[0]);
+
+      userModel.findAll.mockResolvedValue([buildUser({ id: 5 })]);
+      await expect(userService.getUsers(2)).resolves.toHaveLength(1);
+      expect(userModel.findAll).toHaveBeenCalledWith(2);
     });
 
     it('sinaliza must_change_password quando a conta ainda usa a senha temporária', async () => {

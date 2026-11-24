@@ -102,6 +102,45 @@
   flex-shrink: 0;
 }
 
+.app-shell__unit-wrapper {
+  display: inline-flex;
+  align-items: center;
+}
+
+.app-shell__unit-select {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.app-shell__unit-select:hover {
+  background: var(--color-chip);
+  border-color: var(--color-primary);
+}
+
+.app-shell__unit-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-chip);
+  color: var(--color-text);
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .app-shell__action-wrapper {
   position: relative;
 }

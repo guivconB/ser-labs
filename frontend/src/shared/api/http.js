@@ -1,4 +1,4 @@
-import { clearSession, getToken } from '@/shared/lib';
+import { clearSession, getActiveUnitId, getToken } from '@/shared/lib';
 
 // Disparado quando o backend recusa o token (expirado ou conta inativada).
 // O App escuta este evento para zerar a sessão em memória e voltar ao login.
@@ -25,6 +25,8 @@ async function request(method, path, body) {
   }
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  const activeUnitId = getActiveUnitId();
+  if (activeUnitId) headers['X-Unidade-Id'] = String(activeUnitId);
 
   let response;
 
@@ -84,6 +86,8 @@ export async function getBlob(path) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  const activeUnitId = getActiveUnitId();
+  if (activeUnitId) headers['X-Unidade-Id'] = String(activeUnitId);
 
   let response;
   try {

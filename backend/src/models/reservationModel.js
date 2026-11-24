@@ -1,10 +1,11 @@
 import { query } from '../config/db.js';
-import { DateTime } from 'luxon';
+import { fromSQLInTimezone, nowInTimezone } from '../config/timezone.js';
 import { calcularSituacaoAula } from './reservaBlocoModel.js';
 
 const LABORATORY_RULES_SELECT = `
   SELECT
     l.id,
+    l.unidade_id,
     l.ativo,
     l.area_id,
     a.codigo,
@@ -36,7 +37,7 @@ function modelError(code, message) {
   return error;
 }
 
-function normalizeBlock(block, now = null) {
+function normalizeBlock(block, now = null, timezone = null) {
   const normalized = {
     ...block,
     data: String(block.data).slice(0, 10),
@@ -53,7 +54,7 @@ function normalizeBlock(block, now = null) {
     block.iniciado_em !== undefined ||
     block.encerrado_em !== undefined
   ) {
-    normalized.situacao_aula = calcularSituacaoAula(block, now);
+    normalized.situacao_aula = calcularSituacaoAula(block, now, timezone);
     normalized.iniciado_em = block.iniciado_em ?? null;
     normalized.encerrado_em = block.encerrado_em ?? null;
   }
@@ -61,7 +62,14 @@ function normalizeBlock(block, now = null) {
   return normalized;
 }
 
-export async function getLaboratoryRules(laboratorioId) {
+export async function getLaboratoryRules(laboratorioId, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const rows = await query(`${LABORATORY_RULES_SELECT} WHERE l.id = ? AND l.unidade_id = ?`, [
+      laboratorioId,
+      unidadeId,
+    ]);
+    return rows[0] ?? null;
+  }
   const rows = await query(`${LABORATORY_RULES_SELECT} WHERE l.id = ?`, [laboratorioId]);
   return rows[0] ?? null;
 }
@@ -69,6 +77,7 @@ export async function getLaboratoryRules(laboratorioId) {
 export async function create(
   connection,
   {
+    unidade_id,
     docente_id,
     laboratorio_id,
     curso = null,
@@ -77,6 +86,7 @@ export async function create(
     observacao = null,
     pap = null,
     horarios,
+    timezone = null,
   },
 ) {
   const [laboratories] = await connection.execute(
@@ -86,6 +96,14 @@ export async function create(
   const rules = laboratories[0];
 
   if (!rules) {
+    throw modelError('LABORATORY_NOT_FOUND', 'Laboratório não encontrado');
+  }
+  if (
+    unidade_id !== undefined &&
+    unidade_id !== null &&
+    rules.unidade_id != null &&
+    Number(rules.unidade_id) !== Number(unidade_id)
+  ) {
     throw modelError('LABORATORY_NOT_FOUND', 'Laboratório não encontrado');
   }
   if (Number(rules.ativo) !== 1) {
@@ -121,14 +139,27 @@ export async function create(
     throw modelError('RESERVATION_TIME_CONFLICT', 'O horário solicitado já está ocupado');
   }
 
-  const [result] = await connection.execute(
-    `
-        INSERT INTO reservas
-          (docente_id, laboratorio_id, status, curso, disciplina, qtd_alunos, observacao)
-        VALUES (?, ?, 'PENDENTE', ?, ?, ?, ?)
-      `,
-    [docente_id, laboratorio_id, curso, disciplina, qtd_alunos, observacao],
-  );
+  let result;
+  const targetUnidadeId = rules.unidade_id ?? unidade_id;
+  if (targetUnidadeId !== undefined && targetUnidadeId !== null) {
+    [result] = await connection.execute(
+      `
+          INSERT INTO reservas
+            (unidade_id, docente_id, laboratorio_id, status, curso, disciplina, qtd_alunos, observacao)
+          VALUES (?, ?, ?, 'PENDENTE', ?, ?, ?, ?)
+        `,
+      [targetUnidadeId, docente_id, laboratorio_id, curso, disciplina, qtd_alunos, observacao],
+    );
+  } else {
+    [result] = await connection.execute(
+      `
+          INSERT INTO reservas
+            (docente_id, laboratorio_id, status, curso, disciplina, qtd_alunos, observacao)
+          VALUES (?, ?, 'PENDENTE', ?, ?, ?, ?)
+        `,
+      [docente_id, laboratorio_id, curso, disciplina, qtd_alunos, observacao],
+    );
+  }
 
   if (pap) {
     if (pap.conteudo) {
@@ -184,14 +215,15 @@ export async function create(
     result.insertId,
   ]);
   if (rows[0]) {
-    const codigo = `${rules.codigo === 'SAUDE' ? 'SAU' : 'TI'}-${DateTime.now().setZone('America/Maceio').year}-${String(result.insertId).padStart(5, '0')}`;
+    const ano = nowInTimezone(timezone).year;
+    const codigo = `${rules.codigo === 'SAUDE' ? 'SAU' : 'TI'}-${ano}-${String(result.insertId).padStart(5, '0')}`;
     await connection.execute('UPDATE reservas SET codigo = ? WHERE id = ?', [
       codigo,
       result.insertId,
     ]);
     rows[0].codigo = codigo;
   }
-  rows[0].horarios = horarios.map((h) => normalizeBlock(h));
+  rows[0].horarios = horarios.map((h) => normalizeBlock(h, null, timezone));
   rows[0].pap =
     rows[0].pap_codigo == null && rows[0].pap_nome_arquivo == null
       ? null
@@ -205,10 +237,10 @@ export async function create(
   return rows[0];
 }
 
-async function lockPendingReservation(connection, id, areaId = null) {
+async function lockPendingReservation(connection, id, areaId = null, unidadeId = undefined) {
   const [rows] = await connection.execute(
     `
-      SELECT r.id, r.status, r.laboratorio_id, l.area_id,
+      SELECT r.id, r.unidade_id, r.status, r.laboratorio_id, l.area_id,
         l.ativo AS laboratorio_ativo, a.buffer_min
       FROM reservas r
       JOIN laboratorios l ON l.id = r.laboratorio_id
@@ -221,6 +253,14 @@ async function lockPendingReservation(connection, id, areaId = null) {
   const reservation = rows[0];
 
   if (!reservation) return null;
+  if (
+    unidadeId !== undefined &&
+    unidadeId !== null &&
+    reservation.unidade_id != null &&
+    Number(reservation.unidade_id) !== Number(unidadeId)
+  ) {
+    return null;
+  }
   if (areaId != null && Number(reservation.area_id) !== Number(areaId)) {
     throw modelError('RESERVATION_FORBIDDEN', 'Você só pode operar reservas da sua área');
   }
@@ -250,8 +290,9 @@ export async function approveById(
   evaluatorId,
   justification = null,
   areaId = null,
+  unidadeId = undefined,
 ) {
-  const reservation = await lockPendingReservation(connection, id, areaId);
+  const reservation = await lockPendingReservation(connection, id, areaId, unidadeId);
 
   if (!reservation) {
     return false;
@@ -309,8 +350,15 @@ export async function approveById(
   return true;
 }
 
-export async function rejectById(connection, id, evaluatorId, justification = null, areaId = null) {
-  const reservation = await lockPendingReservation(connection, id, areaId);
+export async function rejectById(
+  connection,
+  id,
+  evaluatorId,
+  justification = null,
+  areaId = null,
+  unidadeId = undefined,
+) {
+  const reservation = await lockPendingReservation(connection, id, areaId, unidadeId);
 
   if (!reservation) {
     return false;
@@ -327,7 +375,7 @@ export async function findAll(filters = {}) {
   return await findWithFilters(filters);
 }
 
-async function hydrate(rows, now = null) {
+async function hydrate(rows, now = null, timezone = null) {
   if (rows.length === 0) return rows;
   if (!Object.hasOwn(rows[0], 'pap_codigo')) return rows;
   const ids = rows.map((row) => row.id);
@@ -343,7 +391,7 @@ async function hydrate(rows, now = null) {
   const grouped = new Map();
   for (const block of blocks) {
     const list = grouped.get(block.reserva_id) ?? [];
-    list.push(normalizeBlock(block, now));
+    list.push(normalizeBlock(block, now, timezone));
     grouped.set(block.reserva_id, list);
   }
   return rows.map((row) => ({
@@ -361,9 +409,20 @@ async function hydrate(rows, now = null) {
   }));
 }
 
-export async function findWithFilters({ status, area, laboratorio_id, data, area_id } = {}) {
+export async function findWithFilters({
+  unidade_id,
+  status,
+  area,
+  laboratorio_id,
+  data,
+  area_id,
+} = {}) {
   const conditions = [];
   const values = [];
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('r.unidade_id = ?');
+    values.push(unidade_id);
+  }
   if (status) {
     conditions.push('r.status = ?');
     values.push(status);
@@ -390,28 +449,36 @@ export async function findWithFilters({ status, area, laboratorio_id, data, area
   return await hydrate(await query(`${RESERVATION_SELECT} ${where} ORDER BY r.id`, values));
 }
 
-export async function findById(id) {
+export async function findById(id, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const rows = await query(`${RESERVATION_SELECT} WHERE r.id = ? AND r.unidade_id = ?`, [
+      id,
+      unidadeId,
+    ]);
+    return (await hydrate(rows))[0] ?? null;
+  }
   const rows = await query(`${RESERVATION_SELECT} WHERE r.id = ?`, [id]);
   return (await hydrate(rows))[0] ?? null;
 }
 
-export async function findMine(docenteId, periodo, now = null) {
-  const agora =
-    now == null
-      ? DateTime.now().setZone('America/Maceio')
-      : DateTime.isDateTime(now)
-        ? now.setZone('America/Maceio')
-        : now instanceof Date
-          ? DateTime.fromJSDate(now, { zone: 'America/Maceio' })
-          : DateTime.fromISO(String(now), { zone: 'America/Maceio' });
+export async function findMine(docenteId, periodo, now = null, options = {}) {
+  const { unidade_id, timezone } = options ?? {};
+  const agora = nowInTimezone(timezone, now);
   if (!agora.isValid) throw new Error('Data de referência inválida');
   const agoraSql = agora.toFormat('yyyy-MM-dd HH:mm:ss');
   const condition =
     periodo === 'historico'
       ? `AND (r.status IN ('REJEITADA','CANCELADA') OR TIMESTAMP(rb.data, rb.hora_fim) < ?)`
       : `AND r.status IN ('PENDENTE','APROVADA') AND TIMESTAMP(rb.data, rb.hora_fim) >= ?`;
+
+  const unitClause = unidade_id !== undefined && unidade_id !== null ? 'AND r.unidade_id = ?' : '';
+  const params =
+    unidade_id !== undefined && unidade_id !== null
+      ? [docenteId, unidade_id, agoraSql]
+      : [docenteId, agoraSql];
+
   const rows = await query(
-    `SELECT r.id, r.codigo, r.status, r.docente_id, r.curso, r.disciplina, r.qtd_alunos, r.observacao,
+    `SELECT r.id, r.unidade_id, r.codigo, r.status, r.docente_id, r.curso, r.disciplina, r.qtd_alunos, r.observacao,
       rb.id AS bloco_id, rb.data,
       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
       TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,
@@ -426,19 +493,29 @@ export async function findMine(docenteId, periodo, now = null) {
      JOIN usuarios u ON u.id = r.docente_id
      LEFT JOIN paps p ON p.reserva_id = r.id
      LEFT JOIN uso_laboratorio ul ON ul.reserva_bloco_id = rb.id
-     WHERE r.docente_id = ? ${condition}
+     WHERE r.docente_id = ? ${unitClause} ${condition}
      ORDER BY rb.data, rb.hora_inicio, r.id`,
-    [docenteId, agoraSql],
+    params,
   );
   return rows.map((row) => ({
     ...row,
-    situacao_aula: calcularSituacaoAula(row, agora),
+    situacao_aula: calcularSituacaoAula(row, agora, timezone),
     iniciado_em: row.iniciado_em ?? null,
     encerrado_em: row.encerrado_em ?? null,
   }));
 }
 
-export async function findPapFile(id) {
+export async function findPapFile(id, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const rows = await query(
+      `SELECT p.conteudo, p.mime_type, p.nome_arquivo, r.docente_id, r.unidade_id, l.area_id
+       FROM paps p JOIN reservas r ON r.id = p.reserva_id
+       JOIN laboratorios l ON l.id = r.laboratorio_id
+       WHERE p.reserva_id = ? AND r.unidade_id = ?`,
+      [id, unidadeId],
+    );
+    return rows[0] ?? null;
+  }
   const rows = await query(
     `SELECT p.conteudo, p.mime_type, p.nome_arquivo, r.docente_id, l.area_id
      FROM paps p JOIN reservas r ON r.id = p.reserva_id
@@ -499,11 +576,15 @@ export async function findNotificationDataById(id) {
   return { ...rows[0], blocos };
 }
 
-export async function cancelById(connection, id, { usuarioId, perfil, areaId, now = null }) {
+export async function cancelById(
+  connection,
+  id,
+  { usuarioId, perfil, areaId, unidadeId, timezone = null, now = null },
+) {
   const canCancelAny = perfil === 'TECNICO' || perfil === 'COORDENACAO';
 
   const [rows] = await connection.execute(
-    `SELECT r.docente_id, r.status, l.area_id,
+    `SELECT r.docente_id, r.unidade_id, r.status, l.area_id,
         MIN(TIMESTAMP(rb.data, rb.hora_inicio)) AS inicio
        FROM reservas r
        JOIN laboratorios l ON l.id = r.laboratorio_id
@@ -516,6 +597,15 @@ export async function cancelById(connection, id, { usuarioId, perfil, areaId, no
     return false;
   }
 
+  if (
+    unidadeId !== undefined &&
+    unidadeId !== null &&
+    rows[0].unidade_id != null &&
+    Number(rows[0].unidade_id) !== Number(unidadeId)
+  ) {
+    return false;
+  }
+
   if (!canCancelAny && Number(rows[0].docente_id) !== usuarioId) {
     throw modelError('RESERVATION_FORBIDDEN', 'Você não pode cancelar esta reserva');
   }
@@ -525,9 +615,9 @@ export async function cancelById(connection, id, { usuarioId, perfil, areaId, no
   if (perfil === 'DOCENTE' && rows[0].status === 'APROVADA') {
     const inicio =
       rows[0].inicio instanceof Date
-        ? DateTime.fromJSDate(rows[0].inicio, { zone: 'America/Maceio' })
-        : DateTime.fromSQL(String(rows[0].inicio), { zone: 'America/Maceio' });
-    const limite = (now ?? DateTime.now().setZone('America/Maceio')).plus({ hours: 24 });
+        ? nowInTimezone(timezone, rows[0].inicio)
+        : fromSQLInTimezone(rows[0].inicio, timezone);
+    const limite = nowInTimezone(timezone, now).plus({ hours: 24 });
     if (!inicio.isValid || inicio <= limite) {
       throw modelError(
         'RESERVATION_CANCEL_DEADLINE',

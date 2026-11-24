@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon';
+import { nowInTimezone } from '../config/timezone.js';
 import { query, withTransaction } from '../config/db.js';
 
 export async function createConsentimento({
@@ -61,10 +61,13 @@ export async function findResumoTratamentoByUsuario(usuario_id) {
 // aprovações e ocorrências vinculadas ao ID histórico, conforme Art. 18, VI da LGPD.
 // Os horários que ainda não começaram são liberados, para a conta apagada não continuar
 // segurando laboratório; reservas que ficam sem nenhum horário passam a CANCELADA.
-export async function anonymizeUsuarioById(usuario_id, senha_hash_inutilizavel, agora = null) {
-  const agoraSql = (agora ?? DateTime.now().setZone('America/Maceio')).toFormat(
-    'yyyy-MM-dd HH:mm:ss',
-  );
+export async function anonymizeUsuarioById(
+  usuario_id,
+  senha_hash_inutilizavel,
+  agora = null,
+  timezone = null,
+) {
+  const agoraSql = nowInTimezone(timezone, agora).toFormat('yyyy-MM-dd HH:mm:ss');
 
   return await withTransaction(async (connection) => {
     const [updateResult] = await connection.execute(

@@ -27,6 +27,7 @@ const LOGADO_COM_SENHA_PENDENTE = 'logado-com-senha-pendente';
 
 const MATRIZ = {
   'GET /api/hello': PUBLICA,
+  'GET /api/health': PUBLICA,
   'POST /api/users/login': PUBLICA,
   'POST /api/users/esqueci-senha': PUBLICA,
   'POST /api/users/redefinir-senha': PUBLICA,
@@ -38,6 +39,12 @@ const MATRIZ = {
   'DELETE /api/users/:id': ['COORDENACAO'],
 
   'GET /api/areas': LOGADO,
+
+  'GET /api/unidades/minhas': LOGADO,
+  'GET /api/unidades': ['COORDENACAO'],
+  'POST /api/unidades': ['COORDENACAO'],
+  'GET /api/unidades/:id': ['COORDENACAO'],
+  'PUT /api/unidades/:id': ['COORDENACAO'],
 
   'POST /api/laboratorios': ['TECNICO', 'COORDENACAO'],
   'GET /api/laboratorios': LOGADO,
@@ -95,7 +102,16 @@ function usuarioDoBanco(id) {
   const pendente = id > PENDENTE_OFFSET;
   const base = PERFIS.find((perfil) => perfil.id === (pendente ? id - PENDENTE_OFFSET : id));
   if (!base) return null;
-  return { id, perfil: base.perfil, area_id: 1, ativo: 1, must_change_password: pendente ? 1 : 0 };
+  return {
+    id,
+    unidade_id: 1,
+    perfil: base.perfil,
+    area_id: 1,
+    timezone: 'America/Maceio',
+    vinculo_ativo: 1,
+    ativo: 1,
+    must_change_password: pendente ? 1 : 0,
+  };
 }
 
 beforeEach(() => {

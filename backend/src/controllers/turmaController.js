@@ -9,19 +9,37 @@ function parseId(req, res) {
   return id;
 }
 
-export async function listMinhasTurmas(req, res) {
-  return res.status(200).json({ data: await turmaService.getMinhasTurmas(Number(req.user.id)) });
+function getScopedUnidadeId(req) {
+  const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+  const parsed = Number(unidadeId);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
 }
 
-export async function listTurmas(_req, res) {
-  return res.status(200).json({ data: await turmaService.getTurmas() });
+export async function listMinhasTurmas(req, res) {
+  const unidadeId = getScopedUnidadeId(req);
+  const data =
+    unidadeId !== undefined
+      ? await turmaService.getMinhasTurmas(Number(req.user.id), unidadeId)
+      : await turmaService.getMinhasTurmas(Number(req.user.id));
+  return res.status(200).json({ data });
+}
+
+export async function listTurmas(req, res) {
+  const unidadeId = getScopedUnidadeId(req);
+  const data =
+    unidadeId !== undefined
+      ? await turmaService.getTurmas(unidadeId)
+      : await turmaService.getTurmas();
+  return res.status(200).json({ data });
 }
 
 export async function createTurma(req, res) {
   const { error, data } = turmaService.validateTurma(req.body);
   if (error) return res.status(400).json({ error });
+  const unidadeId = getScopedUnidadeId(req);
+  const payload = unidadeId !== undefined ? { ...data, unidade_id: unidadeId } : data;
   try {
-    return res.status(201).json({ data: await turmaService.createTurma(data) });
+    return res.status(201).json({ data: await turmaService.createTurma(payload) });
   } catch (error) {
     if (error.code === 'INVALID_TURMA') return res.status(400).json({ error: error.message });
     throw error;
@@ -33,9 +51,13 @@ export async function updateTurma(req, res) {
   if (id === null) return res;
   const { error, data } = turmaService.validateTurma(req.body);
   if (error) return res.status(400).json({ error });
+  const unidadeId = getScopedUnidadeId(req);
   let turma;
   try {
-    turma = await turmaService.updateTurma(id, data);
+    turma =
+      unidadeId !== undefined
+        ? await turmaService.updateTurma(id, data, unidadeId)
+        : await turmaService.updateTurma(id, data);
   } catch (error) {
     if (error.code === 'INVALID_TURMA') return res.status(400).json({ error: error.message });
     throw error;
@@ -47,7 +69,12 @@ export async function updateTurma(req, res) {
 export async function deleteTurma(req, res) {
   const id = parseId(req, res);
   if (id === null) return res;
-  if (!(await turmaService.deleteTurma(id))) {
+  const unidadeId = getScopedUnidadeId(req);
+  const removed =
+    unidadeId !== undefined
+      ? await turmaService.deleteTurma(id, unidadeId)
+      : await turmaService.deleteTurma(id);
+  if (!removed) {
     return res.status(404).json({ error: 'Turma não encontrada' });
   }
   return res.status(200).json({ message: 'Turma removida com sucesso' });

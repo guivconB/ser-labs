@@ -35,6 +35,9 @@ const router = express.Router();
  *         id:
  *           type: integer
  *           example: 1
+ *         unidade_id:
+ *           type: integer
+ *           example: 1
  *         nome:
  *           type: string
  *           example: Maria Souza
@@ -65,6 +68,12 @@ const router = express.Router();
  *         criado_em:
  *           type: string
  *           format: date-time
+ *         unidade:
+ *           $ref: '#/components/schemas/Unidade'
+ *         unidades:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/Unidade'
  *     UsuarioResumo:
  *       type: object
  *       required: [id, nome, email, perfil, ativo]

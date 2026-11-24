@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon';
+import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as relatorioModel from '../models/relatorioModel.js';
 
 export const CAPACIDADE_HORAS_MES_POR_LAB = 160;
@@ -7,7 +7,7 @@ const AREAS_VALIDAS = ['SAUDE', 'TI'];
 const CSV_HEADER =
   'Codigo;Data;HoraInicio;HoraFim;Laboratorio;Area;Docente;Curso;Disciplina;QtdAlunos;Status;CriadoEm;Decisao;Justificativa';
 
-export function parseFiltrosRelatorio(query = {}, now = null) {
+export function parseFiltrosRelatorio(query = {}, now = null, timezone = null) {
   const rawArea = query.area_codigo ?? query.area;
   let area_codigo = null;
 
@@ -25,12 +25,11 @@ export function parseFiltrosRelatorio(query = {}, now = null) {
   let mes_ano;
 
   if (!rawMesAno) {
-    const referencia = now ?? DateTime.now();
-    mes_ano = referencia.setZone('America/Maceio').toFormat('yyyy-MM');
+    mes_ano = nowInTimezone(timezone, now).toFormat('yyyy-MM');
   } else {
     const mesValido =
       /^\d{4}-\d{2}$/.test(rawMesAno) &&
-      DateTime.fromFormat(rawMesAno, 'yyyy-MM', { zone: 'America/Maceio' }).isValid;
+      fromFormatInTimezone(rawMesAno, 'yyyy-MM', timezone).isValid;
 
     if (!mesValido) {
       return { error: 'mes_ano deve estar no formato AAAA-MM' };
@@ -47,11 +46,12 @@ function calcularPercentualOcupacao(horasReservadas, totalLaboratorios) {
   return Math.min(100, Math.round((Number(horasReservadas) / capacidade) * 100));
 }
 
-export async function getRelatorioOcupacao({ area_codigo = null, mes_ano }) {
+export async function getRelatorioOcupacao({ area_codigo = null, mes_ano, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [horasPorArea, docentesRows, horariosRows] = await Promise.all([
-    relatorioModel.getHorasPorArea({ mes_ano }),
-    relatorioModel.getDocentesTop({ mes_ano, area_codigo }),
-    relatorioModel.getHorariosPico({ mes_ano, area_codigo }),
+    relatorioModel.getHorasPorArea({ mes_ano, ...unitOpt }),
+    relatorioModel.getDocentesTop({ mes_ano, area_codigo, ...unitOpt }),
+    relatorioModel.getHorariosPico({ mes_ano, area_codigo, ...unitOpt }),
   ]);
 
   const dadosSaude = horasPorArea.find((item) => item.area_codigo === 'SAUDE') ?? {
@@ -103,10 +103,11 @@ export async function getRelatorioOcupacao({ area_codigo = null, mes_ano }) {
   };
 }
 
-export async function getMetricas({ area_codigo = null, mes_ano }) {
+export async function getMetricas({ area_codigo = null, mes_ano, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [statusRows, tempoMedio] = await Promise.all([
-    relatorioModel.getContagemPorStatus({ mes_ano, area_codigo }),
-    relatorioModel.getTempoMedioAprovacao({ mes_ano, area_codigo }),
+    relatorioModel.getContagemPorStatus({ mes_ano, area_codigo, ...unitOpt }),
+    relatorioModel.getTempoMedioAprovacao({ mes_ano, area_codigo, ...unitOpt }),
   ]);
 
   const porStatus = {
@@ -137,9 +138,6 @@ export async function getMetricas({ area_codigo = null, mes_ano }) {
   };
 }
 
-// Texto que começa com = + - @ (ou tab/CR) vira fórmula quando o CSV é aberto no Excel ou no
-// LibreOffice. Curso, disciplina e justificativa são digitados por usuários, então o campo
-// ganha um apóstrofo na frente e é mostrado como texto.
 const INICIO_DE_FORMULA = /^[=+\-@\t\r]/;
 
 export function formatCsvField(value) {
@@ -154,8 +152,9 @@ export function formatCsvField(value) {
   return texto;
 }
 
-export async function gerarCsvRelatorio({ area_codigo = null, mes_ano }) {
-  const rows = await relatorioModel.getDadosExportacao({ mes_ano, area_codigo });
+export async function gerarCsvRelatorio({ area_codigo = null, mes_ano, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
+  const rows = await relatorioModel.getDadosExportacao({ mes_ano, area_codigo, ...unitOpt });
 
   const linhas = rows.map((row) =>
     [
