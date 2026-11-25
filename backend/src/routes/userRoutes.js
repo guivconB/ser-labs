@@ -321,13 +321,22 @@ router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
  *       '403':
  *         description: Perfil sem permissão
  */
-router.post(
-  '/import',
-  authMiddleware,
-  roleMiddleware('COORDENACAO'),
-  csvUpload.single('arquivo'),
-  importUsers,
-);
+function handleCsvUpload(req, res, next) {
+  csvUpload.single('arquivo')(req, res, (err) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'O arquivo CSV deve ter no máximo 2 MB' });
+    }
+    if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.message === 'Unexpected field') {
+      return res.status(400).json({ error: 'Campo de arquivo CSV inválido' });
+    }
+    return res
+      .status(err.status && err.status < 500 ? err.status : 400)
+      .json({ error: err.message || 'O arquivo deve estar no formato CSV (.csv)' });
+  });
+}
+
+router.post('/import', authMiddleware, roleMiddleware('COORDENACAO'), handleCsvUpload, importUsers);
 
 /**
  * @openapi

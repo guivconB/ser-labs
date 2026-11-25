@@ -16,7 +16,6 @@ const DEFAULT_ALLOWED_EMAIL_DOMAINS = [
   'faculdade.edu.br',
   'sereducacional.com',
   'uninassau.edu.br',
-  'teste-integracao.serlabs',
 ];
 
 function invalidEmailError(message) {
@@ -39,6 +38,9 @@ async function resolveAllowedDomains(unidadeId = undefined) {
   }
 
   const domains = new Set(DEFAULT_ALLOWED_EMAIL_DOMAINS);
+  if (process.env.NODE_ENV === 'test') {
+    domains.add('teste-integracao.serlabs');
+  }
   if (unidadeId != null && typeof userModel.findInstitutionDomainByUnidadeId === 'function') {
     const instDomain = await userModel.findInstitutionDomainByUnidadeId(unidadeId);
     if (typeof instDomain === 'string' && instDomain.trim() !== '') {
@@ -431,8 +433,8 @@ export async function importUsersFromCsv(buffer, { unidade_id } = {}) {
         typeof row.matricula === 'string' && row.matricula.trim() !== ''
           ? row.matricula.trim()
           : null;
-      if (matricula && matricula.length > 40) {
-        erros.push({ linha, motivo: 'matricula deve ter até 40 caracteres' });
+      if (matricula && matricula.length > 30) {
+        erros.push({ linha, motivo: 'matricula deve ter até 30 caracteres' });
         continue;
       }
 
