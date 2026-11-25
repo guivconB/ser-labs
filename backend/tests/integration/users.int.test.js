@@ -110,7 +110,6 @@ describe('Integração: usuários com MySQL real', () => {
       turno: null,
       area_id: 1,
       ativo: true,
-      anonimizado: false,
     });
     expect(propria.body.data).toHaveProperty('criado_em');
     expect(propria.body.data).not.toHaveProperty('senha_hash');
@@ -126,6 +125,7 @@ describe('Integração: usuários com MySQL real', () => {
       perfil: 'DOCENTE',
       area_id: 1,
       ativo: true,
+      anonimizado: false,
     });
     lista.body.data.forEach((u) => expect(u).not.toHaveProperty('senha_hash'));
 
