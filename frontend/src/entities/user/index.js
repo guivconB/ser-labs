@@ -10,6 +10,7 @@ export {
   getMeuPerfil,
   getMeusDadosLgpd,
   getUser,
+  importUsersCsv,
   listMinhasUnidades,
   listUsers,
   reactivateUser,

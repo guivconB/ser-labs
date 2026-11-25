@@ -107,3 +107,9 @@ export async function reactivateUser(id) {
 export async function changeOwnPassword({ senha_atual, senha_nova }) {
   return put(`${USERS_ENDPOINT}/me/password`, { senha_atual, senha_nova });
 }
+
+export async function importUsersCsv(file) {
+  const formData = new FormData();
+  formData.append('arquivo', file);
+  return post(`${USERS_ENDPOINT}/import`, formData);
+}

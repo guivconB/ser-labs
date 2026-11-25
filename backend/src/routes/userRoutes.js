@@ -1,4 +1,5 @@
 import express from 'express';
+import multer from 'multer';
 
 import {
   createUser,
@@ -9,6 +10,7 @@ import {
   updateUser,
   deleteUser,
   reactivateUser,
+  importUsers,
   forgotPassword,
   resetPassword,
 } from '../controllers/userController.js';
@@ -18,6 +20,26 @@ import {
   authMiddlewareAllowPendingPassword,
 } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+
+const csvUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    const isCsvMime = [
+      'text/csv',
+      'application/csv',
+      'application/vnd.ms-excel',
+      'text/plain',
+    ].includes(file.mimetype);
+    const isCsvExt = /\.csv$/i.test(file.originalname || '');
+    if (!isCsvMime && !isCsvExt) {
+      const error = new Error('O arquivo deve estar no formato CSV (.csv)');
+      error.status = 400;
+      return callback(error);
+    }
+    return callback(null, true);
+  },
+});
 
 const router = express.Router();
 
@@ -253,6 +275,59 @@ router.post('/redefinir-senha', resetPassword);
  */
 router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUser);
 router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
+
+/**
+ * @openapi
+ * /users/import:
+ *   post:
+ *     summary: Importar usuários em lote via CSV (somente Coordenação)
+ *     description: Recebe um arquivo CSV (campo `arquivo`) e processa linha a linha, gerando senha temporária com must_change_password = TRUE. Linhas inválidas são reportadas em `erros` sem abortar o lote.
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [arquivo]
+ *             properties:
+ *               arquivo:
+ *                 type: string
+ *                 format: binary
+ *     responses:
+ *       '200':
+ *         description: Importação processada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message: { type: string }
+ *                 criados: { type: integer }
+ *                 erros:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       linha: { type: integer }
+ *                       motivo: { type: string }
+ *       '400':
+ *         description: Arquivo ausente, vazio ou malformado
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ */
+router.post(
+  '/import',
+  authMiddleware,
+  roleMiddleware('COORDENACAO'),
+  csvUpload.single('arquivo'),
+  importUsers,
+);
 
 /**
  * @openapi

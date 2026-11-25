@@ -742,4 +742,71 @@ describe('API /api/users', () => {
       expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });
   });
+
+  describe('POST /import e normalização de e-mail', () => {
+    it('normaliza e-mail no login e rejeita domínio não institucional no cadastro', async () => {
+      userModel.findByEmail.mockResolvedValueOnce(null);
+      await request(app)
+        .post('/api/users/login')
+        .send({ email: '  COORD@SERLABS.EDU.BR  ', senha: '123' })
+        .expect(401);
+      expect(userModel.findByEmail).toHaveBeenCalledWith('coord@serlabs.edu.br');
+
+      const res = await request(app)
+        .post('/api/users')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ nome: 'Teste', email: 'teste@gmail.com', perfil: 'DOCENTE' })
+        .expect(400);
+      expect(res.body.error).toMatch(/institucional/i);
+    });
+
+    it('importa lote misto via CSV e retorna { criados, erros } sem vazar senha_hash', async () => {
+      userModel.create.mockResolvedValueOnce(
+        buildUser({ id: 20, nome: 'Maria', email: 'maria@serlabs.edu.br' }),
+      );
+
+      const csv = [
+        'nome,email,perfil,matricula,curso_vinculado',
+        'Maria Silva,MARIA@SERLABS.EDU.BR,DOCENTE,DOC-20,Enfermagem',
+        ',semnome@serlabs.edu.br,DOCENTE,DOC-21,TI',
+      ].join('\n');
+
+      const res = await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach('arquivo', Buffer.from(csv, 'utf8'), {
+          filename: 'usuarios.csv',
+          contentType: 'text/csv',
+        })
+        .expect(200);
+
+      expect(res.body).toEqual({
+        message: 'Importação processada',
+        criados: 1,
+        erros: [{ linha: 3, motivo: 'nome é obrigatório (até 120 caracteres)' }],
+      });
+      expect(JSON.stringify(res.body)).not.toContain('senha_hash');
+    });
+
+    it('retorna 400 quando arquivo CSV está ausente ou vazio e 403 para não-COORDENACAO', async () => {
+      await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(400);
+
+      await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach('arquivo', Buffer.from('', 'utf8'), {
+          filename: 'vazio.csv',
+          contentType: 'text/csv',
+        })
+        .expect(400);
+
+      await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(DOCENTE))
+        .expect(403);
+    });
+  });
 });

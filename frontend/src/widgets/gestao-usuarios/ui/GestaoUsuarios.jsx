@@ -14,6 +14,7 @@ import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
 import { criarLookupAreas } from './areas.js';
+import { ImportarUsuariosModal } from './ImportarUsuariosModal.jsx';
 import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
 import { UsuarioModal } from './UsuarioModal.jsx';
 import './GestaoUsuarios.css';
@@ -58,6 +59,7 @@ export function GestaoUsuarios() {
 
   // Modais
   const [modalUsuarioAberto, setModalUsuarioAberto] = useState(false);
+  const [modalImportarAberto, setModalImportarAberto] = useState(false);
   const [usuarioEmEdicao, setUsuarioEmEdicao] = useState(null);
 
   const [tempPasswordModal, setTempPasswordModal] = useState({
@@ -304,9 +306,14 @@ export function GestaoUsuarios() {
         title="Usuários"
         subtitle="Cadastre novos membros e acompanhe as permissões de acesso"
       >
-        <Button variant="primary" onClick={handleNovoUsuario}>
-          + Novo usuário
-        </Button>
+        <div className="gestao-usuarios__acoes-header">
+          <Button variant="secondary" onClick={() => setModalImportarAberto(true)}>
+            Importar CSV
+          </Button>
+          <Button variant="primary" onClick={handleNovoUsuario}>
+            + Novo usuário
+          </Button>
+        </div>
       </SectionHeader>
 
       <div className="gestao-usuarios__filtros">
@@ -652,6 +659,13 @@ export function GestaoUsuarios() {
         onClose={() => setTempPasswordModal({ open: false, tempPassword: '', email: '' })}
         tempPassword={tempPasswordModal.tempPassword}
         email={tempPasswordModal.email}
+      />
+
+      {/* Modal Importar CSV */}
+      <ImportarUsuariosModal
+        open={modalImportarAberto}
+        onClose={() => setModalImportarAberto(false)}
+        onSuccess={() => recarregar()}
       />
 
       {/* Dialog Desativar */}

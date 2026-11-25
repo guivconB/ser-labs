@@ -33,6 +33,7 @@ const MATRIZ = {
   'POST /api/users/redefinir-senha': PUBLICA,
   'POST /api/users': ['COORDENACAO'],
   'GET /api/users': ['COORDENACAO'],
+  'POST /api/users/import': ['COORDENACAO'],
   'PUT /api/users/me/password': LOGADO_COM_SENHA_PENDENTE,
   'GET /api/users/:id': LOGADO, // o próprio usuário ou a Coordenação (testado à parte)
   'PUT /api/users/:id': ['COORDENACAO'],
