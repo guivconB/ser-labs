@@ -461,6 +461,18 @@ export async function findById(id, unidadeId = undefined) {
   return (await hydrate(rows))[0] ?? null;
 }
 
+export async function findByCodigo(codigo, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const rows = await query(`${RESERVATION_SELECT} WHERE r.codigo = ? AND r.unidade_id = ?`, [
+      codigo,
+      unidadeId,
+    ]);
+    return (await hydrate(rows))[0] ?? null;
+  }
+  const rows = await query(`${RESERVATION_SELECT} WHERE r.codigo = ?`, [codigo]);
+  return (await hydrate(rows))[0] ?? null;
+}
+
 export async function findMine(docenteId, periodo, now = null, options = {}) {
   const { unidade_id, timezone } = options ?? {};
   const agora = nowInTimezone(timezone, now);

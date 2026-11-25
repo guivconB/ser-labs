@@ -16,7 +16,8 @@ const PUBLIC_COLUMNS = `
   criado_em
 `;
 
-const DIRECTORY_COLUMNS = 'id, unidade_id, nome, email, matricula, perfil, area_id, ativo';
+const DIRECTORY_COLUMNS =
+  'id, unidade_id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em';
 
 // Toda conta criada aqui nasce com senha temporária, então exige troca no primeiro acesso.
 export async function create({
@@ -98,7 +99,7 @@ export async function findAll(unidadeId = undefined) {
       SELECT u.id, u.unidade_id, u.nome, u.email, u.matricula,
              COALESCE(uu.perfil, u.perfil) AS perfil,
              COALESCE(uu.area_id, u.area_id) AS area_id,
-             u.ativo
+             u.ativo, u.anonimizado_em
       FROM usuarios u
       LEFT JOIN usuario_unidades uu
         ON uu.usuario_id = u.id AND uu.unidade_id = ?
@@ -291,7 +292,7 @@ export async function updateById(id, { nome, email }) {
     SET
       nome = ?,
       email = ?
-    WHERE id = ?
+    WHERE id = ? AND anonimizado_em IS NULL
   `;
 
   await query(sql, [nome, email, id]);
@@ -310,4 +311,58 @@ export async function deactivateById(id) {
   const result = await query(sql, [id]);
 
   return result.affectedRows > 0;
+}
+
+export async function countActiveByPerfil(perfil) {
+  const results = await query(
+    'SELECT COUNT(*) AS total FROM usuarios WHERE perfil = ? AND ativo = TRUE AND anonimizado_em IS NULL',
+    [perfil],
+  );
+
+  return Number(results[0]?.total ?? 0);
+}
+
+export async function findStatusById(id, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const results = await query(
+      `SELECT u.id, u.ativo, u.anonimizado_em
+       FROM usuarios u
+       LEFT JOIN usuario_unidades uu
+         ON uu.usuario_id = u.id AND uu.unidade_id = ?
+       WHERE u.id = ?
+         AND (
+           (uu.unidade_id = ? AND uu.ativo = TRUE)
+           OR (uu.id IS NULL AND u.unidade_id = ? AND NOT EXISTS (
+             SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id
+           ))
+         )
+       LIMIT 1`,
+      [unidadeId, id, unidadeId, unidadeId],
+    );
+
+    return results.length > 0 ? results[0] : null;
+  }
+
+  const results = await query(
+    'SELECT id, ativo, anonimizado_em FROM usuarios WHERE id = ? LIMIT 1',
+    [id],
+  );
+
+  return results.length > 0 ? results[0] : null;
+}
+
+export async function reactivateById(id) {
+  const sql = `
+    UPDATE usuarios
+    SET ativo = TRUE
+    WHERE id = ? AND anonimizado_em IS NULL
+  `;
+
+  const result = await query(sql, [id]);
+
+  if (result.affectedRows === 0) {
+    return null;
+  }
+
+  return await findById(id);
 }

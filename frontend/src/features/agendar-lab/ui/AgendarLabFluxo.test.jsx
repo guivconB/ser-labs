@@ -202,8 +202,13 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
     await waitFor(() => {
       expect(document.querySelector(`[data-iso="${dataValida}"]`)).toBeInTheDocument();
     });
-    const diaCell = document.querySelector(`[data-iso="${dataValida}"]`);
-    fireEvent.click(diaCell);
+    if (!document.querySelector(`button[data-iso="${dataValida}"]`)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    }
+    await waitFor(() => {
+      expect(document.querySelector(`button[data-iso="${dataValida}"]`)).toBeInTheDocument();
+    });
+    fireEvent.click(document.querySelector(`button[data-iso="${dataValida}"]`));
 
     // Abre o TimeRangePicker para definir horário
     const chipHorario = await screen.findByRole('button', { name: /Horário do Grupo 1/i });
@@ -315,8 +320,13 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
     await waitFor(() => {
       expect(document.querySelector(`[data-iso="${dataValida}"]`)).toBeInTheDocument();
     });
-    const diaCell = document.querySelector(`[data-iso="${dataValida}"]`);
-    fireEvent.click(diaCell);
+    if (!document.querySelector(`button[data-iso="${dataValida}"]`)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    }
+    await waitFor(() => {
+      expect(document.querySelector(`button[data-iso="${dataValida}"]`)).toBeInTheDocument();
+    });
+    fireEvent.click(document.querySelector(`button[data-iso="${dataValida}"]`));
 
     // Abre TimeRangePicker do Grupo 1: 13:00 - 14:40
     const chipGrupo1 = await screen.findByRole('button', { name: /Horário do Grupo 1/i });

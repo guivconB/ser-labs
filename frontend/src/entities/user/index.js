@@ -12,6 +12,7 @@ export {
   getUser,
   listMinhasUnidades,
   listUsers,
+  reactivateUser,
   registrarConsentimentoLgpd,
   updateUser,
 } from './api/index.js';

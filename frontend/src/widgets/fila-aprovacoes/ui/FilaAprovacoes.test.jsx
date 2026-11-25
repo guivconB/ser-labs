@@ -7,6 +7,7 @@ import {
   aprovarReserva,
   cancelarReserva,
   downloadPap,
+  getReservaPorCodigo,
   getReservas,
   rejeitarReserva,
 } from '@/entities/reserva';
@@ -15,6 +16,7 @@ import { FilaAprovacoes } from './FilaAprovacoes.jsx';
 jest.mock('@/entities/reserva', () => ({
   ...jest.requireActual('@/entities/reserva'),
   getReservas: jest.fn(),
+  getReservaPorCodigo: jest.fn(),
   aprovarReserva: jest.fn(),
   rejeitarReserva: jest.fn(),
   cancelarReserva: jest.fn(),
@@ -367,6 +369,32 @@ describe('FilaAprovacoes', () => {
       ).toBeInTheDocument();
       // A lista é recarregada para refletir o status real
       await waitFor(() => expect(getReservas).toHaveBeenCalledTimes(2));
+    });
+  });
+
+  describe('Busca por código no backend', () => {
+    it('permite buscar reserva por código em todos os status quando não aparece no filtro atual', async () => {
+      const reservaAprovada = {
+        ...MOCK_RESERVAS[0],
+        id: 205,
+        codigo: 'SAU-2026-00205',
+        status: 'APROVADA',
+        disciplina: 'Histologia',
+      };
+      getReservaPorCodigo.mockResolvedValueOnce(reservaAprovada);
+      renderFila('COORDENACAO');
+      await screen.findByRole('heading', { name: 'Laboratório de Anatomia' });
+
+      const inputBusca = screen.getByLabelText('Buscar agendamentos na fila');
+      fireEvent.change(inputBusca, { target: { value: 'SAU-2026-00205' } });
+
+      const btnBuscarCodigo = await screen.findByRole('button', {
+        name: /Buscar código em todos os status/i,
+      });
+      fireEvent.click(btnBuscarCodigo);
+
+      expect(getReservaPorCodigo).toHaveBeenCalledWith('SAU-2026-00205');
+      expect(await screen.findByText('Histologia')).toBeInTheDocument();
     });
   });
 });

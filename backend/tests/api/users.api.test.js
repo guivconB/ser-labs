@@ -15,6 +15,8 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findStatusById: jest.fn(),
+  reactivateById: jest.fn(),
   findPasswordHashById: jest.fn(),
   updatePasswordById: jest.fn(),
 }));
@@ -40,6 +42,7 @@ const resumo = (user) => ({
   perfil: user.perfil,
   area_id: user.area_id ?? null,
   ativo: Boolean(Number(user.ativo)),
+  anonimizado: Boolean(user.anonimizado_em),
 });
 const perfilCompleto = (user) => ({
   id: user.id,
@@ -383,6 +386,17 @@ describe('API /api/users', () => {
       expect(userModel.updateById).not.toHaveBeenCalled();
     });
 
+    it('responde 409 quando a conta está anonimizada pela LGPD', async () => {
+      userModel.findById.mockResolvedValue(
+        buildUser({ id: 9, anonimizado_em: '2026-11-12 10:00:00' }),
+      );
+
+      const res = await editar(9).expect(409);
+
+      expect(res.body.error).toMatch(/anonimizada pela LGPD/i);
+      expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+
     it('responde 409 quando o email já pertence a outro usuário', async () => {
       userModel.findById.mockResolvedValue(buildUser({ id: 9 }));
       userModel.updateById.mockRejectedValue(mysqlError('ER_DUP_ENTRY'));
@@ -620,6 +634,110 @@ describe('API /api/users', () => {
       passwordResetModel.resetPasswordWithToken.mockRejectedValue(new Error('conexão recusada'));
 
       const res = await redefinir(valido).expect(500);
+
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
+    });
+  });
+
+  describe('PATCH /:id/reativar', () => {
+    it('reativa usuário desativado como COORDENACAO e devolve dados sem senha_hash', async () => {
+      const user = buildUser({ id: 8, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 8, ativo: 0, anonimizado_em: null });
+      userModel.reactivateById.mockResolvedValueOnce(user);
+      userModel.findById.mockResolvedValueOnce(user);
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(200);
+
+      expect(userModel.findStatusById).toHaveBeenCalledWith(8, 1);
+      expect(res.body.message).toBe('Usuário reativado com sucesso');
+      expect(res.body.data).toEqual(perfilCompleto(user));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
+    });
+
+    it('bloqueia reativação cross-tenant retornando 404 quando usuário pertence a outra unidade', async () => {
+      userModel.findActiveById.mockResolvedValueOnce({
+        id: 1,
+        perfil: 'COORDENACAO',
+        unidade_id: 2,
+        ativo: 1,
+      });
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer({ id: 1, perfil: 'COORDENACAO', unidade_id: 2 }))
+        .expect(404);
+
+      expect(userModel.findStatusById).toHaveBeenCalledWith(8, 2);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('é idempotente quando o usuário já está ativo', async () => {
+      const user = buildUser({ id: 8, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 8, ativo: 1, anonimizado_em: null });
+      userModel.findById.mockResolvedValueOnce(user);
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(200);
+
+      expect(res.body.data.ativo).toBe(true);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 409 quando a conta foi anonimizada pela LGPD', async () => {
+      userModel.findStatusById.mockResolvedValueOnce({
+        id: 8,
+        ativo: 0,
+        anonimizado_em: '2026-11-12 10:00:00',
+      });
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(409);
+
+      expect(res.body.error).toMatch(/anonimizada pela LGPD/i);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 404 quando o usuário não existe', async () => {
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await request(app)
+        .patch('/api/users/999/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(404);
+    });
+
+    it('responde 400 com ID inválido', async () => {
+      await request(app)
+        .patch('/api/users/abc/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(400);
+
+      expect(userModel.findStatusById).not.toHaveBeenCalled();
+    });
+
+    it.each([TECNICO, DOCENTE])('responde 403 para perfil %o', async (usuario) => {
+      await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(usuario))
+        .expect(403);
+    });
+
+    it('responde 500 genérico quando o banco falha', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      userModel.findStatusById.mockRejectedValueOnce(new Error('falha no banco'));
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(500);
 
       expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
     });

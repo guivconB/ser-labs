@@ -204,6 +204,17 @@ export async function getReserva(id) {
   };
 }
 
+// GET /api/reservations/codigo/:codigo
+export async function getReservaPorCodigo(codigo) {
+  const codigoLimpo = typeof codigo === 'string' ? codigo.trim() : '';
+  if (!codigoLimpo) {
+    throw new ApiError('Informe o código da reserva.', 400);
+  }
+  const response = await get(`/api/reservations/codigo/${encodeURIComponent(codigoLimpo)}`);
+  const reserva = response?.data ?? response;
+  return adaptarReservaListagem(reserva);
+}
+
 // PATCH /api/reservations/:id/approve
 export async function aprovarReserva(id, justificativa = null) {
   return await patch(`/api/reservations/${id}/approve`, {

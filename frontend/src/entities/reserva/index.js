@@ -9,6 +9,7 @@ export {
   getHistorico,
   getMinhasReservas,
   getReserva,
+  getReservaPorCodigo,
   getReservas,
   getReservasPendentes,
   iniciarAula,

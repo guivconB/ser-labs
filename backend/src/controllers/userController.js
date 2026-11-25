@@ -19,6 +19,7 @@ function userSummary(user) {
     perfil: user.perfil,
     area_id: user.area_id ?? null,
     ativo: Boolean(Number(user.ativo)),
+    anonimizado: Boolean(user.anonimizado_em),
   };
 }
 
@@ -300,6 +301,12 @@ export async function updateUser(req, res, next) {
       });
     }
 
+    if (existingUser.anonimizado_em != null) {
+      return res.status(409).json({
+        error: 'Não é possível editar uma conta anonimizada pela LGPD',
+      });
+    }
+
     const user = await userService.updateUser(userId, {
       nome,
       email,
@@ -312,6 +319,10 @@ export async function updateUser(req, res, next) {
       data: user,
     });
   } catch (error) {
+    if (error instanceof userService.UsuarioAnonimizadoError) {
+      return res.status(409).json({ error: error.message });
+    }
+
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({
         error: 'Já existe um usuário com este email',
@@ -362,4 +373,39 @@ export async function deleteUser(req, res) {
   return res.status(200).json({
     message: 'Usuário desativado com sucesso',
   });
+}
+
+// Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
+export async function reactivateUser(req, res, next) {
+  try {
+    const userId = Number(req.params.id);
+
+    if (!isValidUserId(userId)) {
+      return res.status(400).json({
+        error: 'ID do usuário inválido',
+      });
+    }
+
+    const unidadeId = getScopedUnidadeId(req);
+    const user = await userService.reactivateUser(userId, unidadeId);
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'Usuário não encontrado',
+      });
+    }
+
+    user.ativo = Boolean(Number(user.ativo));
+
+    return res.status(200).json({
+      message: 'Usuário reativado com sucesso',
+      data: user,
+    });
+  } catch (error) {
+    if (error instanceof userService.UsuarioAnonimizadoError) {
+      return res.status(409).json({ error: error.message });
+    }
+
+    return next(error);
+  }
 }

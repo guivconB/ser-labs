@@ -98,6 +98,9 @@ export async function solicitarExclusao(req, res, next) {
     if (error instanceof SenhaInvalidaError) {
       return res.status(400).json({ error: error.message });
     }
+    if (error instanceof lgpdService.UltimaCoordenacaoError) {
+      return res.status(409).json({ error: error.message });
+    }
     return next(error);
   }
 }

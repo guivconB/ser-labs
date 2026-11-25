@@ -15,5 +15,6 @@ export {
   getUser,
   listMinhasUnidades,
   listUsers,
+  reactivateUser,
   updateUser,
 } from './userApi.js';

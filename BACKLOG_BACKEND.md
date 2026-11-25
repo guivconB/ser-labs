@@ -22,10 +22,11 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Fuso horário.** O `backend/src/config/env.js` fixa `TZ=America/Maceio` por padrão e o `docker-compose.yml` faz o mesmo no MySQL. O utilitário `backend/src/config/timezone.js` resolve dinamicamente o fuso horário da unidade ativa (`unidade.timezone`), com fallback para `process.env.TZ || 'America/Maceio'`.
 - [x] **Arquitetura Multi-Instituição e Multi-Unidade (Frente 1 — Tarefas #1 a #5):** tabelas `instituicoes`, `unidades` e `usuario_unidades`, escopo `unidade_id` em `usuarios`, `laboratorios`, `turmas` e `reservas` (migration `2026-11-23_multi_unidade_instituicao.sql`), suporte ao header `X-Unidade-Id`, rotas `GET /api/unidades/minhas` e `GET/POST/PUT /api/unidades`, healthcheck `GET /api/health`, `CORS_ORIGIN` e flag `RUN_NOTIFICATIONS_WORKER`.
 - [x] **Seed de homologação** (PR #70): `npm run db:seed` em `backend/`.
+- [x] **Reativar usuário desativado** (PR #93): `PATCH /api/users/:id/reativar` (somente `COORDENACAO`), bloqueando contas anonimizadas pela LGPD (`409`), com ação na gestão de usuários.
 
 **Reservas**
 
-- [x] **Código do agendamento** (`reservas.codigo`, único), no formato `SAU-2026-00042`.
+- [x] **Código do agendamento** (`reservas.codigo`, único), no formato `SAU-2026-00042`, com busca por código em `GET /api/reservations/codigo/:codigo` (PR #93).
 - [x] **Turmas.** Tabela `turmas`, `GET /api/turmas/minhas` (Docente) e CRUD `/api/turmas` (Coordenação), com a tela de gestão no front (PR #79). A quantidade de alunos vem da turma.
 - [x] **PAP como arquivo.** `paps` guarda `nome_arquivo` e `mime_type`, o `codigo` é opcional e o arquivo é baixado em `GET /api/reservations/:id/pap`.
 - [x] **Justificativa obrigatória na rejeição** (PR #77): `PATCH /api/reservations/:id/reject` exige texto não vazio de até 2000 caracteres.
@@ -51,7 +52,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 - [ ] **`reservas.turma_id`.** A reserva ainda guarda `curso`, `disciplina` e `qtd_alunos` soltos, e o Wizard envia os dados da turma escolhida. Quando existir, o Wizard passa a enviar só o id.
 - [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
-- [ ] **Trava para a última Coordenação na LGPD.** Qualquer perfil pode anonimizar a própria conta, inclusive a única conta de Coordenação, e o sistema ficaria sem quem cadastre usuários. Decidir uma regra (por exemplo, exigir outra Coordenação ativa) antes de ir para produção.
+- [x] **Trava para a última Coordenação na LGPD** (PR #93): `DELETE /api/lgpd/meus-dados` bloqueia com `409` a anonimização da única conta `COORDENACAO` ativa.
 - [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção.
 - [ ] **Confirmar a validação de e-mail** no cadastro e na importação de usuários: domínio institucional e e-mail sempre em minúsculas.
 
@@ -68,11 +69,9 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 4. Depois do MVP (endpoints)
 
-| Método | Rota                               | Quem pode       | Observação                                                                                                          |
-| ------ | ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/reservations/codigo/:codigo` | todos os perfis | Busca por código; o Docente só encontra as próprias reservas                                                        |
-| POST   | `/api/users/import`                | COORDENACAO     | Upload de CSV (`multer` já está instalado; falta o `csv-parse`); responde `{ criados, erros: [{ linha, motivo }] }` |
-| PATCH  | `/api/users/:id/reativar`          | COORDENACAO     | Hoje só dá para desativar usuário                                                                                   |
+| Método | Rota                | Quem pode   | Observação                                                                                                          |
+| ------ | ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/users/import` | COORDENACAO | Upload de CSV (`multer` já está instalado; falta o `csv-parse`); responde `{ criados, erros: [{ linha, motivo }] }` |
 
 ---
 

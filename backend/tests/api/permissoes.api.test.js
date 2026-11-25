@@ -37,6 +37,7 @@ const MATRIZ = {
   'GET /api/users/:id': LOGADO, // o próprio usuário ou a Coordenação (testado à parte)
   'PUT /api/users/:id': ['COORDENACAO'],
   'DELETE /api/users/:id': ['COORDENACAO'],
+  'PATCH /api/users/:id/reativar': ['COORDENACAO'],
 
   'GET /api/areas': LOGADO,
 
@@ -62,6 +63,7 @@ const MATRIZ = {
   'POST /api/reservations': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
   'GET /api/reservations': ['TECNICO', 'COORDENACAO'],
   'GET /api/reservations/mine': ['DOCENTE'],
+  'GET /api/reservations/codigo/:codigo': LOGADO,
   'GET /api/reservations/:id/pap': LOGADO,
   'GET /api/reservations/:id': LOGADO,
   'PATCH /api/reservations/:id/approve': ['TECNICO', 'COORDENACAO'],
@@ -164,7 +166,7 @@ function caminhoConcreto(rota, usuarioId) {
   // Em GET /users/:id o :id é o de quem chama, para a regra "o próprio usuário" não interferir.
   // Nas outras rotas é outro registro (a Coordenação, por exemplo, não pode desativar a si mesma).
   const id = rota === 'GET /api/users/:id' ? usuarioId : OUTRO_ID;
-  return rota.split(' ')[1].replace(':id', String(id));
+  return rota.split(' ')[1].replace(':id', String(id)).replace(':codigo', 'SAU-2026-00001');
 }
 
 function chamar(rota, claims) {

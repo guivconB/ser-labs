@@ -20,6 +20,7 @@ jest.unstable_mockModule('../../src/models/reservationModel.js', () => ({
   cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
+  findByCodigo: jest.fn(),
   findById: jest.fn(),
   findNotificationDataById: jest.fn(),
   findPapFile: jest.fn(),
@@ -663,6 +664,101 @@ describe('API /api/reservations', () => {
         .expect(400);
 
       expect(reservationModel.rejectById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/reservations/codigo/:codigo', () => {
+    const reservaComCodigo = { ...reserva, codigo: 'SAU-2026-00021' };
+
+    it('permite ao docente dono consultar a própria reserva com normalização case-insensitive', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      const response = await request(app)
+        .get('/api/reservations/codigo/sau-2026-00021')
+        .set('Authorization', bearer(docente))
+        .expect(200);
+
+      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021', 1);
+      expect(response.body.data).toEqual(reservaComCodigo);
+    });
+
+    it('bloqueia acesso cross-tenant retornando 404 quando a reserva pertence a outra unidade', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce({ ...reservaComCodigo, unidade_id: 2 });
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(coordenacao))
+        .expect(404);
+    });
+
+    it('bloqueia com 403 quando docente tenta consultar reserva de outro docente', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer({ id: 99, perfil: 'DOCENTE' }))
+        .expect(403);
+    });
+
+    it('permite Técnico da mesma área e bloqueia Técnico de outra área com 403', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(tecnico))
+        .expect(200);
+
+      reservationModel.findByCodigo.mockResolvedValueOnce({ ...reservaComCodigo, area_id: 2 });
+
+      await request(app)
+        .get('/api/reservations/codigo/TI-2026-00021')
+        .set('Authorization', bearer(tecnico))
+        .expect(403);
+    });
+
+    it('permite Coordenação consultar qualquer reserva', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      const response = await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(coordenacao))
+        .expect(200);
+
+      expect(response.body.data.codigo).toBe('SAU-2026-00021');
+    });
+
+    it('retorna 404 quando a reserva não existe', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(null);
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-99999')
+        .set('Authorization', bearer(coordenacao))
+        .expect(404);
+    });
+
+    it('retorna 400 quando o código excede o tamanho máximo', async () => {
+      await request(app)
+        .get(`/api/reservations/codigo/${'A'.repeat(33)}`)
+        .set('Authorization', bearer(coordenacao))
+        .expect(400);
+
+      expect(reservationModel.findByCodigo).not.toHaveBeenCalled();
+    });
+
+    it('retorna 403 quando Técnico não tem área atribuída', async () => {
+      userModel.findActiveById.mockResolvedValueOnce({
+        id: 4,
+        perfil: 'TECNICO',
+        area_id: null,
+        ativo: 1,
+      });
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(tecnico))
+        .expect(403);
+
+      expect(reservationModel.findByCodigo).not.toHaveBeenCalled();
     });
   });
 });

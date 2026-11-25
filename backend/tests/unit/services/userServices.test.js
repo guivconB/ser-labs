@@ -17,6 +17,8 @@ jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findStatusById: jest.fn(),
+  reactivateById: jest.fn(),
   findPasswordHashById: jest.fn(),
   updatePasswordById: jest.fn(),
 }));
@@ -375,6 +377,73 @@ describe('userServices', () => {
         message: 'Link de redefinição inválido ou expirado',
       });
       expect(dispararEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reactivateUser', () => {
+    it('retorna null quando o usuário não existe', async () => {
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await expect(userService.reactivateUser(999)).resolves.toBeNull();
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('lança UsuarioAnonimizadoError quando a conta foi anonimizada pela LGPD', async () => {
+      userModel.findStatusById.mockResolvedValueOnce({
+        id: 7,
+        ativo: 0,
+        anonimizado_em: '2026-11-12 10:00:00',
+      });
+
+      await expect(userService.reactivateUser(7)).rejects.toThrow(
+        userService.UsuarioAnonimizadoError,
+      );
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('é idempotente quando o usuário já está ativo', async () => {
+      const ativo = buildUser({ id: 7, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 7, ativo: 1, anonimizado_em: null });
+      userModel.findById.mockResolvedValueOnce(ativo);
+
+      await expect(userService.reactivateUser(7)).resolves.toBe(ativo);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('reativa usuário inativo não anonimizado e retorna usuário enriquecido', async () => {
+      const reativado = buildUser({ id: 7, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 7, ativo: 0, anonimizado_em: null });
+      userModel.reactivateById.mockResolvedValueOnce(reativado);
+      userModel.findById.mockResolvedValueOnce(reativado);
+
+      await expect(userService.reactivateUser(7, 2)).resolves.toEqual(reativado);
+      expect(userModel.findStatusById).toHaveBeenCalledWith(7, 2);
+      expect(userModel.reactivateById).toHaveBeenCalledWith(7);
+      expect(userModel.findById).toHaveBeenCalledWith(7);
+    });
+
+    it('lança UsuarioAnonimizadoError em corrida de anonimização durante reativação', async () => {
+      userModel.findStatusById
+        .mockResolvedValueOnce({ id: 7, ativo: 0, anonimizado_em: null })
+        .mockResolvedValueOnce({ id: 7, ativo: 0, anonimizado_em: '2026-11-12 10:00:00' });
+      userModel.reactivateById.mockResolvedValueOnce(null);
+
+      await expect(userService.reactivateUser(7, 1)).rejects.toThrow(
+        userService.UsuarioAnonimizadoError,
+      );
+    });
+
+    it('bloqueia edição de conta anonimizada em updateUser', async () => {
+      userModel.findStatusById.mockResolvedValueOnce({
+        id: 7,
+        ativo: 0,
+        anonimizado_em: '2026-11-12 10:00:00',
+      });
+
+      await expect(userService.updateUser(7, { nome: 'Novo', email: 'n@x.com' })).rejects.toThrow(
+        userService.UsuarioAnonimizadoError,
+      );
+      expect(userModel.updateById).not.toHaveBeenCalled();
     });
   });
 });
