@@ -258,5 +258,35 @@ describe('equipamentoServices', () => {
         service.createEquipamento(5, { nome: 'Balança', bancada_id: 12 }, coord, 1),
       ).rejects.toMatchObject({ status: 400, code: 'INVALID_BANCADA' });
     });
+
+    it('permite criação quando bancada_id pertence ao laboratório e trata ER_NO_REFERENCED_ROW_2', async () => {
+      laboratorioModel.findById.mockResolvedValueOnce({ id: 5, area_id: 1, unidade_id: 1 });
+      equipamentoModel.findBancadaById.mockResolvedValueOnce({ id: 12, laboratorio_id: 5 });
+      const fkErr = new Error('FK');
+      fkErr.code = 'ER_NO_REFERENCED_ROW_2';
+      equipamentoModel.create.mockRejectedValueOnce(fkErr);
+
+      await expect(
+        service.createEquipamento(5, { nome: 'Balança', bancada_id: 12 }, coord, 1),
+      ).rejects.toMatchObject({ status: 400, code: 'INVALID_BANCADA' });
+
+      equipamentoModel.findById.mockResolvedValueOnce({
+        id: 2,
+        laboratorio_id: 5,
+        area_id: 1,
+        unidade_id: 1,
+      });
+      equipamentoModel.findBancadaById.mockResolvedValueOnce({ id: 12, laboratorio_id: 5 });
+      equipamentoModel.updateById.mockRejectedValueOnce(fkErr);
+
+      await expect(
+        service.updateEquipamento(
+          2,
+          { nome: 'Balança', quantidade: 1, estado: 'OPERACIONAL', bancada_id: 12 },
+          coord,
+          1,
+        ),
+      ).rejects.toMatchObject({ status: 400, code: 'INVALID_BANCADA' });
+    });
   });
 });

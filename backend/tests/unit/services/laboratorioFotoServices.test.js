@@ -99,6 +99,23 @@ describe('laboratorioServices: foto', () => {
       const [primeira, segunda] = laboratorioModel.saveFoto.mock.calls.map(([, d]) => d.foto_url);
       expect(primeira).not.toBe(segunda);
     });
+
+    it('remove objeto recém-enviado ao S3 se saveFoto falhar', async () => {
+      laboratorioModel.findFoto.mockResolvedValue(null);
+      storageService.uploadFile.mockResolvedValue({
+        provider: 's3',
+        key: 'laboratorios/5/foto-erro.png',
+        buffer: null,
+      });
+      storageService.deleteFile.mockResolvedValue(true);
+      laboratorioModel.saveFoto.mockRejectedValueOnce(new Error('DB fail'));
+
+      await expect(
+        service.uploadFotoLaboratorio(5, { buffer: Buffer.from([1]), mimetype: 'image/png' }),
+      ).rejects.toThrow('DB fail');
+
+      expect(storageService.deleteFile).toHaveBeenCalledWith('laboratorios/5/foto-erro.png');
+    });
   });
 
   describe('getFotoLaboratorio', () => {

@@ -81,4 +81,11 @@ describe('equipamentoModel', () => {
     await expect(model.deleteById(16)).resolves.toBe(true);
     await expect(model.inactivateById(15, 2)).resolves.toEqual({ id: 15, estado: 'INATIVO' });
   });
+
+  it('findBancadaById retorna a bancada ou null', async () => {
+    query.mockResolvedValueOnce([{ id: 3, laboratorio_id: 5 }]).mockResolvedValueOnce([]);
+
+    await expect(model.findBancadaById(3)).resolves.toEqual({ id: 3, laboratorio_id: 5 });
+    await expect(model.findBancadaById(99)).resolves.toBeNull();
+  });
 });
