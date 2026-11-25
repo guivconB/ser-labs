@@ -36,8 +36,25 @@ const LAB_MOCK = {
   capacidade: 35,
 };
 
+const SO_DATA = [
+  'nextTick',
+  'setImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'performance',
+  'hrtime',
+];
+
 describe('PassoDataHorario (W6, W7)', () => {
   beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 10, 10, 0, 0), doNotFake: SO_DATA });
     jest.restoreAllMocks();
     jest.spyOn(dispApi, 'getDisponibilidadeMes').mockResolvedValue([
       {
@@ -55,6 +72,10 @@ describe('PassoDataHorario (W6, W7)', () => {
         status: 'PENDENTE',
       },
     ]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('renderiza o calendário e permite selecionar uma data válida', async () => {
