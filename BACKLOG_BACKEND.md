@@ -37,6 +37,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Reativar laboratório** (PR #15): `PATCH /api/laboratorios/:id/reativar`.
 - [x] **Status ao vivo e dashboard do laboratório** (PR #71): `GET /api/laboratorios/status-ao-vivo` e `GET /api/laboratorios/:id/dashboard`.
 - [x] **Relatórios** (PR #71): `GET /api/relatorios/ocupacao`, `/metricas` e `/exportar` (CSV), só para a Coordenação.
+- [x] **Relatórios de 1, 3 ou 6 meses** (tarefa #9): as três rotas aceitam `periodo_meses` (1, 3 ou 6; padrão 1). A janela termina em `mes_ano`, a capacidade é 160 h por laboratório em cada mês, `/ocupacao` devolve `periodo` (`inicio`, `fim`, `meses`) e o CSV de mais de um mês se chama `relatorio-reservas-AAAA-MM-a-AAAA-MM.csv`.
 - [x] **Equipamentos** (PR #73): o detalhe do laboratório devolve `equipamentos[]`, só leitura.
 - [x] **Foto do laboratório** (PR #87): `POST`, `GET` e `DELETE /api/laboratorios/:id/foto`, com testes e Swagger. Migration `2026-11-12_laboratorios_foto.sql`.
 

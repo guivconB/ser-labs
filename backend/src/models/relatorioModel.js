@@ -1,6 +1,14 @@
 import { query } from '../config/db.js';
+import { calcularJanelaPeriodo } from '../config/timezone.js';
 
-export async function getHorasPorArea({ mes_ano, unidade_id }) {
+// Converte o mês final e a quantidade de meses em um intervalo de datas [início, fim).
+// Ex.: mes_ano '2026-11' e meses 3 => ['2026-09-01', '2026-12-01'].
+export function intervaloDoPeriodo(mes_ano, meses = 1) {
+  const { inicioSql, fimExclusivoSql } = calcularJanelaPeriodo(mes_ano, meses);
+  return [inicioSql, fimExclusivoSql];
+}
+
+export async function getHorasPorArea({ mes_ano, meses = 1, unidade_id }) {
   const unitCondition =
     unidade_id !== undefined && unidade_id !== null ? 'AND l.unidade_id = ?' : '';
   const sql = `
@@ -19,7 +27,8 @@ export async function getHorasPorArea({ mes_ano, unidade_id }) {
     LEFT JOIN reserva_blocos rb
       ON rb.laboratorio_id = l.id
       AND rb.ativo = TRUE
-      AND DATE_FORMAT(rb.data, '%Y-%m') = ?
+      AND rb.data >= ?
+      AND rb.data < ?
     LEFT JOIN reservas r
       ON r.id = rb.reserva_id
       AND r.status = 'APROVADA'
@@ -27,18 +36,15 @@ export async function getHorasPorArea({ mes_ano, unidade_id }) {
     ORDER BY a.id
   `;
 
+  const intervalo = intervaloDoPeriodo(mes_ano, meses);
   const params =
-    unidade_id !== undefined && unidade_id !== null ? [unidade_id, mes_ano] : [mes_ano];
+    unidade_id !== undefined && unidade_id !== null ? [unidade_id, ...intervalo] : intervalo;
   return await query(sql, params);
 }
 
-export async function getDocentesTop({ mes_ano, area_codigo = null, unidade_id }) {
-  const conditions = [
-    "r.status = 'APROVADA'",
-    'rb.ativo = TRUE',
-    "DATE_FORMAT(rb.data, '%Y-%m') = ?",
-  ];
-  const params = [mes_ano];
+export async function getDocentesTop({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ["r.status = 'APROVADA'", 'rb.ativo = TRUE', 'rb.data >= ?', 'rb.data < ?'];
+  const params = intervaloDoPeriodo(mes_ano, meses);
 
   if (unidade_id !== undefined && unidade_id !== null) {
     conditions.push('l.unidade_id = ?');
@@ -68,13 +74,9 @@ export async function getDocentesTop({ mes_ano, area_codigo = null, unidade_id }
   return await query(sql, params);
 }
 
-export async function getHorariosPico({ mes_ano, area_codigo = null, unidade_id }) {
-  const conditions = [
-    "r.status = 'APROVADA'",
-    'rb.ativo = TRUE',
-    "DATE_FORMAT(rb.data, '%Y-%m') = ?",
-  ];
-  const params = [mes_ano];
+export async function getHorariosPico({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ["r.status = 'APROVADA'", 'rb.ativo = TRUE', 'rb.data >= ?', 'rb.data < ?'];
+  const params = intervaloDoPeriodo(mes_ano, meses);
 
   if (unidade_id !== undefined && unidade_id !== null) {
     conditions.push('l.unidade_id = ?');
@@ -103,14 +105,14 @@ export async function getHorariosPico({ mes_ano, area_codigo = null, unidade_id 
   return await query(sql, params);
 }
 
-export async function getContagemPorStatus({ mes_ano, area_codigo = null, unidade_id }) {
+export async function getContagemPorStatus({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
   const conditions = [
     `EXISTS (
       SELECT 1 FROM reserva_blocos rb
-      WHERE rb.reserva_id = r.id AND DATE_FORMAT(rb.data, '%Y-%m') = ?
+      WHERE rb.reserva_id = r.id AND rb.data >= ? AND rb.data < ?
     )`,
   ];
-  const params = [mes_ano];
+  const params = intervaloDoPeriodo(mes_ano, meses);
 
   if (unidade_id !== undefined && unidade_id !== null) {
     conditions.push('l.unidade_id = ?');
@@ -136,14 +138,19 @@ export async function getContagemPorStatus({ mes_ano, area_codigo = null, unidad
   return await query(sql, params);
 }
 
-export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null, unidade_id }) {
+export async function getTempoMedioAprovacao({
+  mes_ano,
+  meses = 1,
+  area_codigo = null,
+  unidade_id,
+}) {
   const conditions = [
     `EXISTS (
       SELECT 1 FROM reserva_blocos rb
-      WHERE rb.reserva_id = r.id AND DATE_FORMAT(rb.data, '%Y-%m') = ?
+      WHERE rb.reserva_id = r.id AND rb.data >= ? AND rb.data < ?
     )`,
   ];
-  const params = [mes_ano];
+  const params = intervaloDoPeriodo(mes_ano, meses);
 
   if (unidade_id !== undefined && unidade_id !== null) {
     conditions.push('l.unidade_id = ?');
@@ -169,9 +176,9 @@ export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null, unid
   return rows[0]?.tempo_medio_horas ?? null;
 }
 
-export async function getDadosExportacao({ mes_ano, area_codigo = null, unidade_id }) {
-  const conditions = ["DATE_FORMAT(rb.data, '%Y-%m') = ?"];
-  const params = [mes_ano];
+export async function getDadosExportacao({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ['rb.data >= ?', 'rb.data < ?'];
+  const params = intervaloDoPeriodo(mes_ano, meses);
 
   if (unidade_id !== undefined && unidade_id !== null) {
     conditions.push('l.unidade_id = ?');

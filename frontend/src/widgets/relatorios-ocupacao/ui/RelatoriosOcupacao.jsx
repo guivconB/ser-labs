@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { exportarRelatorio, getMetricas, getRelatorioOcupacao } from '@/entities/relatorio';
+import {
+  descreverJanela,
+  exportarRelatorio,
+  getMetricas,
+  getRelatorioOcupacao,
+  PERIODOS_RELATORIO,
+} from '@/entities/relatorio';
 import { Button } from '@/shared/ui/Button';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
@@ -13,6 +19,11 @@ const AREAS = [
   { value: 'TI', label: 'TI' },
 ];
 
+const PERIODOS = PERIODOS_RELATORIO.map((meses) => ({
+  value: String(meses),
+  label: meses === 1 ? '1 mês' : `${meses} meses`,
+}));
+
 function currentMonth() {
   const d = new Date();
   const year = d.getFullYear();
@@ -24,23 +35,25 @@ export function RelatoriosOcupacao() {
   const toast = useToast();
   const [area, setArea] = useState('TODAS');
   const [mesAno, setMesAno] = useState(currentMonth);
+  const [periodo, setPeriodo] = useState('1');
   const [resultado, setResultado] = useState(null);
   const [metricas, setMetricas] = useState(null);
   const [tentativa, setTentativa] = useState(0);
   const [exportando, setExportando] = useState(false);
-  const requestKey = `${area}-${mesAno}-${tentativa}`;
+  const periodoMeses = Number(periodo);
+  const requestKey = `${area}-${mesAno}-${periodo}-${tentativa}`;
 
   useEffect(() => {
     let ativo = true;
 
     Promise.all([
-      getRelatorioOcupacao({ area, mesAno }),
-      getMetricas({ area, mesAno }).catch(() => null),
+      getRelatorioOcupacao({ area, mesAno, periodoMeses }),
+      getMetricas({ area, mesAno, periodoMeses }).catch(() => null),
     ])
       .then(([dadosOcupacao, dadosMetricas]) => {
         if (!ativo) return;
         setResultado({ key: requestKey, dados: dadosOcupacao });
-        if (dadosMetricas) setMetricas(dadosMetricas);
+        setMetricas(dadosMetricas);
       })
       .catch((error) => {
         if (!ativo) return;
@@ -53,12 +66,12 @@ export function RelatoriosOcupacao() {
     return () => {
       ativo = false;
     };
-  }, [area, mesAno, tentativa, requestKey]);
+  }, [area, mesAno, periodoMeses, tentativa, requestKey]);
 
   const handleExportar = async () => {
     setExportando(true);
     try {
-      await exportarRelatorio({ area, mesAno });
+      await exportarRelatorio({ area, mesAno, periodoMeses });
       toast.success('Relatório CSV baixado com sucesso!');
     } catch (err) {
       toast.error(err?.message || 'Erro ao exportar relatório CSV.');
@@ -70,6 +83,9 @@ export function RelatoriosOcupacao() {
   const carregando = resultado?.key !== requestKey;
   const erro = carregando ? null : resultado?.erro;
   const relatorio = carregando ? null : resultado?.dados;
+  const janela = relatorio?.periodo?.fim
+    ? descreverJanela(relatorio.periodo.fim, relatorio.periodo.meses ?? periodoMeses)
+    : descreverJanela(mesAno, periodoMeses);
 
   return (
     <section className="relatorios-ocupacao" aria-labelledby="titulo-relatorios">
@@ -85,8 +101,14 @@ export function RelatoriosOcupacao() {
             value={area}
             onChange={setArea}
           />
+          <SegmentedControl
+            ariaLabel="Período do relatório"
+            options={PERIODOS}
+            value={periodo}
+            onChange={setPeriodo}
+          />
           <label className="relatorios-ocupacao__month">
-            <span>Mês/Ano</span>
+            <span>{periodoMeses > 1 ? 'Até o mês' : 'Mês/Ano'}</span>
             <input
               type="month"
               value={mesAno}
@@ -109,6 +131,11 @@ export function RelatoriosOcupacao() {
       {!erro && !relatorio && <LoadingState label="Carregando relatório..." count={4} />}
       {!erro && relatorio && (
         <div className="relatorios-ocupacao__content">
+          {janela && (
+            <p className="relatorios-ocupacao__janela">
+              Período: <strong>{janela}</strong>
+            </p>
+          )}
           <div className="relatorios-ocupacao__cards">
             <article className="relatorios-ocupacao__card">
               <span>Taxa de ocupação geral</span>
@@ -120,7 +147,9 @@ export function RelatoriosOcupacao() {
             </article>
 
             <article className="relatorios-ocupacao__card">
-              <span>Horas reservadas no mês</span>
+              <span>
+                {periodoMeses > 1 ? 'Horas reservadas no período' : 'Horas reservadas no mês'}
+              </span>
               <strong>{relatorio.horasReservadas ?? 0}h</strong>
               <small>Reservas aprovadas no período selecionado</small>
             </article>

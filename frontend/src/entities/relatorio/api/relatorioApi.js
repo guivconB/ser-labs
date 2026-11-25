@@ -1,6 +1,14 @@
 import { get, getBlob } from '@/shared/api';
+import { nomeArquivoRelatorio } from '../model/periodo.js';
 
-function montarQueryRelatorio({ area = 'TODAS', area_codigo, mesAno, mes_ano } = {}) {
+function montarQueryRelatorio({
+  area = 'TODAS',
+  area_codigo,
+  mesAno,
+  mes_ano,
+  periodoMeses,
+  periodo_meses,
+} = {}) {
   const params = new URLSearchParams();
   const areaValor = area_codigo ?? area;
   const mesValor = mes_ano ?? mesAno;
@@ -10,6 +18,8 @@ function montarQueryRelatorio({ area = 'TODAS', area_codigo, mesAno, mes_ano } =
     params.set('area', areaValor);
   }
   if (mesValor) params.set('mes_ano', mesValor);
+  const meses = Number(periodo_meses ?? periodoMeses ?? 1);
+  if (meses > 1) params.set('periodo_meses', String(meses));
   const query = params.toString();
   return query ? `?${query}` : '';
 }
@@ -52,9 +62,11 @@ export async function getMetricas(filtros = {}) {
 }
 
 export async function exportarRelatorio(filtros = {}) {
-  const { mesAno, mes_ano } = filtros;
-  const mesEfetivo = mes_ano ?? mesAno;
-  const nomeArquivo = `relatorio-reservas-${mesEfetivo || 'mes'}.csv`;
+  const { mesAno, mes_ano, periodoMeses, periodo_meses } = filtros;
+  const nomeArquivo = nomeArquivoRelatorio(
+    mes_ano ?? mesAno,
+    Number(periodo_meses ?? periodoMeses ?? 1),
+  );
 
   const query = montarQueryRelatorio(filtros);
   const blob = await getBlob(`/api/relatorios/exportar${query}`);

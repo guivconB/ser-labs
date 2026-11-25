@@ -1,9 +1,10 @@
-import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
+import { calcularJanelaPeriodo, fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as relatorioModel from '../models/relatorioModel.js';
 
 export const CAPACIDADE_HORAS_MES_POR_LAB = 160;
 
 const AREAS_VALIDAS = ['SAUDE', 'TI'];
+export const PERIODOS_VALIDOS = [1, 3, 6];
 const CSV_HEADER =
   'Codigo;Data;HoraInicio;HoraFim;Laboratorio;Area;Docente;Curso;Disciplina;QtdAlunos;Status;CriadoEm;Decisao;Justificativa';
 
@@ -37,21 +38,43 @@ export function parseFiltrosRelatorio(query = {}, now = null, timezone = null) {
     mes_ano = rawMesAno;
   }
 
-  return { filtros: { area_codigo, mes_ano } };
+  const rawPeriodo = query.periodo_meses ?? query.periodo;
+  let meses = 1;
+  if (rawPeriodo !== undefined && rawPeriodo !== null && String(rawPeriodo).trim() !== '') {
+    meses = Number(String(rawPeriodo).trim());
+    if (!PERIODOS_VALIDOS.includes(meses)) {
+      return { error: 'periodo_meses deve ser 1, 3 ou 6' };
+    }
+  }
+
+  return { filtros: { area_codigo, mes_ano, meses } };
 }
 
-function calcularPercentualOcupacao(horasReservadas, totalLaboratorios) {
-  const capacidade = Number(totalLaboratorios) * CAPACIDADE_HORAS_MES_POR_LAB;
+// Primeiro e último mês (AAAA-MM) da janela que termina em mes_ano
+export function descreverPeriodo(mes_ano, meses = 1) {
+  const { inicio, fim, meses: total } = calcularJanelaPeriodo(mes_ano, meses);
+  return { inicio, fim, meses: total };
+}
+
+export function nomeArquivoCsv(mes_ano, meses = 1) {
+  if (meses <= 1) return `relatorio-reservas-${mes_ano}.csv`;
+  const { inicio, fim } = descreverPeriodo(mes_ano, meses);
+  return `relatorio-reservas-${inicio}-a-${fim}.csv`;
+}
+
+// A capacidade cresce com a janela: 160 h por laboratório em cada mês do período
+function calcularPercentualOcupacao(horasReservadas, totalLaboratorios, meses = 1) {
+  const capacidade = Number(totalLaboratorios) * CAPACIDADE_HORAS_MES_POR_LAB * meses;
   if (capacidade <= 0) return 0;
   return Math.min(100, Math.round((Number(horasReservadas) / capacidade) * 100));
 }
 
-export async function getRelatorioOcupacao({ area_codigo = null, mes_ano, unidade_id }) {
+export async function getRelatorioOcupacao({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
   const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [horasPorArea, docentesRows, horariosRows] = await Promise.all([
-    relatorioModel.getHorasPorArea({ mes_ano, ...unitOpt }),
-    relatorioModel.getDocentesTop({ mes_ano, area_codigo, ...unitOpt }),
-    relatorioModel.getHorariosPico({ mes_ano, area_codigo, ...unitOpt }),
+    relatorioModel.getHorasPorArea({ mes_ano, meses, ...unitOpt }),
+    relatorioModel.getDocentesTop({ mes_ano, meses, area_codigo, ...unitOpt }),
+    relatorioModel.getHorariosPico({ mes_ano, meses, area_codigo, ...unitOpt }),
   ]);
 
   const dadosSaude = horasPorArea.find((item) => item.area_codigo === 'SAUDE') ?? {
@@ -68,8 +91,8 @@ export async function getRelatorioOcupacao({ area_codigo = null, mes_ano, unidad
   const labsSaude = Number(dadosSaude.total_laboratorios) || 0;
   const labsTi = Number(dadosTi.total_laboratorios) || 0;
 
-  const saude = calcularPercentualOcupacao(horasSaude, labsSaude);
-  const tecnologia = calcularPercentualOcupacao(horasTi, labsTi);
+  const saude = calcularPercentualOcupacao(horasSaude, labsSaude, meses);
+  const tecnologia = calcularPercentualOcupacao(horasTi, labsTi, meses);
 
   let percentual;
   let horasReservadas;
@@ -81,11 +104,12 @@ export async function getRelatorioOcupacao({ area_codigo = null, mes_ano, unidad
     percentual = tecnologia;
     horasReservadas = Math.round(horasTi);
   } else {
-    percentual = calcularPercentualOcupacao(horasSaude + horasTi, labsSaude + labsTi);
+    percentual = calcularPercentualOcupacao(horasSaude + horasTi, labsSaude + labsTi, meses);
     horasReservadas = Math.round(horasSaude + horasTi);
   }
 
   return {
+    periodo: descreverPeriodo(mes_ano, meses),
     ocupacaoGeral: {
       percentual,
       saude,
@@ -103,11 +127,11 @@ export async function getRelatorioOcupacao({ area_codigo = null, mes_ano, unidad
   };
 }
 
-export async function getMetricas({ area_codigo = null, mes_ano, unidade_id }) {
+export async function getMetricas({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
   const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [statusRows, tempoMedio] = await Promise.all([
-    relatorioModel.getContagemPorStatus({ mes_ano, area_codigo, ...unitOpt }),
-    relatorioModel.getTempoMedioAprovacao({ mes_ano, area_codigo, ...unitOpt }),
+    relatorioModel.getContagemPorStatus({ mes_ano, meses, area_codigo, ...unitOpt }),
+    relatorioModel.getTempoMedioAprovacao({ mes_ano, meses, area_codigo, ...unitOpt }),
   ]);
 
   const porStatus = {
@@ -152,9 +176,14 @@ export function formatCsvField(value) {
   return texto;
 }
 
-export async function gerarCsvRelatorio({ area_codigo = null, mes_ano, unidade_id }) {
+export async function gerarCsvRelatorio({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
   const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
-  const rows = await relatorioModel.getDadosExportacao({ mes_ano, area_codigo, ...unitOpt });
+  const rows = await relatorioModel.getDadosExportacao({
+    mes_ano,
+    meses,
+    area_codigo,
+    ...unitOpt,
+  });
 
   const linhas = rows.map((row) =>
     [

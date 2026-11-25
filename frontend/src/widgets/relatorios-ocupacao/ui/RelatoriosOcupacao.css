@@ -24,6 +24,14 @@
   color: var(--color-text);
   background: var(--color-surface);
 }
+.relatorios-ocupacao__janela {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+}
+.relatorios-ocupacao__janela strong {
+  color: var(--color-text);
+}
 .relatorios-ocupacao__content,
 .relatorios-ocupacao__lists {
   display: grid;
