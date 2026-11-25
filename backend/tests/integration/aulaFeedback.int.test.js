@@ -34,21 +34,21 @@ beforeAll(async () => {
     "SELECT id FROM usuarios WHERE email = 'coordenacao@serlabs.edu.br'",
   );
   const [area] = await query("SELECT id FROM areas WHERE codigo = 'TI'");
-  if (!coordenador || !area) throw new Error('Seed de Coordenação ou área de TI ausente');
+  if (!coordenador || !area) throw new Error('Seed de CoordenaÃ§Ã£o ou Ã¡rea de TI ausente');
   coordenadorId = coordenador.id;
   areaId = area.id;
 
   const docente = await query(
     `INSERT INTO usuarios (nome, email, senha_hash, perfil)
      VALUES (?, ?, 'hash-de-teste', 'DOCENTE')`,
-    ['Docente Aula Integração', emailDocente],
+    ['Docente Aula IntegraÃ§Ã£o', emailDocente],
   );
   docenteId = docente.insertId;
 
   const tecnico = await query(
     `INSERT INTO usuarios (nome, email, senha_hash, perfil, area_id)
      VALUES (?, ?, 'hash-de-teste', 'TECNICO', ?)`,
-    ['Técnico Aula Integração', `tecnico_aula_${identificador}@teste.serlabs`, areaId],
+    ['TÃ©cnico Aula IntegraÃ§Ã£o', `tecnico_aula_${identificador}@teste.serlabs`, areaId],
   );
   tecnicoId = tecnico.insertId;
 
@@ -79,7 +79,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () => {
+describe('IntegraÃ§Ã£o: ciclo de inÃ­cio/fim de aula e feedbacks no MySQL', () => {
   it('executa ciclo completo: aprovar -> iniciar -> /mine EM_ANDAMENTO -> painel EM_AULA -> finalizar -> painel LIVRE -> feedback -> feedback repetido 409', async () => {
     const hoje = DateTime.now().setZone('America/Maceio').toFormat('yyyy-MM-dd');
     const amanha = DateTime.now()
@@ -87,24 +87,24 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
       .plus({ days: 1 })
       .toFormat('yyyy-MM-dd');
 
-    // 1. Criar reserva aprovada diretamente com dois blocos: um para hoje e um para amanhã
+    // 1. Criar reserva aprovada diretamente com dois blocos: um para hoje e um para amanhÃ£
     const resInsert = await query(
       `INSERT INTO reservas (docente_id, laboratorio_id, status, curso, disciplina, qtd_alunos)
-       VALUES (?, ?, 'APROVADA', 'Ciência da Computação', 'Redes', 25)`,
+       VALUES (?, ?, 'APROVADA', 'CiÃªncia da ComputaÃ§Ã£o', 'Redes', 25)`,
       [docenteId, laboratorioId],
     );
     const reservaId = resInsert.insertId;
     reservationIds.push(reservaId);
 
-    // Bloco 1: HOJE, horário largo cobrindo o dia (07:00 às 23:00)
+    // Bloco 1: HOJE, horÃ¡rio largo cobrindo o dia (07:00 Ã s 23:00)
     const blocoHojeInsert = await query(
       `INSERT INTO reserva_blocos (reserva_id, laboratorio_id, data, hora_inicio, hora_fim, grupo, qtd_alunos, ativo)
-       VALUES (?, ?, ?, '07:00:00', '23:00:00', 1, 25, TRUE)`,
+       VALUES (?, ?, ?, '07:00:00', '23:59:59', 1, 25, TRUE)`,
       [reservaId, laboratorioId, hoje],
     );
     const blocoHojeId = blocoHojeInsert.insertId;
 
-    // Bloco 2: AMANHÃ
+    // Bloco 2: AMANHÃƒ
     const blocoAmanhaInsert = await query(
       `INSERT INTO reserva_blocos (reserva_id, laboratorio_id, data, hora_inicio, hora_fim, grupo, qtd_alunos, ativo)
        VALUES (?, ?, ?, '08:00:00', '10:00:00', 1, 25, TRUE)`,
@@ -112,7 +112,7 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
     );
     const blocoAmanhaId = blocoAmanhaInsert.insertId;
 
-    // 2. Tentar iniciar aula do bloco de AMANHÃ deve retornar 409
+    // 2. Tentar iniciar aula do bloco de AMANHÃƒ deve retornar 409
     const resAmanha = await asDocente(
       request(app).post(`/api/reserva-blocos/${blocoAmanhaId}/inicio`),
     ).expect(409);
@@ -130,11 +130,11 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
     });
     expect(resInicio.body.data.iniciado_em).toBeDefined();
 
-    // 4. Teste de início duplicado / clique duplo: deve retornar 409
+    // 4. Teste de inÃ­cio duplicado / clique duplo: deve retornar 409
     const resInicioDuplicado = await asDocente(
       request(app).post(`/api/reserva-blocos/${blocoHojeId}/inicio`),
     ).expect(409);
-    expect(resInicioDuplicado.body.error).toMatch(/já foi iniciada/i);
+    expect(resInicioDuplicado.body.error).toMatch(/jÃ¡ foi iniciada/i);
 
     // 5. Verificar GET /api/reservations/mine para o docente
     const resMine = await asDocente(
@@ -146,7 +146,7 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
     expect(itemMine.iniciado_em).toBeDefined();
     expect(itemMine.encerrado_em).toBeNull();
 
-    // 6. Verificar painel ao vivo: laboratório deve estar EM_AULA
+    // 6. Verificar painel ao vivo: laboratÃ³rio deve estar EM_AULA
     const resPainelAntes = await asTecnico(
       request(app).get('/api/laboratorios/status-ao-vivo'),
     ).expect(200);
@@ -155,9 +155,9 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
     );
     expect(statusLabAntes).toBeDefined();
     expect(statusLabAntes.situacao).toBe('EM_AULA');
-    expect(statusLabAntes.docente).toBe('Docente Aula Integração');
+    expect(statusLabAntes.docente).toBe('Docente Aula IntegraÃ§Ã£o');
 
-    // 7. Finalizar a aula antes do horário previsto via POST /api/reserva-blocos/:id/fim
+    // 7. Finalizar a aula antes do horÃ¡rio previsto via POST /api/reserva-blocos/:id/fim
     const resFim = await asCoordenador(
       request(app).post(`/api/reserva-blocos/${blocoHojeId}/fim`),
     ).expect(200);
@@ -172,9 +172,9 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
     const resFimDuplicado = await asCoordenador(
       request(app).post(`/api/reserva-blocos/${blocoHojeId}/fim`),
     ).expect(409);
-    expect(resFimDuplicado.body.error).toMatch(/já foi finalizada/i);
+    expect(resFimDuplicado.body.error).toMatch(/jÃ¡ foi finalizada/i);
 
-    // 9. Verificar GET /api/reservations/mine após finalização
+    // 9. Verificar GET /api/reservations/mine apÃ³s finalizaÃ§Ã£o
     const resMinePosFim = await asDocente(
       request(app).get('/api/reservations/mine?periodo=proximas'),
     ).expect(200);
@@ -182,7 +182,7 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
     expect(itemMinePosFim.situacao_aula).toBe('FINALIZADA');
     expect(itemMinePosFim.encerrado_em).toBeDefined();
 
-    // 10. Painel ao vivo: laboratório foi liberado antecipadamente -> LIVRE!
+    // 10. Painel ao vivo: laboratÃ³rio foi liberado antecipadamente -> LIVRE!
     const resPainelPosFim = await asTecnico(
       request(app).get('/api/laboratorios/status-ao-vivo'),
     ).expect(200);
@@ -198,16 +198,16 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
       request(app).post('/api/feedbacks').send({
         reserva_bloco_id: blocoHojeId,
         nota: 5,
-        comentario: 'Laboratório excelente e máquinas rápidas',
+        comentario: 'LaboratÃ³rio excelente e mÃ¡quinas rÃ¡pidas',
       }),
     ).expect(201);
     expect(resFeedback.body.data).toMatchObject({
       reserva_bloco_id: blocoHojeId,
       nota: 5,
-      comentario: 'Laboratório excelente e máquinas rápidas',
+      comentario: 'LaboratÃ³rio excelente e mÃ¡quinas rÃ¡pidas',
     });
 
-    // 12. Feedback repetido do mesmo usuário para o mesmo bloco -> 409
+    // 12. Feedback repetido do mesmo usuÃ¡rio para o mesmo bloco -> 409
     const resFeedbackRepetido = await asDocente(
       request(app).post('/api/feedbacks').send({
         reserva_bloco_id: blocoHojeId,
@@ -215,10 +215,10 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
         comentario: 'Outra nota',
       }),
     ).expect(409);
-    expect(resFeedbackRepetido.body.error).toMatch(/já enviou feedback/i);
+    expect(resFeedbackRepetido.body.error).toMatch(/jÃ¡ enviou feedback/i);
   });
 
-  it('trata concorrência com SELECT FOR UPDATE (clique duplo na inicialização)', async () => {
+  it('trata concorrÃªncia com SELECT FOR UPDATE (clique duplo na inicializaÃ§Ã£o)', async () => {
     const hoje = DateTime.now().setZone('America/Maceio').toFormat('yyyy-MM-dd');
 
     const resInsert = await query(
@@ -231,12 +231,12 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
 
     const blocoInsert = await query(
       `INSERT INTO reserva_blocos (reserva_id, laboratorio_id, data, hora_inicio, hora_fim, grupo, qtd_alunos, ativo)
-       VALUES (?, ?, ?, '07:00:00', '23:00:00', 1, 20, TRUE)`,
+       VALUES (?, ?, ?, '07:00:00', '23:59:59', 1, 20, TRUE)`,
       [reservaId, laboratorioId, hoje],
     );
     const blocoId = blocoInsert.insertId;
 
-    // Disparar duas requisições simultâneas
+    // Disparar duas requisiÃ§Ãµes simultÃ¢neas
     const [p1, p2] = await Promise.all([
       asDocente(request(app).post(`/api/reserva-blocos/${blocoId}/inicio`)),
       asDocente(request(app).post(`/api/reserva-blocos/${blocoId}/inicio`)),
