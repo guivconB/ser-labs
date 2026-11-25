@@ -160,6 +160,28 @@ CREATE TABLE equipamentos (
   FOREIGN KEY (atualizado_por) REFERENCES usuarios(id)
 );
 
+CREATE TABLE turmas (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
+  docente_id INT UNSIGNED NOT NULL,
+  curso VARCHAR(120) NOT NULL,
+  disciplina VARCHAR(120) NULL,
+  periodo VARCHAR(30) NULL,
+  turma VARCHAR(60) NOT NULL,
+  qtd_alunos SMALLINT UNSIGNED NOT NULL,
+  lider VARCHAR(120) NULL,
+  turno ENUM('MANHA','TARDE','NOITE') NULL,
+  modalidade VARCHAR(60) NULL,
+  horario VARCHAR(120) NULL,
+  dias_semana VARCHAR(60) NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
+  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
+  INDEX idx_turmas_docente (docente_id, ativo),
+  INDEX idx_turmas_unidade (unidade_id, docente_id, ativo)
+);
+
 -- Reserva do docente: um laboratório, várias datas (ver reserva_blocos)
 CREATE TABLE reservas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
@@ -219,28 +241,6 @@ CREATE TABLE paps (
   conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
-);
-
-CREATE TABLE turmas (
-  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
-  docente_id INT UNSIGNED NOT NULL,
-  curso VARCHAR(120) NOT NULL,
-  disciplina VARCHAR(120) NULL,
-  periodo VARCHAR(30) NULL,
-  turma VARCHAR(60) NOT NULL,
-  qtd_alunos SMALLINT UNSIGNED NOT NULL,
-  lider VARCHAR(120) NULL,
-  turno ENUM('MANHA','TARDE','NOITE') NULL,
-  modalidade VARCHAR(60) NULL,
-  horario VARCHAR(120) NULL,
-  dias_semana VARCHAR(60) NULL,
-  ativo BOOLEAN NOT NULL DEFAULT TRUE,
-  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
-  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
-  INDEX idx_turmas_docente (docente_id, ativo),
-  INDEX idx_turmas_unidade (unidade_id, docente_id, ativo)
 );
 
 -- Cada linha = um grupo em uma data/horário. PENDENTE e APROVADA ocupam horário.
@@ -363,6 +363,23 @@ CREATE TABLE ocorrencias (
   FOREIGN KEY (equipamento_id) REFERENCES equipamentos(id),
   FOREIGN KEY (registrado_por) REFERENCES usuarios(id),
   FOREIGN KEY (tratado_por) REFERENCES usuarios(id)
+);
+
+CREATE TABLE notificacoes (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  unidade_id INT UNSIGNED NULL,
+  tipo VARCHAR(64) NOT NULL,
+  titulo VARCHAR(160) NOT NULL,
+  mensagem VARCHAR(500) NOT NULL,
+  link VARCHAR(255) NULL,
+  lida BOOLEAN NOT NULL DEFAULT FALSE,
+  lida_em DATETIME NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notificacoes_usuario_unidade (usuario_id, unidade_id, lida, criado_em),
+  INDEX idx_notificacoes_criado (criado_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON DELETE SET NULL
 );
 
 -- Usuário inicial da Coordenação para permitir o primeiro login e cadastro dos demais
