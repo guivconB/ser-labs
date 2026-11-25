@@ -184,6 +184,7 @@ describe('API /api/laboratorios', () => {
         ...NOVO,
         localizacao: null,
         descricao: null,
+        unidade_id: 1,
       });
     });
 
@@ -240,7 +241,7 @@ describe('API /api/laboratorios', () => {
       const res = await listar().expect(200);
 
       expect(res.body.data).toEqual(labs);
-      expect(laboratorioModel.findAll).toHaveBeenCalledWith({ ativo: true });
+      expect(laboratorioModel.findAll).toHaveBeenCalledWith({ ativo: true, unidade_id: 1 });
     });
 
     it('repassa os filtros de área e situação', async () => {
@@ -248,7 +249,7 @@ describe('API /api/laboratorios', () => {
 
       await listar({ area_id: '2', ativo: 'todos' }, TECNICO).expect(200);
 
-      expect(laboratorioModel.findAll).toHaveBeenCalledWith({ area_id: 2 });
+      expect(laboratorioModel.findAll).toHaveBeenCalledWith({ area_id: 2, unidade_id: 1 });
     });
 
     it('Coordenação lista os inativos', async () => {
@@ -256,7 +257,7 @@ describe('API /api/laboratorios', () => {
 
       await listar({ ativo: 'false' }, COORDENACAO).expect(200);
 
-      expect(laboratorioModel.findAll).toHaveBeenCalledWith({ ativo: false });
+      expect(laboratorioModel.findAll).toHaveBeenCalledWith({ ativo: false, unidade_id: 1 });
     });
 
     it.each(['false', 'todos'])('Docente não pode listar com ativo=%s', async (ativo) => {
@@ -306,7 +307,7 @@ describe('API /api/laboratorios', () => {
       const res = await buscar(5).expect(200);
 
       expect(res.body.data).toEqual({ ...lab, equipamentos });
-      expect(laboratorioModel.findById).toHaveBeenCalledWith(5);
+      expect(laboratorioModel.findById).toHaveBeenCalledWith(5, 1);
       expect(laboratorioModel.findEquipamentos).toHaveBeenCalledWith(5);
     });
 
@@ -493,7 +494,7 @@ describe('API /api/laboratorios', () => {
       const res = await desativar(5).expect(200);
 
       expect(res.body).toEqual({ message: 'Laboratório desativado com sucesso' });
-      expect(laboratorioModel.deactivateById).toHaveBeenCalledWith(5);
+      expect(laboratorioModel.deactivateById).toHaveBeenCalledWith(5, 1);
     });
 
     it.each([
@@ -534,7 +535,7 @@ describe('API /api/laboratorios', () => {
       const res = await reativar(5).expect(200);
 
       expect(res.body).toEqual({ message: 'Laboratório reativado com sucesso', data: reativado });
-      expect(laboratorioModel.reactivateById).toHaveBeenCalledWith(5);
+      expect(laboratorioModel.reactivateById).toHaveBeenCalledWith(5, 1);
     });
 
     it('exige autenticação', async () => {

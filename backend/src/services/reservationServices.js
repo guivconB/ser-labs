@@ -1,5 +1,5 @@
-import { DateTime } from 'luxon';
 import { withTransaction } from '../config/db.js';
+import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as notificationOutboxModel from '../models/notificationOutboxModel.js';
 import * as reservationModel from '../models/reservationModel.js';
 
@@ -21,7 +21,7 @@ function invalidReservation(message) {
   return error;
 }
 
-function parseLocalDateTime(date, time) {
+function parseLocalDateTime(date, time, timezone = null) {
   if (
     typeof date !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -32,9 +32,7 @@ function parseLocalDateTime(date, time) {
   }
 
   const normalizedTime = time.length === 5 ? `${time}:00` : time;
-  const value = DateTime.fromFormat(`${date} ${normalizedTime}`, 'yyyy-MM-dd HH:mm:ss', {
-    zone: 'America/Maceio',
-  });
+  const value = fromFormatInTimezone(`${date} ${normalizedTime}`, 'yyyy-MM-dd HH:mm:ss', timezone);
 
   return value.isValid ? value : null;
 }
@@ -116,12 +114,12 @@ function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules
   };
 }
 
-export function validateReservationTimes(horarios, rules, now = new Date()) {
+export function validateReservationTimes(horarios, rules, now = new Date(), timezone = null) {
   if (!Array.isArray(horarios) || horarios.length === 0) {
     throw invalidReservation('Informe ao menos um horário para a reserva');
   }
 
-  const referenceNow = DateTime.fromJSDate(now).setZone('America/Maceio');
+  const referenceNow = nowInTimezone(timezone, now);
   const minimumNoticeHours = Number(rules.antecedencia_min_horas);
   const minimumStart = referenceNow.plus({ hours: minimumNoticeHours });
   const today = referenceNow.startOf('day');
@@ -138,8 +136,8 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
       throw invalidReservation(`Horário ${index + 1} inválido`);
     }
 
-    const start = parseLocalDateTime(horario.data, horario.hora_inicio);
-    const end = parseLocalDateTime(horario.data, horario.hora_fim);
+    const start = parseLocalDateTime(horario.data, horario.hora_inicio, timezone);
+    const end = parseLocalDateTime(horario.data, horario.hora_fim, timezone);
 
     if (!start || !end || end <= start) {
       throw invalidReservation(
@@ -198,7 +196,7 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
   }
 }
 
-function createReservationBlocks(horarios, rules, qtdAlunos) {
+function createReservationBlocks(horarios, rules, qtdAlunos, timezone = null) {
   const capacity = rules.lotacao_padrao == null ? null : Number(rules.lotacao_padrao);
   if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1)) {
     throw invalidReservation('A lotação padrão da área está inválida');
@@ -245,8 +243,8 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
     const bufferSeconds = bufferMinutes * 60;
 
     blocks = horarios.flatMap((horario) => {
-      const start = parseLocalDateTime(horario.data, horario.hora_inicio);
-      const end = parseLocalDateTime(horario.data, horario.hora_fim);
+      const start = parseLocalDateTime(horario.data, horario.hora_inicio, timezone);
+      const end = parseLocalDateTime(horario.data, horario.hora_fim, timezone);
       const durationSeconds = end.diff(start, 'seconds').seconds;
       const useSeconds = horario.hora_inicio.length > 5 || horario.hora_fim.length > 5;
 
@@ -285,10 +283,12 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
       const previousEnd = parseLocalDateTime(
         dateBlocks[index - 1].data,
         dateBlocks[index - 1].hora_fim,
+        timezone,
       );
       const currentStart = parseLocalDateTime(
         dateBlocks[index].data,
         dateBlocks[index].hora_inicio,
+        timezone,
       );
       if (currentStart < previousEnd.plus({ seconds: bufferSeconds })) {
         throw invalidReservation(
@@ -302,6 +302,7 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
 }
 
 export async function createReservation({
+  unidade_id,
   docente_id,
   laboratorio_id,
   curso,
@@ -310,9 +311,19 @@ export async function createReservation({
   observacao,
   pap,
   horarios,
+  timezone,
 }) {
-  const rules = await reservationModel.getLaboratoryRules(laboratorio_id);
-  if (!rules) {
+  const rules =
+    unidade_id !== undefined
+      ? await reservationModel.getLaboratoryRules(laboratorio_id, unidade_id)
+      : await reservationModel.getLaboratoryRules(laboratorio_id);
+  if (
+    !rules ||
+    (unidade_id !== undefined &&
+      unidade_id !== null &&
+      rules.unidade_id != null &&
+      Number(rules.unidade_id) !== Number(unidade_id))
+  ) {
     const error = new Error('Laboratório não encontrado');
     error.code = 'LABORATORY_NOT_FOUND';
     throw error;
@@ -324,17 +335,22 @@ export async function createReservation({
   }
 
   const fields = validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules);
-  validateReservationTimes(horarios, rules);
+  validateReservationTimes(horarios, rules, new Date(), timezone);
 
   return await withTransaction(async (connection) => {
-    const reservation = await reservationModel.create(connection, {
+    const targetUnidadeId = rules.unidade_id ?? unidade_id;
+    const payload = {
       docente_id,
       laboratorio_id,
       ...fields,
       qtd_alunos,
       observacao: observacao ?? null,
-      horarios: createReservationBlocks(horarios, rules, qtd_alunos),
-    });
+      horarios: createReservationBlocks(horarios, rules, qtd_alunos, timezone),
+    };
+    if (targetUnidadeId !== undefined) payload.unidade_id = targetUnidadeId;
+    if (timezone) payload.timezone = timezone;
+
+    const reservation = await reservationModel.create(connection, payload);
 
     await notificationOutboxModel.insert(
       connection,
@@ -349,19 +365,23 @@ export async function getReservations(filters = {}) {
   return await reservationModel.findAll(filters);
 }
 
-export async function getReservationById(id) {
-  return await reservationModel.findById(id);
+export async function getReservationById(id, unidadeId = undefined) {
+  return unidadeId !== undefined
+    ? await reservationModel.findById(id, unidadeId)
+    : await reservationModel.findById(id);
 }
 
-export async function getReservationByCodigo(codigo) {
+export async function getReservationByCodigo(codigo, unidadeId = undefined) {
   const normalized = typeof codigo === 'string' ? codigo.trim().toUpperCase() : '';
   if (!normalized) {
     return null;
   }
-  return await reservationModel.findByCodigo(normalized);
+  return unidadeId !== undefined
+    ? await reservationModel.findByCodigo(normalized, unidadeId)
+    : await reservationModel.findByCodigo(normalized);
 }
 
-export async function approveReservation(id, user, justification = null) {
+export async function approveReservation(id, user, justification = null, unidadeId = undefined) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
     error.code = 'RESERVATION_FORBIDDEN';
@@ -371,6 +391,8 @@ export async function approveReservation(id, user, justification = null) {
   return await withTransaction(async (connection) => {
     const args = [connection, id, actorId, justification];
     if (user.perfil === 'TECNICO') args.push(user.area_id);
+    else if (unidadeId !== undefined) args.push(null);
+    if (unidadeId !== undefined) args.push(unidadeId);
     const approved = await reservationModel.approveById(...args);
 
     if (approved) {
@@ -384,7 +406,7 @@ export async function approveReservation(id, user, justification = null) {
   });
 }
 
-export async function rejectReservation(id, user, justification = null) {
+export async function rejectReservation(id, user, justification = null, unidadeId = undefined) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
     error.code = 'RESERVATION_FORBIDDEN';
@@ -407,6 +429,8 @@ export async function rejectReservation(id, user, justification = null) {
   return await withTransaction(async (connection) => {
     const args = [connection, id, actorId, trimmed];
     if (user.perfil === 'TECNICO') args.push(user.area_id);
+    else if (unidadeId !== undefined) args.push(null);
+    if (unidadeId !== undefined) args.push(unidadeId);
     const rejected = await reservationModel.rejectById(...args);
 
     if (rejected) {
@@ -420,7 +444,7 @@ export async function rejectReservation(id, user, justification = null) {
   });
 }
 
-export async function cancelReservation(id, user, now = null) {
+export async function cancelReservation(id, user, now = null, unidadeId = undefined) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
     error.code = 'RESERVATION_FORBIDDEN';
@@ -431,6 +455,8 @@ export async function cancelReservation(id, user, now = null) {
     perfil: user.perfil,
   };
   if (user.perfil === 'TECNICO') options.areaId = user.area_id;
+  if (unidadeId !== undefined) options.unidadeId = unidadeId;
+  if (user.timezone) options.timezone = user.timezone;
   if (now != null) options.now = now;
   const actorId = Number(user.id);
   return await withTransaction(async (connection) => {
@@ -447,17 +473,25 @@ export async function cancelReservation(id, user, now = null) {
   });
 }
 
-export async function getMine(docenteId, periodo = 'proximas', now = null) {
+export async function getMine(docenteId, periodo = 'proximas', now = null, options = undefined) {
   if (!['proximas', 'historico'].includes(periodo)) {
     const error = new Error('periodo deve ser proximas ou historico');
     error.code = 'INVALID_RESERVATION';
     throw error;
   }
-  return await reservationModel.findMine(
-    docenteId,
-    periodo,
-    now ?? DateTime.now().setZone('America/Maceio'),
-  );
+  const timezone = options?.timezone ?? null;
+  if (options !== undefined) {
+    return await reservationModel.findMine(
+      docenteId,
+      periodo,
+      now ?? nowInTimezone(timezone),
+      options,
+    );
+  }
+  return await reservationModel.findMine(docenteId, periodo, now ?? nowInTimezone(timezone));
 }
 
-export const getPapFile = (id) => reservationModel.findPapFile(id);
+export const getPapFile = (id, unidadeId = undefined) =>
+  unidadeId !== undefined
+    ? reservationModel.findPapFile(id, unidadeId)
+    : reservationModel.findPapFile(id);

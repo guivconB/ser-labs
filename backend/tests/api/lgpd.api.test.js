@@ -242,7 +242,11 @@ describe('API /api/lgpd', () => {
         must_change_password: 0,
       });
       userModel.findPasswordHashById.mockResolvedValueOnce(await bcrypt.hash('MinhaSenha123', 4));
-      userModel.countActiveByPerfil.mockResolvedValueOnce(1);
+      const err = new Error(
+        'Não é possível anonimizar a única conta de Coordenação ativa da unidade.',
+      );
+      err.code = 'ULTIMA_COORDENACAO';
+      lgpdModel.anonymizeUsuarioById.mockRejectedValueOnce(err);
 
       const res = await request(app)
         .delete('/api/lgpd/meus-dados')
@@ -251,7 +255,6 @@ describe('API /api/lgpd', () => {
 
       expect(res.status).toBe(409);
       expect(res.body.error).toMatch(/única conta de Coordenação ativa/i);
-      expect(lgpdModel.anonymizeUsuarioById).not.toHaveBeenCalled();
     });
 
     it('permite anonimizar Coordenação quando há outra conta de Coordenação ativa', async () => {

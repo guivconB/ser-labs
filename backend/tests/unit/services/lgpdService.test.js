@@ -37,33 +37,23 @@ describe('lgpdService.anonimizarContaPropria', () => {
     expect(lgpdModel.anonymizeUsuarioById).not.toHaveBeenCalled();
   });
 
-  it('bloqueia anonimização quando for a única conta COORDENACAO ativa', async () => {
+  it('lança UltimaCoordenacaoError quando o model bloqueia por ULTIMA_COORDENACAO', async () => {
     const hash = await bcrypt.hash('SenhaCorreta1', 4);
     userModel.findPasswordHashById.mockResolvedValueOnce(hash);
-    userModel.findActiveById.mockResolvedValueOnce({
-      id: 1,
-      perfil: 'COORDENACAO',
-      ativo: 1,
-    });
-    userModel.countActiveByPerfil.mockResolvedValueOnce(1);
+    const err = new Error('Não é possível anonimizar a única conta de Coordenação ativa da unidade.');
+    err.code = 'ULTIMA_COORDENACAO';
+    lgpdModel.anonymizeUsuarioById.mockRejectedValueOnce(err);
 
     await expect(
       lgpdService.anonimizarContaPropria(1, { senha_atual: 'SenhaCorreta1' }),
     ).rejects.toThrow(lgpdService.UltimaCoordenacaoError);
 
-    expect(userModel.countActiveByPerfil).toHaveBeenCalledWith('COORDENACAO');
-    expect(lgpdModel.anonymizeUsuarioById).not.toHaveBeenCalled();
+    expect(lgpdModel.anonymizeUsuarioById).toHaveBeenCalledWith(1, expect.any(String));
   });
 
-  it('permite anonimização de COORDENACAO quando existe outra conta COORDENACAO ativa', async () => {
+  it('permite anonimização quando a transação no model retorna true', async () => {
     const hash = await bcrypt.hash('SenhaCorreta1', 4);
     userModel.findPasswordHashById.mockResolvedValueOnce(hash);
-    userModel.findActiveById.mockResolvedValueOnce({
-      id: 1,
-      perfil: 'COORDENACAO',
-      ativo: 1,
-    });
-    userModel.countActiveByPerfil.mockResolvedValueOnce(2);
     lgpdModel.anonymizeUsuarioById.mockResolvedValueOnce(true);
 
     const resultado = await lgpdService.anonimizarContaPropria(1, {
@@ -71,26 +61,6 @@ describe('lgpdService.anonimizarContaPropria', () => {
     });
 
     expect(resultado).toBe(true);
-    expect(userModel.countActiveByPerfil).toHaveBeenCalledWith('COORDENACAO');
     expect(lgpdModel.anonymizeUsuarioById).toHaveBeenCalledWith(1, expect.any(String));
-  });
-
-  it('permite anonimização de DOCENTE sem consultar contagem de coordenação', async () => {
-    const hash = await bcrypt.hash('SenhaCorreta1', 4);
-    userModel.findPasswordHashById.mockResolvedValueOnce(hash);
-    userModel.findActiveById.mockResolvedValueOnce({
-      id: 3,
-      perfil: 'DOCENTE',
-      ativo: 1,
-    });
-    lgpdModel.anonymizeUsuarioById.mockResolvedValueOnce(true);
-
-    const resultado = await lgpdService.anonimizarContaPropria(3, {
-      senha_atual: 'SenhaCorreta1',
-    });
-
-    expect(resultado).toBe(true);
-    expect(userModel.countActiveByPerfil).not.toHaveBeenCalled();
-    expect(lgpdModel.anonymizeUsuarioById).toHaveBeenCalledWith(3, expect.any(String));
   });
 });

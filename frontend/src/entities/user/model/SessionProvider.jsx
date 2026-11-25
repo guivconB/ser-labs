@@ -32,6 +32,29 @@ export function SessionProvider({ children }) {
     });
   }, []);
 
+  // Alterna a unidade ativa na sessão quando o usuário possui acesso a múltiplas unidades
+  const switchUnit = useCallback((unidadeId) => {
+    const parsedId = Number(unidadeId);
+    if (!Number.isSafeInteger(parsedId) || parsedId <= 0) return;
+
+    setSession((current) => {
+      if (!current?.user) return current;
+      const unidades = Array.isArray(current.user.unidades) ? current.user.unidades : [];
+      const selected = unidades.find((u) => Number(u.id) === parsedId) ?? null;
+
+      const nextUser = {
+        ...current.user,
+        unidade_id: parsedId,
+        ...(selected ? { unidade: selected } : {}),
+        ...(selected?.perfil ? { perfil: selected.perfil } : {}),
+        ...(selected?.area_id !== undefined ? { area_id: selected.area_id } : {}),
+      };
+      const next = { ...current, user: nextUser };
+      storeSession(next);
+      return next;
+    });
+  }, []);
+
   // Recebe a resposta do login ({ token, user }) e inicia a sessão
   const signIn = useCallback(({ token, user }) => {
     const next = createSession(token, user);
@@ -77,8 +100,9 @@ export function SessionProvider({ children }) {
       signIn,
       signOut,
       completePasswordChange,
+      switchUnit,
     }),
-    [session, sessionExpired, signIn, signOut, completePasswordChange],
+    [session, sessionExpired, signIn, signOut, completePasswordChange, switchUnit],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

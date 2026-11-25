@@ -600,6 +600,16 @@ describe('reservationServices', () => {
       expect(resultado).toBe(reserva);
     });
 
+    it('repassa unidadeId ao model quando informado', async () => {
+      const reserva = { id: 21, codigo: 'SAU-2026-00021', unidade_id: 2 };
+      reservationModel.findByCodigo.mockResolvedValueOnce(reserva);
+
+      const resultado = await reservationService.getReservationByCodigo('  sau-2026-00021  ', 2);
+
+      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021', 2);
+      expect(resultado).toBe(reserva);
+    });
+
     it('retorna null sem chamar o model quando código é vazio ou inválido', async () => {
       await expect(reservationService.getReservationByCodigo('   ')).resolves.toBeNull();
       await expect(reservationService.getReservationByCodigo(null)).resolves.toBeNull();

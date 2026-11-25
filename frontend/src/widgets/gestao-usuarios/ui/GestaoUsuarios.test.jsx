@@ -582,6 +582,10 @@ describe('GestaoUsuarios Widget', () => {
       name: 'Conta anonimizada pela LGPD: Usuário Anonimizado #6',
     })[0];
     expect(anonBtn).toBeDisabled();
+    const editAnonBtn = screen.getAllByRole('button', {
+      name: 'Conta anonimizada pela LGPD não pode ser editada: Usuário Anonimizado #6',
+    })[0];
+    expect(editAnonBtn).toBeDisabled();
   });
 
   it('editar o próprio e-mail atualiza a sessão salva no storage', async () => {

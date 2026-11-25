@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon';
+import { fromFormatInTimezone } from '../config/timezone.js';
 import * as laboratorioService from '../services/laboratorioServices.js';
 
 // Erros de constraint do MySQL que viram respostas de cliente (4xx)
@@ -25,6 +25,12 @@ function parseId(req, res) {
   return id;
 }
 
+function getScopedUnidadeId(req) {
+  const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+  const parsed = Number(unidadeId);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+}
+
 export async function createLaboratorio(req, res, next) {
   try {
     const { error, data } = laboratorioService.validateLaboratorio(req.body);
@@ -33,7 +39,9 @@ export async function createLaboratorio(req, res, next) {
       return res.status(400).json({ error });
     }
 
-    const laboratorio = await laboratorioService.createLaboratorio(data);
+    const unidadeId = getScopedUnidadeId(req);
+    const payload = unidadeId !== undefined ? { ...data, unidade_id: unidadeId } : data;
+    const laboratorio = await laboratorioService.createLaboratorio(payload);
 
     return res.status(201).json({
       message: 'Laboratório criado com sucesso',
@@ -57,6 +65,11 @@ export async function listLaboratorios(req, res) {
     });
   }
 
+  const unidadeId = getScopedUnidadeId(req);
+  if (unidadeId !== undefined) {
+    filtros.unidade_id = unidadeId;
+  }
+
   const laboratorios = await laboratorioService.getLaboratorios(filtros);
 
   return res.status(200).json({
@@ -69,13 +82,23 @@ export async function getLaboratorio(req, res) {
   const id = parseId(req, res);
   if (id === null) return res;
 
-  const laboratorio = await laboratorioService.getLaboratorioById(id);
+  const unidadeId = getScopedUnidadeId(req);
+  const laboratorio =
+    unidadeId !== undefined
+      ? await laboratorioService.getLaboratorioById(id, unidadeId)
+      : await laboratorioService.getLaboratorioById(id);
+
+  const wrongTenant =
+    laboratorio &&
+    laboratorio.unidade_id != null &&
+    req.unidadeId != null &&
+    Number(laboratorio.unidade_id) !== Number(req.unidadeId);
 
   // Mesma regra da listagem: para o Docente, um laboratório inativo não existe.
   const oculto =
     laboratorio && !laboratorio.ativo && !laboratorioService.podeVerInativos(req.user.perfil);
 
-  if (!laboratorio || oculto) {
+  if (!laboratorio || wrongTenant || oculto) {
     return res.status(404).json({ error: 'Laboratório não encontrado' });
   }
 
@@ -101,9 +124,19 @@ export async function updateLaboratorio(req, res, next) {
       return res.status(400).json({ error });
     }
 
-    const existing = await laboratorioService.getLaboratorioById(id);
+    const unidadeId = getScopedUnidadeId(req);
+    const existing =
+      unidadeId !== undefined
+        ? await laboratorioService.getLaboratorioById(id, unidadeId)
+        : await laboratorioService.getLaboratorioById(id);
 
-    if (!existing) {
+    const wrongTenant =
+      existing &&
+      existing.unidade_id != null &&
+      req.unidadeId != null &&
+      Number(existing.unidade_id) !== Number(req.unidadeId);
+
+    if (!existing || wrongTenant) {
       return res.status(404).json({ error: 'Laboratório não encontrado' });
     }
 
@@ -133,8 +166,17 @@ export async function uploadFoto(req, res, next) {
       return res.status(400).json({ error: 'Selecione uma imagem (JPG, PNG ou WEBP).' });
     }
 
-    const existing = await laboratorioService.getLaboratorioById(id);
-    if (!existing) {
+    const unidadeId = getScopedUnidadeId(req);
+    const existing =
+      unidadeId !== undefined
+        ? await laboratorioService.getLaboratorioById(id, unidadeId)
+        : await laboratorioService.getLaboratorioById(id);
+    if (
+      !existing ||
+      (existing.unidade_id != null &&
+        req.unidadeId != null &&
+        Number(existing.unidade_id) !== Number(req.unidadeId))
+    ) {
       return res.status(404).json({ error: 'Laboratório não encontrado' });
     }
 
@@ -172,8 +214,17 @@ export async function deleteFoto(req, res, next) {
     const id = parseId(req, res);
     if (id === null) return res;
 
-    const existing = await laboratorioService.getLaboratorioById(id);
-    if (!existing) {
+    const unidadeId = getScopedUnidadeId(req);
+    const existing =
+      unidadeId !== undefined
+        ? await laboratorioService.getLaboratorioById(id, unidadeId)
+        : await laboratorioService.getLaboratorioById(id);
+    if (
+      !existing ||
+      (existing.unidade_id != null &&
+        req.unidadeId != null &&
+        Number(existing.unidade_id) !== Number(req.unidadeId))
+    ) {
       return res.status(404).json({ error: 'Laboratório não encontrado' });
     }
 
@@ -192,7 +243,11 @@ export async function deleteLaboratorio(req, res) {
   const id = parseId(req, res);
   if (id === null) return res;
 
-  const deactivated = await laboratorioService.deactivateLaboratorio(id);
+  const unidadeId = getScopedUnidadeId(req);
+  const deactivated =
+    unidadeId !== undefined
+      ? await laboratorioService.deactivateLaboratorio(id, unidadeId)
+      : await laboratorioService.deactivateLaboratorio(id);
 
   if (!deactivated) {
     return res.status(404).json({ error: 'Laboratório não encontrado ou já desativado' });
@@ -203,12 +258,16 @@ export async function deleteLaboratorio(req, res) {
 
 // Permissão (COORDENACAO) é checada pelo roleMiddleware na rota.
 // Volta o laboratório para a lista de reserváveis; é o caminho para "recriar" um laboratório
-// desativado, já que UNIQUE(area_id, nome) impede cadastrar outro com o mesmo nome.
+// desativado, já que UNIQUE(unidade_id, area_id, nome) impede cadastrar outro com o mesmo nome.
 export async function reactivateLaboratorio(req, res) {
   const id = parseId(req, res);
   if (id === null) return res;
 
-  const laboratorio = await laboratorioService.reactivateLaboratorio(id);
+  const unidadeId = getScopedUnidadeId(req);
+  const laboratorio =
+    unidadeId !== undefined
+      ? await laboratorioService.reactivateLaboratorio(id, unidadeId)
+      : await laboratorioService.reactivateLaboratorio(id);
 
   if (!laboratorio) {
     return res.status(404).json({ error: 'Laboratório não encontrado ou já ativo' });
@@ -228,28 +287,28 @@ export async function getDisponibilidade(req, res) {
     return res.status(400).json({ error: 'Informe mes ou data' });
   }
   const mesValido =
-    mes &&
-    /^\d{4}-\d{2}$/.test(mes) &&
-    DateTime.fromFormat(mes, 'yyyy-MM', { zone: 'America/Maceio' }).isValid;
+    mes && /^\d{4}-\d{2}$/.test(mes) && fromFormatInTimezone(mes, 'yyyy-MM', req).isValid;
   const dataValida =
     data &&
     /^\d{4}-\d{2}-\d{2}$/.test(data) &&
-    DateTime.fromFormat(data, 'yyyy-MM-dd', { zone: 'America/Maceio' }).isValid;
+    fromFormatInTimezone(data, 'yyyy-MM-dd', req).isValid;
   if (mes && !mesValido) {
     return res.status(400).json({ error: 'mes deve estar no formato AAAA-MM' });
   }
   if (data && !dataValida) {
     return res.status(400).json({ error: 'data deve estar no formato AAAA-MM-DD' });
   }
-  const disponibilidade = await laboratorioService.getDisponibilidade(id, { mes, data });
+  const unidadeId = getScopedUnidadeId(req);
+  const disponibilidade =
+    unidadeId !== undefined
+      ? await laboratorioService.getDisponibilidade(id, { mes, data }, unidadeId)
+      : await laboratorioService.getDisponibilidade(id, { mes, data });
   if (!disponibilidade) return res.status(404).json({ error: 'Laboratório não encontrado' });
   if (data) return res.status(200).json({ data: disponibilidade });
   const regras = await laboratorioService.getRegrasDisponibilidade(id);
 
   const dias = [];
-  const inicioMes = DateTime.fromFormat(mes, 'yyyy-MM', { zone: 'America/Maceio' }).startOf(
-    'month',
-  );
+  const inicioMes = fromFormatInTimezone(mes, 'yyyy-MM', req).startOf('month');
   const turnos = {
     MANHA: { inicio: '07:30', fim: '12:40' },
     TARDE: { inicio: '13:00', fim: '17:20' },
@@ -306,8 +365,12 @@ export async function getDisponibilidade(req, res) {
   return res.status(200).json({ data: dias });
 }
 
-export async function getStatusAoVivo(_req, res) {
-  const status = await laboratorioService.getStatusAoVivo();
+export async function getStatusAoVivo(req, res) {
+  const unidadeId = getScopedUnidadeId(req);
+  const status =
+    unidadeId !== undefined
+      ? await laboratorioService.getStatusAoVivo(unidadeId)
+      : await laboratorioService.getStatusAoVivo();
   return res.status(200).json({ data: status });
 }
 
@@ -320,7 +383,14 @@ export async function getDashboard(req, res) {
     return res.status(400).json({ error });
   }
 
-  const dashboard = await laboratorioService.getDashboardLaboratorio(id, periodo);
+  const unidadeId = getScopedUnidadeId(req);
+  const dashboard =
+    unidadeId !== undefined || req.user?.timezone
+      ? await laboratorioService.getDashboardLaboratorio(id, periodo, null, {
+          unidadeId,
+          timezone: req.user?.timezone,
+        })
+      : await laboratorioService.getDashboardLaboratorio(id, periodo);
   if (!dashboard) {
     return res.status(404).json({ error: 'Laboratório não encontrado' });
   }

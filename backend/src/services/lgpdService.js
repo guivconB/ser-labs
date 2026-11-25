@@ -69,18 +69,15 @@ export async function anonimizarContaPropria(usuarioId, { senha_atual }) {
     throw new SenhaInvalidaError('Senha atual incorreta');
   }
 
-  const usuario = await userModel.findActiveById(usuarioId);
-  if (usuario?.perfil === 'COORDENACAO') {
-    const totalCoordenacaoAtiva = await userModel.countActiveByPerfil('COORDENACAO');
-    if (totalCoordenacaoAtiva <= 1) {
-      throw new UltimaCoordenacaoError(
-        'Não é possível anonimizar a única conta de Coordenação ativa do sistema. É necessário haver outra conta de Coordenação ativa.',
-      );
-    }
-  }
-
   const senhaAleatoria = randomBytes(32).toString('hex');
   const hashInutilizavel = await bcrypt.hash(senhaAleatoria, 10);
 
-  return await lgpdModel.anonymizeUsuarioById(usuarioId, hashInutilizavel);
+  try {
+    return await lgpdModel.anonymizeUsuarioById(usuarioId, hashInutilizavel);
+  } catch (error) {
+    if (error?.code === 'ULTIMA_COORDENACAO') {
+      throw new UltimaCoordenacaoError(error.message);
+    }
+    throw error;
+  }
 }

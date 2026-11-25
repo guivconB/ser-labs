@@ -70,4 +70,32 @@ describe('relatorioModel', () => {
     await relatorioModel.getDadosExportacao({ mes_ano: '2026-11', area_codigo: 'SAUDE' });
     expect(query.mock.calls[1][1]).toEqual(['2026-11', 'SAUDE']);
   });
+
+  it('aplica filtro de unidade_id em todas as consultas de relatório quando informado', async () => {
+    query
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ tempo_medio_horas: 1.5 }])
+      .mockResolvedValueOnce([]);
+
+    await relatorioModel.getHorasPorArea({ mes_ano: '2026-11', unidade_id: 2 });
+    expect(query.mock.calls[0][1]).toEqual([2, '2026-11']);
+
+    await relatorioModel.getDocentesTop({ mes_ano: '2026-11', unidade_id: 2 });
+    expect(query.mock.calls[1][1]).toEqual(['2026-11', 2]);
+
+    await relatorioModel.getHorariosPico({ mes_ano: '2026-11', unidade_id: 2 });
+    expect(query.mock.calls[2][1]).toEqual(['2026-11', 2]);
+
+    await relatorioModel.getContagemPorStatus({ mes_ano: '2026-11', unidade_id: 2 });
+    expect(query.mock.calls[3][1]).toEqual(['2026-11', 2]);
+
+    await relatorioModel.getTempoMedioAprovacao({ mes_ano: '2026-11', unidade_id: 2 });
+    expect(query.mock.calls[4][1]).toEqual(['2026-11', 2]);
+
+    await relatorioModel.getDadosExportacao({ mes_ano: '2026-11', unidade_id: 2 });
+    expect(query.mock.calls[5][1]).toEqual(['2026-11', 2]);
+  });
 });

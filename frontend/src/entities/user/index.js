@@ -1,6 +1,7 @@
 export {
   LGPD_ENDPOINT,
   TERMOS_VERSAO_ATUAL,
+  UNIDADES_ENDPOINT,
   USERS_ENDPOINT,
   changeOwnPassword,
   createUser,
@@ -9,6 +10,7 @@ export {
   getMeuPerfil,
   getMeusDadosLgpd,
   getUser,
+  listMinhasUnidades,
   listUsers,
   reactivateUser,
   registrarConsentimentoLgpd,

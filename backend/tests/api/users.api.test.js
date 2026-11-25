@@ -178,10 +178,28 @@ describe('API /api/users', () => {
       ['sem perfil', { nome: 'A', email: 'a@b.com' }, /obrigatórios/],
       ['com perfil inexistente', { ...novoUsuario, perfil: 'ADMIN' }, /perfil inválido/],
       ['com turno inexistente', { ...novoUsuario, turno: 'MADRUGADA' }, /turno inválido/],
+      [
+        'com unidade_id inválido (texto)',
+        { ...novoUsuario, unidade_id: 'abc' },
+        /unidade_id inválido/,
+      ],
+      ['com unidade_id inválido (zero)', { ...novoUsuario, unidade_id: 0 }, /unidade_id inválido/],
+      [
+        'com unidade_id inválido (booleano)',
+        { ...novoUsuario, unidade_id: true },
+        /unidade_id inválido/,
+      ],
     ])('responde 400 %s', async (_caso, body, mensagem) => {
       const res = await cadastrar(body).expect(400);
 
       expect(res.body.error).toMatch(mensagem);
+      expect(userModel.create).not.toHaveBeenCalled();
+    });
+
+    it('responde 403 quando Coordenação tenta criar usuário em outra unidade sem vínculo', async () => {
+      const res = await cadastrar({ ...novoUsuario, unidade_id: 2 }).expect(403);
+
+      expect(res.body.error).toMatch(/vínculo de Coordenação com a unidade/i);
       expect(userModel.create).not.toHaveBeenCalled();
     });
 
@@ -365,6 +383,17 @@ describe('API /api/users', () => {
       userModel.findById.mockResolvedValue(null);
 
       await editar(999).expect(404);
+      expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 409 quando a conta está anonimizada pela LGPD', async () => {
+      userModel.findById.mockResolvedValue(
+        buildUser({ id: 9, anonimizado_em: '2026-11-12 10:00:00' }),
+      );
+
+      const res = await editar(9).expect(409);
+
+      expect(res.body.error).toMatch(/anonimizada pela LGPD/i);
       expect(userModel.updateById).not.toHaveBeenCalled();
     });
 
@@ -615,15 +644,35 @@ describe('API /api/users', () => {
       const user = buildUser({ id: 8, ativo: 1 });
       userModel.findStatusById.mockResolvedValueOnce({ id: 8, ativo: 0, anonimizado_em: null });
       userModel.reactivateById.mockResolvedValueOnce(user);
+      userModel.findById.mockResolvedValueOnce(user);
 
       const res = await request(app)
         .patch('/api/users/8/reativar')
         .set('Authorization', bearer(COORDENACAO))
         .expect(200);
 
+      expect(userModel.findStatusById).toHaveBeenCalledWith(8, 1);
       expect(res.body.message).toBe('Usuário reativado com sucesso');
       expect(res.body.data).toEqual(perfilCompleto(user));
       expect(res.body.data).not.toHaveProperty('senha_hash');
+    });
+
+    it('bloqueia reativação cross-tenant retornando 404 quando usuário pertence a outra unidade', async () => {
+      userModel.findActiveById.mockResolvedValueOnce({
+        id: 1,
+        perfil: 'COORDENACAO',
+        unidade_id: 2,
+        ativo: 1,
+      });
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer({ id: 1, perfil: 'COORDENACAO', unidade_id: 2 }))
+        .expect(404);
+
+      expect(userModel.findStatusById).toHaveBeenCalledWith(8, 2);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
     });
 
     it('é idempotente quando o usuário já está ativo', async () => {

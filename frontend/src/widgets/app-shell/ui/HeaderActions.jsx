@@ -11,10 +11,17 @@ function getInitials(nome = '') {
 }
 
 export function HeaderActions() {
-  const { user, signOut } = useSession();
+  const { user, signOut, switchUnit } = useSession();
   const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
   const containerRef = useRef(null);
+
+  const unidades = Array.isArray(user?.unidades) ? user.unidades : [];
+  const activeUnit =
+    user?.unidade ??
+    unidades.find((u) => Number(u.id) === Number(user?.unidade_id)) ??
+    unidades[0] ??
+    null;
 
   const toggleMenu = (menuName) => {
     setOpenMenu((prev) => (prev === menuName ? null : menuName));
@@ -57,6 +64,35 @@ export function HeaderActions() {
 
   return (
     <div className="app-shell__actions" ref={containerRef}>
+      {/* Seletor ou Indicador de Unidade */}
+      {unidades.length > 1 ? (
+        <div className="app-shell__unit-wrapper">
+          <label htmlFor="header-unit-select" className="sr-only">
+            Unidade ativa
+          </label>
+          <select
+            id="header-unit-select"
+            aria-label="Unidade ativa"
+            className="app-shell__unit-select"
+            value={activeUnit?.id ?? user.unidade_id ?? ''}
+            onChange={(event) => switchUnit?.(Number(event.target.value))}
+          >
+            {unidades.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.codigo ? `${u.codigo} · ${u.nome}` : u.nome}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : activeUnit ? (
+        <span
+          className="app-shell__unit-badge"
+          title={`${activeUnit.nome}${activeUnit.cidade ? ` (${activeUnit.cidade}/${activeUnit.uf})` : ''}`}
+        >
+          {activeUnit.codigo ? `${activeUnit.codigo} · ${activeUnit.nome}` : activeUnit.nome}
+        </span>
+      ) : null}
+
       {/* Ícone de Informações */}
       <div className="app-shell__action-wrapper">
         <button

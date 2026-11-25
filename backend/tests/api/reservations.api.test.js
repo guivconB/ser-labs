@@ -318,7 +318,7 @@ describe('API /api/reservations', () => {
 
       expect(response.body.data).toEqual(reserva);
       expect(response.body.data.area).toBe('SAUDE');
-      expect(reservationModel.findById).toHaveBeenCalledWith(21);
+      expect(reservationModel.findById).toHaveBeenCalledWith(21, 1);
     });
 
     it('permite consulta por Técnico e Coordenação', async () => {
@@ -378,6 +378,7 @@ describe('API /api/reservations', () => {
       expect(reservationModel.cancelById).toHaveBeenCalledWith(expect.any(Object), 21, {
         usuarioId: docente.id,
         perfil: docente.perfil,
+        unidadeId: 1,
       });
     });
 
@@ -443,6 +444,7 @@ describe('API /api/reservations', () => {
         tecnico.id,
         'Documentação conferida',
         tecnico.area_id,
+        1,
       );
     });
 
@@ -516,6 +518,8 @@ describe('API /api/reservations', () => {
         21,
         coordenacao.id,
         'Falta autorização',
+        null,
+        1,
       );
     });
 
@@ -674,8 +678,17 @@ describe('API /api/reservations', () => {
         .set('Authorization', bearer(docente))
         .expect(200);
 
-      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021');
+      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021', 1);
       expect(response.body.data).toEqual(reservaComCodigo);
+    });
+
+    it('bloqueia acesso cross-tenant retornando 404 quando a reserva pertence a outra unidade', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce({ ...reservaComCodigo, unidade_id: 2 });
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(coordenacao))
+        .expect(404);
     });
 
     it('bloqueia com 403 quando docente tenta consultar reserva de outro docente', async () => {
@@ -725,7 +738,7 @@ describe('API /api/reservations', () => {
 
     it('retorna 400 quando o código excede o tamanho máximo', async () => {
       await request(app)
-        .get(`/api/reservations/codigo/${'A'.repeat(31)}`)
+        .get(`/api/reservations/codigo/${'A'.repeat(33)}`)
         .set('Authorization', bearer(coordenacao))
         .expect(400);
 

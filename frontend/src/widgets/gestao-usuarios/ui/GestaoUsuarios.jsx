@@ -456,8 +456,18 @@ export function GestaoUsuarios() {
                             }}
                             variant="outline"
                             size="sm"
+                            disabled={isAnonymized}
                             onClick={() => handleEditar(u)}
-                            aria-label={`Editar ${u.nome}`}
+                            title={
+                              isAnonymized
+                                ? 'Conta anonimizada pela LGPD não pode ser editada'
+                                : `Editar ${u.nome}`
+                            }
+                            aria-label={
+                              isAnonymized
+                                ? `Conta anonimizada pela LGPD não pode ser editada: ${u.nome}`
+                                : `Editar ${u.nome}`
+                            }
                           >
                             Editar
                           </Button>
@@ -565,8 +575,18 @@ export function GestaoUsuarios() {
                       }}
                       variant="outline"
                       size="sm"
+                      disabled={isAnonymized}
                       onClick={() => handleEditar(u)}
-                      aria-label={`Editar ${u.nome}`}
+                      title={
+                        isAnonymized
+                          ? 'Conta anonimizada pela LGPD não pode ser editada'
+                          : `Editar ${u.nome}`
+                      }
+                      aria-label={
+                        isAnonymized
+                          ? `Conta anonimizada pela LGPD não pode ser editada: ${u.nome}`
+                          : `Editar ${u.nome}`
+                      }
                     >
                       Editar
                     </Button>

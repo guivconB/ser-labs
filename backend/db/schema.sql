@@ -5,6 +5,37 @@
 -- Sem esta linha, os acentos dos dados iniciais ("Saúde", "Coordenação") ficam corrompidos.
 SET NAMES utf8mb4;
 
+CREATE TABLE instituicoes (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  codigo VARCHAR(30) NOT NULL UNIQUE,
+  nome VARCHAR(120) NOT NULL,
+  cnpj VARCHAR(18) NULL UNIQUE,
+  dominio_email VARCHAR(120) NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO instituicoes (id, codigo, nome, dominio_email) VALUES
+  (1, 'SER', 'Ser Educacional / UNINASSAU', 'serlabs.edu.br');
+
+CREATE TABLE unidades (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  instituicao_id INT UNSIGNED NOT NULL DEFAULT 1,
+  codigo VARCHAR(30) NOT NULL,
+  nome VARCHAR(120) NOT NULL,
+  cidade VARCHAR(80) NOT NULL,
+  uf CHAR(2) NOT NULL,
+  timezone VARCHAR(64) NOT NULL DEFAULT 'America/Maceio',
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (instituicao_id, codigo),
+  INDEX idx_unidades_instituicao (instituicao_id, ativo),
+  FOREIGN KEY (instituicao_id) REFERENCES instituicoes(id)
+);
+
+INSERT INTO unidades (id, instituicao_id, codigo, nome, cidade, uf, timezone) VALUES
+  (1, 1, 'AJU', 'Unidade Aracaju', 'Aracaju', 'SE', 'America/Maceio');
+
 CREATE TABLE areas (
   id TINYINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   codigo ENUM('SAUDE','TI') NOT NULL UNIQUE,
@@ -23,6 +54,7 @@ INSERT INTO areas (codigo, nome, antecedencia_max_dias, lotacao_padrao, duracao_
 
 CREATE TABLE usuarios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
   nome VARCHAR(120) NOT NULL,
   email VARCHAR(160) NOT NULL UNIQUE,
   senha_hash VARCHAR(255) NOT NULL,
@@ -36,6 +68,24 @@ CREATE TABLE usuarios (
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,   -- TRUE enquanto a senha for a temporária
   anonimizado_em DATETIME NULL,                          -- preenchido quando o titular solicita exclusão/anonimização (LGPD)
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_usuarios_unidade (unidade_id, ativo),
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
+  FOREIGN KEY (area_id) REFERENCES areas(id)
+);
+
+CREATE TABLE usuario_unidades (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  unidade_id INT UNSIGNED NOT NULL,
+  perfil ENUM('DOCENTE','TECNICO','COORDENACAO') NOT NULL,
+  area_id TINYINT UNSIGNED NULL,
+  padrao BOOLEAN NOT NULL DEFAULT FALSE,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (usuario_id, unidade_id),
+  INDEX idx_usuario_unidades_unidade (unidade_id, ativo),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (area_id) REFERENCES areas(id)
 );
 
@@ -68,6 +118,7 @@ CREATE TABLE tokens_redefinicao_senha (
 
 CREATE TABLE laboratorios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
   area_id TINYINT UNSIGNED NOT NULL,
   nome VARCHAR(100) NOT NULL,
   localizacao VARCHAR(120) NULL,
@@ -77,7 +128,10 @@ CREATE TABLE laboratorios (
   foto_blob LONGBLOB NULL,
   foto_mime VARCHAR(50) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
-  UNIQUE (area_id, nome),
+  UNIQUE (unidade_id, area_id, nome),
+  INDEX idx_laboratorios_unidade (unidade_id, area_id, ativo),
+  INDEX idx_laboratorios_area (area_id),
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (area_id) REFERENCES areas(id)
 );
 
@@ -109,7 +163,8 @@ CREATE TABLE equipamentos (
 -- Reserva do docente: um laboratório, várias datas (ver reserva_blocos)
 CREATE TABLE reservas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  codigo VARCHAR(20) NULL UNIQUE,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
+  codigo VARCHAR(32) NULL UNIQUE,
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
@@ -120,6 +175,8 @@ CREATE TABLE reservas (
   observacao TEXT NULL,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_status (status, criado_em),
+  INDEX idx_reservas_unidade (unidade_id, status, criado_em),
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (docente_id) REFERENCES usuarios(id),
   FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
 );
@@ -163,6 +220,7 @@ CREATE TABLE paps (
 
 CREATE TABLE turmas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
   docente_id INT UNSIGNED NOT NULL,
   curso VARCHAR(120) NOT NULL,
   disciplina VARCHAR(120) NULL,
@@ -176,8 +234,10 @@ CREATE TABLE turmas (
   dias_semana VARCHAR(60) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (docente_id) REFERENCES usuarios(id),
-  INDEX idx_turmas_docente (docente_id, ativo)
+  INDEX idx_turmas_docente (docente_id, ativo),
+  INDEX idx_turmas_unidade (unidade_id, docente_id, ativo)
 );
 
 -- Cada linha = um grupo em uma data/horário. PENDENTE e APROVADA ocupam horário.
@@ -256,5 +316,10 @@ CREATE TABLE ocorrencias (
 
 -- Usuário inicial da Coordenação para permitir o primeiro login e cadastro dos demais
 -- Senha de teste: coordenacao123 (gerada com bcrypt hash)
-INSERT INTO usuarios (nome, email, senha_hash, perfil, setor) VALUES
-  ('Coordenação Geral', 'coordenacao@serlabs.edu.br', '$2b$10$OxCoMmGcobY1EYQEH5HROudVIhKzqBM4boWlDe4tlOBHqN37CPBOi', 'COORDENACAO', 'Administração Geral');
+INSERT INTO usuarios (unidade_id, nome, email, senha_hash, perfil, setor) VALUES
+  (1, 'Coordenação Geral', 'coordenacao@serlabs.edu.br', '$2b$10$OxCoMmGcobY1EYQEH5HROudVIhKzqBM4boWlDe4tlOBHqN37CPBOi', 'COORDENACAO', 'Administração Geral');
+
+INSERT INTO usuario_unidades (usuario_id, unidade_id, perfil, area_id, padrao, ativo)
+SELECT id, unidade_id, perfil, area_id, TRUE, TRUE
+FROM usuarios
+WHERE email = 'coordenacao@serlabs.edu.br';

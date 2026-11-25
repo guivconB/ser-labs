@@ -13,33 +13,52 @@
 --   tecnico.ti@serlabs.edu.br / tecnico123  (Técnico de TI)
 -- A Coordenação (coordenacao@serlabs.edu.br / coordenacao123) já vem do schema.sql.
 
+-- Instituição e Unidade padrão ----------------------------------------------------------
+
+INSERT IGNORE INTO instituicoes (id, codigo, nome, dominio_email) VALUES
+  (1, 'SER', 'Ser Educacional / UNINASSAU', 'serlabs.edu.br');
+
+INSERT IGNORE INTO unidades (id, instituicao_id, codigo, nome, cidade, uf, timezone) VALUES
+  (1, 1, 'AJU', 'Unidade Aracaju', 'Aracaju', 'SE', 'America/Maceio');
+
 -- Usuários ------------------------------------------------------------------------------
 
-INSERT IGNORE INTO usuarios (nome, email, senha_hash, matricula, perfil, curso_vinculado)
+INSERT IGNORE INTO usuarios (unidade_id, nome, email, senha_hash, matricula, perfil, curso_vinculado)
 VALUES
-  ('Prof. Diego Santos', 'docente@serlabs.edu.br',
+  (1, 'Prof. Diego Santos', 'docente@serlabs.edu.br',
    '$2b$10$vx5LKVmbniSqpeMO1NcEkOnU9MF/NXNNpf84.qP3ss3/Ty1fXO5li', 'HML-DOC-001', 'DOCENTE',
    'Ciência da Computação'),
-  ('Profa. Marina Costa', 'docente2@serlabs.edu.br',
+  (1, 'Profa. Marina Costa', 'docente2@serlabs.edu.br',
    '$2b$10$vx5LKVmbniSqpeMO1NcEkOnU9MF/NXNNpf84.qP3ss3/Ty1fXO5li', 'HML-DOC-002', 'DOCENTE',
    'Enfermagem');
 
-INSERT IGNORE INTO usuarios (nome, email, senha_hash, matricula, perfil, turno, area_id)
-SELECT 'Técnico Saúde', 'tecnico@serlabs.edu.br',
+INSERT IGNORE INTO usuarios (unidade_id, nome, email, senha_hash, matricula, perfil, turno, area_id)
+SELECT 1, 'Técnico Saúde', 'tecnico@serlabs.edu.br',
   '$2b$10$ToyDlfwHaqJTnA6jiCL8g.A7coxblpKd9QKS4g3liAw4BLSUiwzgu', 'HML-TEC-001', 'TECNICO',
   'NOITE', id
 FROM areas WHERE codigo = 'SAUDE';
 
-INSERT IGNORE INTO usuarios (nome, email, senha_hash, matricula, perfil, turno, area_id)
-SELECT 'Técnico TI', 'tecnico.ti@serlabs.edu.br',
+INSERT IGNORE INTO usuarios (unidade_id, nome, email, senha_hash, matricula, perfil, turno, area_id)
+SELECT 1, 'Técnico TI', 'tecnico.ti@serlabs.edu.br',
   '$2b$10$ToyDlfwHaqJTnA6jiCL8g.A7coxblpKd9QKS4g3liAw4BLSUiwzgu', 'HML-TEC-002', 'TECNICO',
   'NOITE', id
 FROM areas WHERE codigo = 'TI';
 
+INSERT IGNORE INTO usuario_unidades (usuario_id, unidade_id, perfil, area_id, padrao, ativo)
+SELECT id, unidade_id, perfil, area_id, TRUE, ativo
+FROM usuarios
+WHERE email IN (
+  'coordenacao@serlabs.edu.br',
+  'docente@serlabs.edu.br',
+  'docente2@serlabs.edu.br',
+  'tecnico@serlabs.edu.br',
+  'tecnico.ti@serlabs.edu.br'
+);
+
 -- Laboratórios (os mesmos do mock do front, mais um de TI) ------------------------------
 
-INSERT IGNORE INTO laboratorios (area_id, nome, localizacao, capacidade, descricao)
-SELECT a.id, l.nome, l.localizacao, l.capacidade, l.descricao
+INSERT IGNORE INTO laboratorios (unidade_id, area_id, nome, localizacao, capacidade, descricao)
+SELECT 1, a.id, l.nome, l.localizacao, l.capacidade, l.descricao
 FROM areas a
 JOIN (
   SELECT 'TI' AS area, 'Informática LAB 01' AS nome, 'Sala 701 · 7º andar' AS localizacao,
@@ -67,9 +86,9 @@ JOIN (
 -- 30 e 35 (1 grupo), 36 (35 + 1), 70 (2 grupos) e 71 (3 grupos). TI não fraciona.
 
 INSERT INTO turmas
-  (docente_id, curso, disciplina, periodo, turma, qtd_alunos, lider, turno, modalidade,
+  (unidade_id, docente_id, curso, disciplina, periodo, turma, qtd_alunos, lider, turno, modalidade,
    horario, dias_semana, ativo)
-SELECT u.id, t.curso, t.disciplina, t.periodo, t.turma, t.qtd_alunos, t.lider, t.turno,
+SELECT 1, u.id, t.curso, t.disciplina, t.periodo, t.turma, t.qtd_alunos, t.lider, t.turno,
   'PRESENCIAL', t.horario, t.dias_semana, t.ativo
 FROM usuarios u
 JOIN (
@@ -95,7 +114,7 @@ JOIN (
 ) t ON t.email = u.email
 WHERE NOT EXISTS (
   SELECT 1 FROM turmas existente
-  WHERE existente.docente_id = u.id AND existente.turma = t.turma
+  WHERE existente.docente_id = u.id AND existente.turma = t.turma AND existente.unidade_id = 1
 );
 
 -- Equipamentos dos laboratórios ---------------------------------------------------------
@@ -153,7 +172,7 @@ JOIN (
     'Compressor isento de óleo para acionamento de peças', 'PAT-SAU-ODO-02', 2, 'OPERACIONAL'
   UNION ALL SELECT 'Habilidades para Odontologia', 'Fotopolimerizador LED',
     'Aparelho de fotopolimerização sem fio para resinas', 'PAT-SAU-ODO-03', 2, 'EM_MANUTENCAO'
-) eq ON eq.lab_nome = l.nome
+) eq ON eq.lab_nome = l.nome AND l.unidade_id = 1
 WHERE NOT EXISTS (
   SELECT 1 FROM equipamentos e
   WHERE e.laboratorio_id = l.id AND e.nome = eq.nome

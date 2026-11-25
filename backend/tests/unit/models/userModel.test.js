@@ -61,6 +61,81 @@ describe('userModel', () => {
 
       expect(paramsDaChamada(0)).toEqual(['N', 'e', 'h', 'MAT-1', 'TECNICO', 'C', 'S', 'NOITE', 2]);
     });
+
+    it('insere unidade_id explícito quando fornecido', async () => {
+      query.mockResolvedValueOnce({ insertId: 10 }).mockResolvedValueOnce([buildUser({ id: 10 })]);
+
+      await userModel.create({
+        unidade_id: 2,
+        nome: 'Manaus User',
+        email: 'm@x.com',
+        senha_hash: 'h',
+        perfil: 'DOCENTE',
+      });
+
+      expect(sqlDaChamada(0)).toMatch(/INSERT INTO usuarios\s*\(unidade_id,/);
+      expect(paramsDaChamada(0)).toEqual([
+        2,
+        'Manaus User',
+        'm@x.com',
+        'h',
+        null,
+        'DOCENTE',
+        null,
+        null,
+        null,
+        null,
+      ]);
+    });
+  });
+
+  describe('vínculos multi-unidade (linkUserToUnit, findUserUnitLink, findUserUnits, findAll com unidadeId)', () => {
+    it('linkUserToUnit grava vínculo na tabela usuario_unidades', async () => {
+      query.mockResolvedValueOnce({ affectedRows: 1 });
+      await userModel.linkUserToUnit({
+        usuario_id: 5,
+        unidade_id: 2,
+        perfil: 'TECNICO',
+        area_id: 1,
+        padrao: true,
+        ativo: true,
+      });
+      expect(sqlDaChamada()).toMatch(/INSERT INTO usuario_unidades/);
+      expect(paramsDaChamada()).toEqual([5, 2, 'TECNICO', 1, true, true]);
+    });
+
+    it('findAll filtra por unidadeId quando informado e inclui anonimizado_em', async () => {
+      query.mockResolvedValueOnce([buildUser({ id: 5 })]);
+      const rows = await userModel.findAll(2);
+      expect(rows).toHaveLength(1);
+      expect(sqlDaChamada()).toMatch(/LEFT JOIN usuario_unidades/);
+      expect(sqlDaChamada()).toMatch(/u\.anonimizado_em/);
+      expect(paramsDaChamada()).toEqual([2, 2, 2]);
+    });
+
+    it('findUserUnitLink retorna vínculo de usuario_unidades ou fallback de usuarios', async () => {
+      const link = { usuario_id: 3, unidade_id: 2, perfil: 'DOCENTE', timezone: 'America/Manaus' };
+      query.mockResolvedValueOnce([link]);
+      await expect(userModel.findUserUnitLink(3, 2)).resolves.toEqual(link);
+
+      query.mockResolvedValueOnce([]).mockResolvedValueOnce([link]);
+      await expect(userModel.findUserUnitLink(3, 1)).resolves.toEqual(link);
+
+      query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+      await expect(userModel.findUserUnitLink(3, 99)).resolves.toBeNull();
+    });
+
+    it('findUserUnits retorna lista de usuario_unidades ou fallback de usuarios', async () => {
+      query.mockResolvedValueOnce([{ id: 1, codigo: 'AJU', padrao: 1 }]);
+      await expect(userModel.findUserUnits(3)).resolves.toEqual([
+        { id: 1, codigo: 'AJU', padrao: true },
+      ]);
+
+      query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 1, codigo: 'AJU', padrao: 1 }]);
+      await expect(userModel.findUserUnits(3)).resolves.toEqual([
+        { id: 1, codigo: 'AJU', padrao: true },
+      ]);
+    });
   });
 
   describe('consultas públicas nunca expõem senha_hash', () => {
@@ -80,7 +155,7 @@ describe('userModel', () => {
       query.mockResolvedValue([]);
       await userModel.findAll();
       expect(sqlDaChamada()).toMatch(
-        /SELECT id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em FROM usuarios/,
+        /SELECT id, unidade_id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em FROM usuarios/,
       );
       expect(sqlDaChamada()).not.toMatch(/senha_hash|curso_vinculado|setor|turno|criado_em/i);
     });
@@ -147,13 +222,22 @@ describe('userModel', () => {
     });
   });
 
-  it('findActiveById consulta área e troca de senha pendente sem expor senha', async () => {
-    const row = { id: 3, perfil: 'TECNICO', area_id: 2, ativo: 1, must_change_password: 0 };
+  it('findActiveById consulta área, fuso, vínculo e troca de senha pendente sem expor senha', async () => {
+    const row = {
+      id: 3,
+      unidade_id: 1,
+      perfil: 'TECNICO',
+      area_id: 2,
+      timezone: 'America/Maceio',
+      vinculo_ativo: 1,
+      ativo: 1,
+      must_change_password: 0,
+    };
     query.mockResolvedValue([row]);
     await expect(userModel.findActiveById(3)).resolves.toBe(row);
-    expect(sqlDaChamada()).toMatch(
-      /SELECT id, perfil, area_id, ativo, must_change_password FROM usuarios WHERE id = \? LIMIT 1/,
-    );
+    expect(sqlDaChamada()).toMatch(/FROM usuarios WHERE id = \? LIMIT 1/);
+    expect(sqlDaChamada()).toMatch(/must_change_password/);
+    expect(sqlDaChamada()).toMatch(/vinculo_ativo/);
     expect(sqlDaChamada()).not.toMatch(/senha_hash/);
     expect(paramsDaChamada()).toEqual([3]);
   });
@@ -217,6 +301,16 @@ describe('userModel', () => {
         /SELECT id, ativo, anonimizado_em FROM usuarios WHERE id = \?/,
       );
       await expect(userModel.findStatusById(999)).resolves.toBeNull();
+    });
+
+    it('filtra por unidadeId sem exigir u.ativo = TRUE quando unidadeId é informado', async () => {
+      const status = { id: 5, ativo: 0, anonimizado_em: null };
+      query.mockResolvedValueOnce([status]);
+
+      await expect(userModel.findStatusById(5, 2)).resolves.toEqual(status);
+      expect(sqlDaChamada()).toMatch(/LEFT JOIN usuario_unidades uu/);
+      expect(sqlDaChamada()).not.toMatch(/\bu\.ativo = TRUE/);
+      expect(paramsDaChamada()).toEqual([2, 5, 2, 2]);
     });
   });
 
