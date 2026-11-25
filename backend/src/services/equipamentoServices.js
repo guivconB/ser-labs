@@ -116,6 +116,15 @@ export async function listEquipamentosByLaboratorio(laboratorioId, unidadeId = n
   return await equipamentoModel.findByLaboratorio(laboratorioId, unidadeId);
 }
 
+async function assertBancadaBelongsToLab(bancadaId, laboratorioId) {
+  if (bancadaId == null) return;
+  if (typeof equipamentoModel.findBancadaById !== 'function') return;
+  const bancada = await equipamentoModel.findBancadaById(bancadaId);
+  if (!bancada || Number(bancada.laboratorio_id) !== Number(laboratorioId)) {
+    throw serviceError('Bancada não pertence a este laboratório', 400, 'INVALID_BANCADA');
+  }
+}
+
 export async function createEquipamento(laboratorioId, body, user, unidadeId = null) {
   const lab =
     unidadeId != null
@@ -127,6 +136,7 @@ export async function createEquipamento(laboratorioId, body, user, unidadeId = n
 
   assertTecnicoArea(user, lab.area_id);
   const data = validateEquipamentoPayload(body, { isCreate: true });
+  await assertBancadaBelongsToLab(data.bancada_id, laboratorioId);
 
   try {
     return await equipamentoModel.create({
@@ -137,6 +147,9 @@ export async function createEquipamento(laboratorioId, body, user, unidadeId = n
   } catch (error) {
     if (error?.code === 'ER_DUP_ENTRY') {
       throw serviceError('Patrimônio já cadastrado', 409, 'DUPLICATE_PATRIMONIO');
+    }
+    if (error?.code === 'ER_NO_REFERENCED_ROW_2') {
+      throw serviceError('Bancada informada não existe', 400, 'INVALID_BANCADA');
     }
     throw error;
   }
@@ -150,6 +163,7 @@ export async function updateEquipamento(id, body, user, unidadeId = null) {
 
   assertTecnicoArea(user, existing.area_id);
   const data = validateEquipamentoPayload(body, { isCreate: false });
+  await assertBancadaBelongsToLab(data.bancada_id, existing.laboratorio_id);
 
   try {
     return await equipamentoModel.updateById(id, {
@@ -159,6 +173,9 @@ export async function updateEquipamento(id, body, user, unidadeId = null) {
   } catch (error) {
     if (error?.code === 'ER_DUP_ENTRY') {
       throw serviceError('Patrimônio já cadastrado', 409, 'DUPLICATE_PATRIMONIO');
+    }
+    if (error?.code === 'ER_NO_REFERENCED_ROW_2') {
+      throw serviceError('Bancada informada não existe', 400, 'INVALID_BANCADA');
     }
     throw error;
   }

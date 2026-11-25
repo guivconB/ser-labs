@@ -31,6 +31,7 @@ jest.unstable_mockModule('../../src/models/equipamentoModel.js', () => ({
   findAll: jest.fn(),
   findByLaboratorio: jest.fn(),
   findById: jest.fn(),
+  findBancadaById: jest.fn(),
   create: jest.fn(),
   updateById: jest.fn(),
   hasOcorrencias: jest.fn(),

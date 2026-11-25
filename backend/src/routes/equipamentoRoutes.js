@@ -30,6 +30,8 @@ const router = express.Router();
  *   get:
  *     summary: Listar equipamentos da unidade ativa
  *     tags: [Equipamentos]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: query
  *         name: laboratorio_id
@@ -39,11 +41,14 @@ const router = express.Router();
  *         schema: { type: string, enum: [OPERACIONAL, EM_MANUTENCAO, INATIVO] }
  *     responses:
  *       '200': { description: Lista de equipamentos }
+ *       '401': { description: Não autenticado }
  *       '403': { description: Acesso negado }
  * /equipamentos/{id}:
  *   put:
  *     summary: Atualizar equipamento
  *     tags: [Equipamentos]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -57,12 +62,15 @@ const router = express.Router();
  *     responses:
  *       '200': { description: Equipamento atualizado }
  *       '400': { description: Dados inválidos }
+ *       '401': { description: Não autenticado }
  *       '403': { description: Técnico fora da própria área }
  *       '404': { description: Equipamento não encontrado }
  *       '409': { description: Patrimônio duplicado }
  *   delete:
  *     summary: Remover equipamento (ou inativar para INATIVO se houver ocorrências)
  *     tags: [Equipamentos]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -70,6 +78,7 @@ const router = express.Router();
  *         schema: { type: integer }
  *     responses:
  *       '200': { description: Equipamento removido ou inativado }
+ *       '401': { description: Não autenticado }
  *       '403': { description: Técnico fora da própria área }
  *       '404': { description: Equipamento não encontrado }
  */

@@ -145,6 +145,13 @@ export async function deleteById(id) {
   return result.affectedRows > 0;
 }
 
+export async function findBancadaById(bancadaId) {
+  const rows = await query('SELECT id, laboratorio_id FROM bancadas WHERE id = ? LIMIT 1', [
+    bancadaId,
+  ]);
+  return rows[0] ?? null;
+}
+
 export async function inactivateById(id, atualizadoPor = null) {
   await query("UPDATE equipamentos SET estado = 'INATIVO', atualizado_por = ? WHERE id = ?", [
     atualizadoPor,

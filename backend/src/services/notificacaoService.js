@@ -49,10 +49,7 @@ export async function notificarReservaSolicitada(connection, { reservation, area
       tipo: 'RESERVA_SOLICITADA',
       titulo: 'Nova solicitação de reserva',
       mensagem: `Uma nova reserva${codigo} aguarda aprovação.`,
-      link:
-        dest.perfil === 'COORDENACAO'
-          ? '/painel/coordenacao/aprovacoes'
-          : '/painel/tecnico/aprovacoes',
+      link: '/painel/tecnico',
     }));
 
     await notificacaoModel.insertMany(connection, items);

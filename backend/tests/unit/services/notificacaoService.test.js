@@ -73,12 +73,12 @@ describe('notificacaoService', () => {
       expect.objectContaining({
         usuario_id: 2,
         tipo: 'RESERVA_SOLICITADA',
-        link: '/painel/tecnico/aprovacoes',
+        link: '/painel/tecnico',
       }),
       expect.objectContaining({
         usuario_id: 1,
         tipo: 'RESERVA_SOLICITADA',
-        link: '/painel/coordenacao/aprovacoes',
+        link: '/painel/tecnico',
       }),
     ]);
   });

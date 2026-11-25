@@ -153,13 +153,21 @@ export async function uploadFotoLaboratorio(id, file) {
   });
 
   const fotoUrl = `/api/laboratorios/${id}/foto?v=${Date.now()}`;
-  const updated = await laboratorioModel.saveFoto(id, {
-    foto_url: fotoUrl,
-    foto_blob: stored.buffer,
-    foto_mime: file.mimetype,
-    foto_storage_key: stored.key,
-    foto_storage_provider: stored.provider,
-  });
+  let updated;
+  try {
+    updated = await laboratorioModel.saveFoto(id, {
+      foto_url: fotoUrl,
+      foto_blob: stored.buffer,
+      foto_mime: file.mimetype,
+      foto_storage_key: stored.key,
+      foto_storage_provider: stored.provider,
+    });
+  } catch (error) {
+    if (stored.key) {
+      await storageService.deleteFile(stored.key).catch(() => {});
+    }
+    throw error;
+  }
 
   if (anterior?.foto_storage_key && anterior.foto_storage_key !== stored.key) {
     await storageService.deleteFile(anterior.foto_storage_key).catch(() => {});

@@ -4,6 +4,7 @@ jest.unstable_mockModule('../../../src/models/equipamentoModel.js', () => ({
   findAll: jest.fn(),
   findByLaboratorio: jest.fn(),
   findById: jest.fn(),
+  findBancadaById: jest.fn(),
   create: jest.fn(),
   updateById: jest.fn(),
   hasOcorrencias: jest.fn(),
@@ -245,6 +246,17 @@ describe('equipamentoServices', () => {
 
       const res = await service.deleteEquipamento(9, coord, 1);
       expect(res).toMatchObject({ deleted: false, inactivated: true });
+    });
+  });
+
+  describe('validação de bancada_id', () => {
+    it('retorna 400 quando bancada_id não pertence ao laboratório', async () => {
+      laboratorioModel.findById.mockResolvedValueOnce({ id: 5, area_id: 1, unidade_id: 1 });
+      equipamentoModel.findBancadaById.mockResolvedValueOnce({ id: 12, laboratorio_id: 99 });
+
+      await expect(
+        service.createEquipamento(5, { nome: 'Balança', bancada_id: 12 }, coord, 1),
+      ).rejects.toMatchObject({ status: 400, code: 'INVALID_BANCADA' });
     });
   });
 });
