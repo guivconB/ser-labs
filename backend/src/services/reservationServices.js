@@ -371,6 +371,16 @@ export async function getReservationById(id, unidadeId = undefined) {
     : await reservationModel.findById(id);
 }
 
+export async function getReservationByCodigo(codigo, unidadeId = undefined) {
+  const normalized = typeof codigo === 'string' ? codigo.trim().toUpperCase() : '';
+  if (!normalized) {
+    return null;
+  }
+  return unidadeId !== undefined
+    ? await reservationModel.findByCodigo(normalized, unidadeId)
+    : await reservationModel.findByCodigo(normalized);
+}
+
 export async function approveReservation(id, user, justification = null, unidadeId = undefined) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');

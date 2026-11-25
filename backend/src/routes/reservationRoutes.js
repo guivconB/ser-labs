@@ -4,6 +4,7 @@ import {
   cancelReservation,
   createReservation,
   getReservation,
+  getReservationByCodigo,
   listMine,
   listReservations,
   downloadPap,
@@ -259,6 +260,46 @@ router.post(
 );
 router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listReservations);
 router.get('/mine', authMiddleware, roleMiddleware('DOCENTE'), listMine);
+
+/**
+ * @openapi
+ * /reservations/codigo/{codigo}:
+ *   parameters:
+ *     - in: path
+ *       name: codigo
+ *       required: true
+ *       schema:
+ *         type: string
+ *         example: SAU-2026-00042
+ *   get:
+ *     summary: Buscar reserva por código
+ *     description: Busca uma reserva pelo código legível (case-insensitive). Docente só pode visualizar as próprias reservas; Técnico apenas as da sua área; Coordenação visualiza todas.
+ *     tags:
+ *       - Reservas
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Reserva encontrada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message: { type: string }
+ *                 data:
+ *                   $ref: '#/components/schemas/Reserva'
+ *       '400':
+ *         description: Código da reserva inválido
+ *       '401':
+ *         description: Usuário não autenticado
+ *       '403':
+ *         description: Sem permissão para visualizar esta reserva ou área
+ *       '404':
+ *         description: Reserva não encontrada
+ */
+router.get('/codigo/:codigo', authMiddleware, getReservationByCodigo);
+
 router.get('/:id/pap', authMiddleware, downloadPap);
 
 /**

@@ -52,7 +52,7 @@ export async function exportarRelatorio(req, res) {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader(
     'Content-Disposition',
-    `attachment; filename="relatorio-reservas-${filtros.mes_ano}.csv"`,
+    `attachment; filename="${relatorioService.nomeArquivoCsv(filtros.mes_ano, filtros.meses)}"`,
   );
 
   return res.status(200).send(csv);

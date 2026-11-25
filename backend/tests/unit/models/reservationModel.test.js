@@ -578,4 +578,42 @@ describe('reservationModel', () => {
       encerrado_em: '2026-11-12 15:30:00',
     });
   });
+
+  describe('findByCodigo', () => {
+    it('busca a reserva por código exato (normalizado) e hidrata horários', async () => {
+      const reservationRow = {
+        id: 21,
+        codigo: 'SAU-2026-00021',
+        docente_id: 3,
+        area_id: 1,
+        area: 'SAUDE',
+        pap_codigo: null,
+        pap_nome_arquivo: null,
+        pap_mime_type: null,
+        pap_tamanho_bytes: null,
+      };
+      query.mockResolvedValueOnce([reservationRow]).mockResolvedValueOnce([]);
+
+      const res = await reservationModel.findByCodigo('SAU-2026-00021');
+
+      expect(query.mock.calls[0][0]).toMatch(/WHERE r\.codigo = \?/);
+      expect(query.mock.calls[0][1]).toEqual(['SAU-2026-00021']);
+      expect(res.codigo).toBe('SAU-2026-00021');
+      expect(res.horarios).toEqual([]);
+    });
+
+    it('filtra por r.unidade_id quando unidadeId é informado', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(reservationModel.findByCodigo('SAU-2026-00021', 2)).resolves.toBeNull();
+      expect(query.mock.calls[0][0]).toMatch(/WHERE r\.codigo = \? AND r\.unidade_id = \?/);
+      expect(query.mock.calls[0][1]).toEqual(['SAU-2026-00021', 2]);
+    });
+
+    it('retorna null quando nenhuma reserva possui o código', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(reservationModel.findByCodigo('SAU-2026-99999')).resolves.toBeNull();
+    });
+  });
 });

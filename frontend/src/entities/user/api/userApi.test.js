@@ -1,4 +1,4 @@
-import { del, get, post, put } from '@/shared/api';
+import { del, get, patch, post, put } from '@/shared/api';
 import { clearSession, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import {
@@ -9,6 +9,7 @@ import {
   getMeuPerfil,
   getUser,
   listUsers,
+  reactivateUser,
   updateUser,
 } from './userApi.js';
 
@@ -17,6 +18,7 @@ jest.mock('@/shared/api', () => ({
   get: jest.fn(),
   post: jest.fn(),
   put: jest.fn(),
+  patch: jest.fn(),
   del: jest.fn(),
 }));
 
@@ -166,6 +168,19 @@ describe('userApi (HTTP backend)', () => {
 
     expect(del).toHaveBeenCalledWith(`${USERS_ENDPOINT}/5`);
     expect(result).toEqual(mockData);
+  });
+
+  it('reactivateUser chama patch /api/users/:id/reativar e normaliza ativo', async () => {
+    const mockData = {
+      message: 'Usuário reativado com sucesso',
+      data: { id: 5, nome: 'Marcos', ativo: 1 },
+    };
+    patch.mockResolvedValue(mockData);
+
+    const result = await reactivateUser(5);
+
+    expect(patch).toHaveBeenCalledWith(`${USERS_ENDPOINT}/5/reativar`);
+    expect(result.data.ativo).toBe(true);
   });
 
   it('changeOwnPassword chama put /api/users/me/password com as duas senhas', async () => {

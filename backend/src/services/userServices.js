@@ -160,6 +160,7 @@ export const SENHA_MIN = 8;
 export const SENHA_MAX = 72;
 
 export class SenhaInvalidaError extends Error {}
+export class UsuarioAnonimizadoError extends Error {}
 
 export async function changePassword(id, { senha_atual, senha_nova }) {
   const hashAtual = await userModel.findPasswordHashById(id);
@@ -208,11 +209,50 @@ export async function getUserById(id) {
 }
 
 export async function updateUser(id, data) {
+  if (typeof userModel.findStatusById === 'function') {
+    const status = await userModel.findStatusById(id);
+    if (status?.anonimizado_em != null) {
+      throw new UsuarioAnonimizadoError('Não é possível editar uma conta anonimizada pela LGPD');
+    }
+  }
   return await userModel.updateById(id, data);
 }
 
 export async function deactivateUser(id) {
   return await userModel.deactivateById(id);
+}
+
+export async function reactivateUser(id, unidadeId = undefined) {
+  const status =
+    unidadeId !== undefined
+      ? await userModel.findStatusById(id, unidadeId)
+      : await userModel.findStatusById(id);
+
+  if (!status) {
+    return null;
+  }
+
+  if (status.anonimizado_em != null) {
+    throw new UsuarioAnonimizadoError('Não é possível reativar uma conta anonimizada pela LGPD');
+  }
+
+  if (Number(status.ativo) === 1) {
+    return await getUserById(id);
+  }
+
+  const reactivated = await userModel.reactivateById(id);
+  if (!reactivated) {
+    const latestStatus =
+      unidadeId !== undefined
+        ? await userModel.findStatusById(id, unidadeId)
+        : await userModel.findStatusById(id);
+    if (latestStatus?.anonimizado_em != null) {
+      throw new UsuarioAnonimizadoError('Não é possível reativar uma conta anonimizada pela LGPD');
+    }
+    return null;
+  }
+
+  return await getUserById(id);
 }
 
 function hashToken(token) {

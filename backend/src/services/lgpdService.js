@@ -7,6 +7,8 @@ import { SenhaInvalidaError } from './userServices.js';
 export const TERMOS_VERSAO_ATUAL = '1.0';
 export const TIPOS_CONSENTIMENTO = ['TERMOS_USO', 'POLITICA_PRIVACIDADE'];
 
+export class UltimaCoordenacaoError extends Error {}
+
 export async function registrarConsentimentos({
   usuarioId,
   tipos,
@@ -70,5 +72,12 @@ export async function anonimizarContaPropria(usuarioId, { senha_atual }) {
   const senhaAleatoria = randomBytes(32).toString('hex');
   const hashInutilizavel = await bcrypt.hash(senhaAleatoria, 10);
 
-  return await lgpdModel.anonymizeUsuarioById(usuarioId, hashInutilizavel);
+  try {
+    return await lgpdModel.anonymizeUsuarioById(usuarioId, hashInutilizavel);
+  } catch (error) {
+    if (error?.code === 'ULTIMA_COORDENACAO') {
+      throw new UltimaCoordenacaoError(error.message);
+    }
+    throw error;
+  }
 }

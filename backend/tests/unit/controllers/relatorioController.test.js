@@ -3,6 +3,7 @@ import { createRes } from '../../helpers/factories.js';
 
 jest.unstable_mockModule('../../../src/services/relatorioServices.js', () => ({
   parseFiltrosRelatorio: jest.fn(),
+  nomeArquivoCsv: jest.fn(),
   getRelatorioOcupacao: jest.fn(),
   getMetricas: jest.fn(),
   gerarCsvRelatorio: jest.fn(),
@@ -13,8 +14,11 @@ const relatorioController = await import('../../../src/controllers/relatorioCont
 
 describe('relatorioController', () => {
   beforeEach(() => {
+    relatorioService.nomeArquivoCsv.mockImplementation(
+      (mes, meses) => `arquivo-${mes}-${meses}.csv`,
+    );
     relatorioService.parseFiltrosRelatorio.mockReturnValue({
-      filtros: { area_codigo: null, mes_ano: '2026-11' },
+      filtros: { area_codigo: null, mes_ano: '2026-11', meses: 1 },
     });
   });
 
@@ -91,7 +95,7 @@ describe('relatorioController', () => {
       expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv; charset=utf-8');
       expect(res.setHeader).toHaveBeenCalledWith(
         'Content-Disposition',
-        'attachment; filename="relatorio-reservas-2026-11.csv"',
+        'attachment; filename="arquivo-2026-11-1.csv"',
       );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith('\uFEFFCodigo;Data\n');
