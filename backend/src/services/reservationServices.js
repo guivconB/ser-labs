@@ -2,6 +2,7 @@ import { withTransaction } from '../config/db.js';
 import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as notificationOutboxModel from '../models/notificationOutboxModel.js';
 import * as reservationModel from '../models/reservationModel.js';
+import * as turmaModel from '../models/turmaModel.js';
 
 // Cada mudança de estado da reserva grava um evento na outbox, na mesma transação. Quem envia
 // o email é o notificationService, que lê a outbox depois do commit.
@@ -305,6 +306,7 @@ export async function createReservation({
   unidade_id,
   docente_id,
   laboratorio_id,
+  turma_id = null,
   curso,
   disciplina,
   qtd_alunos,
@@ -334,7 +336,48 @@ export async function createReservation({
     throw error;
   }
 
-  const fields = validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules);
+  let turma = null;
+  if (turma_id != null) {
+    turma =
+      unidade_id !== undefined
+        ? await turmaModel.findById(turma_id, unidade_id)
+        : await turmaModel.findById(turma_id);
+    if (
+      !turma ||
+      (unidade_id !== undefined &&
+        unidade_id !== null &&
+        turma.unidade_id != null &&
+        Number(turma.unidade_id) !== Number(unidade_id))
+    ) {
+      const error = new Error('Turma não encontrada');
+      error.code = 'TURMA_NOT_FOUND';
+      throw error;
+    }
+    if (Number(turma.ativo) !== 1) {
+      const error = new Error('A turma está inativa');
+      error.code = 'TURMA_INACTIVE';
+      throw error;
+    }
+    if (Number(turma.docente_id) !== Number(docente_id)) {
+      const error = new Error('A turma informada não pertence ao docente');
+      error.code = 'RESERVATION_FORBIDDEN';
+      throw error;
+    }
+  }
+
+  const resolvedCurso = curso != null && String(curso).trim() !== '' ? curso : turma?.curso;
+  const resolvedDisciplina =
+    disciplina != null && String(disciplina).trim() !== '' ? disciplina : turma?.disciplina;
+  const resolvedQtdAlunos = Number.isSafeInteger(qtd_alunos)
+    ? qtd_alunos
+    : turma
+      ? Number(turma.qtd_alunos)
+      : qtd_alunos;
+
+  const fields = validateReservationFields(
+    { curso: resolvedCurso, disciplina: resolvedDisciplina, qtd_alunos: resolvedQtdAlunos, pap },
+    rules,
+  );
   validateReservationTimes(horarios, rules, new Date(), timezone);
 
   return await withTransaction(async (connection) => {
@@ -343,10 +386,11 @@ export async function createReservation({
       docente_id,
       laboratorio_id,
       ...fields,
-      qtd_alunos,
+      qtd_alunos: resolvedQtdAlunos,
       observacao: observacao ?? null,
-      horarios: createReservationBlocks(horarios, rules, qtd_alunos, timezone),
+      horarios: createReservationBlocks(horarios, rules, resolvedQtdAlunos, timezone),
     };
+    if (turma_id != null) payload.turma_id = turma_id;
     if (targetUnidadeId !== undefined) payload.unidade_id = targetUnidadeId;
     if (timezone) payload.timezone = timezone;
 

@@ -9,7 +9,9 @@ const STATUS_POR_CODIGO = {
   INVALID_RESERVATION: 400,
   RESERVATION_FORBIDDEN: 403,
   LABORATORY_NOT_FOUND: 404,
+  TURMA_NOT_FOUND: 404,
   LABORATORY_INACTIVE: 409,
+  TURMA_INACTIVE: 409,
   RESERVATION_NOT_PENDING: 409,
   RESERVATION_TIME_CONFLICT: 409,
   RESERVATION_NOT_CANCELLABLE: 409,
@@ -22,7 +24,7 @@ const ERRO_DE_CONSTRAINT_NA_CRIACAO = {
   ER_DUP_ENTRY: [409, 'Já existe uma reserva deste laboratório ou horário.'],
   ER_NO_REFERENCED_ROW_2: [
     400,
-    'docente_id ou laboratorio_id não corresponde a um registro cadastrado',
+    'docente_id, laboratorio_id ou turma_id não corresponde a um registro cadastrado',
   ],
 };
 
@@ -94,7 +96,14 @@ function getRejectionJustification(req, res) {
 export async function createReservation(req, res, next) {
   try {
     const body = req.body ?? {};
-    const { laboratorio_id, curso, disciplina, qtd_alunos, observacao } = body;
+    const { laboratorio_id, turma_id, curso, disciplina, qtd_alunos, observacao } = body;
+    let turmaId;
+    if (turma_id !== undefined && turma_id !== null && String(turma_id).trim() !== '') {
+      turmaId = Number(turma_id);
+      if (!isValidReservationId(turmaId)) {
+        return res.status(400).json({ error: 'turma_id inválido' });
+      }
+    }
     let pap;
     try {
       pap = body.pap
@@ -148,6 +157,7 @@ export async function createReservation(req, res, next) {
       pap,
       horarios,
     };
+    if (turmaId !== undefined) payload.turma_id = turmaId;
     if (unidadeId !== undefined) payload.unidade_id = unidadeId;
     if (req.user?.timezone) payload.timezone = req.user.timezone;
 

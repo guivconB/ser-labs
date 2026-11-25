@@ -66,9 +66,12 @@ export function montarPayloadBackend(dadosReserva, horarios) {
     };
   });
 
+  const turmaId = dadosReserva.turma_id ?? turma?.id ?? null;
+
   if (ehSaude && papArquivo) {
     const formData = new FormData();
     formData.append('laboratorio_id', String(laboratorioId));
+    if (turmaId != null) formData.append('turma_id', String(turmaId));
     if (turma.curso) formData.append('curso', turma.curso);
     if (turma.disciplina) formData.append('disciplina', turma.disciplina);
     formData.append('qtd_alunos', String(totalAlunos));
@@ -81,6 +84,7 @@ export function montarPayloadBackend(dadosReserva, horarios) {
 
   return {
     laboratorio_id: laboratorioId,
+    ...(turmaId != null ? { turma_id: turmaId } : {}),
     curso: turma.curso ?? null,
     disciplina: turma.disciplina ?? null,
     qtd_alunos: totalAlunos || null,

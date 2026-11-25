@@ -167,6 +167,7 @@ CREATE TABLE reservas (
   codigo VARCHAR(32) NULL UNIQUE,
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
+  turma_id INT UNSIGNED NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
   -- curso é obrigatório para todas as áreas; disciplina é obrigatória para Saúde (validação da aplicação)
   curso VARCHAR(120) NULL,
@@ -176,9 +177,11 @@ CREATE TABLE reservas (
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_status (status, criado_em),
   INDEX idx_reservas_unidade (unidade_id, status, criado_em),
+  INDEX idx_reservas_turma (turma_id),
   FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (docente_id) REFERENCES usuarios(id),
-  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id),
+  FOREIGN KEY (turma_id) REFERENCES turmas(id)
 );
 
 -- Eventos persistidos junto com a mutação de domínio e processados após o commit.

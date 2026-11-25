@@ -56,6 +56,7 @@ describe('reservaApi (backend real)', () => {
           method: 'POST',
           body: JSON.stringify({
             laboratorio_id: 4,
+            turma_id: 2,
             curso: 'Enfermagem',
             disciplina: 'Semiologia e Semiotécnica',
             qtd_alunos: 35,
@@ -118,6 +119,7 @@ describe('reservaApi (backend real)', () => {
       const chamadas = globalThis.fetch.mock.calls;
       const body = chamadas[0][1].body;
       expect(body instanceof FormData).toBe(true);
+      expect(body.get('turma_id')).toBe('2');
       expect(body.get('pap_arquivo')).toBe(fakeFile);
       expect(body.get('pap_codigo')).toBe('procedimento_pratico_semiologi'.slice(0, 30));
       expect(body.get('curso')).toBe('Enfermagem');

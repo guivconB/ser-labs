@@ -184,7 +184,7 @@ describe('reservationModel', () => {
     ]);
     expect(connection.execute.mock.calls[2]).toEqual([
       expect.stringContaining('INSERT INTO reservas'),
-      [3, 7, 'Enfermagem', 'Anatomia', 35, null],
+      [3, 7, null, 'Enfermagem', 'Anatomia', 35, null],
     ]);
     expect(connection.execute.mock.calls[3]).toEqual([
       'INSERT INTO paps (reserva_id, codigo, descricao) VALUES (?, ?, ?)',
