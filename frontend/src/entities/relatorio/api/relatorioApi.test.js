@@ -96,4 +96,19 @@ describe('relatorioApi (backend real)', () => {
       window.URL.revokeObjectURL = originalRevokeObjectURL;
     }
   });
+
+  it('envia periodo_meses só quando a janela é maior que 1 mês', async () => {
+    globalThis.fetch = jest
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+
+    await getRelatorioOcupacao({ area: 'TODAS', mesAno: '2026-11', periodoMeses: 6 });
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/relatorios/ocupacao?mes_ano=2026-11&periodo_meses=6'),
+      expect.any(Object),
+    );
+
+    await getMetricas({ mesAno: '2026-11', periodoMeses: 1 });
+    expect(globalThis.fetch.mock.calls.at(-1)[0]).not.toContain('periodo_meses');
+  });
 });

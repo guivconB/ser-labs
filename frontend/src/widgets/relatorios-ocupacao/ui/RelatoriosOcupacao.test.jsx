@@ -21,6 +21,8 @@ jest.mock('@/entities/relatorio', () => ({
     }),
   ),
   exportarRelatorio: jest.fn(() => Promise.resolve(true)),
+  PERIODOS_RELATORIO: [1, 3, 6],
+  descreverJanela: jest.requireActual('@/entities/relatorio/model/periodo.js').descreverJanela,
 }));
 
 function renderWidget() {
@@ -46,6 +48,35 @@ describe('RelatoriosOcupacao', () => {
 
     fireEvent.click(screen.getByLabelText('TI'));
     await waitFor(() => expect(screen.getByDisplayValue('TI')).toBeChecked());
+  });
+
+  it('troca a janela para 3 meses, refaz as buscas e exporta o mesmo período', async () => {
+    renderWidget();
+    await screen.findByText('Taxa de ocupação geral');
+    expect(screen.getByText('Horas reservadas no mês')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('3 meses'));
+
+    await waitFor(() =>
+      expect(relatorioApi.getRelatorioOcupacao).toHaveBeenLastCalledWith(
+        expect.objectContaining({ periodoMeses: 3 }),
+      ),
+    );
+    expect(relatorioApi.getMetricas).toHaveBeenLastCalledWith(
+      expect.objectContaining({ periodoMeses: 3 }),
+    );
+    expect(await screen.findByText('Horas reservadas no período')).toBeInTheDocument();
+    expect(screen.getByText('Até o mês')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Até o mês'), { target: { value: '2026-11' } });
+    expect(await screen.findByText('set/2026 a nov/2026')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+    await waitFor(() =>
+      expect(relatorioApi.exportarRelatorio).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mesAno: '2026-11', periodoMeses: 3 }),
+      ),
+    );
   });
 
   it('permite exportar relatório CSV ao clicar em Exportar CSV', async () => {

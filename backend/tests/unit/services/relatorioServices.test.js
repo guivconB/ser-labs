@@ -18,37 +18,51 @@ describe('relatorioServices', () => {
     it('usa o mês atual de America/Maceio e area_codigo nulo por padrão', () => {
       const now = DateTime.fromISO('2026-11-12T10:00:00', { zone: 'America/Maceio' });
       expect(relatorioService.parseFiltrosRelatorio({}, now)).toEqual({
-        filtros: { area_codigo: null, mes_ano: '2026-11' },
+        filtros: { area_codigo: null, mes_ano: '2026-11', meses: 1 },
       });
     });
 
     it.each([
       [
         { area_codigo: 'saude', mes_ano: '2026-10' },
-        { area_codigo: 'SAUDE', mes_ano: '2026-10' },
+        { area_codigo: 'SAUDE', mes_ano: '2026-10', meses: 1 },
       ],
       [
         { area_codigo: 'TI', mes_ano: '2026-11' },
-        { area_codigo: 'TI', mes_ano: '2026-11' },
+        { area_codigo: 'TI', mes_ano: '2026-11', meses: 1 },
       ],
       [
         { area: 'SAUDE', mes_ano: '2026-11' },
-        { area_codigo: 'SAUDE', mes_ano: '2026-11' },
+        { area_codigo: 'SAUDE', mes_ano: '2026-11', meses: 1 },
       ],
       [
         { area_codigo: 'TODAS', mes_ano: '2026-11' },
-        { area_codigo: null, mes_ano: '2026-11' },
+        { area_codigo: null, mes_ano: '2026-11', meses: 1 },
       ],
       [
         { area_codigo: '  ', mes_ano: '2026-11' },
-        { area_codigo: null, mes_ano: '2026-11' },
+        { area_codigo: null, mes_ano: '2026-11', meses: 1 },
       ],
     ])('normaliza filtros válidos: %j', (query, esperado) => {
       expect(relatorioService.parseFiltrosRelatorio(query)).toEqual({ filtros: esperado });
     });
 
     it.each([
+      ['3', 3],
+      [6, 6],
+      ['1', 1],
+      ['', 1],
+    ])('aceita periodo_meses %j', (periodo, meses) => {
+      expect(
+        relatorioService.parseFiltrosRelatorio({ mes_ano: '2026-11', periodo_meses: periodo }),
+      ).toEqual({ filtros: { area_codigo: null, mes_ano: '2026-11', meses } });
+    });
+
+    it.each([
       [{ area_codigo: 'OUTRA' }, 'area_codigo deve ser SAUDE ou TI'],
+      [{ periodo_meses: '2' }, 'periodo_meses deve ser 1, 3 ou 6'],
+      [{ periodo_meses: '12' }, 'periodo_meses deve ser 1, 3 ou 6'],
+      [{ periodo_meses: 'tres' }, 'periodo_meses deve ser 1, 3 ou 6'],
       [{ mes_ano: '2026-13' }, 'mes_ano deve estar no formato AAAA-MM'],
       [{ mes_ano: '11-2026' }, 'mes_ano deve estar no formato AAAA-MM'],
     ])('rejeita filtros inválidos: %j', (query, error) => {
@@ -78,6 +92,7 @@ describe('relatorioServices', () => {
       });
 
       expect(result).toEqual({
+        periodo: { inicio: '2026-11', fim: '2026-11', meses: 1 },
         ocupacaoGeral: {
           percentual: 58,
           saude: 50,
@@ -108,6 +123,24 @@ describe('relatorioServices', () => {
       expect(ti.horasReservadas).toBe(120);
     });
 
+    it('multiplica a capacidade pelos meses da janela e repassa os meses ao model', async () => {
+      const result = await relatorioService.getRelatorioOcupacao({
+        area_codigo: null,
+        mes_ano: '2026-11',
+        meses: 3,
+      });
+
+      // 280 h em 3 labs x 160 h x 3 meses = 1440 h => 19%
+      expect(result.ocupacaoGeral).toEqual({ percentual: 19, saude: 17, tecnologia: 25 });
+      expect(result.periodo).toEqual({ inicio: '2026-09', fim: '2026-11', meses: 3 });
+      expect(relatorioModel.getHorasPorArea).toHaveBeenCalledWith({ mes_ano: '2026-11', meses: 3 });
+      expect(relatorioModel.getDocentesTop).toHaveBeenCalledWith({
+        mes_ano: '2026-11',
+        meses: 3,
+        area_codigo: null,
+      });
+    });
+
     it('retorna 0% quando não há laboratórios ativos', async () => {
       relatorioModel.getHorasPorArea.mockResolvedValue([]);
       relatorioModel.getDocentesTop.mockResolvedValue([]);
@@ -116,6 +149,7 @@ describe('relatorioServices', () => {
       const result = await relatorioService.getRelatorioOcupacao({ mes_ano: '2026-11' });
 
       expect(result).toEqual({
+        periodo: { inicio: '2026-11', fim: '2026-11', meses: 1 },
         ocupacaoGeral: { percentual: 0, saude: 0, tecnologia: 0 },
         horasReservadas: 0,
         docentesTop: [],
@@ -164,6 +198,24 @@ describe('relatorioServices', () => {
         taxaRejeicao: 0,
         tempoMedioAprovacaoHoras: 0,
       });
+    });
+  });
+
+  describe('descreverPeriodo e nomeArquivoCsv', () => {
+    it('calcula o primeiro mês da janela, inclusive virando o ano', () => {
+      expect(relatorioService.descreverPeriodo('2026-11', 6)).toEqual({
+        inicio: '2026-06',
+        fim: '2026-11',
+        meses: 6,
+      });
+      expect(relatorioService.descreverPeriodo('2027-02', 3).inicio).toBe('2026-12');
+    });
+
+    it('mantém o nome antigo para 1 mês e usa a faixa para janelas maiores', () => {
+      expect(relatorioService.nomeArquivoCsv('2026-11', 1)).toBe('relatorio-reservas-2026-11.csv');
+      expect(relatorioService.nomeArquivoCsv('2026-11', 3)).toBe(
+        'relatorio-reservas-2026-09-a-2026-11.csv',
+      );
     });
   });
 
