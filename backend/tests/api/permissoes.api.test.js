@@ -27,6 +27,7 @@ const LOGADO_COM_SENHA_PENDENTE = 'logado-com-senha-pendente';
 
 const MATRIZ = {
   'GET /api/hello': PUBLICA,
+  'GET /api/health': PUBLICA,
   'POST /api/users/login': PUBLICA,
   'POST /api/users/esqueci-senha': PUBLICA,
   'POST /api/users/redefinir-senha': PUBLICA,
@@ -36,8 +37,15 @@ const MATRIZ = {
   'GET /api/users/:id': LOGADO, // o próprio usuário ou a Coordenação (testado à parte)
   'PUT /api/users/:id': ['COORDENACAO'],
   'DELETE /api/users/:id': ['COORDENACAO'],
+  'PATCH /api/users/:id/reativar': ['COORDENACAO'],
 
   'GET /api/areas': LOGADO,
+
+  'GET /api/unidades/minhas': LOGADO,
+  'GET /api/unidades': ['COORDENACAO'],
+  'POST /api/unidades': ['COORDENACAO'],
+  'GET /api/unidades/:id': ['COORDENACAO'],
+  'PUT /api/unidades/:id': ['COORDENACAO'],
 
   'POST /api/laboratorios': ['TECNICO', 'COORDENACAO'],
   'GET /api/laboratorios': LOGADO,
@@ -55,6 +63,7 @@ const MATRIZ = {
   'POST /api/reservations': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
   'GET /api/reservations': ['TECNICO', 'COORDENACAO'],
   'GET /api/reservations/mine': ['DOCENTE'],
+  'GET /api/reservations/codigo/:codigo': LOGADO,
   'GET /api/reservations/:id/pap': LOGADO,
   'GET /api/reservations/:id': LOGADO,
   'PATCH /api/reservations/:id/approve': ['TECNICO', 'COORDENACAO'],
@@ -63,6 +72,10 @@ const MATRIZ = {
 
   'POST /api/reserva-blocos/:id/inicio': LOGADO,
   'POST /api/reserva-blocos/:id/fim': LOGADO,
+
+  'POST /api/trocas': ['DOCENTE'],
+  'GET /api/trocas': ['DOCENTE'],
+  'PATCH /api/trocas/:id': ['DOCENTE'],
   'POST /api/feedbacks': LOGADO,
 
   'GET /api/turmas/minhas': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
@@ -97,7 +110,16 @@ function usuarioDoBanco(id) {
   const pendente = id > PENDENTE_OFFSET;
   const base = PERFIS.find((perfil) => perfil.id === (pendente ? id - PENDENTE_OFFSET : id));
   if (!base) return null;
-  return { id, perfil: base.perfil, area_id: 1, ativo: 1, must_change_password: pendente ? 1 : 0 };
+  return {
+    id,
+    unidade_id: 1,
+    perfil: base.perfil,
+    area_id: 1,
+    timezone: 'America/Maceio',
+    vinculo_ativo: 1,
+    ativo: 1,
+    must_change_password: pendente ? 1 : 0,
+  };
 }
 
 beforeEach(() => {
@@ -150,7 +172,7 @@ function caminhoConcreto(rota, usuarioId) {
   // Em GET /users/:id o :id é o de quem chama, para a regra "o próprio usuário" não interferir.
   // Nas outras rotas é outro registro (a Coordenação, por exemplo, não pode desativar a si mesma).
   const id = rota === 'GET /api/users/:id' ? usuarioId : OUTRO_ID;
-  return rota.split(' ')[1].replace(':id', String(id));
+  return rota.split(' ')[1].replace(':id', String(id)).replace(':codigo', 'SAU-2026-00001');
 }
 
 function chamar(rota, claims) {

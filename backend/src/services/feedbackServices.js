@@ -41,15 +41,21 @@ export function validateFeedbackInput({ reserva_bloco_id, nota, comentario }) {
 }
 
 export async function enviarFeedback(
-  { reserva_bloco_id, usuario_id, nota, comentario = null },
+  { reserva_bloco_id, usuario_id, nota, comentario = null, unidade_id, timezone },
   now = null,
 ) {
-  const bloco = await reservaBlocoModel.findBlocoById(reserva_bloco_id);
+  const bloco =
+    unidade_id !== undefined
+      ? await reservaBlocoModel.findBlocoById(reserva_bloco_id, unidade_id)
+      : await reservaBlocoModel.findBlocoById(reserva_bloco_id);
   if (!bloco) {
     throw serviceError('BLOCK_NOT_FOUND', 'Bloco de reserva não encontrado');
   }
 
-  const situacao = reservaBlocoModel.calcularSituacaoAula(bloco, now);
+  const situacao =
+    timezone !== undefined
+      ? reservaBlocoModel.calcularSituacaoAula(bloco, now, timezone)
+      : reservaBlocoModel.calcularSituacaoAula(bloco, now);
   if (situacao !== 'FINALIZADA') {
     throw serviceError(
       'CLASS_NOT_FINISHED',

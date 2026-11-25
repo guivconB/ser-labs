@@ -1,8 +1,14 @@
-import { del, get, post, put } from '@/shared/api';
+import { del, get, patch, post, put } from '@/shared/api';
 import { normalizeUser } from '../model/normalizeUser.js';
 import { readStoredSession } from '../model/session.js';
 
 export const USERS_ENDPOINT = '/api/users';
+export const UNIDADES_ENDPOINT = '/api/unidades';
+
+export async function listMinhasUnidades() {
+  const response = await get(`${UNIDADES_ENDPOINT}/minhas`);
+  return Array.isArray(response?.data) ? response.data : Array.isArray(response) ? response : [];
+}
 
 export async function listUsers() {
   const response = await get(USERS_ENDPOINT);
@@ -81,6 +87,19 @@ export async function updateUser(id, { nome, email }) {
 
 export async function deactivateUser(id) {
   return del(`${USERS_ENDPOINT}/${id}`);
+}
+
+export async function reactivateUser(id) {
+  const response = await patch(`${USERS_ENDPOINT}/${id}/reativar`);
+
+  if (response?.data) {
+    return {
+      ...response,
+      data: normalizeUser(response.data),
+    };
+  }
+
+  return response;
 }
 
 // PUT /api/users/me/password: troca a própria senha (a temporária, no primeiro acesso).

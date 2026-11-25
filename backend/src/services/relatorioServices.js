@@ -1,14 +1,15 @@
-import { DateTime } from 'luxon';
 import PDFDocument from 'pdfkit';
+import { calcularJanelaPeriodo, fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as relatorioModel from '../models/relatorioModel.js';
 
 export const CAPACIDADE_HORAS_MES_POR_LAB = 160;
 
 const AREAS_VALIDAS = ['SAUDE', 'TI'];
+export const PERIODOS_VALIDOS = [1, 3, 6];
 const CSV_HEADER =
   'Codigo;Data;HoraInicio;HoraFim;Laboratorio;Area;Docente;Curso;Disciplina;QtdAlunos;Status;CriadoEm;Decisao;Justificativa';
 
-export function parseFiltrosRelatorio(query = {}, now = null) {
+export function parseFiltrosRelatorio(query = {}, now = null, timezone = null) {
   const rawArea = query.area_codigo ?? query.area;
   let area_codigo = null;
 
@@ -26,12 +27,11 @@ export function parseFiltrosRelatorio(query = {}, now = null) {
   let mes_ano;
 
   if (!rawMesAno) {
-    const referencia = now ?? DateTime.now();
-    mes_ano = referencia.setZone('America/Maceio').toFormat('yyyy-MM');
+    mes_ano = nowInTimezone(timezone, now).toFormat('yyyy-MM');
   } else {
     const mesValido =
       /^\d{4}-\d{2}$/.test(rawMesAno) &&
-      DateTime.fromFormat(rawMesAno, 'yyyy-MM', { zone: 'America/Maceio' }).isValid;
+      fromFormatInTimezone(rawMesAno, 'yyyy-MM', timezone).isValid;
 
     if (!mesValido) {
       return { error: 'mes_ano deve estar no formato AAAA-MM' };
@@ -39,20 +39,43 @@ export function parseFiltrosRelatorio(query = {}, now = null) {
     mes_ano = rawMesAno;
   }
 
-  return { filtros: { area_codigo, mes_ano } };
+  const rawPeriodo = query.periodo_meses ?? query.periodo;
+  let meses = 1;
+  if (rawPeriodo !== undefined && rawPeriodo !== null && String(rawPeriodo).trim() !== '') {
+    meses = Number(String(rawPeriodo).trim());
+    if (!PERIODOS_VALIDOS.includes(meses)) {
+      return { error: 'periodo_meses deve ser 1, 3 ou 6' };
+    }
+  }
+
+  return { filtros: { area_codigo, mes_ano, meses } };
 }
 
-function calcularPercentualOcupacao(horasReservadas, totalLaboratorios) {
-  const capacidade = Number(totalLaboratorios) * CAPACIDADE_HORAS_MES_POR_LAB;
+// Primeiro e último mês (AAAA-MM) da janela que termina em mes_ano
+export function descreverPeriodo(mes_ano, meses = 1) {
+  const { inicio, fim, meses: total } = calcularJanelaPeriodo(mes_ano, meses);
+  return { inicio, fim, meses: total };
+}
+
+export function nomeArquivoCsv(mes_ano, meses = 1) {
+  if (meses <= 1) return `relatorio-reservas-${mes_ano}.csv`;
+  const { inicio, fim } = descreverPeriodo(mes_ano, meses);
+  return `relatorio-reservas-${inicio}-a-${fim}.csv`;
+}
+
+// A capacidade cresce com a janela: 160 h por laboratório em cada mês do período
+function calcularPercentualOcupacao(horasReservadas, totalLaboratorios, meses = 1) {
+  const capacidade = Number(totalLaboratorios) * CAPACIDADE_HORAS_MES_POR_LAB * meses;
   if (capacidade <= 0) return 0;
   return Math.min(100, Math.round((Number(horasReservadas) / capacidade) * 100));
 }
 
-export async function getRelatorioOcupacao({ area_codigo = null, mes_ano }) {
+export async function getRelatorioOcupacao({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [horasPorArea, docentesRows, horariosRows] = await Promise.all([
-    relatorioModel.getHorasPorArea({ mes_ano }),
-    relatorioModel.getDocentesTop({ mes_ano, area_codigo }),
-    relatorioModel.getHorariosPico({ mes_ano, area_codigo }),
+    relatorioModel.getHorasPorArea({ mes_ano, meses, ...unitOpt }),
+    relatorioModel.getDocentesTop({ mes_ano, meses, area_codigo, ...unitOpt }),
+    relatorioModel.getHorariosPico({ mes_ano, meses, area_codigo, ...unitOpt }),
   ]);
 
   const dadosSaude = horasPorArea.find((item) => item.area_codigo === 'SAUDE') ?? {
@@ -69,8 +92,8 @@ export async function getRelatorioOcupacao({ area_codigo = null, mes_ano }) {
   const labsSaude = Number(dadosSaude.total_laboratorios) || 0;
   const labsTi = Number(dadosTi.total_laboratorios) || 0;
 
-  const saude = calcularPercentualOcupacao(horasSaude, labsSaude);
-  const tecnologia = calcularPercentualOcupacao(horasTi, labsTi);
+  const saude = calcularPercentualOcupacao(horasSaude, labsSaude, meses);
+  const tecnologia = calcularPercentualOcupacao(horasTi, labsTi, meses);
 
   let percentual;
   let horasReservadas;
@@ -82,11 +105,12 @@ export async function getRelatorioOcupacao({ area_codigo = null, mes_ano }) {
     percentual = tecnologia;
     horasReservadas = Math.round(horasTi);
   } else {
-    percentual = calcularPercentualOcupacao(horasSaude + horasTi, labsSaude + labsTi);
+    percentual = calcularPercentualOcupacao(horasSaude + horasTi, labsSaude + labsTi, meses);
     horasReservadas = Math.round(horasSaude + horasTi);
   }
 
   return {
+    periodo: descreverPeriodo(mes_ano, meses),
     ocupacaoGeral: {
       percentual,
       saude,
@@ -104,10 +128,11 @@ export async function getRelatorioOcupacao({ area_codigo = null, mes_ano }) {
   };
 }
 
-export async function getMetricas({ area_codigo = null, mes_ano }) {
+export async function getMetricas({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [statusRows, tempoMedio] = await Promise.all([
-    relatorioModel.getContagemPorStatus({ mes_ano, area_codigo }),
-    relatorioModel.getTempoMedioAprovacao({ mes_ano, area_codigo }),
+    relatorioModel.getContagemPorStatus({ mes_ano, meses, area_codigo, ...unitOpt }),
+    relatorioModel.getTempoMedioAprovacao({ mes_ano, meses, area_codigo, ...unitOpt }),
   ]);
 
   const porStatus = {
@@ -138,9 +163,6 @@ export async function getMetricas({ area_codigo = null, mes_ano }) {
   };
 }
 
-// Texto que começa com = + - @ (ou tab/CR) vira fórmula quando o CSV é aberto no Excel ou no
-// LibreOffice. Curso, disciplina e justificativa são digitados por usuários, então o campo
-// ganha um apóstrofo na frente e é mostrado como texto.
 const INICIO_DE_FORMULA = /^[=+\-@\t\r]/;
 
 export function formatCsvField(value) {
@@ -155,8 +177,14 @@ export function formatCsvField(value) {
   return texto;
 }
 
-export async function gerarCsvRelatorio({ area_codigo = null, mes_ano }) {
-  const rows = await relatorioModel.getDadosExportacao({ mes_ano, area_codigo });
+export async function gerarCsvRelatorio({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
+  const rows = await relatorioModel.getDadosExportacao({
+    mes_ano,
+    meses,
+    area_codigo,
+    ...unitOpt,
+  });
 
   const linhas = rows.map((row) =>
     [
@@ -182,16 +210,17 @@ export async function gerarCsvRelatorio({ area_codigo = null, mes_ano }) {
   return `\uFEFF${[CSV_HEADER, ...linhas].join('\n')}`;
 }
 
-export async function getRelatorioCompleto({ area_codigo = null, mes_ano }) {
+export async function getRelatorioCompleto({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [ocupacao, metricas, labsRows, usoRow, feedbackRow, infraRow, cursosRows] =
     await Promise.all([
-      getRelatorioOcupacao({ area_codigo, mes_ano }),
-      getMetricas({ area_codigo, mes_ano }),
-      relatorioModel.getOcupacaoPorLaboratorio({ mes_ano, area_codigo }),
-      relatorioModel.getUsoAulas({ mes_ano, area_codigo }),
-      relatorioModel.getFeedbackResumo({ mes_ano, area_codigo }),
-      relatorioModel.getResumoInfraestrutura({ area_codigo }),
-      relatorioModel.getTopCursos({ mes_ano, area_codigo }),
+      getRelatorioOcupacao({ area_codigo, mes_ano, meses, ...unitOpt }),
+      getMetricas({ area_codigo, mes_ano, meses, ...unitOpt }),
+      relatorioModel.getOcupacaoPorLaboratorio({ mes_ano, meses, area_codigo, ...unitOpt }),
+      relatorioModel.getUsoAulas({ mes_ano, meses, area_codigo, ...unitOpt }),
+      relatorioModel.getFeedbackResumo({ mes_ano, meses, area_codigo, ...unitOpt }),
+      relatorioModel.getResumoInfraestrutura({ area_codigo, ...unitOpt }),
+      relatorioModel.getTopCursos({ mes_ano, meses, area_codigo, ...unitOpt }),
     ]);
 
   const blocosAprovados = Number(usoRow?.blocos_aprovados) || 0;
@@ -221,7 +250,7 @@ export async function getRelatorioCompleto({ area_codigo = null, mes_ano }) {
         area_codigo: lab.area_codigo,
         capacidade: Number(lab.capacidade) || 0,
         horasReservadas,
-        percentualOcupacao: calcularPercentualOcupacao(horasReservadas, 1),
+        percentualOcupacao: calcularPercentualOcupacao(horasReservadas, meses),
         totalReservas: Number(lab.total_reservas) || 0,
         totalAlunos: Number(lab.total_alunos) || 0,
       };
@@ -260,10 +289,17 @@ function escreverSecaoPdf(doc, titulo) {
   doc.fontSize(10).fillColor('#111827');
 }
 
-export async function gerarPdfRelatorio({ area_codigo = null, mes_ano }) {
+export async function gerarPdfRelatorio({
+  area_codigo = null,
+  mes_ano,
+  meses = 1,
+  unidade_id,
+  timezone = null,
+}) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
   const [completo, reservas] = await Promise.all([
-    getRelatorioCompleto({ area_codigo, mes_ano }),
-    relatorioModel.getDadosExportacao({ mes_ano, area_codigo }),
+    getRelatorioCompleto({ area_codigo, mes_ano, meses, ...unitOpt }),
+    relatorioModel.getDadosExportacao({ mes_ano, meses, area_codigo, ...unitOpt }),
   ]);
 
   return new Promise((resolve, reject) => {
@@ -275,13 +311,16 @@ export async function gerarPdfRelatorio({ area_codigo = null, mes_ano }) {
     doc.on('error', reject);
 
     const areaLabel = area_codigo === 'SAUDE' ? 'Saude' : area_codigo === 'TI' ? 'TI' : 'Todas';
-    const emitidoEm = DateTime.now().setZone('America/Maceio').toFormat('dd/MM/yyyy HH:mm');
+    const emitidoEm = nowInTimezone(timezone).toFormat('dd/MM/yyyy HH:mm');
+    const periodoInfo = descreverPeriodo(mes_ano, meses);
+    const periodoTexto =
+      periodoInfo.meses > 1 ? `${periodoInfo.inicio} a ${periodoInfo.fim}` : mes_ano;
 
     doc.fontSize(16).fillColor('#1e3a8a').text('SERLabs - Relatorio Gerencial de BI');
     doc
       .fontSize(10)
       .fillColor('#4b5563')
-      .text(`Periodo: ${mes_ano}  |  Area: ${areaLabel}  |  Emitido em: ${emitidoEm}`);
+      .text(`Periodo: ${periodoTexto}  |  Area: ${areaLabel}  |  Emitido em: ${emitidoEm}`);
 
     const { ocupacao, metricas, usoAulas, feedbacks, infraestrutura } = completo;
 

@@ -52,6 +52,8 @@ jest.mock('@/entities/relatorio', () => ({
   ),
   exportarRelatorio: jest.fn(() => Promise.resolve(true)),
   exportarRelatorioPdf: jest.fn(() => Promise.resolve(true)),
+  PERIODOS_RELATORIO: [1, 3, 6],
+  descreverJanela: jest.requireActual('@/entities/relatorio').descreverJanela,
 }));
 
 function renderWidget() {
@@ -93,6 +95,35 @@ describe('RelatoriosOcupacao', () => {
     await waitFor(() => expect(screen.getByDisplayValue('TI')).toBeChecked());
   });
 
+  it('troca a janela para 3 meses, refaz as buscas e exporta o mesmo período', async () => {
+    renderWidget();
+    await screen.findByText('Taxa de ocupação geral');
+    expect(screen.getByText('Horas reservadas no mês')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('3 meses'));
+
+    await waitFor(() =>
+      expect(relatorioApi.getRelatorioOcupacao).toHaveBeenLastCalledWith(
+        expect.objectContaining({ periodoMeses: 3 }),
+      ),
+    );
+    expect(relatorioApi.getMetricas).toHaveBeenLastCalledWith(
+      expect.objectContaining({ periodoMeses: 3 }),
+    );
+    expect(await screen.findByText('Horas reservadas no período')).toBeInTheDocument();
+    expect(screen.getByText('Até o mês')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Até o mês'), { target: { value: '2026-11' } });
+    expect(await screen.findByText('set/2026 a nov/2026')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+    await waitFor(() =>
+      expect(relatorioApi.exportarRelatorio).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mesAno: '2026-11', periodoMeses: 3 }),
+      ),
+    );
+  });
+
   it('permite exportar relatório CSV e PDF pelos botões do cabeçalho', async () => {
     renderWidget();
     await screen.findByText('Taxa de ocupação geral');
@@ -110,5 +141,20 @@ describe('RelatoriosOcupacao', () => {
         expect.objectContaining({ area: 'TODAS' }),
       );
     });
+  });
+
+  it('prefere relatorio.periodo da API e limpa métricas quando /metricas falha', async () => {
+    relatorioApi.getRelatorioOcupacao.mockResolvedValueOnce({
+      periodo: { inicio: '2026-08', fim: '2026-10', meses: 3 },
+      ocupacaoGeral: { percentual: 60, saude: 70, tecnologia: 50 },
+      horasReservadas: 300,
+      docentesTop: [{ nome: 'Prof. Teste', horas: 40 }],
+      horariosPico: [{ horario: '08:00 - 10:00', solicitacoes: 12 }],
+    });
+    relatorioApi.getMetricas.mockRejectedValueOnce(new Error('Falha em métricas'));
+
+    renderWidget();
+    expect(await screen.findByText('ago/2026 a out/2026')).toBeInTheDocument();
+    expect(screen.queryByText('Taxa de aprovação')).not.toBeInTheDocument();
   });
 });

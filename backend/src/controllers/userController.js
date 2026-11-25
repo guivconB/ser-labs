@@ -4,6 +4,12 @@ function isValidUserId(id) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
+function getScopedUnidadeId(req) {
+  const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+  const parsed = Number(unidadeId);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1;
+}
+
 function userSummary(user) {
   return {
     id: user.id,
@@ -13,12 +19,13 @@ function userSummary(user) {
     perfil: user.perfil,
     area_id: user.area_id ?? null,
     ativo: Boolean(Number(user.ativo)),
+    anonimizado: Boolean(user.anonimizado_em),
   };
 }
 
 export async function createUser(req, res, next) {
   try {
-    const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
+    const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id, unidade_id } =
       req.body ?? {};
 
     if (!nome || !email || !perfil) {
@@ -39,7 +46,39 @@ export async function createUser(req, res, next) {
       });
     }
 
-    const result = await userService.createUser({
+    const scopedUnidadeId = getScopedUnidadeId(req);
+    let targetUnidadeId = scopedUnidadeId;
+
+    if (unidade_id !== undefined && unidade_id !== null) {
+      const parsedUnidadeId =
+        typeof unidade_id === 'number'
+          ? unidade_id
+          : typeof unidade_id === 'string' && /^\s*\d+\s*$/.test(unidade_id)
+            ? Number(unidade_id)
+            : NaN;
+
+      if (!Number.isSafeInteger(parsedUnidadeId) || parsedUnidadeId <= 0) {
+        return res.status(400).json({
+          error: 'unidade_id inválido',
+        });
+      }
+
+      if (parsedUnidadeId !== scopedUnidadeId) {
+        const canAccess =
+          typeof userService.validateUserUnitAccess === 'function'
+            ? await userService.validateUserUnitAccess(Number(req.user.id), parsedUnidadeId)
+            : null;
+        if (!canAccess || canAccess.perfil !== 'COORDENACAO') {
+          return res.status(403).json({
+            error: 'Você não possui vínculo de Coordenação com a unidade informada',
+          });
+        }
+      }
+
+      targetUnidadeId = parsedUnidadeId;
+    }
+
+    const createPayload = {
       nome,
       email,
       perfil,
@@ -48,7 +87,10 @@ export async function createUser(req, res, next) {
       setor,
       turno,
       area_id,
-    });
+      unidade_id: targetUnidadeId,
+    };
+
+    const result = await userService.createUser(createPayload);
 
     return res.status(201).json({
       message: 'Conta criada',
@@ -181,12 +223,24 @@ export async function resetPassword(req, res, next) {
 }
 
 export async function listUsers(req, res) {
-  const users = await userService.getUsers();
+  const unidadeId = getScopedUnidadeId(req);
+  const users = await userService.getUsers(unidadeId);
 
   return res.status(200).json({
     message: 'Lista de usuários retornada com sucesso',
     data: users.map(userSummary),
   });
+}
+
+function userBelongsToUnit(user, unidadeId) {
+  if (!user || unidadeId == null) return true;
+  if (Array.isArray(user.unidades) && user.unidades.length > 0) {
+    return user.unidades.some((u) => Number(u.id) === Number(unidadeId));
+  }
+  if (user.unidade_id != null) {
+    return Number(user.unidade_id) === Number(unidadeId);
+  }
+  return true;
 }
 
 export async function getUser(req, res) {
@@ -198,13 +252,15 @@ export async function getUser(req, res) {
     });
   }
 
-  if (Number(req.user.id) !== userId && req.user.perfil !== 'COORDENACAO') {
+  const isOwnAccount = Number(req.user.id) === userId;
+  if (!isOwnAccount && req.user.perfil !== 'COORDENACAO') {
     return res.status(403).json({ error: 'Acesso não autorizado' });
   }
 
+  const unidadeId = getScopedUnidadeId(req);
   const user = await userService.getUserById(userId);
 
-  if (!user) {
+  if (!user || (!isOwnAccount && !userBelongsToUnit(user, unidadeId))) {
     return res.status(404).json({
       error: 'Usuário não encontrado',
     });
@@ -236,11 +292,18 @@ export async function updateUser(req, res, next) {
       });
     }
 
+    const unidadeId = getScopedUnidadeId(req);
     const existingUser = await userService.getUserById(userId);
 
-    if (!existingUser) {
+    if (!existingUser || !userBelongsToUnit(existingUser, unidadeId)) {
       return res.status(404).json({
         error: 'Usuário não encontrado',
+      });
+    }
+
+    if (existingUser.anonimizado_em != null) {
+      return res.status(409).json({
+        error: 'Não é possível editar uma conta anonimizada pela LGPD',
       });
     }
 
@@ -256,6 +319,10 @@ export async function updateUser(req, res, next) {
       data: user,
     });
   } catch (error) {
+    if (error instanceof userService.UsuarioAnonimizadoError) {
+      return res.status(409).json({ error: error.message });
+    }
+
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({
         error: 'Já existe um usuário com este email',
@@ -282,6 +349,19 @@ export async function deleteUser(req, res) {
     });
   }
 
+  const unidadeId = getScopedUnidadeId(req);
+  if (
+    typeof userService.validateUserUnitAccess === 'function' &&
+    userService.hasUnitAccessValidator?.()
+  ) {
+    const targetLink = await userService.validateUserUnitAccess(userId, unidadeId);
+    if (!targetLink) {
+      return res.status(404).json({
+        error: 'Usuário não encontrado ou já desativado',
+      });
+    }
+  }
+
   const deactivated = await userService.deactivateUser(userId);
 
   if (!deactivated) {
@@ -293,4 +373,39 @@ export async function deleteUser(req, res) {
   return res.status(200).json({
     message: 'Usuário desativado com sucesso',
   });
+}
+
+// Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
+export async function reactivateUser(req, res, next) {
+  try {
+    const userId = Number(req.params.id);
+
+    if (!isValidUserId(userId)) {
+      return res.status(400).json({
+        error: 'ID do usuário inválido',
+      });
+    }
+
+    const unidadeId = getScopedUnidadeId(req);
+    const user = await userService.reactivateUser(userId, unidadeId);
+
+    if (!user) {
+      return res.status(404).json({
+        error: 'Usuário não encontrado',
+      });
+    }
+
+    user.ativo = Boolean(Number(user.ativo));
+
+    return res.status(200).json({
+      message: 'Usuário reativado com sucesso',
+      data: user,
+    });
+  } catch (error) {
+    if (error instanceof userService.UsuarioAnonimizadoError) {
+      return res.status(409).json({ error: error.message });
+    }
+
+    return next(error);
+  }
 }

@@ -1,6 +1,16 @@
 import { query } from '../config/db.js';
+import { calcularJanelaPeriodo } from '../config/timezone.js';
 
-export async function getHorasPorArea({ mes_ano }) {
+// Converte o mês final e a quantidade de meses em um intervalo de datas [início, fim).
+// Ex.: mes_ano '2026-11' e meses 3 => ['2026-09-01', '2026-12-01'].
+export function intervaloDoPeriodo(mes_ano, meses = 1) {
+  const { inicioSql, fimExclusivoSql } = calcularJanelaPeriodo(mes_ano, meses);
+  return [inicioSql, fimExclusivoSql];
+}
+
+export async function getHorasPorArea({ mes_ano, meses = 1, unidade_id }) {
+  const unitCondition =
+    unidade_id !== undefined && unidade_id !== null ? 'AND l.unidade_id = ?' : '';
   const sql = `
     SELECT
       a.codigo AS area_codigo,
@@ -13,11 +23,12 @@ export async function getHorasPorArea({ mes_ano }) {
         END
       ), 0) AS horas_reservadas
     FROM areas a
-    LEFT JOIN laboratorios l ON l.area_id = a.id AND l.ativo = TRUE
+    LEFT JOIN laboratorios l ON l.area_id = a.id AND l.ativo = TRUE ${unitCondition}
     LEFT JOIN reserva_blocos rb
       ON rb.laboratorio_id = l.id
       AND rb.ativo = TRUE
-      AND DATE_FORMAT(rb.data, '%Y-%m') = ?
+      AND rb.data >= ?
+      AND rb.data < ?
     LEFT JOIN reservas r
       ON r.id = rb.reserva_id
       AND r.status = 'APROVADA'
@@ -25,16 +36,20 @@ export async function getHorasPorArea({ mes_ano }) {
     ORDER BY a.id
   `;
 
-  return await query(sql, [mes_ano]);
+  const intervalo = intervaloDoPeriodo(mes_ano, meses);
+  const params =
+    unidade_id !== undefined && unidade_id !== null ? [unidade_id, ...intervalo] : intervalo;
+  return await query(sql, params);
 }
 
-export async function getDocentesTop({ mes_ano, area_codigo = null }) {
-  const conditions = [
-    "r.status = 'APROVADA'",
-    'rb.ativo = TRUE',
-    "DATE_FORMAT(rb.data, '%Y-%m') = ?",
-  ];
-  const params = [mes_ano];
+export async function getDocentesTop({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ["r.status = 'APROVADA'", 'rb.ativo = TRUE', 'rb.data >= ?', 'rb.data < ?'];
+  const params = intervaloDoPeriodo(mes_ano, meses);
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -59,13 +74,14 @@ export async function getDocentesTop({ mes_ano, area_codigo = null }) {
   return await query(sql, params);
 }
 
-export async function getHorariosPico({ mes_ano, area_codigo = null }) {
-  const conditions = [
-    "r.status = 'APROVADA'",
-    'rb.ativo = TRUE',
-    "DATE_FORMAT(rb.data, '%Y-%m') = ?",
-  ];
-  const params = [mes_ano];
+export async function getHorariosPico({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ["r.status = 'APROVADA'", 'rb.ativo = TRUE', 'rb.data >= ?', 'rb.data < ?'];
+  const params = intervaloDoPeriodo(mes_ano, meses);
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -89,14 +105,19 @@ export async function getHorariosPico({ mes_ano, area_codigo = null }) {
   return await query(sql, params);
 }
 
-export async function getContagemPorStatus({ mes_ano, area_codigo = null }) {
+export async function getContagemPorStatus({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
   const conditions = [
     `EXISTS (
       SELECT 1 FROM reserva_blocos rb
-      WHERE rb.reserva_id = r.id AND DATE_FORMAT(rb.data, '%Y-%m') = ?
+      WHERE rb.reserva_id = r.id AND rb.data >= ? AND rb.data < ?
     )`,
   ];
-  const params = [mes_ano];
+  const params = intervaloDoPeriodo(mes_ano, meses);
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -117,14 +138,24 @@ export async function getContagemPorStatus({ mes_ano, area_codigo = null }) {
   return await query(sql, params);
 }
 
-export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null }) {
+export async function getTempoMedioAprovacao({
+  mes_ano,
+  meses = 1,
+  area_codigo = null,
+  unidade_id,
+}) {
   const conditions = [
     `EXISTS (
       SELECT 1 FROM reserva_blocos rb
-      WHERE rb.reserva_id = r.id AND DATE_FORMAT(rb.data, '%Y-%m') = ?
+      WHERE rb.reserva_id = r.id AND rb.data >= ? AND rb.data < ?
     )`,
   ];
-  const params = [mes_ano];
+  const params = intervaloDoPeriodo(mes_ano, meses);
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -145,9 +176,14 @@ export async function getTempoMedioAprovacao({ mes_ano, area_codigo = null }) {
   return rows[0]?.tempo_medio_horas ?? null;
 }
 
-export async function getDadosExportacao({ mes_ano, area_codigo = null }) {
-  const conditions = ["DATE_FORMAT(rb.data, '%Y-%m') = ?"];
-  const params = [mes_ano];
+export async function getDadosExportacao({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ['rb.data >= ?', 'rb.data < ?'];
+  const params = intervaloDoPeriodo(mes_ano, meses);
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -189,9 +225,19 @@ export async function getDadosExportacao({ mes_ano, area_codigo = null }) {
   return await query(sql, params);
 }
 
-export async function getOcupacaoPorLaboratorio({ mes_ano, area_codigo = null }) {
+export async function getOcupacaoPorLaboratorio({
+  mes_ano,
+  meses = 1,
+  area_codigo = null,
+  unidade_id,
+}) {
   const conditions = ['l.ativo = TRUE'];
-  const params = [mes_ano];
+  const params = [...intervaloDoPeriodo(mes_ano, meses)];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -224,7 +270,8 @@ export async function getOcupacaoPorLaboratorio({ mes_ano, area_codigo = null })
     LEFT JOIN reserva_blocos rb
       ON rb.laboratorio_id = l.id
       AND rb.ativo = TRUE
-      AND DATE_FORMAT(rb.data, '%Y-%m') = ?
+      AND rb.data >= ?
+      AND rb.data < ?
     LEFT JOIN reservas r
       ON r.id = rb.reserva_id
       AND r.status = 'APROVADA'
@@ -236,13 +283,14 @@ export async function getOcupacaoPorLaboratorio({ mes_ano, area_codigo = null })
   return await query(sql, params);
 }
 
-export async function getUsoAulas({ mes_ano, area_codigo = null }) {
-  const conditions = [
-    "r.status = 'APROVADA'",
-    'rb.ativo = TRUE',
-    "DATE_FORMAT(rb.data, '%Y-%m') = ?",
-  ];
-  const params = [mes_ano];
+export async function getUsoAulas({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ["r.status = 'APROVADA'", 'rb.ativo = TRUE', 'rb.data >= ?', 'rb.data < ?'];
+  const params = [...intervaloDoPeriodo(mes_ano, meses)];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -273,9 +321,14 @@ export async function getUsoAulas({ mes_ano, area_codigo = null }) {
   return rows[0] ?? {};
 }
 
-export async function getFeedbackResumo({ mes_ano, area_codigo = null }) {
-  const conditions = ["DATE_FORMAT(rb.data, '%Y-%m') = ?"];
-  const params = [mes_ano];
+export async function getFeedbackResumo({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
+  const conditions = ['rb.data >= ?', 'rb.data < ?'];
+  const params = [...intervaloDoPeriodo(mes_ano, meses)];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');
@@ -297,9 +350,21 @@ export async function getFeedbackResumo({ mes_ano, area_codigo = null }) {
   return rows[0] ?? {};
 }
 
-export async function getResumoInfraestrutura({ area_codigo = null }) {
-  const areaFilter = area_codigo ? 'WHERE a.codigo = ?' : '';
-  const params = area_codigo ? [area_codigo] : [];
+export async function getResumoInfraestrutura({ area_codigo = null, unidade_id }) {
+  const conditions = [];
+  const params = [];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
+
+  if (area_codigo) {
+    conditions.push('a.codigo = ?');
+    params.push(area_codigo);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
   const sqlEquip = `
     SELECT
@@ -308,7 +373,7 @@ export async function getResumoInfraestrutura({ area_codigo = null }) {
     FROM equipamentos e
     JOIN laboratorios l ON l.id = e.laboratorio_id
     JOIN areas a ON a.id = l.area_id
-    ${areaFilter}
+    ${whereClause}
   `;
 
   const sqlOcorr = `
@@ -319,7 +384,7 @@ export async function getResumoInfraestrutura({ area_codigo = null }) {
     JOIN bancadas b ON b.id = o.bancada_id
     JOIN laboratorios l ON l.id = b.laboratorio_id
     JOIN areas a ON a.id = l.area_id
-    ${areaFilter}
+    ${whereClause}
   `;
 
   const [equipRows, ocorrRows] = await Promise.all([
@@ -333,14 +398,20 @@ export async function getResumoInfraestrutura({ area_codigo = null }) {
   };
 }
 
-export async function getTopCursos({ mes_ano, area_codigo = null }) {
+export async function getTopCursos({ mes_ano, meses = 1, area_codigo = null, unidade_id }) {
   const conditions = [
     "r.status = 'APROVADA'",
     'rb.ativo = TRUE',
-    "DATE_FORMAT(rb.data, '%Y-%m') = ?",
+    'rb.data >= ?',
+    'rb.data < ?',
     "r.curso IS NOT NULL AND TRIM(r.curso) <> ''",
   ];
-  const params = [mes_ano];
+  const params = [...intervaloDoPeriodo(mes_ano, meses)];
+
+  if (unidade_id !== undefined && unidade_id !== null) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_codigo) {
     conditions.push('a.codigo = ?');

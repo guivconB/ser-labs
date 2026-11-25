@@ -16,7 +16,14 @@ export function createSession(token, user) {
   return {
     token,
     expiresAt: payload.exp * 1000,
-    user: { ...user, id: user?.id ?? payload.id, perfil },
+    user: {
+      ...user,
+      id: user?.id ?? payload.id,
+      perfil,
+      ...((user?.unidade_id ?? payload.unidade_id)
+        ? { unidade_id: user?.unidade_id ?? payload.unidade_id }
+        : {}),
+    },
   };
 }
 

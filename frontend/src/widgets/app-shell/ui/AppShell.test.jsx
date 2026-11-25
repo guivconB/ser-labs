@@ -5,6 +5,12 @@ import { getToken, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { AppShell } from './AppShell.jsx';
 
+jest.mock('@/entities/troca', () => ({
+  ...jest.requireActual('@/entities/troca/model/labels.js'),
+  getTrocas: jest.fn().mockResolvedValue([]),
+  responderTroca: jest.fn(),
+}));
+
 const USERS = {
   DOCENTE: { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' },
   TECNICO: { id: 3, nome: 'Carla Técnica', perfil: 'TECNICO' },
@@ -135,4 +141,35 @@ describe('AppShell (Bloco B)', () => {
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     },
   );
+
+  it('exibe seletor de unidade ativa quando o usuário tem acesso a múltiplas unidades e permite alternar', () => {
+    const userMulti = {
+      id: 2,
+      nome: 'Prof. Diego',
+      perfil: 'DOCENTE',
+      unidade_id: 1,
+      unidade: { id: 1, codigo: 'AJU', nome: 'Unidade Aracaju' },
+      unidades: [
+        { id: 1, codigo: 'AJU', nome: 'Unidade Aracaju', perfil: 'DOCENTE' },
+        { id: 2, codigo: 'MAO', nome: 'Unidade Manaus', perfil: 'DOCENTE' },
+      ],
+    };
+    saveSession({ token: makeToken({ id: 2, perfil: 'DOCENTE', unidade_id: 1 }), user: userMulti });
+
+    render(
+      <SessionProvider>
+        <MemoryRouter initialEntries={['/painel/docente']}>
+          <AppShell titulo="Painel Multi-Unidade">
+            {({ activeTab }) => <div data-testid="active-tab">{activeTab}</div>}
+          </AppShell>
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+
+    const select = screen.getByRole('combobox', { name: 'Unidade ativa' });
+    expect(select).toHaveValue('1');
+
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(select).toHaveValue('2');
+  });
 });

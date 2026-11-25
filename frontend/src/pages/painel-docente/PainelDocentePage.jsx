@@ -24,6 +24,7 @@ import './PainelDocentePage.css';
 export function PainelDocentePage() {
   const { user } = useSession();
   const userId = user?.id;
+  const unidadeId = user?.unidade_id ?? user?.unidade?.id;
   const toast = useToast();
   // Quem vem da página "Minha conta" chega com a aba pedida em location.state
   const { state } = useLocation();
@@ -102,7 +103,13 @@ export function PainelDocentePage() {
     return () => {
       active = false;
     };
-  }, [userId, reloadTick]);
+  }, [userId, unidadeId, reloadTick]);
+
+  useEffect(() => {
+    const handleTrocaAceita = () => setReloadTick((prev) => prev + 1);
+    window.addEventListener('serlabs:troca-aceita', handleTrocaAceita);
+    return () => window.removeEventListener('serlabs:troca-aceita', handleTrocaAceita);
+  }, []);
 
   const handleTentarDeNovo = () => {
     setLoading(true);

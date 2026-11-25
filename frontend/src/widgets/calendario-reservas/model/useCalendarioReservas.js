@@ -206,6 +206,11 @@ export function useCalendarioReservas({ perfil, hoje }) {
 
   const recarregar = useCallback(() => setTentativa((atual) => atual + 1), []);
 
+  useEffect(() => {
+    window.addEventListener('serlabs:troca-aceita', recarregar);
+    return () => window.removeEventListener('serlabs:troca-aceita', recarregar);
+  }, [recarregar]);
+
   // Atualiza uma linha na hora (ex.: aula iniciada), sem esperar nova busca
   const atualizarItem = useCallback((chave, mudancas) => {
     setBase((atual) => ({

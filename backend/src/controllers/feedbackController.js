@@ -18,10 +18,18 @@ export async function criar(req, res, next) {
       return res.status(400).json({ error });
     }
 
-    const resultado = await feedbackService.enviarFeedback({
+    const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+    const parsedUnit = Number(unidadeId);
+    const scopedUnit = Number.isSafeInteger(parsedUnit) && parsedUnit > 0 ? parsedUnit : 1;
+
+    const payload = {
       ...data,
       usuario_id: Number(req.user.id),
-    });
+      unidade_id: scopedUnit,
+      ...(req.user?.timezone ? { timezone: req.user.timezone } : {}),
+    };
+
+    const resultado = await feedbackService.enviarFeedback(payload);
 
     return res.status(201).json({
       message: 'Feedback registrado com sucesso',

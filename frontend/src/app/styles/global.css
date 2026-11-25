@@ -99,7 +99,8 @@ html.high-contrast {
 
 html[data-high-contrast='true'] .ui-field__control,
 html[data-high-contrast='true'] .ui-field__control--select::picker(select),
-html[data-high-contrast='true'] .app-shell__tabs {
+html[data-high-contrast='true'] .app-shell__tabs,
+html[data-high-contrast='true'] .app-shell__unit-select {
   background-color: var(--color-surface);
   color: var(--color-text);
   border-color: var(--color-border);

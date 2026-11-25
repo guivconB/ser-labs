@@ -37,6 +37,13 @@ export function getUser() {
   }
 }
 
+export function getActiveUnitId() {
+  const user = getUser();
+  const unitId = user?.unidade_id ?? user?.unidade?.id;
+  const parsed = Number(unitId);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 export function clearSession() {
   try {
     window.localStorage.removeItem(TOKEN_KEY);

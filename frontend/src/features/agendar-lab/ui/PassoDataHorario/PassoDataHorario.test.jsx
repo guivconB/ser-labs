@@ -1,10 +1,23 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as dispApi from '@/entities/reserva/api/disponibilidadeApi.js';
+import { SessionProvider } from '@/entities/user';
+import { saveSession } from '@/shared/lib';
 import { isoDateFromToday } from '@/shared/lib/date.js';
+import { makeToken } from '@/shared/lib/testing/makeToken.js';
+import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelDataHorario } from './PainelDataHorario.jsx';
 import { PassoDataHorario } from './PassoDataHorario.jsx';
 import { TimelineDia } from './TimelineDia.jsx';
 import { validarPassoDataHorario } from './validarPassoDataHorario.js';
+
+function renderPasso(ui, user = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' }) {
+  saveSession({ token: makeToken({ id: user.id, perfil: user.perfil }), user });
+  return render(
+    <ToastProvider>
+      <SessionProvider>{ui}</SessionProvider>
+    </ToastProvider>,
+  );
+}
 
 const AREA_SAUDE = {
   id: 1,
@@ -49,7 +62,7 @@ describe('PassoDataHorario (W6, W7)', () => {
     const dispatch = jest.fn();
     const dataValida = isoDateFromToday(6);
 
-    render(
+    renderPasso(
       <PassoDataHorario
         rascunho={{
           area: AREA_SAUDE,
@@ -65,8 +78,13 @@ describe('PassoDataHorario (W6, W7)', () => {
     await waitFor(() => {
       expect(document.querySelector(`[data-iso="${dataValida}"]`)).toBeInTheDocument();
     });
-    const btnDia = document.querySelector(`[data-iso="${dataValida}"]`);
-    fireEvent.click(btnDia);
+    if (!document.querySelector(`button[data-iso="${dataValida}"]`)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    }
+    await waitFor(() => {
+      expect(document.querySelector(`button[data-iso="${dataValida}"]`)).toBeInTheDocument();
+    });
+    fireEvent.click(document.querySelector(`button[data-iso="${dataValida}"]`));
 
     expect(onChange).toHaveBeenCalledWith({ data: dataValida });
     expect(dispatch).toHaveBeenCalledWith(
@@ -89,7 +107,7 @@ describe('PassoDataHorario (W6, W7)', () => {
     const onChange = jest.fn();
     const dispatch = jest.fn();
 
-    render(
+    renderPasso(
       <PassoDataHorario
         rascunho={{
           area: AREA_TI,
@@ -112,7 +130,7 @@ describe('PassoDataHorario (W6, W7)', () => {
 
   it('renderiza SeletorHorarios com data por extenso e TimeRangePicker para cada grupo', async () => {
     const dataValida = isoDateFromToday(6);
-    render(
+    renderPasso(
       <PassoDataHorario
         rascunho={{
           area: AREA_SAUDE,
@@ -148,7 +166,7 @@ describe('PassoDataHorario (W6, W7)', () => {
     expect(screen.getAllByText('Sugerido').length).toBe(2);
   });
 
-  it('TimelineDia exibe turnos, blocos ocupados, badge "Em análise" e botão de troca desabilitado', async () => {
+  it('TimelineDia exibe turnos, blocos ocupados e badge "Em análise", sem troca quando não habilitada', async () => {
     const dataValida = isoDateFromToday(6);
 
     render(
@@ -173,9 +191,37 @@ describe('PassoDataHorario (W6, W7)', () => {
     expect(screen.getByText('Anatomia Humana')).toBeInTheDocument();
     expect(screen.getByText('Em análise')).toBeInTheDocument();
 
-    const btnTroca = screen.getByRole('button', { name: /Solicitar troca/i });
-    expect(btnTroca).toBeDisabled();
-    expect(btnTroca).toHaveAttribute('title', 'Em breve');
+    expect(screen.queryByRole('button', { name: /Pedir troca/i })).not.toBeInTheDocument();
+  });
+
+  it('TimelineDia mostra ↻ Pedir troca só nos blocos permitidos e avisa qual foi escolhido', () => {
+    const onPedirTroca = jest.fn();
+    const confirmado = {
+      id: 70,
+      hora_inicio: '18:30',
+      hora_fim: '20:10',
+      disciplina: 'Redes',
+      docente_nome: 'Profa. Marina',
+      docente_id: 9,
+      status: 'APROVADA',
+    };
+    const pendente = { ...confirmado, id: 71, hora_inicio: '13:00', status: 'PENDENTE' };
+
+    render(
+      <TimelineDia
+        data={isoDateFromToday(6)}
+        ocupados={[confirmado, pendente]}
+        onPedirTroca={onPedirTroca}
+        podePedirTroca={(bloco) => bloco.status === 'APROVADA'}
+      />,
+    );
+
+    const botoes = screen.getAllByRole('button', { name: /Pedir troca/i });
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0]).toHaveAccessibleName('Pedir troca do horário 18:30 de Profa. Marina');
+
+    fireEvent.click(botoes[0]);
+    expect(onPedirTroca).toHaveBeenCalledWith(confirmado);
   });
 
   it('PainelDataHorario renderiza regras de prazos e legenda de turnos', () => {
@@ -200,5 +246,74 @@ describe('PassoDataHorario (W6, W7)', () => {
     ).toMatchObject({
       grupos: expect.stringMatching(/todos os grupos/i),
     });
+  });
+
+  it('PassoDataHorario respeita regra de 72 h em podePedirTroca e fecha FormPedirTroca ao trocar de laboratório', async () => {
+    const agora = new Date(2026, 10, 23, 10, 0);
+    const dentro72h = {
+      id: 70,
+      data: '2026-11-26',
+      hora_inicio: '09:00',
+      hora_fim: '10:40',
+      disciplina: 'Redes',
+      docente_nome: 'Profa. Marina',
+      docente_id: 9,
+      status: 'APROVADA',
+    };
+    const fora72h = {
+      id: 71,
+      data: '2026-11-26',
+      hora_inicio: '11:00',
+      hora_fim: '12:40',
+      disciplina: 'Sistemas',
+      docente_nome: 'Prof. Carlos',
+      docente_id: 10,
+      status: 'APROVADA',
+    };
+
+    const rascunhoBase = {
+      area: AREA_SAUDE,
+      laboratorio: LAB_MOCK,
+      data: '2026-11-26',
+      grupos: [{ grupo: 1, qtd_alunos: 35, turno: 'MANHA', hora_inicio: null, hora_fim: null }],
+    };
+
+    const { rerender } = renderPasso(
+      <PassoDataHorario
+        rascunho={rascunhoBase}
+        agora={agora}
+        ocupados={[dentro72h, fora72h]}
+        erroOcupados={null}
+      />,
+    );
+
+    const botoes = screen.getAllByRole('button', { name: /Pedir troca/i });
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0]).toHaveAccessibleName('Pedir troca do horário 11:00 de Prof. Carlos');
+
+    fireEvent.click(botoes[0]);
+    expect(
+      await screen.findByRole('heading', { name: 'Pedir troca de horário' }),
+    ).toBeInTheDocument();
+
+    rerender(
+      <ToastProvider>
+        <SessionProvider>
+          <PassoDataHorario
+            rascunho={{
+              ...rascunhoBase,
+              laboratorio: { id: 99, nome: 'Outro Lab', capacidade: 30 },
+            }}
+            agora={agora}
+            ocupados={[dentro72h, fora72h]}
+            erroOcupados={null}
+          />
+        </SessionProvider>
+      </ToastProvider>,
+    );
+
+    expect(
+      screen.queryByRole('heading', { name: 'Pedir troca de horário' }),
+    ).not.toBeInTheDocument();
   });
 });

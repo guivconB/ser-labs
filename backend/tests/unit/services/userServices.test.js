@@ -8,12 +8,17 @@ import { buildUser, buildUserRow } from '../../helpers/factories.js';
 // por isso o service é carregado com `await import` depois do unstable_mockModule.
 jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   create: jest.fn(),
+  linkUserToUnit: jest.fn(),
+  findUserUnitLink: jest.fn(),
+  findUserUnits: jest.fn(),
   findAll: jest.fn(),
   findByEmail: jest.fn(),
   findById: jest.fn(),
   findActiveById: jest.fn(),
   updateById: jest.fn(),
   deactivateById: jest.fn(),
+  findStatusById: jest.fn(),
+  reactivateById: jest.fn(),
   findPasswordHashById: jest.fn(),
   updatePasswordById: jest.fn(),
 }));
@@ -91,6 +96,42 @@ describe('userServices', () => {
         perfil: 'COORDENACAO',
         must_change_password: false,
       });
+    });
+
+    it('inclui unidade ativa e lista de unidades no login e no getUserById quando presentes', async () => {
+      const unidades = [
+        {
+          id: 2,
+          instituicao_id: 1,
+          codigo: 'MAO',
+          nome: 'Unidade Manaus',
+          timezone: 'America/Manaus',
+          perfil: 'DOCENTE',
+          padrao: true,
+        },
+      ];
+      userModel.findByEmail.mockResolvedValue(
+        buildUserRow({ id: 5, unidade_id: 2, perfil: 'DOCENTE', senha_hash: senhaHash }),
+      );
+      userModel.findUserUnits.mockResolvedValue(unidades);
+
+      const loginRes = await userService.loginUser({ email: 'x@y.com', senha: SENHA });
+      expect(loginRes.user.unidade_id).toBe(2);
+      expect(loginRes.user.unidade).toEqual(unidades[0]);
+      expect(loginRes.user.unidades).toEqual(unidades);
+
+      userModel.findById.mockResolvedValue(buildUser({ id: 5, unidade_id: 2 }));
+      userModel.findUserUnits.mockResolvedValue(unidades);
+      const userById = await userService.getUserById(5);
+      expect(userById.unidade_id).toBe(2);
+      expect(userById.unidades).toEqual(unidades);
+
+      userModel.findUserUnitLink.mockResolvedValue(unidades[0]);
+      await expect(userService.validateUserUnitAccess(5, 2)).resolves.toEqual(unidades[0]);
+
+      userModel.findAll.mockResolvedValue([buildUser({ id: 5 })]);
+      await expect(userService.getUsers(2)).resolves.toHaveLength(1);
+      expect(userModel.findAll).toHaveBeenCalledWith(2);
     });
 
     it('sinaliza must_change_password quando a conta ainda usa a senha temporária', async () => {
@@ -336,6 +377,73 @@ describe('userServices', () => {
         message: 'Link de redefinição inválido ou expirado',
       });
       expect(dispararEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reactivateUser', () => {
+    it('retorna null quando o usuário não existe', async () => {
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await expect(userService.reactivateUser(999)).resolves.toBeNull();
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('lança UsuarioAnonimizadoError quando a conta foi anonimizada pela LGPD', async () => {
+      userModel.findStatusById.mockResolvedValueOnce({
+        id: 7,
+        ativo: 0,
+        anonimizado_em: '2026-11-12 10:00:00',
+      });
+
+      await expect(userService.reactivateUser(7)).rejects.toThrow(
+        userService.UsuarioAnonimizadoError,
+      );
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('é idempotente quando o usuário já está ativo', async () => {
+      const ativo = buildUser({ id: 7, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 7, ativo: 1, anonimizado_em: null });
+      userModel.findById.mockResolvedValueOnce(ativo);
+
+      await expect(userService.reactivateUser(7)).resolves.toBe(ativo);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('reativa usuário inativo não anonimizado e retorna usuário enriquecido', async () => {
+      const reativado = buildUser({ id: 7, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 7, ativo: 0, anonimizado_em: null });
+      userModel.reactivateById.mockResolvedValueOnce(reativado);
+      userModel.findById.mockResolvedValueOnce(reativado);
+
+      await expect(userService.reactivateUser(7, 2)).resolves.toEqual(reativado);
+      expect(userModel.findStatusById).toHaveBeenCalledWith(7, 2);
+      expect(userModel.reactivateById).toHaveBeenCalledWith(7);
+      expect(userModel.findById).toHaveBeenCalledWith(7);
+    });
+
+    it('lança UsuarioAnonimizadoError em corrida de anonimização durante reativação', async () => {
+      userModel.findStatusById
+        .mockResolvedValueOnce({ id: 7, ativo: 0, anonimizado_em: null })
+        .mockResolvedValueOnce({ id: 7, ativo: 0, anonimizado_em: '2026-11-12 10:00:00' });
+      userModel.reactivateById.mockResolvedValueOnce(null);
+
+      await expect(userService.reactivateUser(7, 1)).rejects.toThrow(
+        userService.UsuarioAnonimizadoError,
+      );
+    });
+
+    it('bloqueia edição de conta anonimizada em updateUser', async () => {
+      userModel.findStatusById.mockResolvedValueOnce({
+        id: 7,
+        ativo: 0,
+        anonimizado_em: '2026-11-12 10:00:00',
+      });
+
+      await expect(userService.updateUser(7, { nome: 'Novo', email: 'n@x.com' })).rejects.toThrow(
+        userService.UsuarioAnonimizadoError,
+      );
+      expect(userModel.updateById).not.toHaveBeenCalled();
     });
   });
 });

@@ -3,11 +3,12 @@ import './State.css';
 
 // Estados de tela reutilizáveis: vazio, erro (com "tentar de novo") e carregando (esqueleto)
 
-export function EmptyState({ title, children }) {
+export function EmptyState({ title, children, action }) {
   return (
     <div className="ui-state ui-state--empty">
       <p className="ui-state__title">{title}</p>
       {children && <p className="ui-state__text">{children}</p>}
+      {action}
     </div>
   );
 }

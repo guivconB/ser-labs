@@ -1,5 +1,5 @@
 import pool, { query } from '../config/db.js';
-import { DateTime } from 'luxon';
+import { fromISOInTimezone, nowInTimezone } from '../config/timezone.js';
 
 function modelError(code, message) {
   const error = new Error(message);
@@ -7,14 +7,15 @@ function modelError(code, message) {
   return error;
 }
 
-export function parseAgora(now = null) {
-  if (now == null) return DateTime.now().setZone('America/Maceio');
-  if (DateTime.isDateTime(now)) return now.setZone('America/Maceio');
-  if (now instanceof Date) return DateTime.fromJSDate(now, { zone: 'America/Maceio' });
-  return DateTime.fromISO(String(now), { zone: 'America/Maceio' });
+export function parseAgora(now = null, timezone = null) {
+  return nowInTimezone(timezone, now);
 }
 
-export function calcularSituacaoAula({ data, hora_fim, iniciado_em, encerrado_em }, now = null) {
+export function calcularSituacaoAula(
+  { data, hora_fim, iniciado_em, encerrado_em },
+  now = null,
+  timezone = null,
+) {
   if (!iniciado_em) {
     return 'NAO_INICIADA';
   }
@@ -22,12 +23,12 @@ export function calcularSituacaoAula({ data, hora_fim, iniciado_em, encerrado_em
     return 'FINALIZADA';
   }
 
-  const agora = parseAgora(now);
+  const agora = parseAgora(now, timezone);
   if (!agora.isValid) return 'NAO_INICIADA';
 
   const dataStr = String(data).slice(0, 10);
   const horaFimStr = String(hora_fim).slice(0, 5);
-  const fimBloco = DateTime.fromISO(`${dataStr}T${horaFimStr}:00`, { zone: 'America/Maceio' });
+  const fimBloco = fromISOInTimezone(`${dataStr}T${horaFimStr}:00`, timezone);
 
   if (fimBloco.isValid && agora <= fimBloco) {
     return 'EM_ANDAMENTO';
@@ -36,7 +37,21 @@ export function calcularSituacaoAula({ data, hora_fim, iniciado_em, encerrado_em
   return 'FINALIZADA';
 }
 
-export async function findBlocoById(blocoId) {
+export async function findBlocoById(blocoId, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const rows = await query(
+      `SELECT rb.id, rb.reserva_id, rb.laboratorio_id, rb.data, rb.hora_inicio, rb.hora_fim,
+              rb.grupo, rb.qtd_alunos, rb.ativo, r.status AS reserva_status, r.unidade_id,
+              ul.iniciado_em, ul.encerrado_em
+       FROM reserva_blocos rb
+       JOIN reservas r ON r.id = rb.reserva_id
+       LEFT JOIN uso_laboratorio ul ON ul.reserva_bloco_id = rb.id
+       WHERE rb.id = ? AND r.unidade_id = ?`,
+      [blocoId, unidadeId],
+    );
+    return rows[0] ?? null;
+  }
+
   const rows = await query(
     `SELECT rb.id, rb.reserva_id, rb.laboratorio_id, rb.data, rb.hora_inicio, rb.hora_fim,
             rb.grupo, rb.qtd_alunos, rb.ativo, r.status AS reserva_status,
@@ -50,7 +65,8 @@ export async function findBlocoById(blocoId) {
   return rows[0] ?? null;
 }
 
-export async function iniciarAula(blocoId, usuarioId, now = null) {
+export async function iniciarAula(blocoId, usuarioId, now = null, options = {}) {
+  const { unidadeId, timezone } = options ?? {};
   const connection = await pool.getConnection();
 
   try {
@@ -58,7 +74,7 @@ export async function iniciarAula(blocoId, usuarioId, now = null) {
 
     const [blocos] = await connection.execute(
       `SELECT rb.id, rb.reserva_id, rb.laboratorio_id, rb.data, rb.hora_inicio, rb.hora_fim,
-              rb.ativo, r.status AS reserva_status
+              rb.ativo, r.status AS reserva_status, r.unidade_id
        FROM reserva_blocos rb
        JOIN reservas r ON r.id = rb.reserva_id
        WHERE rb.id = ?
@@ -67,7 +83,13 @@ export async function iniciarAula(blocoId, usuarioId, now = null) {
     );
 
     const bloco = blocos[0];
-    if (!bloco) {
+    if (
+      !bloco ||
+      (unidadeId !== undefined &&
+        unidadeId !== null &&
+        bloco.unidade_id != null &&
+        Number(bloco.unidade_id) !== Number(unidadeId))
+    ) {
       await connection.rollback();
       return null;
     }
@@ -83,7 +105,7 @@ export async function iniciarAula(blocoId, usuarioId, now = null) {
       throw modelError('BLOCK_INACTIVE', 'Este bloco de reserva está inativo');
     }
 
-    const agora = parseAgora(now);
+    const agora = parseAgora(now, timezone);
     if (!agora.isValid) {
       throw modelError('INVALID_DATE', 'Data de referência inválida');
     }
@@ -131,22 +153,30 @@ export async function iniciarAula(blocoId, usuarioId, now = null) {
   }
 }
 
-export async function finalizarAula(blocoId, usuarioId, now = null) {
+export async function finalizarAula(blocoId, usuarioId, now = null, options = {}) {
+  const { unidadeId, timezone } = options ?? {};
   const connection = await pool.getConnection();
 
   try {
     await connection.beginTransaction();
 
     const [blocos] = await connection.execute(
-      `SELECT rb.id, rb.reserva_id, rb.laboratorio_id, rb.data, rb.hora_inicio, rb.hora_fim
+      `SELECT rb.id, rb.reserva_id, rb.laboratorio_id, rb.data, rb.hora_inicio, rb.hora_fim, r.unidade_id
        FROM reserva_blocos rb
+       JOIN reservas r ON r.id = rb.reserva_id
        WHERE rb.id = ?
        FOR UPDATE`,
       [blocoId],
     );
 
     const bloco = blocos[0];
-    if (!bloco) {
+    if (
+      !bloco ||
+      (unidadeId !== undefined &&
+        unidadeId !== null &&
+        bloco.unidade_id != null &&
+        Number(bloco.unidade_id) !== Number(unidadeId))
+    ) {
       await connection.rollback();
       return null;
     }
@@ -165,7 +195,7 @@ export async function finalizarAula(blocoId, usuarioId, now = null) {
       throw modelError('CLASS_ALREADY_FINISHED', 'Esta aula já foi finalizada');
     }
 
-    const agora = parseAgora(now);
+    const agora = parseAgora(now, timezone);
     if (!agora.isValid) {
       throw modelError('INVALID_DATE', 'Data de referência inválida');
     }

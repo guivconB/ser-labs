@@ -8,6 +8,7 @@ import {
   getUser,
   updateUser,
   deleteUser,
+  reactivateUser,
   forgotPassword,
   resetPassword,
 } from '../controllers/userController.js';
@@ -33,6 +34,9 @@ const router = express.Router();
  *       type: object
  *       properties:
  *         id:
+ *           type: integer
+ *           example: 1
+ *         unidade_id:
  *           type: integer
  *           example: 1
  *         nome:
@@ -65,6 +69,12 @@ const router = express.Router();
  *         criado_em:
  *           type: string
  *           format: date-time
+ *         unidade:
+ *           $ref: '#/components/schemas/Unidade'
+ *         unidades:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/Unidade'
  *     UsuarioResumo:
  *       type: object
  *       required: [id, nome, email, perfil, ativo]
@@ -76,6 +86,7 @@ const router = express.Router();
  *         perfil: { type: string, enum: [DOCENTE, TECNICO, COORDENACAO] }
  *         area_id: { type: integer, nullable: true }
  *         ativo: { type: boolean }
+ *         anonimizado: { type: boolean }
  *     Erro:
  *       type: object
  *       properties:
@@ -371,5 +382,45 @@ router.put('/me/password', authMiddlewareAllowPendingPassword, changeOwnPassword
 router.get('/:id', authMiddleware, getUser);
 router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO'), updateUser);
 router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteUser);
+
+/**
+ * @openapi
+ * /users/{id}/reativar:
+ *   patch:
+ *     summary: Reativar usuário desativado (somente Coordenação)
+ *     description: Marca ativo = TRUE para uma conta previamente desativada. Contas anonimizadas pela LGPD não podem ser reativadas.
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       '200':
+ *         description: Usuário reativado com sucesso
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message: { type: string }
+ *                 data:
+ *                   $ref: '#/components/schemas/Usuario'
+ *       '400':
+ *         description: ID inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão
+ *       '404':
+ *         description: Usuário não encontrado
+ *       '409':
+ *         description: Conta anonimizada pela LGPD não pode ser reativada
+ */
+router.patch('/:id/reativar', authMiddleware, roleMiddleware('COORDENACAO'), reactivateUser);
 
 export default router;

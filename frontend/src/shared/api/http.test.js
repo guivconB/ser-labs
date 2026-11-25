@@ -36,6 +36,29 @@ describe('http client', () => {
     expect(result).toEqual(mockJson);
   });
 
+  it('inclui X-Unidade-Id automaticamente quando a sessão possui unidade_id ativa', async () => {
+    saveSession({
+      token: 'meu-token-jwt',
+      user: { id: 1, perfil: 'DOCENTE', unidade_id: 2 },
+    });
+    window.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [] }),
+    });
+
+    await get('/api/laboratorios');
+
+    expect(window.fetch).toHaveBeenCalledWith('/api/laboratorios', {
+      method: 'GET',
+      headers: {
+        Authorization: 'Bearer meu-token-jwt',
+        'X-Unidade-Id': '2',
+      },
+      body: undefined,
+    });
+  });
+
   it('faz post com method, headers e body corretos', async () => {
     saveSession({ token: 'meu-token-jwt', user: { id: 1 } });
     const payload = { nome: 'Novo', email: 'novo@serlabs.edu.br', perfil: 'DOCENTE' };

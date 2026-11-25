@@ -8,6 +8,7 @@ import {
   getHistorico,
   getMinhasReservas,
   getReserva,
+  getReservaPorCodigo,
   getReservas,
   getReservasPendentes,
   iniciarAula,
@@ -373,6 +374,39 @@ describe('reservaApi (backend real)', () => {
         expect.any(Object),
       );
       expect(res.laboratorio.nome).toBe('Anatomia');
+    });
+
+    it('getReservaPorCodigo busca em /api/reservations/codigo/:codigo e adapta a reserva', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            id: 42,
+            codigo: 'SAU-2026-00042',
+            laboratorio_id: 3,
+            laboratorio_nome: 'Anatomia',
+            area: 'SAUDE',
+            horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40', grupo: 1 }],
+          },
+        }),
+      });
+
+      const res = await getReservaPorCodigo('  SAU-2026-00042  ');
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/codigo/SAU-2026-00042'),
+        expect.any(Object),
+      );
+      expect(res.codigo).toBe('SAU-2026-00042');
+      expect(res.laboratorio.nome).toBe('Anatomia');
+      expect(res.data).toBe('2026-11-20');
+    });
+
+    it('getReservaPorCodigo recusa código vazio sem chamar o backend', async () => {
+      globalThis.fetch = jest.fn();
+
+      await expect(getReservaPorCodigo('   ')).rejects.toMatchObject({ status: 400 });
+      expect(globalThis.fetch).not.toHaveBeenCalled();
     });
 
     it('aprovarReserva dispara PATCH em /api/reservations/:id/approve', async () => {

@@ -30,9 +30,46 @@ const router = express.Router();
  *         schema:
  *           type: string
  *           example: '2026-11'
+ *         description: Último mês da janela (padrão, o mês atual)
+ *       - in: query
+ *         name: periodo_meses
+ *         description: Tamanho da janela em meses, terminando em mes_ano
+ *         schema:
+ *           type: integer
+ *           enum: [1, 3, 6]
+ *           default: 1
  *     responses:
  *       '200':
  *         description: Indicadores de ocupação, horas reservadas, top docentes e horários de pico
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 periodo:
+ *                   type: object
+ *                   properties:
+ *                     inicio:
+ *                       type: string
+ *                       example: '2026-09'
+ *                     fim:
+ *                       type: string
+ *                       example: '2026-11'
+ *                     meses:
+ *                       type: integer
+ *                       example: 3
+ *                 ocupacaoGeral:
+ *                   type: object
+ *                 horasReservadas:
+ *                   type: number
+ *                 docentesTop:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 horariosPico:
+ *                   type: array
+ *                   items:
+ *                     type: object
  *       '400':
  *         description: Filtro inválido
  *       '401':
@@ -61,6 +98,14 @@ router.get('/ocupacao', authMiddleware, roleMiddleware('COORDENACAO'), getOcupac
  *         schema:
  *           type: string
  *           example: '2026-11'
+ *         description: Último mês da janela (padrão, o mês atual)
+ *       - in: query
+ *         name: periodo_meses
+ *         description: Tamanho da janela em meses, terminando em mes_ano
+ *         schema:
+ *           type: integer
+ *           enum: [1, 3, 6]
+ *           default: 1
  *     responses:
  *       '200':
  *         description: Contagem por status, taxas de aprovação/rejeição e tempo médio de aprovação
@@ -92,6 +137,14 @@ router.get('/metricas', authMiddleware, roleMiddleware('COORDENACAO'), getMetric
  *         schema:
  *           type: string
  *           example: '2026-11'
+ *         description: Último mês da janela (padrão, o mês atual)
+ *       - in: query
+ *         name: periodo_meses
+ *         description: Tamanho da janela em meses, terminando em mes_ano
+ *         schema:
+ *           type: integer
+ *           enum: [1, 3, 6]
+ *           default: 1
  *     responses:
  *       '200':
  *         description: Arquivo CSV com BOM UTF-8 e delimitador ponto e vírgula
@@ -127,6 +180,12 @@ router.get('/exportar', authMiddleware, roleMiddleware('COORDENACAO'), exportarR
  *         schema:
  *           type: string
  *           example: '2026-11'
+ *       - in: query
+ *         name: periodo_meses
+ *         schema:
+ *           type: integer
+ *           enum: [1, 3, 6]
+ *           default: 1
  *     responses:
  *       '200':
  *         description: Indicadores consolidados, ocupação por laboratório, execução de aulas, feedbacks, infraestrutura e rankings
@@ -158,6 +217,12 @@ router.get('/completo', authMiddleware, roleMiddleware('COORDENACAO'), getComple
  *         schema:
  *           type: string
  *           example: '2026-11'
+ *       - in: query
+ *         name: periodo_meses
+ *         schema:
+ *           type: integer
+ *           enum: [1, 3, 6]
+ *           default: 1
  *     responses:
  *       '200':
  *         description: Documento PDF com indicadores, ocupação por laboratório, rankings e detalhamento

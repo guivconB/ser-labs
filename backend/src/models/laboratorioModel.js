@@ -4,6 +4,7 @@ import { query } from '../config/db.js';
 const SELECT_LABORATORIO = `
   SELECT
     l.id,
+    l.unidade_id,
     l.area_id,
     a.codigo AS area_codigo,
     l.nome,
@@ -21,21 +22,41 @@ function toLaboratorio(row) {
   return { ...row, ativo: Boolean(row.ativo) };
 }
 
-export async function create({ area_id, nome, localizacao = null, capacidade, descricao = null }) {
-  const sql = `
-    INSERT INTO laboratorios (area_id, nome, localizacao, capacidade, descricao)
-    VALUES (?, ?, ?, ?, ?)
-  `;
-
-  const result = await query(sql, [area_id, nome, localizacao, capacidade, descricao]);
+export async function create({
+  unidade_id,
+  area_id,
+  nome,
+  localizacao = null,
+  capacidade,
+  descricao = null,
+}) {
+  let result;
+  if (unidade_id !== undefined && unidade_id !== null) {
+    const sql = `
+      INSERT INTO laboratorios (unidade_id, area_id, nome, localizacao, capacidade, descricao)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `;
+    result = await query(sql, [unidade_id, area_id, nome, localizacao, capacidade, descricao]);
+  } else {
+    const sql = `
+      INSERT INTO laboratorios (area_id, nome, localizacao, capacidade, descricao)
+      VALUES (?, ?, ?, ?, ?)
+    `;
+    result = await query(sql, [area_id, nome, localizacao, capacidade, descricao]);
+  }
 
   return await findById(result.insertId);
 }
 
-// Filtros opcionais: area_id (número) e ativo (boolean). Sem filtro, lista todos.
-export async function findAll({ area_id, ativo } = {}) {
+// Filtros opcionais: unidade_id, area_id (número) e ativo (boolean). Sem filtro, lista todos.
+export async function findAll({ unidade_id, area_id, ativo } = {}) {
   const conditions = [];
   const params = [];
+
+  if (unidade_id !== undefined) {
+    conditions.push('l.unidade_id = ?');
+    params.push(unidade_id);
+  }
 
   if (area_id !== undefined) {
     conditions.push('l.area_id = ?');
@@ -54,7 +75,13 @@ export async function findAll({ area_id, ativo } = {}) {
   return rows.map(toLaboratorio);
 }
 
-export async function findById(id) {
+export async function findById(id, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const sql = `${SELECT_LABORATORIO} WHERE l.id = ? AND l.unidade_id = ?`;
+    const results = await query(sql, [id, unidadeId]);
+    return results.length > 0 ? toLaboratorio(results[0]) : null;
+  }
+
   const sql = `${SELECT_LABORATORIO} WHERE l.id = ?`;
   const results = await query(sql, [id]);
 
@@ -117,7 +144,17 @@ export async function removeFoto(id) {
 }
 
 // Desativa em vez de apagar: reservas, bancadas e equipamentos referenciam laboratorios(id)
-export async function deactivateById(id) {
+export async function deactivateById(id, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const sql = `
+      UPDATE laboratorios
+      SET ativo = FALSE
+      WHERE id = ? AND unidade_id = ? AND ativo = TRUE
+    `;
+    const result = await query(sql, [id, unidadeId]);
+    return result.affectedRows > 0;
+  }
+
   const sql = `
     UPDATE laboratorios
     SET ativo = FALSE
@@ -130,7 +167,17 @@ export async function deactivateById(id) {
 }
 
 // Desfaz a desativação. Só afeta laboratórios inativos.
-export async function reactivateById(id) {
+export async function reactivateById(id, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const sql = `
+      UPDATE laboratorios
+      SET ativo = TRUE
+      WHERE id = ? AND unidade_id = ? AND ativo = FALSE
+    `;
+    const result = await query(sql, [id, unidadeId]);
+    return result.affectedRows > 0;
+  }
+
   const sql = `
     UPDATE laboratorios
     SET ativo = TRUE
@@ -171,7 +218,8 @@ export async function availabilityRules(id) {
   return rows[0] ?? null;
 }
 
-export async function findLiveStatus() {
+export async function findLiveStatus(unidadeId = undefined) {
+  const unitCondition = unidadeId !== undefined && unidadeId !== null ? 'AND l.unidade_id = ?' : '';
   const sql = `
     SELECT
       l.id AS laboratorio_id,
@@ -213,11 +261,13 @@ export async function findLiveStatus() {
     )
     LEFT JOIN reservas r_atual ON r_atual.id = rb_atual.reserva_id
     LEFT JOIN usuarios u_atual ON u_atual.id = r_atual.docente_id
-    WHERE l.ativo = TRUE
+    WHERE l.ativo = TRUE ${unitCondition}
     ORDER BY l.area_id, l.nome
   `;
 
-  return await query(sql);
+  return unidadeId !== undefined && unidadeId !== null
+    ? await query(sql, [unidadeId])
+    : await query(sql);
 }
 
 export async function countAgendamentosPeriodo(id, { inicio, fim }) {

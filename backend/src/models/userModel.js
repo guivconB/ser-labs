@@ -3,6 +3,7 @@ import { query } from '../config/db.js';
 // Colunas públicas (nunca retorna senha_hash)
 const PUBLIC_COLUMNS = `
   id,
+  unidade_id,
   nome,
   email,
   matricula,
@@ -15,7 +16,8 @@ const PUBLIC_COLUMNS = `
   criado_em
 `;
 
-const DIRECTORY_COLUMNS = 'id, nome, email, matricula, perfil, area_id, ativo';
+const DIRECTORY_COLUMNS =
+  'id, unidade_id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em';
 
 // Toda conta criada aqui nasce com senha temporária, então exige troca no primeiro acesso.
 export async function create({
@@ -28,29 +30,88 @@ export async function create({
   setor = null,
   turno = null,
   area_id = null,
+  unidade_id = undefined,
 }) {
-  const sql = `
-    INSERT INTO usuarios
-      (nome, email, senha_hash, matricula, perfil, curso_vinculado, setor, turno, area_id, must_change_password)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
-  `;
-
-  const result = await query(sql, [
-    nome,
-    email,
-    senha_hash,
-    matricula,
-    perfil,
-    curso_vinculado,
-    setor,
-    turno,
-    area_id,
-  ]);
+  let result;
+  if (unidade_id !== undefined && unidade_id !== null) {
+    const sql = `
+      INSERT INTO usuarios
+        (unidade_id, nome, email, senha_hash, matricula, perfil, curso_vinculado, setor, turno, area_id, must_change_password)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
+    `;
+    result = await query(sql, [
+      unidade_id,
+      nome,
+      email,
+      senha_hash,
+      matricula,
+      perfil,
+      curso_vinculado,
+      setor,
+      turno,
+      area_id,
+    ]);
+  } else {
+    const sql = `
+      INSERT INTO usuarios
+        (nome, email, senha_hash, matricula, perfil, curso_vinculado, setor, turno, area_id, must_change_password)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)
+    `;
+    result = await query(sql, [
+      nome,
+      email,
+      senha_hash,
+      matricula,
+      perfil,
+      curso_vinculado,
+      setor,
+      turno,
+      area_id,
+    ]);
+  }
 
   return await findById(result.insertId);
 }
 
-export async function findAll() {
+export async function linkUserToUnit({
+  usuario_id,
+  unidade_id = 1,
+  perfil,
+  area_id = null,
+  padrao = true,
+  ativo = true,
+}) {
+  await query(
+    `INSERT INTO usuario_unidades (usuario_id, unidade_id, perfil, area_id, padrao, ativo)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       perfil = VALUES(perfil),
+       area_id = VALUES(area_id),
+       padrao = VALUES(padrao),
+       ativo = VALUES(ativo)`,
+    [usuario_id, unidade_id, perfil, area_id, Boolean(padrao), Boolean(ativo)],
+  );
+}
+
+export async function findAll(unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const sql = `
+      SELECT u.id, u.unidade_id, u.nome, u.email, u.matricula,
+             COALESCE(uu.perfil, u.perfil) AS perfil,
+             COALESCE(uu.area_id, u.area_id) AS area_id,
+             u.ativo, u.anonimizado_em
+      FROM usuarios u
+      LEFT JOIN usuario_unidades uu
+        ON uu.usuario_id = u.id AND uu.unidade_id = ?
+      WHERE (uu.unidade_id = ? AND uu.ativo = TRUE)
+         OR (uu.id IS NULL AND u.unidade_id = ? AND NOT EXISTS (
+           SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id
+         ))
+      ORDER BY u.id
+    `;
+    return await query(sql, [unidadeId, unidadeId, unidadeId]);
+  }
+
   const sql = `SELECT ${DIRECTORY_COLUMNS} FROM usuarios ORDER BY id`;
 
   return await query(sql);
@@ -58,10 +119,134 @@ export async function findAll() {
 
 export async function findActiveById(id) {
   const results = await query(
-    'SELECT id, perfil, area_id, ativo, must_change_password FROM usuarios WHERE id = ? LIMIT 1',
+    `SELECT
+       id,
+       unidade_id,
+       COALESCE(
+         (SELECT uu.perfil FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE LIMIT 1),
+         perfil
+       ) AS perfil,
+       COALESCE(
+         (SELECT uu.area_id FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE LIMIT 1),
+         area_id
+       ) AS area_id,
+       (SELECT un.timezone FROM unidades un WHERE un.id = usuarios.unidade_id AND un.ativo = TRUE LIMIT 1) AS timezone,
+       CASE
+         WHEN NOT EXISTS (SELECT 1 FROM unidades un WHERE un.id = usuarios.unidade_id AND un.ativo = TRUE) THEN 0
+         WHEN EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = FALSE) THEN 0
+         WHEN EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id)
+              AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE) THEN 0
+         ELSE 1
+       END AS vinculo_ativo,
+       ativo,
+       must_change_password
+     FROM usuarios WHERE id = ? LIMIT 1`,
     [id],
   );
   return results.length > 0 ? results[0] : null;
+}
+
+export async function findUserUnitLink(usuarioId, unidadeId) {
+  const rows = await query(
+    `SELECT
+       uu.usuario_id,
+       uu.unidade_id,
+       uu.perfil,
+       uu.area_id,
+       uu.padrao,
+       uu.ativo,
+       un.instituicao_id,
+       un.codigo AS unidade_codigo,
+       un.nome AS unidade_nome,
+       un.cidade AS unidade_cidade,
+       un.uf AS unidade_uf,
+       un.timezone AS timezone
+     FROM usuario_unidades uu
+     JOIN unidades un ON un.id = uu.unidade_id
+     WHERE uu.usuario_id = ? AND uu.unidade_id = ? AND uu.ativo = TRUE AND un.ativo = TRUE
+     LIMIT 1`,
+    [usuarioId, unidadeId],
+  );
+
+  if (rows.length > 0) return rows[0];
+
+  // Fallback para usuário legado sem registros em usuario_unidades
+  const direct = await query(
+    `SELECT
+       u.id AS usuario_id,
+       u.unidade_id,
+       u.perfil,
+       u.area_id,
+       TRUE AS padrao,
+       u.ativo,
+       un.instituicao_id,
+       un.codigo AS unidade_codigo,
+       un.nome AS unidade_nome,
+       un.cidade AS unidade_cidade,
+       un.uf AS unidade_uf,
+       un.timezone AS timezone
+     FROM usuarios u
+     JOIN unidades un ON un.id = u.unidade_id
+     WHERE u.id = ? AND u.unidade_id = ? AND u.ativo = TRUE AND un.ativo = TRUE
+       AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu_check WHERE uu_check.usuario_id = u.id)
+     LIMIT 1`,
+    [usuarioId, unidadeId],
+  );
+
+  return direct[0] ?? null;
+}
+
+export async function findUserUnits(usuarioId) {
+  const rows = await query(
+    `SELECT
+       un.id,
+       un.instituicao_id,
+       un.codigo,
+       un.nome,
+       un.cidade,
+       un.uf,
+       un.timezone,
+       uu.perfil,
+       uu.area_id,
+       uu.padrao
+     FROM usuario_unidades uu
+     JOIN unidades un ON un.id = uu.unidade_id
+     WHERE uu.usuario_id = ? AND uu.ativo = TRUE AND un.ativo = TRUE
+     ORDER BY uu.padrao DESC, un.id ASC`,
+    [usuarioId],
+  );
+
+  if (rows.length > 0) {
+    return rows.map((row) => ({
+      ...row,
+      padrao: Boolean(Number(row.padrao)),
+    }));
+  }
+
+  const fallback = await query(
+    `SELECT
+       un.id,
+       un.instituicao_id,
+       un.codigo,
+       un.nome,
+       un.cidade,
+       un.uf,
+       un.timezone,
+       u.perfil,
+       u.area_id,
+       TRUE AS padrao
+     FROM usuarios u
+     JOIN unidades un ON un.id = u.unidade_id
+     WHERE u.id = ? AND un.ativo = TRUE
+       AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu_check WHERE uu_check.usuario_id = u.id)
+     LIMIT 1`,
+    [usuarioId],
+  );
+
+  return fallback.map((row) => ({
+    ...row,
+    padrao: Boolean(Number(row.padrao)),
+  }));
 }
 
 // Usado só no login: é a única consulta que traz senha_hash
@@ -107,7 +292,7 @@ export async function updateById(id, { nome, email }) {
     SET
       nome = ?,
       email = ?
-    WHERE id = ?
+    WHERE id = ? AND anonimizado_em IS NULL
   `;
 
   await query(sql, [nome, email, id]);
@@ -126,4 +311,58 @@ export async function deactivateById(id) {
   const result = await query(sql, [id]);
 
   return result.affectedRows > 0;
+}
+
+export async function countActiveByPerfil(perfil) {
+  const results = await query(
+    'SELECT COUNT(*) AS total FROM usuarios WHERE perfil = ? AND ativo = TRUE AND anonimizado_em IS NULL',
+    [perfil],
+  );
+
+  return Number(results[0]?.total ?? 0);
+}
+
+export async function findStatusById(id, unidadeId = undefined) {
+  if (unidadeId !== undefined && unidadeId !== null) {
+    const results = await query(
+      `SELECT u.id, u.ativo, u.anonimizado_em
+       FROM usuarios u
+       LEFT JOIN usuario_unidades uu
+         ON uu.usuario_id = u.id AND uu.unidade_id = ?
+       WHERE u.id = ?
+         AND (
+           (uu.unidade_id = ? AND uu.ativo = TRUE)
+           OR (uu.id IS NULL AND u.unidade_id = ? AND NOT EXISTS (
+             SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id
+           ))
+         )
+       LIMIT 1`,
+      [unidadeId, id, unidadeId, unidadeId],
+    );
+
+    return results.length > 0 ? results[0] : null;
+  }
+
+  const results = await query(
+    'SELECT id, ativo, anonimizado_em FROM usuarios WHERE id = ? LIMIT 1',
+    [id],
+  );
+
+  return results.length > 0 ? results[0] : null;
+}
+
+export async function reactivateById(id) {
+  const sql = `
+    UPDATE usuarios
+    SET ativo = TRUE
+    WHERE id = ? AND anonimizado_em IS NULL
+  `;
+
+  const result = await query(sql, [id]);
+
+  if (result.affectedRows === 0) {
+    return null;
+  }
+
+  return await findById(id);
 }
