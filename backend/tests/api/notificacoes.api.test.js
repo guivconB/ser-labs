@@ -94,4 +94,16 @@ describe('Notificações API', () => {
       unidade_id: 1,
     });
   });
+
+  it('retorna 400 para ID inválido e 500 em erro inesperado', async () => {
+    const token = authAs(3, 'DOCENTE', 1);
+
+    const badId = await request(app).patch('/api/notificacoes/abc').set('Authorization', token);
+    expect(badId.status).toBe(400);
+
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    notificacaoModel.findByUsuario.mockRejectedValueOnce(new Error('DB error'));
+    const errList = await request(app).get('/api/notificacoes').set('Authorization', token);
+    expect(errList.status).toBe(500);
+  });
 });

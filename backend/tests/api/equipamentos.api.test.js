@@ -142,4 +142,55 @@ describe('Equipamentos API', () => {
     expect(res.body.inactivated).toBe(true);
     expect(res.body.equipamento.estado).toBe('INATIVO');
   });
+
+  it('retorna 400 para IDs inválidos e 500 em erro inesperado', async () => {
+    const token = authAs('COORDENACAO');
+
+    const badQuery = await request(app)
+      .get('/api/equipamentos?laboratorio_id=abc')
+      .set('Authorization', token);
+    expect(badQuery.status).toBe(400);
+
+    const badLab = await request(app)
+      .get('/api/laboratorios/abc/equipamentos')
+      .set('Authorization', token);
+    expect(badLab.status).toBe(400);
+
+    const badPost = await request(app)
+      .post('/api/laboratorios/abc/equipamentos')
+      .set('Authorization', token)
+      .send({ nome: 'X' });
+    expect(badPost.status).toBe(400);
+
+    const badPut = await request(app)
+      .put('/api/equipamentos/abc')
+      .set('Authorization', token)
+      .send({ nome: 'X', quantidade: 1, estado: 'OPERACIONAL' });
+    expect(badPut.status).toBe(400);
+
+    const badDel = await request(app).delete('/api/equipamentos/abc').set('Authorization', token);
+    expect(badDel.status).toBe(400);
+
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    equipamentoModel.findAll.mockRejectedValueOnce(new Error('DB crash'));
+    const errRes = await request(app).get('/api/equipamentos').set('Authorization', token);
+    expect(errRes.status).toBe(500);
+
+    laboratorioModel.findById.mockResolvedValueOnce(null);
+    const labNotFound = await request(app)
+      .get('/api/laboratorios/999/equipamentos')
+      .set('Authorization', token);
+    expect(labNotFound.status).toBe(404);
+
+    equipamentoModel.findById.mockResolvedValueOnce(null);
+    const eqNotFound = await request(app)
+      .put('/api/equipamentos/999')
+      .set('Authorization', token)
+      .send({ nome: 'X', quantidade: 1, estado: 'OPERACIONAL' });
+    expect(eqNotFound.status).toBe(404);
+
+    equipamentoModel.findById.mockRejectedValueOnce(new Error('DB crash'));
+    const delErr = await request(app).delete('/api/equipamentos/12').set('Authorization', token);
+    expect(delErr.status).toBe(500);
+  });
 });

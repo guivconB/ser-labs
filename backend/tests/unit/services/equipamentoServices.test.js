@@ -50,19 +50,62 @@ describe('equipamentoServices', () => {
       expect(() =>
         service.validateEquipamentoPayload({ nome: 'PC', quantidade: 1, estado: 'QUEBRADO' }),
       ).toThrow(/estado/);
+      expect(() =>
+        service.validateEquipamentoPayload({
+          nome: 'PC',
+          quantidade: 1,
+          estado: 'OPERACIONAL',
+          descricao: 'a'.repeat(2001),
+        }),
+      ).toThrow(/descricao/);
+      expect(() =>
+        service.validateEquipamentoPayload({
+          nome: 'PC',
+          quantidade: 1,
+          estado: 'OPERACIONAL',
+          patrimonio: 'a'.repeat(41),
+        }),
+      ).toThrow(/patrimonio/);
+      expect(() =>
+        service.validateEquipamentoPayload({
+          nome: 'PC',
+          quantidade: 1,
+          estado: 'OPERACIONAL',
+          bancada_id: -1,
+        }),
+      ).toThrow(/bancada_id/);
+      expect(
+        service.validateEquipamentoPayload({
+          nome: 'PC',
+          quantidade: 1,
+          estado: 'OPERACIONAL',
+          bancada_id: '3',
+        }).bancada_id,
+      ).toBe(3);
     });
   });
 
   describe('listEquipamentos', () => {
-    it('filtra por area_id do técnico e unidadeId', async () => {
+    it('filtra por area_id do técnico, laboratorio_id, estado e unidadeId', async () => {
       equipamentoModel.findAll.mockResolvedValueOnce([]);
-      await service.listEquipamentos({ user: tecSaude, unidadeId: 2 });
+      await service.listEquipamentos({
+        user: tecSaude,
+        unidadeId: 2,
+        laboratorio_id: '4',
+        estado: 'OPERACIONAL',
+      });
       expect(equipamentoModel.findAll).toHaveBeenCalledWith({
         unidade_id: 2,
-        laboratorio_id: null,
-        estado: null,
+        laboratorio_id: 4,
+        estado: 'OPERACIONAL',
         area_id: 1,
       });
+    });
+
+    it('rejeita estado inválido na listagem', async () => {
+      await expect(
+        service.listEquipamentos({ user: coord, unidadeId: 1, estado: 'INVALIDO' }),
+      ).rejects.toMatchObject({ status: 400 });
     });
 
     it('bloqueia técnico sem área atribuída', async () => {
@@ -145,9 +188,29 @@ describe('equipamentoServices', () => {
         ),
       ).rejects.toMatchObject({ status: 404 });
     });
+
+    it('retorna 409 em patrimônio duplicado ao atualizar', async () => {
+      equipamentoModel.findById.mockResolvedValueOnce({ id: 9, area_id: 1, unidade_id: 1 });
+      const dupErr = new Error('Duplicate');
+      dupErr.code = 'ER_DUP_ENTRY';
+      equipamentoModel.updateById.mockRejectedValueOnce(dupErr);
+
+      await expect(
+        service.updateEquipamento(
+          9,
+          { nome: 'X', patrimonio: 'PAT-1', quantidade: 1, estado: 'OPERACIONAL' },
+          coord,
+          1,
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+    });
   });
 
   describe('deleteEquipamento', () => {
+    it('retorna 404 quando equipamento não existe', async () => {
+      equipamentoModel.findById.mockResolvedValueOnce(null);
+      await expect(service.deleteEquipamento(99, coord, 1)).rejects.toMatchObject({ status: 404 });
+    });
     it('remove fisicamente quando não há ocorrências', async () => {
       equipamentoModel.findById.mockResolvedValueOnce({ id: 9, area_id: 1, unidade_id: 1 });
       equipamentoModel.hasOcorrencias.mockResolvedValueOnce(false);

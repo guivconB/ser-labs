@@ -156,5 +156,41 @@ describe('notificacaoService', () => {
       conn,
       expect.objectContaining({ usuario_id: 8, tipo: 'TROCA_CANCELADA' }),
     );
+
+    await service.notificarTrocaRespondida(conn, {
+      solicitante_id: 7,
+      destinatario_id: 8,
+      unidade_id: 1,
+      status: 'RECUSADA',
+    });
+    expect(notificacaoModel.insert).toHaveBeenCalledWith(
+      conn,
+      expect.objectContaining({ usuario_id: 7, tipo: 'TROCA_RECUSADA' }),
+    );
+
+    // Ignora silenciosamente quando não há destinatários ou resumo, ou quando ocorre erro no banco
+    notificacaoModel.findDestinatariosReserva.mockResolvedValueOnce([]);
+    await service.notificarReservaSolicitada(conn, { reservation: { id: 1 }, area_id: 1 });
+    notificacaoModel.findDestinatariosReserva.mockRejectedValueOnce(new Error('err'));
+    await service.notificarReservaSolicitada(conn, { reservation: {}, area_id: 1 });
+
+    notificacaoModel.findReservaResumo.mockResolvedValueOnce(null);
+    await service.notificarStatusReserva(conn, { reservationId: 99, status: 'APROVADA' });
+    notificacaoModel.findReservaResumo.mockResolvedValueOnce({
+      id: 11,
+      docente_id: 3,
+      codigo: null,
+      laboratorio_nome: null,
+    });
+    await service.notificarStatusReserva(conn, { reservationId: 11, status: 'REJEITADA' });
+    await service.notificarStatusReserva(conn, { reservationId: 11, status: 'OUTRO' });
+
+    await service.notificarTrocaSolicitada(conn, {
+      destinatario_id: 8,
+      tipo: 'CESSAO',
+    });
+    await service.notificarTrocaSolicitada(conn, { destinatario_id: null });
+    await service.notificarTrocaRespondida(conn, { solicitante_id: null, status: 'ACEITA' });
+    await service.notificarTrocaRespondida(conn, { solicitante_id: 1, status: 'OUTRO' });
   });
 });
