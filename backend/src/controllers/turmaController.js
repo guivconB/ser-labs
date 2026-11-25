@@ -17,10 +17,11 @@ function getScopedUnidadeId(req) {
 
 export async function listMinhasTurmas(req, res) {
   const unidadeId = getScopedUnidadeId(req);
-  const data =
-    unidadeId !== undefined
-      ? await turmaService.getMinhasTurmas(Number(req.user.id), unidadeId)
-      : await turmaService.getMinhasTurmas(Number(req.user.id));
+  if (req.user.perfil === 'TECNICO' || req.user.perfil === 'COORDENACAO') {
+    const todas = await turmaService.getTurmas(unidadeId);
+    return res.status(200).json({ data: todas.filter((t) => Boolean(t.ativo)) });
+  }
+  const data = await turmaService.getMinhasTurmas(Number(req.user.id), unidadeId);
   return res.status(200).json({ data });
 }
 

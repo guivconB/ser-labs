@@ -63,30 +63,22 @@ describe('AppShell (Bloco B)', () => {
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('exibe as abas do Técnico sem Relatórios ou Usuários', () => {
+  it('exibe as abas do Técnico condensadas (Painel ao vivo, Agendamentos e Gestão)', () => {
     renderShellWithPerfil('TECNICO');
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      'Painel ao vivo',
-      'Laboratórios',
-      'Aprovações',
-      'Calendário',
-    ]);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Painel ao vivo', 'Agendamentos', 'Gestão']);
   });
 
-  it('exibe todas as abas do Técnico mais Relatórios, Turmas e Usuários para a Coordenação', () => {
+  it('exibe as abas do Técnico mais Relatórios para a Coordenação', () => {
     renderShellWithPerfil('COORDENACAO');
 
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual([
       'Painel ao vivo',
-      'Laboratórios',
-      'Aprovações',
-      'Calendário',
+      'Agendamentos',
+      'Gestão',
       'Relatórios',
-      'Turmas',
-      'Usuários',
     ]);
   });
 

@@ -1,11 +1,11 @@
 .a11y-widget {
   position: fixed;
   bottom: 24px;
-  left: 24px;
+  right: 24px;
   z-index: 950;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 12px;
   font-family: var(--font-sans);
 }
@@ -217,6 +217,6 @@
 @media (max-width: 480px) {
   .a11y-widget {
     bottom: 16px;
-    left: 16px;
+    right: 16px;
   }
 }

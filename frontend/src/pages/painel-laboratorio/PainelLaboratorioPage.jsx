@@ -13,19 +13,19 @@ export function PainelLaboratorioPage() {
   return (
     <AppShell
       titulo="Dashboard do laboratório"
-      activeTab="laboratorios"
+      activeTab="gestao"
       onTabChange={(tab) => navigate(ROUTES.PAINEL_TECNICO, { state: { tab } })}
     >
       {() => (
         <div
           className="painel-laboratorio"
           role="tabpanel"
-          id="tabpanel-laboratorios"
-          aria-labelledby="tab-laboratorios"
+          id="tabpanel-gestao"
+          aria-labelledby="tab-gestao"
         >
           <Link
             to={ROUTES.PAINEL_TECNICO}
-            state={{ tab: 'laboratorios' }}
+            state={{ tab: 'gestao', subTab: 'laboratorios' }}
             className="painel-laboratorio__voltar"
           >
             ← Voltar para Laboratórios

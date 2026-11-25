@@ -72,7 +72,12 @@ const router = express.Router();
  *       '200': { description: Turma desativada }
  *       '404': { description: Turma não encontrada }
  */
-router.get('/minhas', authMiddleware, roleMiddleware('DOCENTE'), listMinhasTurmas);
+router.get(
+  '/minhas',
+  authMiddleware,
+  roleMiddleware('DOCENTE', 'TECNICO', 'COORDENACAO'),
+  listMinhasTurmas,
+);
 router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listTurmas);
 router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createTurma);
 router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO'), updateTurma);

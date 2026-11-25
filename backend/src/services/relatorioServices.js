@@ -1,3 +1,4 @@
+import PDFDocument from 'pdfkit';
 import { calcularJanelaPeriodo, fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as relatorioModel from '../models/relatorioModel.js';
 
@@ -207,4 +208,193 @@ export async function gerarCsvRelatorio({ area_codigo = null, mes_ano, meses = 1
   );
 
   return `\uFEFF${[CSV_HEADER, ...linhas].join('\n')}`;
+}
+
+export async function getRelatorioCompleto({ area_codigo = null, mes_ano, meses = 1, unidade_id }) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
+  const [ocupacao, metricas, labsRows, usoRow, feedbackRow, infraRow, cursosRows] =
+    await Promise.all([
+      getRelatorioOcupacao({ area_codigo, mes_ano, meses, ...unitOpt }),
+      getMetricas({ area_codigo, mes_ano, meses, ...unitOpt }),
+      relatorioModel.getOcupacaoPorLaboratorio({ mes_ano, meses, area_codigo, ...unitOpt }),
+      relatorioModel.getUsoAulas({ mes_ano, meses, area_codigo, ...unitOpt }),
+      relatorioModel.getFeedbackResumo({ mes_ano, meses, area_codigo, ...unitOpt }),
+      relatorioModel.getResumoInfraestrutura({ area_codigo, ...unitOpt }),
+      relatorioModel.getTopCursos({ mes_ano, meses, area_codigo, ...unitOpt }),
+    ]);
+
+  const blocosAprovados = Number(usoRow?.blocos_aprovados) || 0;
+  const aulasIniciadas = Number(usoRow?.aulas_iniciadas) || 0;
+  const aulasFinalizadas = Number(usoRow?.aulas_finalizadas) || 0;
+  const taxaComparecimento =
+    blocosAprovados > 0 ? Math.round((aulasIniciadas / blocosAprovados) * 100) : 0;
+  const duracaoMediaMin =
+    usoRow?.duracao_media_min !== null && usoRow?.duracao_media_min !== undefined
+      ? Math.round(Number(usoRow.duracao_media_min))
+      : 0;
+
+  const totalAvaliacoes = Number(feedbackRow?.total_avaliacoes) || 0;
+  const notaMedia =
+    feedbackRow?.nota_media !== null && feedbackRow?.nota_media !== undefined
+      ? Number(Number(feedbackRow.nota_media).toFixed(1))
+      : 0;
+
+  return {
+    ocupacao,
+    metricas,
+    ocupacaoPorLaboratorio: (labsRows ?? []).map((lab) => {
+      const horasReservadas = Math.round(Number(lab.horas_reservadas) || 0);
+      return {
+        id: lab.id,
+        nome: lab.nome,
+        area_codigo: lab.area_codigo,
+        capacidade: Number(lab.capacidade) || 0,
+        horasReservadas,
+        percentualOcupacao: calcularPercentualOcupacao(horasReservadas, meses),
+        totalReservas: Number(lab.total_reservas) || 0,
+        totalAlunos: Number(lab.total_alunos) || 0,
+      };
+    }),
+    usoAulas: {
+      blocosAprovados,
+      aulasIniciadas,
+      aulasFinalizadas,
+      taxaComparecimento,
+      duracaoMediaMin,
+    },
+    feedbacks: {
+      totalAvaliacoes,
+      notaMedia,
+    },
+    infraestrutura: {
+      equipamentosOperacionais: Number(infraRow?.operacionais) || 0,
+      equipamentosManutencao: Number(infraRow?.em_manutencao) || 0,
+      ocorrenciasAbertas: Number(infraRow?.abertas) || 0,
+      ocorrenciasResolvidas: Number(infraRow?.resolvidas) || 0,
+    },
+    cursosTop: (cursosRows ?? []).map((item) => ({
+      curso: item.curso,
+      solicitacoes: Number(item.solicitacoes) || 0,
+      horas: Math.round(Number(item.horas) || 0),
+      alunos: Number(item.alunos) || 0,
+    })),
+  };
+}
+
+function escreverSecaoPdf(doc, titulo) {
+  doc.moveDown(0.8);
+  if (doc.y > 720) doc.addPage();
+  doc.fontSize(12).fillColor('#1e3a8a').text(titulo, { underline: true });
+  doc.moveDown(0.3);
+  doc.fontSize(10).fillColor('#111827');
+}
+
+export async function gerarPdfRelatorio({
+  area_codigo = null,
+  mes_ano,
+  meses = 1,
+  unidade_id,
+  timezone = null,
+}) {
+  const unitOpt = unidade_id !== undefined ? { unidade_id } : {};
+  const [completo, reservas] = await Promise.all([
+    getRelatorioCompleto({ area_codigo, mes_ano, meses, ...unitOpt }),
+    relatorioModel.getDadosExportacao({ mes_ano, meses, area_codigo, ...unitOpt }),
+  ]);
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 40, size: 'A4' });
+    const chunks = [];
+
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const areaLabel = area_codigo === 'SAUDE' ? 'Saude' : area_codigo === 'TI' ? 'TI' : 'Todas';
+    const emitidoEm = nowInTimezone(timezone).toFormat('dd/MM/yyyy HH:mm');
+    const periodoInfo = descreverPeriodo(mes_ano, meses);
+    const periodoTexto =
+      periodoInfo.meses > 1 ? `${periodoInfo.inicio} a ${periodoInfo.fim}` : mes_ano;
+
+    doc.fontSize(16).fillColor('#1e3a8a').text('SERLabs - Relatorio Gerencial de BI');
+    doc
+      .fontSize(10)
+      .fillColor('#4b5563')
+      .text(`Periodo: ${periodoTexto}  |  Area: ${areaLabel}  |  Emitido em: ${emitidoEm}`);
+
+    const { ocupacao, metricas, usoAulas, feedbacks, infraestrutura } = completo;
+
+    escreverSecaoPdf(doc, '1. Indicadores Gerais e Fluxo de Aprovacao');
+    doc.text(
+      `Ocupacao geral: ${ocupacao.ocupacaoGeral.percentual}% (Saude: ${ocupacao.ocupacaoGeral.saude}% | TI: ${ocupacao.ocupacaoGeral.tecnologia}%)`,
+    );
+    doc.text(`Horas reservadas (aprovadas): ${ocupacao.horasReservadas}h`);
+    doc.text(
+      `Taxa de aprovacao: ${metricas.taxaAprovacao}%  |  Taxa de rejeicao: ${metricas.taxaRejeicao}%  |  Tempo medio de aprovacao: ${metricas.tempoMedioAprovacaoHoras}h`,
+    );
+    doc.text(
+      `Status das solicitacoes - Aprovadas: ${metricas.porStatus.APROVADA} | Pendentes: ${metricas.porStatus.PENDENTE} | Rejeitadas: ${metricas.porStatus.REJEITADA} | Canceladas: ${metricas.porStatus.CANCELADA}`,
+    );
+
+    escreverSecaoPdf(doc, '2. Execucao de Aulas, Qualidade e Infraestrutura');
+    doc.text(
+      `Aulas: ${usoAulas.aulasIniciadas} iniciadas e ${usoAulas.aulasFinalizadas} finalizadas de ${usoAulas.blocosAprovados} blocos aprovados (Comparecimento: ${usoAulas.taxaComparecimento}% | Duracao media: ${usoAulas.duracaoMediaMin} min)`,
+    );
+    doc.text(
+      `Feedbacks: nota media ${feedbacks.notaMedia}/5 (${feedbacks.totalAvaliacoes} avaliacoes)`,
+    );
+    doc.text(
+      `Equipamentos: ${infraestrutura.equipamentosOperacionais} operacionais | ${infraestrutura.equipamentosManutencao} em manutencao`,
+    );
+    doc.text(
+      `Ocorrencias: ${infraestrutura.ocorrenciasAbertas} abertas/em analise | ${infraestrutura.ocorrenciasResolvidas} resolvidas`,
+    );
+
+    escreverSecaoPdf(doc, '3. Ocupacao por Laboratorio');
+    if (completo.ocupacaoPorLaboratorio.length === 0) {
+      doc.text('Nenhum laboratorio ativo encontrado.');
+    } else {
+      for (const lab of completo.ocupacaoPorLaboratorio) {
+        if (doc.y > 760) doc.addPage();
+        doc.text(
+          `- ${lab.nome} (${lab.area_codigo}): ${lab.horasReservadas}h (${lab.percentualOcupacao}%) | ${lab.totalReservas} reservas | ${lab.totalAlunos} alunos`,
+        );
+      }
+    }
+
+    escreverSecaoPdf(doc, '4. Rankings (Top 5)');
+    doc.text('Docentes que mais reservam:');
+    for (const d of ocupacao.docentesTop) {
+      doc.text(`  - ${d.nome}: ${d.horas}h`);
+    }
+    doc.moveDown(0.3);
+    doc.text('Horarios de pico:');
+    for (const h of ocupacao.horariosPico) {
+      doc.text(`  - ${h.horario}: ${h.solicitacoes} solicitacoes`);
+    }
+    doc.moveDown(0.3);
+    doc.text('Cursos com maior demanda:');
+    for (const c of completo.cursosTop) {
+      doc.text(`  - ${c.curso}: ${c.horas}h (${c.solicitacoes} reservas, ${c.alunos} alunos)`);
+    }
+
+    escreverSecaoPdf(doc, `5. Detalhamento de Reservas (${reservas.length} registros)`);
+    if (reservas.length === 0) {
+      doc.text('Nenhuma reserva registrada para o periodo.');
+    } else {
+      for (const r of reservas.slice(0, 100)) {
+        if (doc.y > 760) doc.addPage();
+        doc.text(
+          `${r.data} ${r.hora_inicio}-${r.hora_fim} | ${r.laboratorio} (${r.area}) | ${r.docente} | ${r.disciplina || r.curso || '-'} | ${r.status}`,
+        );
+      }
+      if (reservas.length > 100) {
+        doc.text(
+          `... e mais ${reservas.length - 100} registros (use Exportar CSV para a lista completa).`,
+        );
+      }
+    }
+
+    doc.end();
+  });
 }

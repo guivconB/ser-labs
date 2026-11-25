@@ -54,17 +54,16 @@
 .app-shell__tabs {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px;
+  gap: 4px;
+  padding: 6px;
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.72);
   border: 1px solid var(--color-border);
-  overflow-x: auto;
   max-width: 100%;
 }
 
 .app-shell__tab {
-  padding: 8px 24px;
+  padding: 8px 18px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -443,7 +442,7 @@
   gap: 8px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
   .app-shell__header {
     flex-wrap: wrap;
     gap: 16px;
@@ -453,9 +452,24 @@
     order: 3;
     flex-basis: 100%;
   }
+}
 
+@media (max-width: 900px) {
   .app-shell__profile-info {
     display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell__tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: var(--radius-md);
+  }
+
+  .app-shell__tab {
+    padding: 8px 14px;
+    font-size: calc(14px * var(--a11y-font-scale, 1));
   }
 }
 

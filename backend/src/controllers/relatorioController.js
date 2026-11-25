@@ -57,3 +57,44 @@ export async function exportarRelatorio(req, res) {
 
   return res.status(200).send(csv);
 }
+
+export async function getCompleto(req, res) {
+  const { error, filtros } = req?.user?.timezone
+    ? relatorioService.parseFiltrosRelatorio(req.query, null, req.user.timezone)
+    : relatorioService.parseFiltrosRelatorio(req.query);
+
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  const unidadeId = getScopedUnidadeId(req);
+  const payload = unidadeId !== undefined ? { ...filtros, unidade_id: unidadeId } : filtros;
+  const completo = await relatorioService.getRelatorioCompleto(payload);
+  return res.status(200).json(completo);
+}
+
+export async function exportarRelatorioPdf(req, res) {
+  const { error, filtros } = req?.user?.timezone
+    ? relatorioService.parseFiltrosRelatorio(req.query, null, req.user.timezone)
+    : relatorioService.parseFiltrosRelatorio(req.query);
+
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  const unidadeId = getScopedUnidadeId(req);
+  const payload = {
+    ...filtros,
+    ...(unidadeId !== undefined ? { unidade_id: unidadeId } : {}),
+    ...(req?.user?.timezone ? { timezone: req.user.timezone } : {}),
+  };
+  const pdfBuffer = await relatorioService.gerarPdfRelatorio(payload);
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="relatorio-bi-${filtros.mes_ano}.pdf"`,
+  );
+
+  return res.status(200).send(pdfBuffer);
+}

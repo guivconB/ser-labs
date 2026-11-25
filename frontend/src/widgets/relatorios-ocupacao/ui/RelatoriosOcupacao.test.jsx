@@ -20,7 +20,38 @@ jest.mock('@/entities/relatorio', () => ({
       tempoMedioAprovacaoHoras: 4.2,
     }),
   ),
+  getRelatorioCompleto: jest.fn(() =>
+    Promise.resolve({
+      ocupacaoPorLaboratorio: [
+        {
+          id: 1,
+          nome: 'Anatomia 1',
+          area_codigo: 'SAUDE',
+          horasReservadas: 90,
+          percentualOcupacao: 56,
+          totalReservas: 12,
+          totalAlunos: 360,
+        },
+      ],
+      usoAulas: {
+        blocosAprovados: 14,
+        aulasIniciadas: 11,
+        aulasFinalizadas: 10,
+        taxaComparecimento: 79,
+        duracaoMediaMin: 92,
+      },
+      feedbacks: { totalAvaliacoes: 8, notaMedia: 4.7 },
+      infraestrutura: {
+        equipamentosOperacionais: 24,
+        equipamentosManutencao: 2,
+        ocorrenciasAbertas: 1,
+        ocorrenciasResolvidas: 3,
+      },
+      cursosTop: [{ curso: 'Enfermagem', solicitacoes: 9, horas: 90, alunos: 270 }],
+    }),
+  ),
   exportarRelatorio: jest.fn(() => Promise.resolve(true)),
+  exportarRelatorioPdf: jest.fn(() => Promise.resolve(true)),
   PERIODOS_RELATORIO: [1, 3, 6],
   descreverJanela: jest.requireActual('@/entities/relatorio').descreverJanela,
 }));
@@ -34,7 +65,7 @@ function renderWidget() {
 }
 
 describe('RelatoriosOcupacao', () => {
-  it('exibe indicadores, rankings, métricas e filtros', async () => {
+  it('exibe indicadores, ocupação por laboratório, rankings, métricas e filtros', async () => {
     renderWidget();
 
     expect(screen.getByText('Carregando relatório...')).toBeInTheDocument();
@@ -42,9 +73,23 @@ describe('RelatoriosOcupacao', () => {
     expect(screen.getByText('486h')).toBeInTheDocument();
     expect(screen.getByText('82.4%')).toBeInTheDocument();
     expect(screen.getByText('4.2h')).toBeInTheDocument();
+    expect(screen.getByText('79%')).toBeInTheDocument();
+    expect(screen.getByText('4.7/5')).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /Distribuição de 20 solicitações por status/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /Gráfico de barras de ocupação por laboratório/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /Gráfico de colunas dos horários de pico/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Anatomia 1').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Profa. Marina Costa')).toBeInTheDocument();
     expect(screen.getByText('Horários de pico')).toBeInTheDocument();
+    expect(screen.getByText('Enfermagem')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Exportar CSV' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Exportar PDF' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('TI'));
     await waitFor(() => expect(screen.getByDisplayValue('TI')).toBeChecked());
@@ -79,15 +124,20 @@ describe('RelatoriosOcupacao', () => {
     );
   });
 
-  it('permite exportar relatório CSV ao clicar em Exportar CSV', async () => {
+  it('permite exportar relatório CSV e PDF pelos botões do cabeçalho', async () => {
     renderWidget();
     await screen.findByText('Taxa de ocupação geral');
 
-    const btnExportar = screen.getByRole('button', { name: 'Exportar CSV' });
-    fireEvent.click(btnExportar);
-
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
     await waitFor(() => {
       expect(relatorioApi.exportarRelatorio).toHaveBeenCalledWith(
+        expect.objectContaining({ area: 'TODAS' }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar PDF' }));
+    await waitFor(() => {
+      expect(relatorioApi.exportarRelatorioPdf).toHaveBeenCalledWith(
         expect.objectContaining({ area: 'TODAS' }),
       );
     });

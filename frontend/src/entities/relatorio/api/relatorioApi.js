@@ -61,16 +61,8 @@ export async function getMetricas(filtros = {}) {
   return dados;
 }
 
-export async function exportarRelatorio(filtros = {}) {
-  const { mesAno, mes_ano, periodoMeses, periodo_meses } = filtros;
-  const nomeArquivo = nomeArquivoRelatorio(
-    mes_ano ?? mesAno,
-    Number(periodo_meses ?? periodoMeses ?? 1),
-  );
-
-  const query = montarQueryRelatorio(filtros);
-  const blob = await getBlob(`/api/relatorios/exportar${query}`);
-
+async function baixarBlobArquivo(urlPath, nomeArquivo) {
+  const blob = await getBlob(urlPath);
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -84,4 +76,28 @@ export async function exportarRelatorio(filtros = {}) {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
   return true;
+}
+
+export async function getRelatorioCompleto(filtros = {}) {
+  const query = montarQueryRelatorio(filtros);
+  const res = await get(`/api/relatorios/completo${query}`);
+  return res?.data ?? res;
+}
+
+export async function exportarRelatorio(filtros = {}) {
+  const { mesAno, mes_ano, periodoMeses, periodo_meses } = filtros;
+  const nomeArquivo = nomeArquivoRelatorio(
+    mes_ano ?? mesAno,
+    Number(periodo_meses ?? periodoMeses ?? 1),
+  );
+  const query = montarQueryRelatorio(filtros);
+  return baixarBlobArquivo(`/api/relatorios/exportar${query}`, nomeArquivo);
+}
+
+export async function exportarRelatorioPdf(filtros = {}) {
+  const { mesAno, mes_ano } = filtros;
+  const mesEfetivo = mes_ano ?? mesAno;
+  const nomeArquivo = `relatorio-bi-${mesEfetivo || 'mes'}.pdf`;
+  const query = montarQueryRelatorio(filtros);
+  return baixarBlobArquivo(`/api/relatorios/exportar-pdf${query}`, nomeArquivo);
 }
