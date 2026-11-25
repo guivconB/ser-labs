@@ -1,19 +1,24 @@
-function inicioLocal(data, hora) {
+export function inicioLocal(data, hora) {
   const [ano, mes, dia] = String(data).slice(0, 10).split('-').map(Number);
   const [h, m] = String(hora).split(':').map(Number);
   return new Date(ano, mes - 1, dia, h, m);
 }
 
+export function estaForaDaAntecedencia(data, hora, agora, antecedenciaHoras = 72) {
+  if (!data || !hora || !agora) return false;
+  const limite = agora.getTime() + antecedenciaHoras * 60 * 60 * 1000;
+  return inicioLocal(data, hora).getTime() > limite;
+}
+
 // Meus blocos aprovados no mesmo laboratório que ainda podem ser trocados (fora das 72 h)
 export function blocosParaOferecer(minhas, laboratorioId, agora, antecedenciaHoras = 72) {
-  const limite = agora.getTime() + antecedenciaHoras * 60 * 60 * 1000;
   return (Array.isArray(minhas) ? minhas : [])
     .filter(
       (item) =>
         item.status === 'APROVADA' &&
         item.bloco_id != null &&
         Number(item.laboratorio_id ?? item.laboratorio?.id) === Number(laboratorioId) &&
-        inicioLocal(item.data, item.hora_inicio).getTime() > limite,
+        estaForaDaAntecedencia(item.data, item.hora_inicio, agora, antecedenciaHoras),
     )
     .map((item) => ({
       id: item.bloco_id,

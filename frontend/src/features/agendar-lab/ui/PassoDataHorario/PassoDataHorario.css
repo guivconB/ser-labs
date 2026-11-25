@@ -464,7 +464,7 @@
   background: var(--color-surface);
 }
 
-.pedir-troca:focus {
+.pedir-troca:focus:not(:focus-visible) {
   outline: none;
 }
 

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
+import { SessionProvider } from '@/entities/user';
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { RASCUNHO_INICIAL } from '../model/rascunho.js';
@@ -86,7 +87,9 @@ function renderModal(props = {}) {
   return {
     ...render(
       <ToastProvider>
-        <AgendarLabModal {...defaultProps} />
+        <SessionProvider>
+          <AgendarLabModal {...defaultProps} />
+        </SessionProvider>
       </ToastProvider>,
     ),
     onClose: defaultProps.onClose,

@@ -140,4 +140,45 @@ describe('FormPedirTroca', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/72 horas/);
   });
+
+  it('valida quantidade inteira e lotação máxima do laboratório', async () => {
+    reservaApi.getMinhasReservas.mockResolvedValue([]);
+    renderForm({
+      rascunho: {
+        ...rascunho('TI'),
+        laboratorio: { id: 1, nome: 'Informática 01', capacidade: 30 },
+        turma: { curso: 'Sistemas', qtd_alunos: 45 },
+      },
+    });
+
+    await screen.findByLabelText('Só pedir');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+    expect(
+      await screen.findByText('A capacidade máxima deste laboratório é de 30 alunos'),
+    ).toBeInTheDocument();
+
+    const qtdInput = screen.getByLabelText('Quantidade de alunos');
+    fireEvent.change(qtdInput, { target: { value: '12.5' } });
+    expect(
+      screen.queryByText('A capacidade máxima deste laboratório é de 30 alunos'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+    expect(
+      await screen.findByText('Informe uma quantidade inteira de alunos (mínimo 1)'),
+    ).toBeInTheDocument();
+  });
+
+  it('exibe erro explícito com botão Tentar de novo quando getMinhasReservas falha', async () => {
+    reservaApi.getMinhasReservas
+      .mockRejectedValueOnce(new Error('Falha ao buscar seus horários'))
+      .mockResolvedValueOnce([MEU_BLOCO]);
+
+    renderForm();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao buscar seus horários');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+
+    expect(await screen.findByLabelText('Horário que você oferece')).toBeInTheDocument();
+  });
 });

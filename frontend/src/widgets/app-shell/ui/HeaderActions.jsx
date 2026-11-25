@@ -19,14 +19,13 @@ export function HeaderActions() {
   const containerRef = useRef(null);
   // Pedidos de troca de horário entram no sino do Docente (a API de trocas é só dele)
   const ehDocente = user?.perfil === 'DOCENTE';
-  const trocas = useTrocas(ehDocente);
-
   const unidades = Array.isArray(user?.unidades) ? user.unidades : [];
   const activeUnit =
     user?.unidade ??
     unidades.find((u) => Number(u.id) === Number(user?.unidade_id)) ??
     unidades[0] ??
     null;
+  const trocas = useTrocas(ehDocente, activeUnit?.id);
 
   const toggleMenu = (menuName) => {
     if (menuName === 'notificacoes' && openMenu !== 'notificacoes' && ehDocente) {

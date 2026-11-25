@@ -15,14 +15,21 @@ const OPCOES_MODO = [
 ];
 
 // Pedido de troca do horário `alvo` (um bloco confirmado de outro professor, vindo da timeline).
-export function FormPedirTroca({ alvo, rascunho, agora = new Date(), onFechar }) {
+export function FormPedirTroca({ alvo, rascunho, agora, onFechar }) {
   const toast = useToast();
   const secaoRef = useRef(null);
+  const [agoraPadrao] = useState(() => new Date());
+  const agoraEfetivo = agora ?? agoraPadrao;
   const laboratorioId = rascunho?.laboratorio?.id;
-  const ehSaude = rascunho?.area?.codigo === 'SAUDE';
+  const ehSaude =
+    rascunho?.area?.codigo === 'SAUDE' || rascunho?.laboratorio?.area_codigo === 'SAUDE';
   const antecedencia = Number(rascunho?.area?.antecedencia_min_horas ?? 72);
+  const lotacaoRaw = rascunho?.laboratorio?.capacidade ?? rascunho?.area?.lotacao_padrao;
+  const lotacao = lotacaoRaw != null && Number(lotacaoRaw) > 0 ? Number(lotacaoRaw) : null;
 
   const [meus, setMeus] = useState(null);
+  const [erroMeus, setErroMeus] = useState(null);
+  const [tentativaMeus, setTentativaMeus] = useState(0);
   const [modoEscolhido, setModoEscolhido] = useState(null);
   const [blocoOferecido, setBlocoOferecido] = useState('');
   const [curso, setCurso] = useState(rascunho?.turma?.curso ?? '');
@@ -42,21 +49,42 @@ export function FormPedirTroca({ alvo, rascunho, agora = new Date(), onFechar })
     let ativo = true;
     getMinhasReservas()
       .then((lista) => {
-        if (ativo) setMeus(lista);
+        if (ativo) {
+          setErroMeus(null);
+          setMeus(lista);
+        }
       })
-      .catch(() => {
-        if (ativo) setMeus([]);
+      .catch((erro) => {
+        if (ativo) {
+          setErroMeus(erro?.message || 'Não foi possível carregar seus horários.');
+          setMeus([]);
+        }
       });
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [tentativaMeus]);
+
+  const recarregarMeus = () => {
+    setErroMeus(null);
+    setMeus(null);
+    setTentativaMeus((valor) => valor + 1);
+  };
 
   const opcoes = useMemo(
-    () => (meus ? blocosParaOferecer(meus, laboratorioId, agora, antecedencia) : []),
-    [meus, laboratorioId, agora, antecedencia],
+    () => (meus ? blocosParaOferecer(meus, laboratorioId, agoraEfetivo, antecedencia) : []),
+    [meus, laboratorioId, agoraEfetivo, antecedencia],
   );
   const modo = modoEscolhido ?? (opcoes.length > 0 ? MODO.OFERECER : MODO.SO_PEDIR);
+
+  const limparErro = (campo) => {
+    setErros((anterior) => (anterior[campo] ? { ...anterior, [campo]: undefined } : anterior));
+  };
+
+  const handleModoChange = (novoModo) => {
+    setModoEscolhido(novoModo);
+    setErros({});
+  };
 
   const validar = () => {
     const novos = {};
@@ -64,7 +92,12 @@ export function FormPedirTroca({ alvo, rascunho, agora = new Date(), onFechar })
       if (!blocoOferecido) novos.blocoOferecido = 'Escolha o horário que você oferece';
     } else {
       if (!curso.trim()) novos.curso = 'Informe o curso';
-      if (!(Number(qtdAlunos) >= 1)) novos.qtdAlunos = 'Informe a quantidade de alunos';
+      const qtdNum = Number(qtdAlunos);
+      if (!String(qtdAlunos).trim() || !Number.isInteger(qtdNum) || qtdNum < 1) {
+        novos.qtdAlunos = 'Informe uma quantidade inteira de alunos (mínimo 1)';
+      } else if (lotacao !== null && qtdNum > lotacao) {
+        novos.qtdAlunos = `A capacidade máxima deste laboratório é de ${lotacao} alunos`;
+      }
       if (ehSaude && !disciplina.trim()) novos.disciplina = 'Informe a disciplina';
       if (ehSaude && !papCodigo.trim()) novos.papCodigo = 'Informe o código da PAP';
     }
@@ -118,15 +151,24 @@ export function FormPedirTroca({ alvo, rascunho, agora = new Date(), onFechar })
           ariaLabel="Como pedir a troca"
           options={OPCOES_MODO}
           value={modo}
-          onChange={setModoEscolhido}
+          onChange={handleModoChange}
         />
+
+        {erroMeus && (
+          <div className="agendar-lab-modal__validation-alert" role="alert">
+            <span>{erroMeus} </span>
+            <Button type="button" size="sm" variant="outline" onClick={recarregarMeus}>
+              Tentar de novo
+            </Button>
+          </div>
+        )}
 
         {modo === MODO.OFERECER ? (
           meus === null ? (
             <p className="pedir-troca__ajuda" role="status">
               Carregando seus horários...
             </p>
-          ) : opcoes.length === 0 ? (
+          ) : erroMeus ? null : opcoes.length === 0 ? (
             <p className="pedir-troca__ajuda">
               Você não tem horário aprovado neste laboratório com mais de {antecedencia} h de
               antecedência para oferecer. Use &quot;Só pedir&quot;.
@@ -135,7 +177,10 @@ export function FormPedirTroca({ alvo, rascunho, agora = new Date(), onFechar })
             <SelectField
               label="Horário que você oferece"
               value={blocoOferecido}
-              onChange={(e) => setBlocoOferecido(e.target.value)}
+              onChange={(e) => {
+                setBlocoOferecido(e.target.value);
+                limparErro('blocoOferecido');
+              }}
               error={erros.blocoOferecido}
               options={opcoes.map((bloco) => ({
                 value: String(bloco.id),
@@ -152,14 +197,20 @@ export function FormPedirTroca({ alvo, rascunho, agora = new Date(), onFechar })
               <TextField
                 label="Curso"
                 value={curso}
-                onChange={(e) => setCurso(e.target.value)}
+                onChange={(e) => {
+                  setCurso(e.target.value);
+                  limparErro('curso');
+                }}
                 error={erros.curso}
                 maxLength={120}
               />
               <TextField
                 label={ehSaude ? 'Disciplina' : 'Disciplina (opcional)'}
                 value={disciplina}
-                onChange={(e) => setDisciplina(e.target.value)}
+                onChange={(e) => {
+                  setDisciplina(e.target.value);
+                  limparErro('disciplina');
+                }}
                 error={erros.disciplina}
                 maxLength={120}
               />
@@ -167,16 +218,23 @@ export function FormPedirTroca({ alvo, rascunho, agora = new Date(), onFechar })
                 label="Quantidade de alunos"
                 type="number"
                 min={1}
+                max={lotacao ?? undefined}
                 inputMode="numeric"
                 value={qtdAlunos}
-                onChange={(e) => setQtdAlunos(e.target.value)}
+                onChange={(e) => {
+                  setQtdAlunos(e.target.value);
+                  limparErro('qtdAlunos');
+                }}
                 error={erros.qtdAlunos}
               />
               {ehSaude && (
                 <TextField
                   label="Código da PAP"
                   value={papCodigo}
-                  onChange={(e) => setPapCodigo(e.target.value)}
+                  onChange={(e) => {
+                    setPapCodigo(e.target.value);
+                    limparErro('papCodigo');
+                  }}
                   error={erros.papCodigo}
                   maxLength={30}
                 />

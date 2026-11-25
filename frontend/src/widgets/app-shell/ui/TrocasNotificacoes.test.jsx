@@ -1,7 +1,8 @@
 ﻿import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { SessionProvider } from '@/entities/user';
 import * as trocaApi from '@/entities/troca';
+import { SessionProvider } from '@/entities/user';
+import { ApiError } from '@/shared/api';
 import { saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { HeaderActions } from './HeaderActions.jsx';
@@ -72,19 +73,45 @@ describe('Trocas no sino de notificações', () => {
     expect(within(dialogo).getByText('Recusada')).toBeInTheDocument();
   });
 
-  it('aceitar pede confirmação antes de aplicar a troca', async () => {
+  it('aceitar pede confirmação, move foco para Confirmar troca e dispara evento de agenda', async () => {
+    const onTrocaAceita = jest.fn();
+    window.addEventListener('serlabs:troca-aceita', onTrocaAceita);
+
     renderHeader();
     fireEvent.click(await screen.findByRole('button', { name: /Notificações \(1/ }));
     await screen.findByText('Prof. Rafael');
 
     fireEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
     expect(screen.getByText('Confirmar a troca?')).toBeInTheDocument();
+    const confirmarBtn = screen.getByRole('button', { name: 'Confirmar troca' });
+    expect(confirmarBtn).toHaveFocus();
     expect(trocaApi.responderTroca).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar troca' }));
+    fireEvent.click(confirmarBtn);
 
     await waitFor(() => expect(trocaApi.responderTroca).toHaveBeenCalledWith(5, 'ACEITAR'));
     expect(await screen.findByRole('status')).toHaveTextContent('Troca aceita!');
+    expect(onTrocaAceita).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener('serlabs:troca-aceita', onTrocaAceita);
+  });
+
+  it('erro 409 ao aceitar recarrega a lista e sai do modo confirmando', async () => {
+    renderHeader();
+    fireEvent.click(await screen.findByRole('button', { name: /Notificações \(1/ }));
+    await screen.findByText('Prof. Rafael');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
+    trocaApi.getTrocas.mockClear();
+    trocaApi.responderTroca.mockRejectedValueOnce(
+      new ApiError('Pedido cancelado pelo solicitante', 409),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar troca' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pedido cancelado pelo solicitante');
+    expect(screen.queryByText('Confirmar a troca?')).not.toBeInTheDocument();
+    await waitFor(() => expect(trocaApi.getTrocas).toHaveBeenCalledTimes(2));
   });
 
   it('recusar e cancelar chamam a API direto e erros aparecem no próprio sino', async () => {
@@ -102,6 +129,14 @@ describe('Trocas no sino de notificações', () => {
 
   it('Técnico não busca trocas e vê o texto padrão', async () => {
     renderHeader('TECNICO');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Notificações' }));
+    expect(await screen.findByText(/Você está em dia!/)).toBeInTheDocument();
+    expect(trocaApi.getTrocas).not.toHaveBeenCalled();
+  });
+
+  it('Coordenação não busca trocas e vê o texto padrão', async () => {
+    renderHeader('COORDENACAO');
 
     fireEvent.click(screen.getByRole('button', { name: 'Notificações' }));
     expect(await screen.findByText(/Você está em dia!/)).toBeInTheDocument();

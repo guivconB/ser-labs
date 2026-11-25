@@ -3,7 +3,7 @@ import { getTrocas, responderTroca } from '@/entities/troca';
 
 // Pedidos de troca do Docente logado (recebidos e enviados), para o sino do header.
 // `ativo` desliga tudo para quem não é Docente (a API de trocas é só do Docente).
-export function useTrocas(ativo) {
+export function useTrocas(ativo, unidadeId) {
   const [estado, setEstado] = useState({
     recebidas: [],
     enviadas: [],
@@ -32,7 +32,7 @@ export function useTrocas(ativo) {
     return () => {
       vivo = false;
     };
-  }, [ativo, tentativa]);
+  }, [ativo, unidadeId, tentativa]);
 
   const recarregar = useCallback(() => setTentativa((valor) => valor + 1), []);
 
@@ -42,6 +42,14 @@ export function useTrocas(ativo) {
       try {
         await responderTroca(id, acao);
         recarregar();
+        if (acao === 'ACEITAR') {
+          window.dispatchEvent(new CustomEvent('serlabs:troca-aceita'));
+        }
+      } catch (error) {
+        if (error?.status === 409) {
+          recarregar();
+        }
+        throw error;
       } finally {
         setEmAcao(null);
       }
@@ -49,13 +57,20 @@ export function useTrocas(ativo) {
     [recarregar],
   );
 
-  const pendentesRecebidas = estado.recebidas.filter((troca) => troca.status === 'PENDENTE');
+  const recebidas = ativo ? estado.recebidas : [];
+  const enviadas = ativo ? estado.enviadas : [];
+  const erro = ativo ? estado.erro : null;
+  const carregado = ativo ? estado.carregado : false;
+  const pendentesRecebidas = recebidas.filter((troca) => troca.status === 'PENDENTE');
 
   return {
-    ...estado,
+    recebidas,
+    enviadas,
+    erro,
+    carregado,
     pendentesRecebidas,
-    pendentesEnviadas: estado.enviadas.filter((troca) => troca.status === 'PENDENTE'),
-    respondidas: [...estado.recebidas, ...estado.enviadas]
+    pendentesEnviadas: enviadas.filter((troca) => troca.status === 'PENDENTE'),
+    respondidas: [...recebidas, ...enviadas]
       .filter((troca) => troca.status !== 'PENDENTE')
       .sort((a, b) => String(b.respondido_em ?? '').localeCompare(String(a.respondido_em ?? '')))
       .slice(0, 5),

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   formatarHorarioTroca,
   getStatusTrocaLabel,
@@ -21,7 +21,15 @@ function OQueOferece({ troca }) {
 
 function ItemRecebido({ troca, emAcao, onResponder }) {
   const [confirmando, setConfirmando] = useState(false);
+  const confirmarBtnRef = useRef(null);
   const ocupado = emAcao === troca.id;
+  const bloqueado = Boolean(emAcao);
+
+  useEffect(() => {
+    if (confirmando) {
+      confirmarBtnRef.current?.focus();
+    }
+  }, [confirmando]);
 
   return (
     <li className="trocas-sino__item">
@@ -35,14 +43,23 @@ function ItemRecebido({ troca, emAcao, onResponder }) {
         {confirmando ? (
           <>
             <span className="trocas-sino__confirmar">Confirmar a troca?</span>
-            <Button size="sm" variant="outline" onClick={() => setConfirmando(false)}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={bloqueado}
+              onClick={() => setConfirmando(false)}
+            >
               Voltar
             </Button>
             <Button
+              ref={confirmarBtnRef}
               size="sm"
               loading={ocupado}
-              disabled={ocupado}
-              onClick={() => onResponder(troca.id, 'ACEITAR')}
+              disabled={bloqueado}
+              onClick={async () => {
+                const ok = await onResponder(troca.id, 'ACEITAR');
+                if (!ok) setConfirmando(false);
+              }}
             >
               Confirmar troca
             </Button>
@@ -52,12 +69,12 @@ function ItemRecebido({ troca, emAcao, onResponder }) {
             <Button
               size="sm"
               variant="outline"
-              disabled={ocupado}
+              disabled={bloqueado}
               onClick={() => onResponder(troca.id, 'RECUSAR')}
             >
               Recusar
             </Button>
-            <Button size="sm" disabled={ocupado} onClick={() => setConfirmando(true)}>
+            <Button size="sm" disabled={bloqueado} onClick={() => setConfirmando(true)}>
               Aceitar
             </Button>
           </>
@@ -84,11 +101,13 @@ export function TrocasNotificacoes({ trocas }) {
           CANCELAR: 'Pedido de troca cancelado.',
         }[acao],
       });
+      return true;
     } catch (error) {
       setAviso({
         tipo: 'erro',
         texto: error?.message || 'Não foi possível responder o pedido de troca.',
       });
+      return false;
     }
   };
 
@@ -167,7 +186,7 @@ export function TrocasNotificacoes({ trocas }) {
                     size="sm"
                     variant="outline"
                     loading={emAcao === troca.id}
-                    disabled={emAcao === troca.id}
+                    disabled={Boolean(emAcao)}
                     onClick={() => responder(troca.id, 'CANCELAR')}
                   >
                     Cancelar pedido

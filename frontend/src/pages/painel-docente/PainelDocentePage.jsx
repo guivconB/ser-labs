@@ -105,6 +105,12 @@ export function PainelDocentePage() {
     };
   }, [userId, unidadeId, reloadTick]);
 
+  useEffect(() => {
+    const handleTrocaAceita = () => setReloadTick((prev) => prev + 1);
+    window.addEventListener('serlabs:troca-aceita', handleTrocaAceita);
+    return () => window.removeEventListener('serlabs:troca-aceita', handleTrocaAceita);
+  }, []);
+
   const handleTentarDeNovo = () => {
     setLoading(true);
     setError(null);

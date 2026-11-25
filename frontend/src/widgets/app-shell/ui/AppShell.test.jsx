@@ -5,6 +5,12 @@ import { getToken, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { AppShell } from './AppShell.jsx';
 
+jest.mock('@/entities/troca', () => ({
+  ...jest.requireActual('@/entities/troca/model/labels.js'),
+  getTrocas: jest.fn().mockResolvedValue([]),
+  responderTroca: jest.fn(),
+}));
+
 const USERS = {
   DOCENTE: { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' },
   TECNICO: { id: 3, nome: 'Carla Técnica', perfil: 'TECNICO' },
