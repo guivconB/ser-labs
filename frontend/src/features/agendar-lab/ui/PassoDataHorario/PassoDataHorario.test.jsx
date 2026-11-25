@@ -65,8 +65,13 @@ describe('PassoDataHorario (W6, W7)', () => {
     await waitFor(() => {
       expect(document.querySelector(`[data-iso="${dataValida}"]`)).toBeInTheDocument();
     });
-    const btnDia = document.querySelector(`[data-iso="${dataValida}"]`);
-    fireEvent.click(btnDia);
+    if (!document.querySelector(`button[data-iso="${dataValida}"]`)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    }
+    await waitFor(() => {
+      expect(document.querySelector(`button[data-iso="${dataValida}"]`)).toBeInTheDocument();
+    });
+    fireEvent.click(document.querySelector(`button[data-iso="${dataValida}"]`));
 
     expect(onChange).toHaveBeenCalledWith({ data: dataValida });
     expect(dispatch).toHaveBeenCalledWith(
