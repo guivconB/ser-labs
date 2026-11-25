@@ -72,6 +72,10 @@ const MATRIZ = {
 
   'POST /api/reserva-blocos/:id/inicio': LOGADO,
   'POST /api/reserva-blocos/:id/fim': LOGADO,
+
+  'POST /api/trocas': ['DOCENTE'],
+  'GET /api/trocas': ['DOCENTE'],
+  'PATCH /api/trocas/:id': ['DOCENTE'],
   'POST /api/feedbacks': LOGADO,
 
   'GET /api/turmas/minhas': ['DOCENTE'],

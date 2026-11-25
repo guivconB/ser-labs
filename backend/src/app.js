@@ -14,6 +14,7 @@ import reservaBlocoRoutes from './routes/reservaBlocoRoutes.js';
 import feedbackRoutes from './routes/feedbackRoutes.js';
 import lgpdRoutes from './routes/lgpdRoutes.js';
 import unidadeRoutes from './routes/unidadeRoutes.js';
+import trocaRoutes from './routes/trocaRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 export function buildCorsOptions(corsOrigin = process.env.CORS_ORIGIN) {
@@ -52,6 +53,7 @@ app.use('/api/turmas', turmaRoutes);
 app.use('/api/relatorios', relatorioRoutes);
 app.use('/api/lgpd', lgpdRoutes);
 app.use('/api/unidades', unidadeRoutes);
+app.use('/api/trocas', trocaRoutes);
 
 // Rota inexistente: responde em JSON, no mesmo formato de erro do resto da API.
 app.use((req, res) => {

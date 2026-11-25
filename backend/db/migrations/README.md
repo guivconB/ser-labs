@@ -10,3 +10,5 @@ changes in `backend/db/schema.sql`; do not run it against a freshly recreated sc
 and the Coordenação account) in databases created before `SET NAMES utf8mb4` was added to
 `schema.sql`. It is safe to run more than once. On Windows/PowerShell, copy the file into the
 container and run it there (see "Dados de teste para o modo real" in `COMO_RODAR.md`).
+
+`2026-11-24_solicitacoes_troca.sql` creates the `solicitacoes_troca` table used by the schedule swap routes (`/api/trocas`). It only adds a table, so it is safe on any database created before it.
