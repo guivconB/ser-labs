@@ -18,6 +18,10 @@ import {
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+import {
+  createEquipamento,
+  listEquipamentosByLaboratorio,
+} from '../controllers/equipamentoController.js';
 
 const FOTO_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -605,5 +609,51 @@ router.post(
   uploadFoto,
 );
 router.delete('/:id/foto', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), deleteFoto);
+
+/**
+ * @openapi
+ * /laboratorios/{id}/equipamentos:
+ *   get:
+ *     summary: Listar equipamentos de um laboratório
+ *     tags: [Equipamentos]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       '200': { description: Lista de equipamentos do laboratório }
+ *       '404': { description: Laboratório não encontrado }
+ *   post:
+ *     summary: Cadastrar equipamento em um laboratório (Técnico e Coordenação)
+ *     tags: [Equipamentos]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: '#/components/schemas/Equipamento' }
+ *     responses:
+ *       '201': { description: Equipamento cadastrado }
+ *       '400': { description: Dados inválidos }
+ *       '403': { description: Técnico fora da própria área }
+ *       '404': { description: Laboratório não encontrado }
+ *       '409': { description: Patrimônio duplicado }
+ */
+router.get('/:id/equipamentos', authMiddleware, listEquipamentosByLaboratorio);
+router.post(
+  '/:id/equipamentos',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO'),
+  createEquipamento,
+);
 
 export default router;

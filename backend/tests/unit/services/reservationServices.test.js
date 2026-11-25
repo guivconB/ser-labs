@@ -4,6 +4,7 @@ import { DateTime } from 'luxon';
 const connection = {};
 
 jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  query: jest.fn(),
   withTransaction: jest.fn(),
 }));
 

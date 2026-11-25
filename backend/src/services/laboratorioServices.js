@@ -1,5 +1,6 @@
 import { nowInTimezone } from '../config/timezone.js';
 import * as laboratorioModel from '../models/laboratorioModel.js';
+import * as storageService from './storageService.js';
 
 // Limites das colunas em laboratorios (schema.sql)
 const MAX_AREA_ID = 255; // TINYINT UNSIGNED: acima disso o MySQL dá erro de faixa (500)
@@ -135,20 +136,55 @@ export async function updateLaboratorio(id, data) {
   return await laboratorioModel.updateById(id, data);
 }
 
+function mimeToExtension(mimetype) {
+  if (mimetype === 'image/png') return 'png';
+  if (mimetype === 'image/webp') return 'webp';
+  return 'jpg';
+}
+
 export async function uploadFotoLaboratorio(id, file) {
-  const fotoUrl = `/api/laboratorios/${id}/foto?v=${Date.now()}`;
-  return await laboratorioModel.saveFoto(id, {
-    foto_url: fotoUrl,
-    foto_blob: file.buffer,
-    foto_mime: file.mimetype,
+  const anterior = await laboratorioModel.findFoto(id);
+  const ext = mimeToExtension(file.mimetype);
+  const key = `laboratorios/${id}/foto-${Date.now()}.${ext}`;
+  const stored = await storageService.uploadFile({
+    key,
+    buffer: file.buffer,
+    contentType: file.mimetype,
   });
+
+  const fotoUrl = `/api/laboratorios/${id}/foto?v=${Date.now()}`;
+  const updated = await laboratorioModel.saveFoto(id, {
+    foto_url: fotoUrl,
+    foto_blob: stored.buffer,
+    foto_mime: file.mimetype,
+    foto_storage_key: stored.key,
+    foto_storage_provider: stored.provider,
+  });
+
+  if (anterior?.foto_storage_key && anterior.foto_storage_key !== stored.key) {
+    await storageService.deleteFile(anterior.foto_storage_key).catch(() => {});
+  }
+
+  return updated;
 }
 
 export async function getFotoLaboratorio(id) {
-  return await laboratorioModel.findFoto(id);
+  const foto = await laboratorioModel.findFoto(id);
+  if (!foto) return null;
+  if (foto.foto_blob) return foto;
+  if (foto.foto_storage_key) {
+    const buffer = await storageService.getFile(foto.foto_storage_key);
+    if (!buffer) return null;
+    return { ...foto, foto_blob: buffer };
+  }
+  return foto;
 }
 
 export async function removerFotoLaboratorio(id) {
+  const foto = await laboratorioModel.findFoto(id);
+  if (foto?.foto_storage_key) {
+    await storageService.deleteFile(foto.foto_storage_key).catch(() => {});
+  }
   return await laboratorioModel.removeFoto(id);
 }
 

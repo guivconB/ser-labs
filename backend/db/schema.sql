@@ -127,6 +127,8 @@ CREATE TABLE laboratorios (
   foto_url VARCHAR(500) NULL,
   foto_blob LONGBLOB NULL,
   foto_mime VARCHAR(50) NULL,
+  foto_storage_key VARCHAR(255) NULL,
+  foto_storage_provider VARCHAR(32) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
   UNIQUE (unidade_id, area_id, nome),
   INDEX idx_laboratorios_unidade (unidade_id, area_id, ativo),
@@ -238,7 +240,9 @@ CREATE TABLE paps (
   nome_arquivo VARCHAR(255) NULL,
   mime_type VARCHAR(100) NULL,
   tamanho_bytes INT UNSIGNED NULL,
-  conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API
+  storage_key VARCHAR(255) NULL,
+  storage_provider VARCHAR(32) NULL,
+  conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API (legado / fallback db)
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
 );
@@ -363,6 +367,23 @@ CREATE TABLE ocorrencias (
   FOREIGN KEY (equipamento_id) REFERENCES equipamentos(id),
   FOREIGN KEY (registrado_por) REFERENCES usuarios(id),
   FOREIGN KEY (tratado_por) REFERENCES usuarios(id)
+);
+
+CREATE TABLE notificacoes (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  unidade_id INT UNSIGNED NULL,
+  tipo VARCHAR(64) NOT NULL,
+  titulo VARCHAR(160) NOT NULL,
+  mensagem VARCHAR(500) NOT NULL,
+  link VARCHAR(255) NULL,
+  lida BOOLEAN NOT NULL DEFAULT FALSE,
+  lida_em DATETIME NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notificacoes_usuario_unidade (usuario_id, unidade_id, lida, criado_em),
+  INDEX idx_notificacoes_criado (criado_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON DELETE SET NULL
 );
 
 CREATE TABLE notificacoes (

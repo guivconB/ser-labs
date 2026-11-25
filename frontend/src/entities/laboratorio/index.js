@@ -1,13 +1,17 @@
 export {
   LABORATORIOS_ENDPOINT,
+  atualizarEquipamento,
   atualizarLaboratorio,
+  criarEquipamento,
   criarLaboratorio,
   desativarLaboratorio,
   getDashboardLaboratorio,
+  getEquipamentosLaboratorio,
   getLaboratorio,
   getLaboratorios,
   getStatusAoVivo,
   reativarLaboratorio,
+  removerEquipamento,
   removerFotoLaboratorio,
   uploadFotoLaboratorio,
 } from './api/laboratorioApi.js';

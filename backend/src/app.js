@@ -15,6 +15,8 @@ import feedbackRoutes from './routes/feedbackRoutes.js';
 import lgpdRoutes from './routes/lgpdRoutes.js';
 import unidadeRoutes from './routes/unidadeRoutes.js';
 import trocaRoutes from './routes/trocaRoutes.js';
+import equipamentoRoutes from './routes/equipamentoRoutes.js';
+import notificacaoRoutes from './routes/notificacaoRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 export function buildCorsOptions(corsOrigin = process.env.CORS_ORIGIN) {
@@ -54,6 +56,8 @@ app.use('/api/relatorios', relatorioRoutes);
 app.use('/api/lgpd', lgpdRoutes);
 app.use('/api/unidades', unidadeRoutes);
 app.use('/api/trocas', trocaRoutes);
+app.use('/api/equipamentos', equipamentoRoutes);
+app.use('/api/notificacoes', notificacaoRoutes);
 
 // Rota inexistente: responde em JSON, no mesmo formato de erro do resto da API.
 app.use((req, res) => {

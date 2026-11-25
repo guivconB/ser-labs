@@ -1,0 +1,187 @@
+import { jest } from '@jest/globals';
+
+jest.unstable_mockModule('../../../src/models/equipamentoModel.js', () => ({
+  findAll: jest.fn(),
+  findByLaboratorio: jest.fn(),
+  findById: jest.fn(),
+  create: jest.fn(),
+  updateById: jest.fn(),
+  hasOcorrencias: jest.fn(),
+  deleteById: jest.fn(),
+  inactivateById: jest.fn(),
+}));
+
+jest.unstable_mockModule('../../../src/models/laboratorioModel.js', () => ({
+  findById: jest.fn(),
+}));
+
+const equipamentoModel = await import('../../../src/models/equipamentoModel.js');
+const laboratorioModel = await import('../../../src/models/laboratorioModel.js');
+const service = await import('../../../src/services/equipamentoServices.js');
+
+describe('equipamentoServices', () => {
+  const coord = { id: 1, perfil: 'COORDENACAO' };
+  const tecSaude = { id: 2, perfil: 'TECNICO', area_id: 1 };
+  const tecSemArea = { id: 3, perfil: 'TECNICO', area_id: null };
+
+  describe('validateEquipamentoPayload', () => {
+    it('aplica defaults na criação e normaliza campos opcionais', () => {
+      const result = service.validateEquipamentoPayload(
+        { nome: '  Microscópio  ', descricao: '  Óptico  ', patrimonio: '  PAT-01 ' },
+        { isCreate: true },
+      );
+      expect(result).toEqual({
+        nome: 'Microscópio',
+        descricao: 'Óptico',
+        patrimonio: 'PAT-01',
+        quantidade: 1,
+        estado: 'OPERACIONAL',
+        bancada_id: null,
+      });
+    });
+
+    it('rejeita nome vazio, quantidade < 1 ou estado inválido', () => {
+      expect(() => service.validateEquipamentoPayload({ nome: '   ' }, { isCreate: true })).toThrow(
+        /nome é obrigatório/,
+      );
+      expect(() =>
+        service.validateEquipamentoPayload({ nome: 'PC', quantidade: 0, estado: 'OPERACIONAL' }),
+      ).toThrow(/quantidade/);
+      expect(() =>
+        service.validateEquipamentoPayload({ nome: 'PC', quantidade: 1, estado: 'QUEBRADO' }),
+      ).toThrow(/estado/);
+    });
+  });
+
+  describe('listEquipamentos', () => {
+    it('filtra por area_id do técnico e unidadeId', async () => {
+      equipamentoModel.findAll.mockResolvedValueOnce([]);
+      await service.listEquipamentos({ user: tecSaude, unidadeId: 2 });
+      expect(equipamentoModel.findAll).toHaveBeenCalledWith({
+        unidade_id: 2,
+        laboratorio_id: null,
+        estado: null,
+        area_id: 1,
+      });
+    });
+
+    it('bloqueia técnico sem área atribuída', async () => {
+      await expect(
+        service.listEquipamentos({ user: tecSemArea, unidadeId: 1 }),
+      ).rejects.toMatchObject({
+        status: 403,
+      });
+    });
+  });
+
+  describe('createEquipamento', () => {
+    it('cria equipamento no laboratório da mesma unidade e área', async () => {
+      laboratorioModel.findById.mockResolvedValueOnce({ id: 5, area_id: 1, unidade_id: 1 });
+      const created = { id: 10, nome: 'Osciloscópio', laboratorio_id: 5 };
+      equipamentoModel.create.mockResolvedValueOnce(created);
+
+      const res = await service.createEquipamento(
+        5,
+        { nome: 'Osciloscópio', quantidade: 2, patrimonio: 'PAT-100' },
+        tecSaude,
+        1,
+      );
+
+      expect(res).toBe(created);
+      expect(equipamentoModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          laboratorio_id: 5,
+          nome: 'Osciloscópio',
+          quantidade: 2,
+          patrimonio: 'PAT-100',
+          atualizado_por: 2,
+        }),
+      );
+    });
+
+    it('rejeita técnico tentando criar em laboratório de outra área (403)', async () => {
+      laboratorioModel.findById.mockResolvedValueOnce({ id: 5, area_id: 2, unidade_id: 1 });
+
+      await expect(service.createEquipamento(5, { nome: 'PC' }, tecSaude, 1)).rejects.toMatchObject(
+        { status: 403 },
+      );
+    });
+
+    it('retorna 409 quando patrimônio já existe (ER_DUP_ENTRY)', async () => {
+      laboratorioModel.findById.mockResolvedValueOnce({ id: 5, area_id: 1, unidade_id: 1 });
+      const dupErr = new Error('Duplicate');
+      dupErr.code = 'ER_DUP_ENTRY';
+      equipamentoModel.create.mockRejectedValueOnce(dupErr);
+
+      await expect(
+        service.createEquipamento(5, { nome: 'PC', patrimonio: 'PAT-1' }, coord, 1),
+      ).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
+  describe('updateEquipamento', () => {
+    it('atualiza equipamento existente', async () => {
+      equipamentoModel.findById.mockResolvedValueOnce({ id: 9, area_id: 1, unidade_id: 1 });
+      const updated = { id: 9, nome: 'PC Novo', estado: 'EM_MANUTENCAO' };
+      equipamentoModel.updateById.mockResolvedValueOnce(updated);
+
+      const res = await service.updateEquipamento(
+        9,
+        { nome: 'PC Novo', quantidade: 3, estado: 'EM_MANUTENCAO' },
+        coord,
+        1,
+      );
+      expect(res).toBe(updated);
+    });
+
+    it('retorna 404 se equipamento não existe na unidade', async () => {
+      equipamentoModel.findById.mockResolvedValueOnce(null);
+      await expect(
+        service.updateEquipamento(
+          99,
+          { nome: 'X', quantidade: 1, estado: 'OPERACIONAL' },
+          coord,
+          1,
+        ),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+  });
+
+  describe('deleteEquipamento', () => {
+    it('remove fisicamente quando não há ocorrências', async () => {
+      equipamentoModel.findById.mockResolvedValueOnce({ id: 9, area_id: 1, unidade_id: 1 });
+      equipamentoModel.hasOcorrencias.mockResolvedValueOnce(false);
+      equipamentoModel.deleteById.mockResolvedValueOnce(true);
+
+      const res = await service.deleteEquipamento(9, coord, 1);
+      expect(res).toMatchObject({ deleted: true, inactivated: false });
+      expect(equipamentoModel.deleteById).toHaveBeenCalledWith(9);
+    });
+
+    it('inativa logicamente para INATIVO quando há ocorrências registradas', async () => {
+      equipamentoModel.findById.mockResolvedValueOnce({ id: 9, area_id: 1, unidade_id: 1 });
+      equipamentoModel.hasOcorrencias.mockResolvedValueOnce(true);
+      equipamentoModel.inactivateById.mockResolvedValueOnce({ id: 9, estado: 'INATIVO' });
+
+      const res = await service.deleteEquipamento(9, tecSaude, 1);
+      expect(res).toMatchObject({
+        deleted: false,
+        inactivated: true,
+        equipamento: { id: 9, estado: 'INATIVO' },
+      });
+      expect(equipamentoModel.deleteById).not.toHaveBeenCalled();
+    });
+
+    it('faz fallback para inativação lógica se FK impedir DELETE', async () => {
+      equipamentoModel.findById.mockResolvedValueOnce({ id: 9, area_id: 1, unidade_id: 1 });
+      equipamentoModel.hasOcorrencias.mockResolvedValueOnce(false);
+      const fkErr = new Error('FK');
+      fkErr.code = 'ER_ROW_IS_REFERENCED_2';
+      equipamentoModel.deleteById.mockRejectedValueOnce(fkErr);
+      equipamentoModel.inactivateById.mockResolvedValueOnce({ id: 9, estado: 'INATIVO' });
+
+      const res = await service.deleteEquipamento(9, coord, 1);
+      expect(res).toMatchObject({ deleted: false, inactivated: true });
+    });
+  });
+});
