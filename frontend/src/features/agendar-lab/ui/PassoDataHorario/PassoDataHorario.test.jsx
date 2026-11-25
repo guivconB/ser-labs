@@ -148,7 +148,7 @@ describe('PassoDataHorario (W6, W7)', () => {
     expect(screen.getAllByText('Sugerido').length).toBe(2);
   });
 
-  it('TimelineDia exibe turnos, blocos ocupados, badge "Em análise" e botão de troca desabilitado', async () => {
+  it('TimelineDia exibe turnos, blocos ocupados e badge "Em análise", sem troca quando não habilitada', async () => {
     const dataValida = isoDateFromToday(6);
 
     render(
@@ -173,9 +173,37 @@ describe('PassoDataHorario (W6, W7)', () => {
     expect(screen.getByText('Anatomia Humana')).toBeInTheDocument();
     expect(screen.getByText('Em análise')).toBeInTheDocument();
 
-    const btnTroca = screen.getByRole('button', { name: /Solicitar troca/i });
-    expect(btnTroca).toBeDisabled();
-    expect(btnTroca).toHaveAttribute('title', 'Em breve');
+    expect(screen.queryByRole('button', { name: /Pedir troca/i })).not.toBeInTheDocument();
+  });
+
+  it('TimelineDia mostra ↻ Pedir troca só nos blocos permitidos e avisa qual foi escolhido', () => {
+    const onPedirTroca = jest.fn();
+    const confirmado = {
+      id: 70,
+      hora_inicio: '18:30',
+      hora_fim: '20:10',
+      disciplina: 'Redes',
+      docente_nome: 'Profa. Marina',
+      docente_id: 9,
+      status: 'APROVADA',
+    };
+    const pendente = { ...confirmado, id: 71, hora_inicio: '13:00', status: 'PENDENTE' };
+
+    render(
+      <TimelineDia
+        data={isoDateFromToday(6)}
+        ocupados={[confirmado, pendente]}
+        onPedirTroca={onPedirTroca}
+        podePedirTroca={(bloco) => bloco.status === 'APROVADA'}
+      />,
+    );
+
+    const botoes = screen.getAllByRole('button', { name: /Pedir troca/i });
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0]).toHaveAccessibleName('Pedir troca do horário 18:30 de Profa. Marina');
+
+    fireEvent.click(botoes[0]);
+    expect(onPedirTroca).toHaveBeenCalledWith(confirmado);
   });
 
   it('PainelDataHorario renderiza regras de prazos e legenda de turnos', () => {

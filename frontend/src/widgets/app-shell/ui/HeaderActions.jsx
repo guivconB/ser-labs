@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PERFIL_LABEL, PERMISSOES, hasPermission, useSession } from '@/entities/user';
 import { ROUTES } from '@/shared/config/routes.js';
+import { useTrocas } from '../model/useTrocas.js';
+import { TrocasNotificacoes } from './TrocasNotificacoes.jsx';
 
 function getInitials(nome = '') {
   const parts = String(nome).trim().split(/\s+/).filter(Boolean);
@@ -15,6 +17,9 @@ export function HeaderActions() {
   const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
   const containerRef = useRef(null);
+  // Pedidos de troca de horário entram no sino do Docente (a API de trocas é só dele)
+  const ehDocente = user?.perfil === 'DOCENTE';
+  const trocas = useTrocas(ehDocente);
 
   const unidades = Array.isArray(user?.unidades) ? user.unidades : [];
   const activeUnit =
@@ -24,6 +29,9 @@ export function HeaderActions() {
     null;
 
   const toggleMenu = (menuName) => {
+    if (menuName === 'notificacoes' && openMenu !== 'notificacoes' && ehDocente) {
+      trocas.recarregar();
+    }
     setOpenMenu((prev) => (prev === menuName ? null : menuName));
   };
 
@@ -177,7 +185,11 @@ export function HeaderActions() {
           <button
             type="button"
             className="app-shell__icon-btn"
-            aria-label="Notificações"
+            aria-label={
+              trocas.totalPendentes > 0
+                ? `Notificações (${trocas.totalPendentes} ${trocas.totalPendentes === 1 ? 'pedido' : 'pedidos'} de troca)`
+                : 'Notificações'
+            }
             aria-expanded={openMenu === 'notificacoes'}
             aria-haspopup="dialog"
             onClick={() => toggleMenu('notificacoes')}
@@ -197,15 +209,28 @@ export function HeaderActions() {
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
+            {trocas.totalPendentes > 0 && (
+              <span className="app-shell__badge" aria-hidden="true">
+                {trocas.totalPendentes > 9 ? '9+' : trocas.totalPendentes}
+              </span>
+            )}
           </button>
 
           {openMenu === 'notificacoes' && (
-            <div className="app-shell__dropdown" role="dialog" aria-label="Notificações">
+            <div
+              className={`app-shell__dropdown${ehDocente ? ' app-shell__dropdown--trocas' : ''}`}
+              role="dialog"
+              aria-label="Notificações"
+            >
               <h3 className="app-shell__dropdown-title">Notificações</h3>
-              <p className="app-shell__dropdown-text">
-                Você está em dia! Avisos sobre aprovação de reservas e lembretes de aula aparecerão
-                aqui.
-              </p>
+              {ehDocente ? (
+                <TrocasNotificacoes trocas={trocas} />
+              ) : (
+                <p className="app-shell__dropdown-text">
+                  Você está em dia! Avisos sobre aprovação de reservas e lembretes de aula
+                  aparecerão aqui.
+                </p>
+              )}
             </div>
           )}
         </div>

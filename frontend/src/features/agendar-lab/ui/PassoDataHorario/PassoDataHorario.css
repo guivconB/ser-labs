@@ -429,3 +429,82 @@
   color: var(--color-text-muted);
   line-height: 1.5;
 }
+
+/* Troca de horário (↻ nos blocos confirmados de outros professores) */
+.timeline-dia__header {
+  flex-wrap: wrap;
+}
+
+.timeline-dia__swap-hint {
+  margin: 0;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted);
+}
+
+.timeline-dia__slot {
+  gap: 8px;
+}
+
+.timeline-dia__slot-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pedir-troca {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.pedir-troca:focus {
+  outline: none;
+}
+
+.pedir-troca__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pedir-troca__titulo {
+  margin: 0;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
+}
+
+.pedir-troca__alvo,
+.pedir-troca__ajuda {
+  margin: 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted);
+}
+
+.pedir-troca__alvo strong {
+  color: var(--color-text);
+}
+
+.pedir-troca__campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pedir-troca__acoes {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .pedir-troca__campos {
+    grid-template-columns: 1fr;
+  }
+}

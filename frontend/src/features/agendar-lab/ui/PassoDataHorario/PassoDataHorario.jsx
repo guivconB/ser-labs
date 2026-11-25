@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getDisponibilidadeDia } from '@/entities/reserva';
+import { getUser } from '@/shared/lib';
+import { FormPedirTroca } from './FormPedirTroca.jsx';
 import { SeletorData } from './SeletorData.jsx';
 import { SeletorHorarios } from './SeletorHorarios.jsx';
 import { TimelineDia } from './TimelineDia.jsx';
@@ -18,6 +20,16 @@ export function PassoDataHorario({
   const data = rascunho?.data;
   const [ocupadosLocal, setOcupadosLocal] = useState([]);
   const [erroLocal, setErroLocal] = useState(null);
+  const [trocaAlvo, setTrocaAlvo] = useState(null);
+  const usuario = getUser();
+  const ehDocente = usuario?.perfil === 'DOCENTE';
+
+  // Só dá para pedir o horário confirmado de outro professor
+  const podePedirTroca = (bloco) =>
+    ehDocente &&
+    bloco?.status === 'APROVADA' &&
+    bloco?.id != null &&
+    Number(bloco.docente_id) !== Number(usuario?.id);
 
   const usarProp = ocupadosProp !== undefined;
   const ocupados = usarProp ? ocupadosProp : ocupadosLocal;
@@ -69,7 +81,23 @@ export function PassoDataHorario({
 
       {/* Timeline de Ocupação do Dia abaixo da seleção */}
       {data && (
-        <TimelineDia data={data} ocupados={ocupados} gruposSelecionados={rascunho?.grupos || []} />
+        <TimelineDia
+          data={data}
+          ocupados={ocupados}
+          gruposSelecionados={rascunho?.grupos || []}
+          onPedirTroca={ehDocente ? setTrocaAlvo : undefined}
+          podePedirTroca={podePedirTroca}
+        />
+      )}
+
+      {trocaAlvo && trocaAlvo.data === data && (
+        <FormPedirTroca
+          key={trocaAlvo.id}
+          alvo={trocaAlvo}
+          rascunho={rascunho}
+          agora={agora}
+          onFechar={() => setTrocaAlvo(null)}
+        />
       )}
     </div>
   );
