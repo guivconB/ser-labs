@@ -205,7 +205,7 @@ const router = express.Router();
  *         multipart/form-data:
  *           schema:
  *             type: object
- *             required: [laboratorio_id, curso, qtd_alunos, horarios]
+ *             required: [laboratorio_id, horarios]
  *             properties:
  *               laboratorio_id: { type: integer }
  *               turma_id: { type: integer, nullable: true }

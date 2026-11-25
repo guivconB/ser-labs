@@ -807,6 +807,34 @@ describe('API /api/users', () => {
         .post('/api/users/import')
         .set('Authorization', bearer(DOCENTE))
         .expect(403);
+
+      const invalidType = await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach('arquivo', Buffer.from('pdf', 'utf8'), {
+          filename: 'usuarios.pdf',
+          contentType: 'application/pdf',
+        })
+        .expect(400);
+      expect(invalidType.body.error).toBe('O arquivo deve estar no formato CSV (.csv)');
+
+      const matriculaLonga = 'M'.repeat(31);
+      const resMatricula = await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach(
+          'arquivo',
+          Buffer.from(
+            `nome,email,perfil,matricula\nAna,ana@serlabs.edu.br,DOCENTE,${matriculaLonga}`,
+            'utf8',
+          ),
+          { filename: 'matricula.csv', contentType: 'text/csv' },
+        )
+        .expect(200);
+      expect(resMatricula.body.criados).toBe(0);
+      expect(resMatricula.body.erros).toEqual([
+        { linha: 2, motivo: 'matricula deve ter até 30 caracteres' },
+      ]);
     });
   });
 });
