@@ -1,4 +1,4 @@
-import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
+import { calcularJanelaPeriodo, fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as relatorioModel from '../models/relatorioModel.js';
 
 export const CAPACIDADE_HORAS_MES_POR_LAB = 160;
@@ -52,10 +52,8 @@ export function parseFiltrosRelatorio(query = {}, now = null, timezone = null) {
 
 // Primeiro e último mês (AAAA-MM) da janela que termina em mes_ano
 export function descreverPeriodo(mes_ano, meses = 1) {
-  const [ano, mes] = mes_ano.split('-').map(Number);
-  const indiceInicio = ano * 12 + (mes - 1) - (meses - 1);
-  const inicio = `${Math.floor(indiceInicio / 12)}-${String((indiceInicio % 12) + 1).padStart(2, '0')}`;
-  return { inicio, fim: mes_ano, meses };
+  const { inicio, fim, meses: total } = calcularJanelaPeriodo(mes_ano, meses);
+  return { inicio, fim, meses: total };
 }
 
 export function nomeArquivoCsv(mes_ano, meses = 1) {

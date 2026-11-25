@@ -53,7 +53,7 @@ export function RelatoriosOcupacao() {
       .then(([dadosOcupacao, dadosMetricas]) => {
         if (!ativo) return;
         setResultado({ key: requestKey, dados: dadosOcupacao });
-        if (dadosMetricas) setMetricas(dadosMetricas);
+        setMetricas(dadosMetricas);
       })
       .catch((error) => {
         if (!ativo) return;
@@ -83,7 +83,9 @@ export function RelatoriosOcupacao() {
   const carregando = resultado?.key !== requestKey;
   const erro = carregando ? null : resultado?.erro;
   const relatorio = carregando ? null : resultado?.dados;
-  const janela = descreverJanela(mesAno, periodoMeses);
+  const janela = relatorio?.periodo?.fim
+    ? descreverJanela(relatorio.periodo.fim, relatorio.periodo.meses ?? periodoMeses)
+    : descreverJanela(mesAno, periodoMeses);
 
   return (
     <section className="relatorios-ocupacao" aria-labelledby="titulo-relatorios">

@@ -22,7 +22,7 @@ jest.mock('@/entities/relatorio', () => ({
   ),
   exportarRelatorio: jest.fn(() => Promise.resolve(true)),
   PERIODOS_RELATORIO: [1, 3, 6],
-  descreverJanela: jest.requireActual('@/entities/relatorio/model/periodo.js').descreverJanela,
+  descreverJanela: jest.requireActual('@/entities/relatorio').descreverJanela,
 }));
 
 function renderWidget() {
@@ -91,5 +91,20 @@ describe('RelatoriosOcupacao', () => {
         expect.objectContaining({ area: 'TODAS' }),
       );
     });
+  });
+
+  it('prefere relatorio.periodo da API e limpa métricas quando /metricas falha', async () => {
+    relatorioApi.getRelatorioOcupacao.mockResolvedValueOnce({
+      periodo: { inicio: '2026-08', fim: '2026-10', meses: 3 },
+      ocupacaoGeral: { percentual: 60, saude: 70, tecnologia: 50 },
+      horasReservadas: 300,
+      docentesTop: [{ nome: 'Prof. Teste', horas: 40 }],
+      horariosPico: [{ horario: '08:00 - 10:00', solicitacoes: 12 }],
+    });
+    relatorioApi.getMetricas.mockRejectedValueOnce(new Error('Falha em métricas'));
+
+    renderWidget();
+    expect(await screen.findByText('ago/2026 a out/2026')).toBeInTheDocument();
+    expect(screen.queryByText('Taxa de aprovação')).not.toBeInTheDocument();
   });
 });

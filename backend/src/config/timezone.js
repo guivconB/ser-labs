@@ -55,3 +55,25 @@ export function fromISOInTimezone(text, tzOrContext = null) {
 export function fromSQLInTimezone(text, tzOrContext = null) {
   return DateTime.fromSQL(String(text), { zone: resolveTimezone(tzOrContext) });
 }
+
+/**
+ * Calcula a janela de meses [inicio, fim] e os limites SQL [inicioSql, fimExclusivoSql)
+ * em UTC a partir do mês final (`yyyy-MM`) e da quantidade de meses.
+ */
+export function calcularJanelaPeriodo(mesAno, meses = 1) {
+  const base = DateTime.fromFormat(String(mesAno), 'yyyy-MM', { zone: 'utc' });
+  if (!base.isValid) {
+    throw new Error(`mes_ano inválido: ${mesAno}`);
+  }
+  const total = Number.isInteger(Number(meses)) && Number(meses) > 0 ? Number(meses) : 1;
+  const inicioDt = base.minus({ months: total - 1 });
+  const fimExclusivoDt = base.plus({ months: 1 });
+
+  return {
+    inicio: inicioDt.toFormat('yyyy-MM'),
+    fim: base.toFormat('yyyy-MM'),
+    meses: total,
+    inicioSql: inicioDt.startOf('month').toISODate(),
+    fimExclusivoSql: fimExclusivoDt.startOf('month').toISODate(),
+  };
+}

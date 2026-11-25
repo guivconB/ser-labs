@@ -35,6 +35,35 @@ const router = express.Router();
  *     responses:
  *       '200':
  *         description: Indicadores de ocupação, horas reservadas, top docentes e horários de pico
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 periodo:
+ *                   type: object
+ *                   properties:
+ *                     inicio:
+ *                       type: string
+ *                       example: '2026-09'
+ *                     fim:
+ *                       type: string
+ *                       example: '2026-11'
+ *                     meses:
+ *                       type: integer
+ *                       example: 3
+ *                 ocupacaoGeral:
+ *                   type: object
+ *                 horasReservadas:
+ *                   type: number
+ *                 docentesTop:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 horariosPico:
+ *                   type: array
+ *                   items:
+ *                     type: object
  *       '400':
  *         description: Filtro inválido
  *       '401':

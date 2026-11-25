@@ -208,6 +208,19 @@ describe('Integração: relatórios no MySQL', () => {
     expect(csv.text).toContain('2031-08-05');
   });
 
+  it('métricas com periodo_meses=3 agregam os meses da janela', async () => {
+    const res = await comoCoordenacao(
+      request(app).get('/api/relatorios/metricas?area_codigo=TI&mes_ano=2031-08&periodo_meses=3'),
+    ).expect(200);
+
+    expect(res.body).toEqual({
+      porStatus: { APROVADA: 2, PENDENTE: 1, REJEITADA: 1, CANCELADA: 1 },
+      taxaAprovacao: 40,
+      taxaRejeicao: 20,
+      tempoMedioAprovacaoHoras: 3,
+    });
+  });
+
   it('recusa filtros inválidos com 400', async () => {
     await comoCoordenacao(request(app).get('/api/relatorios/metricas?mes_ano=2031-13')).expect(400);
     await comoCoordenacao(request(app).get('/api/relatorios/metricas?area_codigo=XYZ')).expect(400);

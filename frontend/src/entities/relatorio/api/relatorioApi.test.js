@@ -111,4 +111,33 @@ describe('relatorioApi (backend real)', () => {
     await getMetricas({ mesAno: '2026-11', periodoMeses: 1 });
     expect(globalThis.fetch.mock.calls.at(-1)[0]).not.toContain('periodo_meses');
   });
+
+  it('exportarRelatorio com periodoMeses = 3 envia periodo_meses=3 e nomeia arquivo com a faixa', async () => {
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      blob: async () => new Blob(['col1;col2\nval1;val2']),
+    });
+    const appendSpy = jest.spyOn(document.body, 'appendChild');
+    const originalCreateObjectURL = window.URL.createObjectURL;
+    const originalRevokeObjectURL = window.URL.revokeObjectURL;
+    window.URL.createObjectURL = jest.fn(() => 'blob:mock-csv-url');
+    window.URL.revokeObjectURL = jest.fn();
+
+    try {
+      const ok = await exportarRelatorio({ area: 'SAUDE', mesAno: '2026-11', periodoMeses: 3 });
+      expect(ok).toBe(true);
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining(
+          '/api/relatorios/exportar?area=SAUDE&mes_ano=2026-11&periodo_meses=3',
+        ),
+        expect.any(Object),
+      );
+      const link = appendSpy.mock.calls.at(-1)[0];
+      expect(link.download).toBe('relatorio-reservas-2026-09-a-2026-11.csv');
+    } finally {
+      window.URL.createObjectURL = originalCreateObjectURL;
+      window.URL.revokeObjectURL = originalRevokeObjectURL;
+    }
+  });
 });

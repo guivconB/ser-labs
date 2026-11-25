@@ -26,4 +26,18 @@ describe('periodo do relatório', () => {
     expect(nomeArquivoRelatorio('2026-11', 1)).toBe('relatorio-reservas-2026-11.csv');
     expect(nomeArquivoRelatorio('2026-11', 6)).toBe('relatorio-reservas-2026-06-a-2026-11.csv');
   });
+
+  it('lida com mesAno ou meses inválidos sem gerar NaN ou undefined', () => {
+    expect(primeiroMesDaJanela('invalido', 3)).toBe('');
+    expect(primeiroMesDaJanela('2026-13', 3)).toBe('');
+    expect(primeiroMesDaJanela('2026-11', 0)).toBe('2026-11');
+    expect(primeiroMesDaJanela('2026-11', 'abc')).toBe('2026-11');
+
+    expect(descreverJanela('invalido', 3)).toBe('');
+    expect(descreverJanela('2026-13', 3)).toBe('');
+    expect(descreverJanela('2026-11', -2)).toBe('nov/2026');
+
+    expect(nomeArquivoRelatorio('invalido', 3)).toBe('relatorio-reservas-mes.csv');
+    expect(nomeArquivoRelatorio('2026-11', 'abc')).toBe('relatorio-reservas-2026-11.csv');
+  });
 });

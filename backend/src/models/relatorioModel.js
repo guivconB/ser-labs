@@ -1,17 +1,11 @@
 import { query } from '../config/db.js';
+import { calcularJanelaPeriodo } from '../config/timezone.js';
 
 // Converte o mês final e a quantidade de meses em um intervalo de datas [início, fim).
 // Ex.: mes_ano '2026-11' e meses 3 => ['2026-09-01', '2026-12-01'].
 export function intervaloDoPeriodo(mes_ano, meses = 1) {
-  const [ano, mes] = String(mes_ano).split('-').map(Number);
-  const total = Number.isInteger(meses) && meses > 0 ? meses : 1;
-  const primeiroDia = (indiceMes) => {
-    const a = ano + Math.floor(indiceMes / 12);
-    const m = (((indiceMes % 12) + 12) % 12) + 1;
-    return `${a}-${String(m).padStart(2, '0')}-01`;
-  };
-  const indiceFinal = mes - 1;
-  return [primeiroDia(indiceFinal - total + 1), primeiroDia(indiceFinal + 1)];
+  const { inicioSql, fimExclusivoSql } = calcularJanelaPeriodo(mes_ano, meses);
+  return [inicioSql, fimExclusivoSql];
 }
 
 export async function getHorasPorArea({ mes_ano, meses = 1, unidade_id }) {
