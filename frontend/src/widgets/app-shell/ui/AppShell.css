@@ -300,6 +300,149 @@
   padding: 32px clamp(16px, 4vw, 48px) 64px;
 }
 
+/* Sino: contador de pedidos de troca e lista do Docente */
+.app-shell__icon-btn {
+  position: relative;
+}
+
+.app-shell__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-deep);
+  color: var(--color-surface);
+  font-size: calc(11px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.app-shell__dropdown--trocas {
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+}
+
+.trocas-sino {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.trocas-sino__secao {
+  margin: 0 0 8px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.trocas-sino__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trocas-sino__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.trocas-sino__item--resumo {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+.trocas-sino__texto,
+.trocas-sino__mensagem,
+.trocas-sino__confirmar {
+  margin: 0;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  line-height: 1.45;
+}
+
+.trocas-sino__mensagem {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.trocas-sino__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.trocas-sino__confirmar {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.trocas-sino__status {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+}
+
+.trocas-sino__status--pendente {
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
+}
+
+.trocas-sino__status--aceita {
+  background: var(--color-status-free-bg);
+  color: var(--color-status-free-text);
+}
+
+.trocas-sino__status--recusada {
+  background: var(--color-status-busy-bg);
+  color: var(--color-status-busy-text);
+}
+
+.trocas-sino__status--encerrada {
+  background: var(--color-status-muted-bg);
+  color: var(--color-status-muted-text);
+}
+
+.trocas-sino__aviso {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+}
+
+.trocas-sino__aviso--ok {
+  background: var(--color-status-free-bg);
+  color: var(--color-status-free-text);
+}
+
+.trocas-sino__aviso--erro {
+  background: var(--color-status-busy-bg);
+  color: var(--color-status-busy-text);
+}
+
+.trocas-sino__erro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 @media (max-width: 900px) {
   .app-shell__header {
     flex-wrap: wrap;

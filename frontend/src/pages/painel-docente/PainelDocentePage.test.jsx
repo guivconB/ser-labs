@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
@@ -9,6 +9,12 @@ import { isoDateFromToday } from '@/shared/lib/date.js';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelDocentePage } from './PainelDocentePage.jsx';
+
+jest.mock('@/entities/troca', () => ({
+  ...jest.requireActual('@/entities/troca/model/labels.js'),
+  getTrocas: jest.fn().mockResolvedValue([]),
+  responderTroca: jest.fn(),
+}));
 
 const DOCENTE = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' };
 
@@ -446,6 +452,21 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     await waitFor(() => {
       expect(screen.getByText('Esta aula já foi finalizada.')).toBeInTheDocument();
       expect(spyGetMinhas).toHaveBeenCalled();
+    });
+  });
+
+  it('recarrega agendamentos ao receber o evento serlabs:troca-aceita', async () => {
+    const spyGetMinhas = jest.spyOn(reservaApi, 'getMinhasReservas');
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+    const chamadasIniciais = spyGetMinhas.mock.calls.length;
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('serlabs:troca-aceita'));
+    });
+
+    await waitFor(() => {
+      expect(spyGetMinhas.mock.calls.length).toBeGreaterThan(chamadasIniciais);
     });
   });
 });
