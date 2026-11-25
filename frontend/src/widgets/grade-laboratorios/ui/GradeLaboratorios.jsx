@@ -19,6 +19,7 @@ import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
 import { LaboratorioModal } from './LaboratorioModal.jsx';
+import { EquipamentosModal } from './EquipamentosModal.jsx';
 import './GradeLaboratorios.css';
 
 const SITUACAO_ATIVOS = 'ATIVOS';
@@ -56,6 +57,7 @@ export function GradeLaboratorios() {
 
   const [modalAberto, setModalAberto] = useState(false);
   const [emEdicao, setEmEdicao] = useState(null);
+  const [labEquipamentos, setLabEquipamentos] = useState(null);
   const [paraDesativar, setParaDesativar] = useState(null);
   const [paraReativar, setParaReativar] = useState(null);
   const [processando, setProcessando] = useState(false);
@@ -263,6 +265,16 @@ export function GradeLaboratorios() {
                         Editar
                       </Button>
                     )}
+                    {podeGerenciar && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setLabEquipamentos(laboratorio)}
+                        aria-label={`Equipamentos de ${laboratorio.nome}`}
+                      >
+                        Equipamentos
+                      </Button>
+                    )}
                     {podeExcluir && laboratorio.ativo && (
                       <Button
                         variant="danger"
@@ -315,6 +327,14 @@ export function GradeLaboratorios() {
           areas={areas}
           areasErro={areasErro}
           onSuccess={recarregar}
+        />
+      )}
+
+      {podeGerenciar && (
+        <EquipamentosModal
+          open={Boolean(labEquipamentos)}
+          onClose={() => setLabEquipamentos(null)}
+          laboratorio={labEquipamentos}
         />
       )}
 

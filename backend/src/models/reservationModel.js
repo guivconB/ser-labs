@@ -172,11 +172,11 @@ export async function create(
   }
 
   if (pap) {
-    if (pap.conteudo) {
+    if (pap.conteudo || pap.storage_key) {
       await connection.execute(
         `INSERT INTO paps
-            (reserva_id, codigo, descricao, nome_arquivo, mime_type, tamanho_bytes, conteudo)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            (reserva_id, codigo, descricao, nome_arquivo, mime_type, tamanho_bytes, storage_key, storage_provider, conteudo)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           result.insertId,
           pap.codigo ?? null,
@@ -184,7 +184,9 @@ export async function create(
           pap.nome_arquivo ?? null,
           pap.mime_type ?? null,
           pap.tamanho_bytes ?? null,
-          pap.conteudo,
+          pap.storage_key ?? null,
+          pap.storage_provider ?? null,
+          pap.conteudo ?? null,
         ],
       );
     } else {
@@ -530,7 +532,7 @@ export async function findMine(docenteId, periodo, now = null, options = {}) {
 export async function findPapFile(id, unidadeId = undefined) {
   if (unidadeId !== undefined && unidadeId !== null) {
     const rows = await query(
-      `SELECT p.conteudo, p.mime_type, p.nome_arquivo, r.docente_id, r.unidade_id, l.area_id
+      `SELECT p.conteudo, p.storage_key, p.storage_provider, p.mime_type, p.nome_arquivo, r.docente_id, r.unidade_id, l.area_id
        FROM paps p JOIN reservas r ON r.id = p.reserva_id
        JOIN laboratorios l ON l.id = r.laboratorio_id
        WHERE p.reserva_id = ? AND r.unidade_id = ?`,
@@ -539,7 +541,7 @@ export async function findPapFile(id, unidadeId = undefined) {
     return rows[0] ?? null;
   }
   const rows = await query(
-    `SELECT p.conteudo, p.mime_type, p.nome_arquivo, r.docente_id, l.area_id
+    `SELECT p.conteudo, p.storage_key, p.storage_provider, p.mime_type, p.nome_arquivo, r.docente_id, l.area_id
      FROM paps p JOIN reservas r ON r.id = p.reserva_id
      JOIN laboratorios l ON l.id = r.laboratorio_id
      WHERE p.reserva_id = ?`,

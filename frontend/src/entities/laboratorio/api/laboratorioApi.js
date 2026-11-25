@@ -121,3 +121,32 @@ export async function removerFotoLaboratorio(id) {
   const response = await del(`${LABORATORIOS_ENDPOINT}/${encodeURIComponent(id)}/foto`);
   return extrairData(response);
 }
+
+// GET /api/laboratorios/:id/equipamentos
+export async function getEquipamentosLaboratorio(laboratorioId) {
+  const response = await get(
+    `${LABORATORIOS_ENDPOINT}/${encodeURIComponent(laboratorioId)}/equipamentos`,
+  );
+  const lista = extrairData(response);
+  return Array.isArray(lista) ? lista : [];
+}
+
+// POST /api/laboratorios/:id/equipamentos (Técnico e Coordenação)
+export async function criarEquipamento(laboratorioId, dados) {
+  const response = await post(
+    `${LABORATORIOS_ENDPOINT}/${encodeURIComponent(laboratorioId)}/equipamentos`,
+    dados,
+  );
+  return extrairData(response);
+}
+
+// PUT /api/equipamentos/:id (Técnico e Coordenação)
+export async function atualizarEquipamento(id, dados) {
+  const response = await put(`/api/equipamentos/${encodeURIComponent(id)}`, dados);
+  return extrairData(response);
+}
+
+// DELETE /api/equipamentos/:id (Técnico e Coordenação)
+export async function removerEquipamento(id) {
+  return del(`/api/equipamentos/${encodeURIComponent(id)}`);
+}

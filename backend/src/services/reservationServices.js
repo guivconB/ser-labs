@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { withTransaction } from '../config/db.js';
 import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as notificationOutboxModel from '../models/notificationOutboxModel.js';
 import * as reservationModel from '../models/reservationModel.js';
 import * as turmaModel from '../models/turmaModel.js';
+import * as notificacaoService from './notificacaoService.js';
+import * as storageService from './storageService.js';
 
 // Cada mudança de estado da reserva grava um evento na outbox, na mesma transação. Quem envia
 // o email é o notificationService, que lê a outbox depois do commit.
@@ -380,29 +383,64 @@ export async function createReservation({
   );
   validateReservationTimes(horarios, rules, new Date(), timezone);
 
-  return await withTransaction(async (connection) => {
-    const targetUnidadeId = rules.unidade_id ?? unidade_id;
-    const payload = {
-      docente_id,
-      laboratorio_id,
-      ...fields,
-      qtd_alunos: resolvedQtdAlunos,
-      observacao: observacao ?? null,
-      horarios: createReservationBlocks(horarios, rules, resolvedQtdAlunos, timezone),
+  let uploadedStorageKey = null;
+  if (fields.pap?.conteudo) {
+    const ext =
+      fields.pap.mime_type === 'application/pdf'
+        ? 'pdf'
+        : fields.pap.mime_type === 'image/png'
+          ? 'png'
+          : 'jpg';
+    const key = `paps/${docente_id}/${Date.now()}-${randomUUID()}.${ext}`;
+    const stored = await storageService.uploadFile({
+      key,
+      buffer: fields.pap.conteudo,
+      contentType: fields.pap.mime_type,
+    });
+    uploadedStorageKey = stored.key;
+    fields.pap = {
+      ...fields.pap,
+      storage_key: stored.key,
+      storage_provider: stored.provider,
+      conteudo: stored.buffer,
     };
-    if (turma_id != null) payload.turma_id = turma_id;
-    if (targetUnidadeId !== undefined) payload.unidade_id = targetUnidadeId;
-    if (timezone) payload.timezone = timezone;
+  }
 
-    const reservation = await reservationModel.create(connection, payload);
+  try {
+    return await withTransaction(async (connection) => {
+      const targetUnidadeId = rules.unidade_id ?? unidade_id;
+      const payload = {
+        docente_id,
+        laboratorio_id,
+        ...fields,
+        qtd_alunos: resolvedQtdAlunos,
+        observacao: observacao ?? null,
+        horarios: createReservationBlocks(horarios, rules, resolvedQtdAlunos, timezone),
+      };
+      if (turma_id != null) payload.turma_id = turma_id;
+      if (targetUnidadeId !== undefined) payload.unidade_id = targetUnidadeId;
+      if (timezone) payload.timezone = timezone;
 
-    await notificationOutboxModel.insert(
-      connection,
-      reservationEvent('RESERVATION_REQUESTED', reservation.id, docente_id),
-    );
+      const reservation = await reservationModel.create(connection, payload);
 
-    return reservation;
-  });
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_REQUESTED', reservation.id, docente_id),
+      );
+      await notificacaoService.notificarReservaSolicitada(connection, {
+        reservation,
+        area_id: rules.area_id,
+        unidade_id: targetUnidadeId,
+      });
+
+      return reservation;
+    });
+  } catch (error) {
+    if (uploadedStorageKey) {
+      await storageService.deleteFile(uploadedStorageKey).catch(() => {});
+    }
+    throw error;
+  }
 }
 
 export async function getReservations(filters = {}) {
@@ -444,6 +482,10 @@ export async function approveReservation(id, user, justification = null, unidade
         connection,
         reservationEvent('RESERVATION_APPROVED', id, actorId),
       );
+      await notificacaoService.notificarStatusReserva(connection, {
+        reservationId: id,
+        status: 'APROVADA',
+      });
     }
 
     return approved;
@@ -482,6 +524,11 @@ export async function rejectReservation(id, user, justification = null, unidadeI
         connection,
         reservationEvent('RESERVATION_REJECTED', id, actorId, { justification: trimmed }),
       );
+      await notificacaoService.notificarStatusReserva(connection, {
+        reservationId: id,
+        status: 'REJEITADA',
+        justificativa: trimmed,
+      });
     }
 
     return rejected;
@@ -511,6 +558,10 @@ export async function cancelReservation(id, user, now = null, unidadeId = undefi
         connection,
         reservationEvent('RESERVATION_CANCELLED', id, actorId),
       );
+      await notificacaoService.notificarStatusReserva(connection, {
+        reservationId: id,
+        status: 'CANCELADA',
+      });
     }
 
     return cancelled;
@@ -535,7 +586,17 @@ export async function getMine(docenteId, periodo = 'proximas', now = null, optio
   return await reservationModel.findMine(docenteId, periodo, now ?? nowInTimezone(timezone));
 }
 
-export const getPapFile = (id, unidadeId = undefined) =>
-  unidadeId !== undefined
-    ? reservationModel.findPapFile(id, unidadeId)
-    : reservationModel.findPapFile(id);
+export async function getPapFile(id, unidadeId = undefined) {
+  const pap =
+    unidadeId !== undefined
+      ? await reservationModel.findPapFile(id, unidadeId)
+      : await reservationModel.findPapFile(id);
+  if (!pap) return null;
+  if (pap.conteudo) return pap;
+  if (pap.storage_key) {
+    const buffer = await storageService.getFile(pap.storage_key);
+    if (!buffer) return null;
+    return { ...pap, conteudo: buffer };
+  }
+  return pap;
+}

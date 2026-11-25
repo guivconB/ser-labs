@@ -118,25 +118,29 @@ export async function updateById(id, { nome, localizacao = null, capacidade, des
   return await findById(id);
 }
 
-export async function saveFoto(id, { foto_url, foto_blob, foto_mime }) {
-  await query('UPDATE laboratorios SET foto_url = ?, foto_blob = ?, foto_mime = ? WHERE id = ?', [
-    foto_url,
-    foto_blob,
-    foto_mime,
-    id,
-  ]);
+export async function saveFoto(
+  id,
+  { foto_url, foto_blob, foto_mime, foto_storage_key = null, foto_storage_provider = null },
+) {
+  await query(
+    'UPDATE laboratorios SET foto_url = ?, foto_blob = ?, foto_mime = ?, foto_storage_key = ?, foto_storage_provider = ? WHERE id = ?',
+    [foto_url, foto_blob, foto_mime, foto_storage_key, foto_storage_provider, id],
+  );
 
   return await findById(id);
 }
 
 export async function findFoto(id) {
-  const rows = await query('SELECT foto_blob, foto_mime FROM laboratorios WHERE id = ?', [id]);
+  const rows = await query(
+    'SELECT foto_blob, foto_mime, foto_storage_key, foto_storage_provider FROM laboratorios WHERE id = ?',
+    [id],
+  );
   return rows[0] ?? null;
 }
 
 export async function removeFoto(id) {
   await query(
-    'UPDATE laboratorios SET foto_url = NULL, foto_blob = NULL, foto_mime = NULL WHERE id = ?',
+    'UPDATE laboratorios SET foto_url = NULL, foto_blob = NULL, foto_mime = NULL, foto_storage_key = NULL, foto_storage_provider = NULL WHERE id = ?',
     [id],
   );
 

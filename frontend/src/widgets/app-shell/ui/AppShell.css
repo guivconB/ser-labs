@@ -442,6 +442,103 @@
   gap: 8px;
 }
 
+.notificacoes-sino {
+  margin-top: 8px;
+}
+
+.notificacoes-sino__barra {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+.notificacoes-sino__link-btn {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  color: var(--color-primary);
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.notificacoes-sino__link-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.notificacoes-sino__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.notificacoes-sino__item {
+  width: 100%;
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.notificacoes-sino__item--nao-lida {
+  background: var(--color-surface-alt, var(--color-bg-subtle));
+  border-color: var(--color-primary);
+}
+
+.notificacoes-sino__item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.notificacoes-sino__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notificacoes-sino__titulo {
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.notificacoes-sino__ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.notificacoes-sino__mensagem {
+  margin: 0;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted);
+}
+
+.notificacoes-sino__erro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  color: var(--color-status-busy-text);
+}
+
 @media (max-width: 1080px) {
   .app-shell__header {
     flex-wrap: wrap;

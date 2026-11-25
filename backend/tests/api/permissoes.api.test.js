@@ -60,6 +60,12 @@ const MATRIZ = {
   'GET /api/laboratorios/:id/foto': PUBLICA, // usada direto em <img>, sem token
   'POST /api/laboratorios/:id/foto': ['TECNICO', 'COORDENACAO'],
   'DELETE /api/laboratorios/:id/foto': ['TECNICO', 'COORDENACAO'],
+  'GET /api/laboratorios/:id/equipamentos': LOGADO,
+  'POST /api/laboratorios/:id/equipamentos': ['TECNICO', 'COORDENACAO'],
+
+  'GET /api/equipamentos': ['TECNICO', 'COORDENACAO'],
+  'PUT /api/equipamentos/:id': ['TECNICO', 'COORDENACAO'],
+  'DELETE /api/equipamentos/:id': ['TECNICO', 'COORDENACAO'],
 
   'POST /api/reservations': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
   'GET /api/reservations': ['TECNICO', 'COORDENACAO'],
@@ -94,6 +100,10 @@ const MATRIZ = {
   'POST /api/lgpd/consentimentos': LOGADO_COM_SENHA_PENDENTE,
   'GET /api/lgpd/meus-dados': LOGADO,
   'DELETE /api/lgpd/meus-dados': LOGADO,
+
+  'GET /api/notificacoes': LOGADO,
+  'PATCH /api/notificacoes/marcar-todas-lidas': LOGADO,
+  'PATCH /api/notificacoes/:id': LOGADO,
 };
 
 const BANCO_DESLIGADO = 'banco desligado no teste de permissões';
