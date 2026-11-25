@@ -537,7 +537,7 @@ criarEquipamento / atualizarEquipamento / excluirEquipamento     /api/equipament
 | I0  | **Desenho no Figma**                                                                                                                                                     | Frames novos                           |  —   |          —           |
 | I1  | Lista de laboratórios por área (`SegmentedControl` + `DataTable`), com busca e filtro ativo/inativo                                                                      | Tela `/painel/tecnico/laboratorios`    |  M   |     B2, U6, U14      |
 | I2  | Modal criar/editar laboratório (área travada na edição, contador de 2000 caracteres, `Switch` ativo) e excluir (só Coordenação)                                          | Form validado                          |  M   | I1, U3, U4, U10, U16 |
-| I3  | Equipamentos de um laboratório: lista, criar/editar/excluir, badge de estado                                                                                             | Seção dentro do detalhe do laboratório |  M   |        I2, U7        |
+| I3  | ✅ Equipamentos de um laboratório: lista, criar/editar/excluir, badge de estado (tarefa #21)                                                                              | `EquipamentosModal` na gestão de labs  |  M   |        I2, U7        |
 | I4  | Mocks de laboratórios (CRUD em memória) e equipamentos + testes; a `feat/laboratorios` já foi mergeada (PR #10): dá para trocar o mock de laboratórios pelo backend real | Funções acima                          |  M   |          —           |
 
 ---
@@ -570,7 +570,7 @@ atualizarMeuPerfil(dados) PUT /api/users/:id   ⚠️ hoje só a Coordenação p
 | #   | Subtask                                                                           | Entrega                          | Tam. |  Depende de   |
 | --- | --------------------------------------------------------------------------------- | -------------------------------- | :--: | :-----------: |
 | H1  | Página de Configurações (`/configuracoes`) com dados do perfil, só leitura no MVP | Dados do usuário logado          |  M   |    B3, U16    |
-| H2  | Dropdown de Notificações com contador, lista, "marcar como lida" e estado vazio   | Mock com notificações por perfil |  M   |  B3, U15, U9  |
+| H2  | ✅ Dropdown de Notificações com contador, lista, "marcar como lida" e estado vazio (tarefa #19) | `NotificacoesLista` + `/api/notificacoes` |  M   |  B3, U15, U9  |
 | H3  | Mensagens internas: lista de conversas e conversa                                 | Mock em memória                  |  G   | B3, U15, Q-H2 |
 | H4  | Mocks de notificações e mensagens + testes                                        | Funções acima                    |  P   |       —       |
 

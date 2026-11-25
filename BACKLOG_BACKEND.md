@@ -40,8 +40,9 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Status ao vivo e dashboard do laboratório** (PR #71): `GET /api/laboratorios/status-ao-vivo` e `GET /api/laboratorios/:id/dashboard`.
 - [x] **Relatórios** (PR #71): `GET /api/relatorios/ocupacao`, `/metricas` e `/exportar` (CSV), só para a Coordenação.
 - [x] **Relatórios de 1, 3 ou 6 meses** (tarefa #9): as três rotas aceitam `periodo_meses` (1, 3 ou 6; padrão 1). A janela termina em `mes_ano`, a capacidade é 160 h por laboratório em cada mês, `/ocupacao` devolve `periodo` (`inicio`, `fim`, `meses`) e o CSV de mais de um mês se chama `relatorio-reservas-AAAA-MM-a-AAAA-MM.csv`.
-- [x] **Equipamentos** (PR #73): o detalhe do laboratório devolve `equipamentos[]`, só leitura.
-- [x] **Foto do laboratório** (PR #87): `POST`, `GET` e `DELETE /api/laboratorios/:id/foto`, com testes e Swagger. Migration `2026-11-12_laboratorios_foto.sql`.
+- [x] **Equipamentos** (PR #73 e tarefa #21): o detalhe do laboratório devolve `equipamentos[]`, e o CRUD completo está disponível em `/api/equipamentos` e `/api/laboratorios/:id/equipamentos` (com inativação lógica quando há ocorrências).
+- [x] **Foto do laboratório e Object Storage** (PR #87 e tarefa #6): `POST`, `GET` e `DELETE /api/laboratorios/:id/foto`, com `storageService` S3/R2 configurável via `STORAGE_DRIVER=s3|db` para fotos e PAPs (migration `2026-11-25_object_storage_refs.sql`) e fallback legado para `LONGBLOB`.
+- [x] **Notificações internas** (tarefa #19): tabela `notificacoes` (migration `2026-11-25_notificacoes.sql`), `GET /api/notificacoes`, `PATCH /api/notificacoes/:id` e `PATCH /api/notificacoes/marcar-todas-lidas`, disparadas automaticamente nos eventos de reserva e troca de horário.
 
 **Conformidade, acessibilidade e calendário**
 
@@ -88,9 +89,7 @@ Nada disto será feito agora. Fica registrado para não se perder.
 
 | Item                                     | Situação                                                       | O que falta                                                                                                           |
 | ---------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Notificações** (sino do header)        | Sem tabela nem rota; o dropdown é só texto fixo                | Tabela `notificacoes`, `GET /api/notificacoes`, `PATCH /api/notificacoes/:id`. O outbox de e-mails pode virar a fonte |
 | **Mensagens internas** (chat)            | Sem tabela nem rota; o dropdown é só texto fixo                | Tabelas de conversas e mensagens, `/api/mensagens` e a decisão Q-H2                                                   |
-| **CRUD de equipamentos** (inventário I3) | O detalhe do laboratório já lista os equipamentos (só leitura) | `POST/PUT/DELETE` de equipamentos e a tela de gestão                                                                  |
 | **Metas do Docente** e barra do semestre | Em stand-by                                                    | Decisão e desenho                                                                                                     |
 | **Importação de turmas por CSV** (T4)    | Opcional                                                       | Rota de importação e prévia no front                                                                                  |
 
