@@ -116,8 +116,25 @@ function renderFluxo(props = {}) {
   );
 }
 
+const SO_DATA = [
+  'nextTick',
+  'setImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'performance',
+  'hrtime',
+];
+
 describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
   beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 10, 10, 0, 0), doNotFake: SO_DATA });
     window.localStorage.clear();
     jest.restoreAllMocks();
 
@@ -135,6 +152,10 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
     });
     jest.spyOn(dispApi, 'getDisponibilidadeMes').mockResolvedValue([]);
     jest.spyOn(dispApi, 'getDisponibilidadeDia').mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('Cenário 1: Fluxo feliz TI (seleciona turma -> escolhe lab TI -> sem PAP -> escolhe data e horário -> confere na revisão -> envia com sucesso -> exibe PedidoEnviado)', async () => {

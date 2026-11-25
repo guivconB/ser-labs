@@ -103,6 +103,10 @@ export async function createUser(req, res, next) {
       tempPassword: result.tempPassword,
     });
   } catch (error) {
+    if (error.code === 'INVALID_EMAIL') {
+      return res.status(400).json({ error: error.message });
+    }
+
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({
         error: 'Já existe um usuário com este email ou matrícula',
@@ -307,10 +311,14 @@ export async function updateUser(req, res, next) {
       });
     }
 
-    const user = await userService.updateUser(userId, {
-      nome,
-      email,
-    });
+    const user = await userService.updateUser(
+      userId,
+      {
+        nome,
+        email,
+      },
+      { unidade_id: unidadeId },
+    );
 
     user.ativo = Boolean(Number(user.ativo));
 
@@ -319,6 +327,10 @@ export async function updateUser(req, res, next) {
       data: user,
     });
   } catch (error) {
+    if (error.code === 'INVALID_EMAIL') {
+      return res.status(400).json({ error: error.message });
+    }
+
     if (error instanceof userService.UsuarioAnonimizadoError) {
       return res.status(409).json({ error: error.message });
     }
@@ -404,6 +416,31 @@ export async function reactivateUser(req, res, next) {
   } catch (error) {
     if (error instanceof userService.UsuarioAnonimizadoError) {
       return res.status(409).json({ error: error.message });
+    }
+
+    return next(error);
+  }
+}
+
+export async function importUsers(req, res, next) {
+  try {
+    if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+      return res.status(400).json({ error: 'Arquivo CSV obrigatório' });
+    }
+
+    const unidadeId = getScopedUnidadeId(req);
+    const result = await userService.importUsersFromCsv(req.file.buffer, {
+      unidade_id: unidadeId,
+    });
+
+    return res.status(200).json({
+      message: 'Importação processada',
+      criados: result.criados,
+      erros: result.erros,
+    });
+  } catch (error) {
+    if (error.code === 'INVALID_CSV') {
+      return res.status(400).json({ error: error.message });
     }
 
     return next(error);

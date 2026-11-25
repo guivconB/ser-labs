@@ -160,6 +160,28 @@ CREATE TABLE equipamentos (
   FOREIGN KEY (atualizado_por) REFERENCES usuarios(id)
 );
 
+CREATE TABLE turmas (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
+  docente_id INT UNSIGNED NOT NULL,
+  curso VARCHAR(120) NOT NULL,
+  disciplina VARCHAR(120) NULL,
+  periodo VARCHAR(30) NULL,
+  turma VARCHAR(60) NOT NULL,
+  qtd_alunos SMALLINT UNSIGNED NOT NULL,
+  lider VARCHAR(120) NULL,
+  turno ENUM('MANHA','TARDE','NOITE') NULL,
+  modalidade VARCHAR(60) NULL,
+  horario VARCHAR(120) NULL,
+  dias_semana VARCHAR(60) NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
+  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
+  INDEX idx_turmas_docente (docente_id, ativo),
+  INDEX idx_turmas_unidade (unidade_id, docente_id, ativo)
+);
+
 -- Reserva do docente: um laboratório, várias datas (ver reserva_blocos)
 CREATE TABLE reservas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
@@ -167,6 +189,7 @@ CREATE TABLE reservas (
   codigo VARCHAR(32) NULL UNIQUE,
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
+  turma_id INT UNSIGNED NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
   -- curso é obrigatório para todas as áreas; disciplina é obrigatória para Saúde (validação da aplicação)
   curso VARCHAR(120) NULL,
@@ -176,9 +199,11 @@ CREATE TABLE reservas (
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_status (status, criado_em),
   INDEX idx_reservas_unidade (unidade_id, status, criado_em),
+  INDEX idx_reservas_turma (turma_id),
   FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (docente_id) REFERENCES usuarios(id),
-  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id),
+  FOREIGN KEY (turma_id) REFERENCES turmas(id)
 );
 
 -- Eventos persistidos junto com a mutação de domínio e processados após o commit.
@@ -216,28 +241,6 @@ CREATE TABLE paps (
   conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
-);
-
-CREATE TABLE turmas (
-  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
-  docente_id INT UNSIGNED NOT NULL,
-  curso VARCHAR(120) NOT NULL,
-  disciplina VARCHAR(120) NULL,
-  periodo VARCHAR(30) NULL,
-  turma VARCHAR(60) NOT NULL,
-  qtd_alunos SMALLINT UNSIGNED NOT NULL,
-  lider VARCHAR(120) NULL,
-  turno ENUM('MANHA','TARDE','NOITE') NULL,
-  modalidade VARCHAR(60) NULL,
-  horario VARCHAR(120) NULL,
-  dias_semana VARCHAR(60) NULL,
-  ativo BOOLEAN NOT NULL DEFAULT TRUE,
-  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
-  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
-  INDEX idx_turmas_docente (docente_id, ativo),
-  INDEX idx_turmas_unidade (unidade_id, docente_id, ativo)
 );
 
 -- Cada linha = um grupo em uma data/horário. PENDENTE e APROVADA ocupam horário.

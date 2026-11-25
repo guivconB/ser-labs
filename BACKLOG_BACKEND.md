@@ -23,6 +23,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Arquitetura Multi-Instituição e Multi-Unidade (Frente 1 — Tarefas #1 a #5):** tabelas `instituicoes`, `unidades` e `usuario_unidades`, escopo `unidade_id` em `usuarios`, `laboratorios`, `turmas` e `reservas` (migration `2026-11-23_multi_unidade_instituicao.sql`), suporte ao header `X-Unidade-Id`, rotas `GET /api/unidades/minhas` e `GET/POST/PUT /api/unidades`, healthcheck `GET /api/health`, `CORS_ORIGIN` e flag `RUN_NOTIFICATIONS_WORKER`.
 - [x] **Seed de homologação** (PR #70): `npm run db:seed` em `backend/`.
 - [x] **Reativar usuário desativado** (PR #93): `PATCH /api/users/:id/reativar` (somente `COORDENACAO`), bloqueando contas anonimizadas pela LGPD (`409`), com ação na gestão de usuários.
+- [x] **Importação de usuários via CSV** (`POST /api/users/import`, somente `COORDENACAO`): upload em memória (`multer` + `csv-parse`), normalização e validação de e-mail institucional, senha temporária com `must_change_password = TRUE`, resposta `{ criados, erros: [{ linha, motivo }] }` e modal de importação na gestão de usuários.
 
 **Reservas**
 
@@ -52,11 +53,11 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 2. Pendências
 
-- [ ] **`reservas.turma_id`.** A reserva ainda guarda `curso`, `disciplina` e `qtd_alunos` soltos, e o Wizard envia os dados da turma escolhida. Quando existir, o Wizard passa a enviar só o id.
+- [x] **`reservas.turma_id`.** Migration `2026-11-25_reservas_turma_id.sql` e `schema.sql` vinculam `reservas.turma_id` a `turmas(id)` (`NULL` para retrocompatibilidade). `POST /api/reservations` valida a turma ativa do docente/unidade e deriva `curso`, `disciplina` e `qtd_alunos` quando omitidos; consultas retornam `turma_id` e o Wizard envia `turma_id`.
 - [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
 - [x] **Trava para a última Coordenação na LGPD** (PR #93): `DELETE /api/lgpd/meus-dados` bloqueia com `409` a anonimização da única conta `COORDENACAO` ativa.
 - [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção.
-- [ ] **Confirmar a validação de e-mail** no cadastro e na importação de usuários: domínio institucional e e-mail sempre em minúsculas.
+- [x] **Validação e normalização de e-mail institucional:** e-mails convertidos para minúsculas (`trim().toLowerCase()`) no login, cadastro, edição, redefinição de senha e importação, com validação de domínio configurável via `ALLOWED_EMAIL_DOMAINS` e `instituicoes.dominio_email`.
 
 ---
 
@@ -71,15 +72,13 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 4. Depois do MVP (endpoints)
 
-| Método | Rota                | Quem pode   | Observação                                                                                                          |
-| ------ | ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/users/import` | COORDENACAO | Upload de CSV (`multer` já está instalado; falta o `csv-parse`); responde `{ criados, erros: [{ linha, motivo }] }` |
+Nenhum endpoint pendente no momento.
 
 ---
 
 ## 5. Testes que faltam
 
-- [ ] Testes que dependem de horário usando data fixa ou `jest.useFakeTimers().setSystemTime(...)`, para passarem a qualquer hora do dia (veja as armadilhas no [`TESTES.md`](./TESTES.md)).
+- [x] Testes que dependem de horário usando data fixa ou `jest.useFakeTimers().setSystemTime(...)`, para passarem a qualquer hora do dia (veja as armadilhas no [`TESTES.md`](./TESTES.md)).
 
 ---
 

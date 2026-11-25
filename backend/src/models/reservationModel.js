@@ -80,6 +80,7 @@ export async function create(
     unidade_id,
     docente_id,
     laboratorio_id,
+    turma_id = null,
     curso = null,
     disciplina = null,
     qtd_alunos,
@@ -145,19 +146,28 @@ export async function create(
     [result] = await connection.execute(
       `
           INSERT INTO reservas
-            (unidade_id, docente_id, laboratorio_id, status, curso, disciplina, qtd_alunos, observacao)
-          VALUES (?, ?, ?, 'PENDENTE', ?, ?, ?, ?)
+            (unidade_id, docente_id, laboratorio_id, turma_id, status, curso, disciplina, qtd_alunos, observacao)
+          VALUES (?, ?, ?, ?, 'PENDENTE', ?, ?, ?, ?)
         `,
-      [targetUnidadeId, docente_id, laboratorio_id, curso, disciplina, qtd_alunos, observacao],
+      [
+        targetUnidadeId,
+        docente_id,
+        laboratorio_id,
+        turma_id ?? null,
+        curso,
+        disciplina,
+        qtd_alunos,
+        observacao,
+      ],
     );
   } else {
     [result] = await connection.execute(
       `
           INSERT INTO reservas
-            (docente_id, laboratorio_id, status, curso, disciplina, qtd_alunos, observacao)
-          VALUES (?, ?, 'PENDENTE', ?, ?, ?, ?)
+            (docente_id, laboratorio_id, turma_id, status, curso, disciplina, qtd_alunos, observacao)
+          VALUES (?, ?, ?, 'PENDENTE', ?, ?, ?, ?)
         `,
-      [docente_id, laboratorio_id, curso, disciplina, qtd_alunos, observacao],
+      [docente_id, laboratorio_id, turma_id ?? null, curso, disciplina, qtd_alunos, observacao],
     );
   }
 
@@ -490,7 +500,7 @@ export async function findMine(docenteId, periodo, now = null, options = {}) {
       : [docenteId, agoraSql];
 
   const rows = await query(
-    `SELECT r.id, r.unidade_id, r.codigo, r.status, r.docente_id, r.curso, r.disciplina, r.qtd_alunos, r.observacao,
+    `SELECT r.id, r.unidade_id, r.codigo, r.status, r.docente_id, r.turma_id, r.curso, r.disciplina, r.qtd_alunos, r.observacao,
       rb.id AS bloco_id, rb.data,
       TIME_FORMAT(rb.hora_inicio, '%H:%i') AS hora_inicio,
       TIME_FORMAT(rb.hora_fim, '%H:%i') AS hora_fim,

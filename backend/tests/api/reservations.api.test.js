@@ -32,8 +32,13 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../src/models/turmaModel.js', () => ({
+  findById: jest.fn(),
+}));
+
 const db = await import('../../src/config/db.js');
 const reservationModel = await import('../../src/models/reservationModel.js');
+const turmaModel = await import('../../src/models/turmaModel.js');
 const userModel = await import('../../src/models/userModel.js');
 const { default: app } = await import('../../src/app.js');
 
@@ -65,19 +70,10 @@ const tecnico = { id: 4, perfil: 'TECNICO', area_id: 1 };
 const coordenacao = { id: 5, perfil: 'COORDENACAO' };
 
 function blocoFuturo() {
-  const inicio = new Date();
-  inicio.setDate(inicio.getDate() + 8);
-  inicio.setHours(8, 0, 0, 0);
-  const fim = new Date(inicio.getTime() + 50 * 60 * 1000);
-  const formatarData = (date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const formatarHora = (date) =>
-    `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
-
   return {
-    data: formatarData(inicio),
-    hora_inicio: formatarHora(inicio),
-    hora_fim: formatarHora(fim),
+    data: '2026-11-18',
+    hora_inicio: '08:00:00',
+    hora_fim: '08:50:00',
   };
 }
 
@@ -87,6 +83,10 @@ function silenciarLogDeErro() {
 
 describe('API /api/reservations', () => {
   beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-11-10T10:00:00-03:00'),
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout'],
+    });
     db.withTransaction.mockImplementation((callback) => callback(connection));
     reservationModel.getLaboratoryRules.mockResolvedValue(rules);
     userModel.findActiveById.mockImplementation(async (id) => {
@@ -98,6 +98,10 @@ describe('API /api/reservations', () => {
       }[id];
       return usuario ? { ...usuario, ativo: 1 } : null;
     });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   describe('POST /', () => {
@@ -256,6 +260,66 @@ describe('API /api/reservations', () => {
       reservationModel.create.mockRejectedValue(mysqlError('ER_NO_REFERENCED_ROW_2'));
 
       await criar(dadosValidos).expect(400);
+    });
+
+    it('cria reserva com turma_id válido derivando curso, disciplina e qtd_alunos', async () => {
+      turmaModel.findById.mockResolvedValue({
+        id: 12,
+        unidade_id: 1,
+        docente_id: docente.id,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 25,
+        ativo: 1,
+      });
+      reservationModel.create.mockResolvedValue({ ...reserva, turma_id: 12 });
+
+      const res = await criar({
+        laboratorio_id: 7,
+        turma_id: 12,
+        pap: { codigo: 'PAP-1' },
+        horarios: [blocoFuturo()],
+      }).expect(201);
+
+      expect(res.body.data.turma_id).toBe(12);
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        connection,
+        expect.objectContaining({
+          turma_id: 12,
+          curso: 'Enfermagem',
+          disciplina: 'Anatomia',
+          qtd_alunos: 25,
+        }),
+      );
+    });
+
+    it('retorna 400 para turma_id inválido, 404 para inexistente, 409 para inativa e 403 para outro docente', async () => {
+      await criar({ ...dadosValidos, turma_id: 'abc' }).expect(400);
+
+      turmaModel.findById.mockResolvedValueOnce(null);
+      await criar({ ...dadosValidos, turma_id: 999 }).expect(404);
+
+      turmaModel.findById.mockResolvedValueOnce({
+        id: 12,
+        unidade_id: 1,
+        docente_id: docente.id,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 25,
+        ativo: 0,
+      });
+      await criar({ ...dadosValidos, turma_id: 12 }).expect(409);
+
+      turmaModel.findById.mockResolvedValueOnce({
+        id: 12,
+        unidade_id: 1,
+        docente_id: 99,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 25,
+        ativo: 1,
+      });
+      await criar({ ...dadosValidos, turma_id: 12 }).expect(403);
     });
 
     it('responde 404 quando o laboratório não existe', async () => {

@@ -1,6 +1,21 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { isoDateFromToday } from '@/shared/lib';
 import { ReservaCard } from './ReservaCard.jsx';
+
+const SO_DATA = [
+  'nextTick',
+  'setImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'performance',
+  'hrtime',
+];
 
 const RESERVA_EXEMPLO = {
   id: 101,
@@ -11,7 +26,7 @@ const RESERVA_EXEMPLO = {
     nome: 'Farmacotécnica, Farmacognosia e Bromatologia',
     area_codigo: 'SAUDE',
   },
-  data: isoDateFromToday(0),
+  data: '2026-11-10',
   hora_inicio: '14:30',
   hora_fim: '15:20',
   disciplina: 'Banco de Dados',
@@ -30,7 +45,12 @@ describe('ReservaCard (Bloco C1)', () => {
     Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
   }
 
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 10, 10, 0, 0), doNotFake: SO_DATA });
+  });
+
   afterEach(() => {
+    jest.useRealTimers();
     if (originalClipboard) {
       Object.defineProperty(navigator, 'clipboard', originalClipboard);
     } else {

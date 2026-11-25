@@ -366,3 +366,15 @@ export async function reactivateById(id) {
 
   return await findById(id);
 }
+
+export async function findInstitutionDomainByUnidadeId(unidadeId) {
+  const rows = await query(
+    `SELECT i.dominio_email
+     FROM unidades u
+     JOIN instituicoes i ON i.id = u.instituicao_id
+     WHERE u.id = ?
+     LIMIT 1`,
+    [unidadeId],
+  );
+  return rows[0]?.dominio_email ?? null;
+}

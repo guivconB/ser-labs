@@ -207,7 +207,7 @@ describe('userServices', () => {
     it.each([
       ['getUsers', 'findAll', []],
       ['getUserById', 'findById', [4]],
-      ['updateUser', 'updateById', [4, { nome: 'N', email: 'e@e.com' }]],
+      ['updateUser', 'updateById', [4, { nome: 'N', email: 'e@serlabs.edu.br' }]],
       ['deactivateUser', 'deactivateById', [4]],
     ])('%s repassa para userModel.%s', async (serviceFn, modelFn, args) => {
       userModel[modelFn].mockResolvedValue('resultado');
@@ -440,10 +440,63 @@ describe('userServices', () => {
         anonimizado_em: '2026-11-12 10:00:00',
       });
 
-      await expect(userService.updateUser(7, { nome: 'Novo', email: 'n@x.com' })).rejects.toThrow(
-        userService.UsuarioAnonimizadoError,
-      );
+      await expect(
+        userService.updateUser(7, { nome: 'Novo', email: 'n@serlabs.edu.br' }),
+      ).rejects.toThrow(userService.UsuarioAnonimizadoError);
       expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('validação de e-mail institucional e importação CSV', () => {
+    afterEach(() => {
+      delete process.env.ALLOWED_EMAIL_DOMAINS;
+    });
+
+    it('normaliza e-mail para minúsculas e rejeita domínio não institucional', async () => {
+      process.env.ALLOWED_EMAIL_DOMAINS = 'serlabs.edu.br';
+      await expect(
+        userService.validateInstitutionalEmail('  DOCENTE@SERLABS.EDU.BR '),
+      ).resolves.toBe('docente@serlabs.edu.br');
+
+      await expect(
+        userService.validateInstitutionalEmail('alguem@gmail.com'),
+      ).rejects.toMatchObject({ code: 'INVALID_EMAIL' });
+    });
+
+    it('importUsersFromCsv cria usuários válidos e reporta erros linha a linha sem abortar', async () => {
+      userModel.create
+        .mockResolvedValueOnce(buildUser({ id: 10, email: 'ana@serlabs.edu.br' }))
+        .mockRejectedValueOnce(Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' }));
+
+      const csv = [
+        'nome,email,perfil,matricula,area_id,turno,curso_vinculado',
+        'Ana Souza,ANA@SERLABS.EDU.BR,DOCENTE,MAT-1,,,Enfermagem',
+        'Linha Invalida,email-ruim,DOCENTE,MAT-2,,,',
+        'Carlos Tech,carlos@serlabs.edu.br,TECNICO,MAT-3,,MANHA,',
+        'Duplicado,dup@serlabs.edu.br,DOCENTE,MAT-4,,,TI',
+      ].join('\n');
+
+      const result = await userService.importUsersFromCsv(Buffer.from(csv, 'utf8'), {
+        unidade_id: 1,
+      });
+
+      expect(result.criados).toBe(1);
+      expect(result.erros).toHaveLength(3);
+      expect(result.erros[0].linha).toBe(3);
+      expect(result.erros[1]).toEqual({
+        linha: 4,
+        motivo: 'area_id é obrigatório para perfil TECNICO',
+      });
+      expect(result.erros[2]).toEqual({
+        linha: 5,
+        motivo: 'E-mail ou matrícula já cadastrado',
+      });
+    });
+
+    it('importUsersFromCsv rejeita arquivo vazio', async () => {
+      await expect(
+        userService.importUsersFromCsv(Buffer.from('   ', 'utf8')),
+      ).rejects.toMatchObject({ code: 'INVALID_CSV' });
     });
   });
 });

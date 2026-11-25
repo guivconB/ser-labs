@@ -1,6 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { getAreas } from '@/entities/area';
-import { createUser, deactivateUser, listUsers, reactivateUser, updateUser } from '@/entities/user';
+import {
+  createUser,
+  deactivateUser,
+  importUsersCsv,
+  listUsers,
+  reactivateUser,
+  updateUser,
+} from '@/entities/user';
 import { ApiError } from '@/shared/api';
 import * as sessionLib from '@/shared/lib/session.js';
 import { ToastProvider } from '@/shared/ui/Toast';
@@ -21,6 +28,7 @@ jest.mock('@/entities/user', () => ({
   updateUser: jest.fn(),
   deactivateUser: jest.fn(),
   reactivateUser: jest.fn(),
+  importUsersCsv: jest.fn(),
   useSession: jest.fn(() => ({
     user: {
       id: 1,
@@ -681,5 +689,42 @@ describe('SenhaTemporariaModal', () => {
       jest.runOnlyPendingTimers();
     });
     expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+describe('ImportarUsuariosModal em GestaoUsuarios', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    getAreas.mockResolvedValue(AREAS);
+    listUsers.mockResolvedValue({ data: MOCK_USUARIOS });
+  });
+
+  it('abre o modal de importação CSV, envia arquivo e exibe resumo de criados e erros', async () => {
+    importUsersCsv.mockResolvedValue({
+      criados: 2,
+      erros: [{ linha: 4, motivo: 'E-mail ou matrícula já cadastrado' }],
+    });
+
+    renderWidget();
+    await screen.findAllByText('Coordenação Geral');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Importar CSV' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Importar usuários via CSV' });
+
+    const fileInput = within(dialog).getByLabelText('Arquivo CSV');
+    const csvFile = new File(['nome,email,perfil\nAna,ana@serlabs.edu.br,DOCENTE'], 'users.csv', {
+      type: 'text/csv',
+    });
+    fireEvent.change(fileInput, { target: { files: [csvFile] } });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Importar' }));
+
+    await waitFor(() => {
+      expect(importUsersCsv).toHaveBeenCalledWith(csvFile);
+    });
+
+    expect(await within(dialog).findByText(/usuário\(s\) criado\(s\)/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Linha 4:/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/E-mail ou matrícula já cadastrado/)).toBeInTheDocument();
   });
 });

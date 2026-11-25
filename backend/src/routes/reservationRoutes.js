@@ -58,6 +58,7 @@ const router = express.Router();
  *                       codigo: { type: string, example: 'SAU-2026-00042' }
  *                       status: { type: string, enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA] }
  *                       docente_id: { type: integer }
+ *                       turma_id: { type: integer, nullable: true }
  *                       curso: { type: string, nullable: true }
  *                       disciplina: { type: string, nullable: true }
  *                       qtd_alunos: { type: integer, description: 'Qtd total de alunos da reserva' }
@@ -96,6 +97,9 @@ const router = express.Router();
  *           type: integer
  *         laboratorio_id:
  *           type: integer
+ *         turma_id:
+ *           type: integer
+ *           nullable: true
  *         area:
  *           type: string
  *           enum: [SAUDE, TI]
@@ -162,6 +166,10 @@ const router = express.Router();
  *             properties:
  *               laboratorio_id:
  *                 type: integer
+ *               turma_id:
+ *                 type: integer
+ *                 nullable: true
+ *                 description: ID da turma do docente; quando informado, preenche curso, disciplina e qtd_alunos automaticamente se omitidos
  *               curso:
  *                 type: string
  *               disciplina:
@@ -197,9 +205,10 @@ const router = express.Router();
  *         multipart/form-data:
  *           schema:
  *             type: object
- *             required: [laboratorio_id, curso, qtd_alunos, horarios]
+ *             required: [laboratorio_id, horarios]
  *             properties:
  *               laboratorio_id: { type: integer }
+ *               turma_id: { type: integer, nullable: true }
  *               curso: { type: string }
  *               disciplina: { type: string }
  *               qtd_alunos: { type: integer }

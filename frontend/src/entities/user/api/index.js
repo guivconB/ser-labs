@@ -13,6 +13,7 @@ export {
   deactivateUser,
   getMeuPerfil,
   getUser,
+  importUsersCsv,
   listMinhasUnidades,
   listUsers,
   reactivateUser,
