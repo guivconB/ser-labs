@@ -132,4 +132,17 @@ describe('API /api/trocas', () => {
       .set('Authorization', bearer(DOCENTE))
       .expect(409);
   });
+
+  it('rejeita com 403 quando unidadeId não está presente ou é inválida', async () => {
+    const controller = await import('../../src/controllers/trocaController.js');
+    const res = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn(),
+    };
+    const next = jest.fn();
+
+    await controller.listar({ user: { id: 2 }, query: {} }, res, next);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Unidade do usuário não identificada' });
+  });
 });

@@ -126,7 +126,9 @@ describe('solicitarTroca', () => {
 
   it.each([
     [{}, 'bloco_alvo_id inválido'],
+    [{ bloco_alvo_id: true }, 'bloco_alvo_id inválido'],
     [{ bloco_alvo_id: 70, bloco_oferecido_id: 'x' }, 'bloco_oferecido_id inválido'],
+    [{ bloco_alvo_id: 70, bloco_oferecido_id: true }, 'bloco_oferecido_id inválido'],
     [
       { bloco_alvo_id: 70, mensagem: 'a'.repeat(501) },
       'mensagem deve ser um texto de até 500 caracteres',
@@ -144,6 +146,13 @@ describe('solicitarTroca', () => {
     await expect(
       service.solicitarTroca(CTX, { bloco_alvo_id: 70, qtd_alunos: 10 }),
     ).rejects.toMatchObject({ code: 'INVALID_TROCA', message: expect.stringMatching(/curso/) });
+
+    await expect(
+      service.solicitarTroca(CTX, { bloco_alvo_id: 70, curso: 'Sistemas', qtd_alunos: true }),
+    ).rejects.toMatchObject({
+      code: 'INVALID_TROCA',
+      message: expect.stringMatching(/qtd_alunos/),
+    });
 
     trocaModel.lockBloco.mockResolvedValue(bloco({ area: 'SAUDE', lotacao_padrao: 35 }));
     await expect(
@@ -199,6 +208,16 @@ describe('solicitarTroca', () => {
       code: 'TROCA_DUPLICADA',
     });
   });
+
+  it('trava os dois blocos em ordem crescente de ID na troca MUTUA', async () => {
+    trocaModel.lockBloco
+      .mockResolvedValueOnce(bloco({ id: 50, reserva_id: 8, docente_id: 2 }))
+      .mockResolvedValueOnce(bloco({ id: 90, docente_id: 5 }));
+
+    await service.solicitarTroca(CTX, { bloco_alvo_id: 90, bloco_oferecido_id: 50 });
+
+    expect(trocaModel.lockBloco.mock.calls.map((c) => c[1])).toEqual([50, 90]);
+  });
 });
 
 describe('responderTroca', () => {
@@ -242,7 +261,7 @@ describe('responderTroca', () => {
       resposta: 'Ok',
     });
 
-    expect(trocaModel.expirarVencidas).toHaveBeenCalledWith('2026-11-23 10:00:00');
+    expect(trocaModel.expirarVencidas).toHaveBeenCalledWith('2026-11-23 10:00:00', 1);
     expect(trocaModel.existeConflito).toHaveBeenCalledWith(
       conexao,
       expect.objectContaining({ data: '2026-12-03', ignorar: [70, 81], buffer_min: 5 }),
@@ -257,8 +276,20 @@ describe('responderTroca', () => {
       hora_inicio: '18:30:00',
       hora_fim: '20:10:00',
     });
-    expect(trocaModel.responder).toHaveBeenCalledWith(conexao, 11, 'ACEITA', 'Ok', null);
-    expect(trocaModel.cancelarPendentesDosBlocos).toHaveBeenCalledWith(conexao, [70, 81], 11);
+    expect(trocaModel.responder).toHaveBeenCalledWith(
+      conexao,
+      11,
+      'ACEITA',
+      'Ok',
+      null,
+      '2026-11-23 10:00:00',
+    );
+    expect(trocaModel.cancelarPendentesDosBlocos).toHaveBeenCalledWith(
+      conexao,
+      [70, 81],
+      11,
+      '2026-11-23 10:00:00',
+    );
     expect(resultado).toEqual({ id: 11, status: 'ACEITA' });
   });
 
@@ -290,7 +321,14 @@ describe('responderTroca', () => {
       { blocoId: 70, trocaId: 11, ano: 2026 },
     );
     expect(trocaModel.cancelarSeFicouSemBlocos).toHaveBeenCalledWith(conexao, 7);
-    expect(trocaModel.responder).toHaveBeenCalledWith(conexao, 11, 'ACEITA', null, 99);
+    expect(trocaModel.responder).toHaveBeenCalledWith(
+      conexao,
+      11,
+      'ACEITA',
+      null,
+      99,
+      '2026-11-23 10:00:00',
+    );
     expect(trocaModel.moverHorario).not.toHaveBeenCalled();
   });
 
@@ -303,6 +341,38 @@ describe('responderTroca', () => {
       code: 'RESERVATION_TIME_CONFLICT',
     });
     expect(trocaModel.moverHorario).not.toHaveBeenCalled();
+  });
+
+  it('traduz ER_DUP_ENTRY em RESERVATION_TIME_CONFLICT (409) ao mover horários', async () => {
+    trocaModel.lockById.mockResolvedValue(troca());
+    trocaModel.lockBloco.mockResolvedValueOnce(bloco()).mockResolvedValueOnce(oferecido());
+    const dupError = new Error('Duplicate entry');
+    dupError.code = 'ER_DUP_ENTRY';
+    dupError.errno = 1062;
+    trocaModel.moverHorario.mockRejectedValueOnce(dupError);
+
+    await expect(service.responderTroca(11, CTX_DEST, { acao: 'ACEITAR' })).rejects.toMatchObject({
+      code: 'RESERVATION_TIME_CONFLICT',
+    });
+  });
+
+  it('encerra o pedido quando o laboratório ficou inativo antes do aceite', async () => {
+    trocaModel.lockById.mockResolvedValue(troca());
+    trocaModel.lockBloco
+      .mockResolvedValueOnce(bloco({ laboratorio_ativo: 0 }))
+      .mockResolvedValueOnce(oferecido());
+
+    await expect(service.responderTroca(11, CTX_DEST, { acao: 'ACEITAR' })).rejects.toMatchObject({
+      code: 'TROCA_INDISPONIVEL',
+    });
+    expect(trocaModel.responder).toHaveBeenCalledWith(
+      conexao,
+      11,
+      'CANCELADA',
+      'Um dos horários mudou ou foi cancelado',
+      null,
+      '2026-11-23 10:00:00',
+    );
   });
 
   it('encerra o pedido (com commit) quando um dos horários mudou', async () => {
@@ -319,6 +389,8 @@ describe('responderTroca', () => {
       11,
       'CANCELADA',
       'Um dos horários mudou ou foi cancelado',
+      null,
+      '2026-11-23 10:00:00',
     );
     expect(trocaModel.moverHorario).not.toHaveBeenCalled();
   });
@@ -327,7 +399,14 @@ describe('responderTroca', () => {
     trocaModel.lockById.mockResolvedValue(troca());
 
     await service.responderTroca(11, CTX_DEST, { acao: 'RECUSAR', resposta: 'Não dá' });
-    expect(trocaModel.responder).toHaveBeenCalledWith(conexao, 11, 'RECUSADA', 'Não dá');
+    expect(trocaModel.responder).toHaveBeenCalledWith(
+      conexao,
+      11,
+      'RECUSADA',
+      'Não dá',
+      null,
+      '2026-11-23 10:00:00',
+    );
 
     await expect(service.responderTroca(11, CTX_DEST, { acao: 'CANCELAR' })).rejects.toMatchObject({
       code: 'TROCA_FORBIDDEN',
@@ -337,7 +416,14 @@ describe('responderTroca', () => {
     ).rejects.toMatchObject({ code: 'TROCA_FORBIDDEN' });
 
     await service.responderTroca(11, { ...CTX_DEST, usuarioId: 2 }, { acao: 'CANCELAR' });
-    expect(trocaModel.responder).toHaveBeenLastCalledWith(conexao, 11, 'CANCELADA', null);
+    expect(trocaModel.responder).toHaveBeenLastCalledWith(
+      conexao,
+      11,
+      'CANCELADA',
+      null,
+      null,
+      '2026-11-23 10:00:00',
+    );
   });
 
   it('esconde pedido de terceiros e recusa pedido que não está pendente ou ação inválida', async () => {
@@ -364,7 +450,7 @@ describe('listarTrocas', () => {
     await expect(
       service.listarTrocas({ usuarioId: 2, unidadeId: 1, tipo: 'enviadas', now: AGORA }),
     ).resolves.toEqual([{ id: 1 }]);
-    expect(trocaModel.expirarVencidas).toHaveBeenCalledWith('2026-11-23 10:00:00');
+    expect(trocaModel.expirarVencidas).toHaveBeenCalledWith('2026-11-23 10:00:00', 1);
     expect(trocaModel.listar).toHaveBeenCalledWith({
       usuarioId: 2,
       tipo: 'enviadas',

@@ -18,10 +18,16 @@ function respondWithError(res, error) {
 }
 
 function contexto(req) {
-  const parsed = Number(req?.unidadeId ?? req?.user?.unidade_id);
+  const raw = req?.unidadeId ?? req?.user?.unidade_id;
+  const parsed = typeof raw === 'boolean' ? NaN : Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    const error = new Error('Unidade do usuário não identificada');
+    error.code = 'TROCA_FORBIDDEN';
+    throw error;
+  }
   return {
     usuarioId: Number(req.user.id),
-    unidadeId: Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1,
+    unidadeId: parsed,
     ...(req.user?.timezone ? { timezone: req.user.timezone } : {}),
   };
 }
