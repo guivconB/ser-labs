@@ -74,7 +74,9 @@ describe('lgpdModel', () => {
   describe('anonymizeUsuarioById', () => {
     it('anonimiza o usuário não-coordenação, remove tokens e libera as reservas futuras em transação', async () => {
       executeMock
-        .mockResolvedValueOnce([[{ id: 9, unidade_id: 1, perfil: 'DOCENTE', ativo: 1, anonimizado_em: null }]])
+        .mockResolvedValueOnce([
+          [{ id: 9, unidade_id: 1, perfil: 'DOCENTE', ativo: 1, anonimizado_em: null }],
+        ])
         .mockResolvedValueOnce([[]]) // coordUnits em usuario_unidades
         .mockResolvedValueOnce([{ affectedRows: 1 }]) // UPDATE usuarios
         .mockResolvedValue([{}]);
@@ -104,7 +106,9 @@ describe('lgpdModel', () => {
 
     it('bloqueia anonimização com ULTIMA_COORDENACAO quando usuário é a única Coordenação ativa de uma unidade', async () => {
       executeMock
-        .mockResolvedValueOnce([[{ id: 1, unidade_id: 1, perfil: 'COORDENACAO', ativo: 1, anonimizado_em: null }]])
+        .mockResolvedValueOnce([
+          [{ id: 1, unidade_id: 1, perfil: 'COORDENACAO', ativo: 1, anonimizado_em: null }],
+        ])
         .mockResolvedValueOnce([[{ unidade_id: 2 }]]) // coordUnits em usuario_unidades
         .mockResolvedValueOnce([[]]); // nenhuma outra COORDENACAO ativa na unidade 2
 
@@ -116,7 +120,9 @@ describe('lgpdModel', () => {
 
     it('bloqueia anonimização de Coordenação legada (sem usuario_unidades) quando é a única ativa na unidade', async () => {
       executeMock
-        .mockResolvedValueOnce([[{ id: 1, unidade_id: 1, perfil: 'COORDENACAO', ativo: 1, anonimizado_em: null }]])
+        .mockResolvedValueOnce([
+          [{ id: 1, unidade_id: 1, perfil: 'COORDENACAO', ativo: 1, anonimizado_em: null }],
+        ])
         .mockResolvedValueOnce([[]]) // coordUnits
         .mockResolvedValueOnce([[]]) // anyLinkRows (legado)
         .mockResolvedValueOnce([[{ id: 1 }]]) // unidade ativa
@@ -130,7 +136,9 @@ describe('lgpdModel', () => {
 
     it('permite anonimização quando todas as unidades onde é Coordenação possuem outra Coordenação ativa', async () => {
       executeMock
-        .mockResolvedValueOnce([[{ id: 1, unidade_id: 1, perfil: 'COORDENACAO', ativo: 1, anonimizado_em: null }]])
+        .mockResolvedValueOnce([
+          [{ id: 1, unidade_id: 1, perfil: 'COORDENACAO', ativo: 1, anonimizado_em: null }],
+        ])
         .mockResolvedValueOnce([[{ unidade_id: 1 }, { unidade_id: 2 }]]) // coordUnits
         .mockResolvedValueOnce([[{ id: 10 }]]) // outra coordenação na unidade 1
         .mockResolvedValueOnce([[{ id: 11 }]]) // outra coordenação na unidade 2

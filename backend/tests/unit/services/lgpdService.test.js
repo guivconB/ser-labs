@@ -40,7 +40,9 @@ describe('lgpdService.anonimizarContaPropria', () => {
   it('lança UltimaCoordenacaoError quando o model bloqueia por ULTIMA_COORDENACAO', async () => {
     const hash = await bcrypt.hash('SenhaCorreta1', 4);
     userModel.findPasswordHashById.mockResolvedValueOnce(hash);
-    const err = new Error('Não é possível anonimizar a única conta de Coordenação ativa da unidade.');
+    const err = new Error(
+      'Não é possível anonimizar a única conta de Coordenação ativa da unidade.',
+    );
     err.code = 'ULTIMA_COORDENACAO';
     lgpdModel.anonymizeUsuarioById.mockRejectedValueOnce(err);
 
