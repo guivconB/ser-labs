@@ -1,6 +1,7 @@
 import { withTransaction } from '../config/db.js';
 import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as trocaModel from '../models/trocaModel.js';
+import * as notificacaoService from './notificacaoService.js';
 
 // Regras da troca de horário (decisão de 24/11/2026):
 // - MUTUA: quem pede oferece um bloco aprovado dele no mesmo laboratório e os dois trocam data/hora.
@@ -163,6 +164,13 @@ export async function solicitarTroca(
     }
 
     const id = await trocaModel.insert(connection, dados);
+    await notificacaoService.notificarTrocaSolicitada(connection, {
+      destinatario_id: dados.destinatario_id,
+      unidade_id: dados.unidade_id,
+      tipo: dados.tipo,
+      data: dados.alvo_data,
+      hora_inicio: dados.alvo_hora_inicio,
+    });
     return { id, tipo: dados.tipo, status: 'PENDENTE' };
   });
 }
@@ -270,6 +278,12 @@ export async function responderTroca(
         throw erro('TROCA_FORBIDDEN', 'Só quem pediu a troca pode cancelar o pedido');
       }
       await trocaModel.responder(connection, id, 'CANCELADA', textoResposta, null, agoraSql);
+      await notificacaoService.notificarTrocaRespondida(connection, {
+        solicitante_id: troca.solicitante_id,
+        destinatario_id: troca.destinatario_id,
+        unidade_id: troca.unidade_id,
+        status: 'CANCELADA',
+      });
       return 'OK';
     }
 
@@ -278,6 +292,12 @@ export async function responderTroca(
     }
     if (acaoNormalizada === 'RECUSAR') {
       await trocaModel.responder(connection, id, 'RECUSADA', textoResposta, null, agoraSql);
+      await notificacaoService.notificarTrocaRespondida(connection, {
+        solicitante_id: troca.solicitante_id,
+        destinatario_id: troca.destinatario_id,
+        unidade_id: troca.unidade_id,
+        status: 'RECUSADA',
+      });
       return 'OK';
     }
 
@@ -351,6 +371,12 @@ export async function responderTroca(
       id,
       agoraSql,
     );
+    await notificacaoService.notificarTrocaRespondida(connection, {
+      solicitante_id: troca.solicitante_id,
+      destinatario_id: troca.destinatario_id,
+      unidade_id: troca.unidade_id,
+      status: 'ACEITA',
+    });
     return 'OK';
   });
 

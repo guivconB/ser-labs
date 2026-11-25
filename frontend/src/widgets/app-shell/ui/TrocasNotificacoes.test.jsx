@@ -13,6 +13,12 @@ jest.mock('@/entities/troca', () => ({
   responderTroca: jest.fn(),
 }));
 
+jest.mock('@/entities/notificacao', () => ({
+  getNotificacoes: jest.fn(async () => ({ notificacoes: [], nao_lidas: 0 })),
+  marcarNotificacaoComoLida: jest.fn(),
+  marcarTodasNotificacoesComoLidas: jest.fn(),
+}));
+
 const RECEBIDA = {
   id: 5,
   tipo: 'MUTUA',
