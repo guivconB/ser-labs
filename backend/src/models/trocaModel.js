@@ -49,7 +49,7 @@ const TROCA_SELECT = `
   JOIN laboratorios l ON l.id = s.laboratorio_id
   JOIN areas a ON a.id = l.area_id
   LEFT JOIN reserva_blocos balvo ON balvo.id = s.bloco_alvo_id
-  LEFT JOIN reservas ralvo ON ralvo.id = balvo.reserva_id
+  LEFT JOIN reservas ralvo ON ralvo.id = COALESCE(s.reserva_alvo_id, balvo.reserva_id)
   LEFT JOIN reserva_blocos bofer ON bofer.id = s.bloco_oferecido_id
   LEFT JOIN reservas rofer ON rofer.id = bofer.reserva_id
 `;
@@ -97,7 +97,9 @@ export function toTroca(row) {
 }
 
 export async function lockBloco(connection, blocoId) {
-  const [rows] = await connection.execute(`${BLOCO_SELECT} WHERE rb.id = ? FOR UPDATE`, [blocoId]);
+  const [rows] = await connection.execute(`${BLOCO_SELECT} WHERE rb.id = ? FOR UPDATE OF rb, r`, [
+    blocoId,
+  ]);
   return rows[0] ?? null;
 }
 
@@ -117,6 +119,7 @@ export async function insert(connection, dados) {
     'solicitante_id',
     'destinatario_id',
     'laboratorio_id',
+    'reserva_alvo_id',
     'bloco_alvo_id',
     'alvo_data',
     'alvo_hora_inicio',
@@ -224,10 +227,10 @@ export async function criarReservaDaCessao(
   return { id: reservaId, codigo };
 }
 
-// Reserva que ficou sem nenhum bloco depois de ceder o horário deixa de existir na agenda.
+// Reserva que ficou sem nenhum bloco ativo depois de ceder o horário deixa de existir na agenda.
 export async function cancelarSeFicouSemBlocos(connection, reservaId) {
   const [rows] = await connection.execute(
-    'SELECT COUNT(*) AS total FROM reserva_blocos WHERE reserva_id = ?',
+    'SELECT COUNT(*) AS total FROM reserva_blocos WHERE reserva_id = ? AND ativo = TRUE',
     [reservaId],
   );
   if (Number(rows[0]?.total) === 0) {
@@ -237,38 +240,51 @@ export async function cancelarSeFicouSemBlocos(connection, reservaId) {
   return false;
 }
 
-export async function responder(connection, id, status, resposta = null, reservaCriadaId = null) {
+export async function responder(
+  connection,
+  id,
+  status,
+  resposta = null,
+  reservaCriadaId = null,
+  respondidoEm = null,
+) {
   await connection.execute(
     `UPDATE solicitacoes_troca
-     SET status = ?, resposta = ?, respondido_em = NOW(),
+     SET status = ?, resposta = ?, respondido_em = ?,
        reserva_criada_id = COALESCE(?, reserva_criada_id)
      WHERE id = ?`,
-    [status, resposta, reservaCriadaId, id],
+    [status, resposta, respondidoEm, reservaCriadaId, id],
   );
 }
 
 // Depois de uma troca aceita, os outros pedidos pendentes que usam os mesmos blocos perdem o sentido.
-export async function cancelarPendentesDosBlocos(connection, blocoIds, exceto) {
+export async function cancelarPendentesDosBlocos(
+  connection,
+  blocoIds,
+  exceto,
+  respondidoEm = null,
+) {
   if (blocoIds.length === 0) return;
   const marcadores = blocoIds.map(() => '?').join(', ');
   await connection.execute(
     `UPDATE solicitacoes_troca
-     SET status = 'CANCELADA', resposta = 'O horário já foi trocado em outro pedido', respondido_em = NOW()
+     SET status = 'CANCELADA', resposta = 'O horário já foi trocado em outro pedido', respondido_em = ?
      WHERE status = 'PENDENTE' AND id <> ?
        AND (bloco_alvo_id IN (${marcadores}) OR bloco_oferecido_id IN (${marcadores}))`,
-    [exceto, ...blocoIds, ...blocoIds],
+    [respondidoEm, exceto, ...blocoIds, ...blocoIds],
   );
 }
 
 // Pedido pendente cujo horário (o pedido ou o oferecido) já entrou na antecedência mínima da área
 // expira. Roda antes de listar e de responder, então não precisa de tarefa agendada.
-export async function expirarVencidas(agoraSql) {
+export async function expirarVencidas(agoraSql, unidadeId) {
   await query(
     `UPDATE solicitacoes_troca s
      JOIN laboratorios l ON l.id = s.laboratorio_id
      JOIN areas a ON a.id = l.area_id
-     SET s.status = 'EXPIRADA', s.respondido_em = NOW()
+     SET s.status = 'EXPIRADA', s.respondido_em = ?
      WHERE s.status = 'PENDENTE'
+       AND s.unidade_id = ?
        AND (
          DATE_SUB(TIMESTAMP(s.alvo_data, s.alvo_hora_inicio), INTERVAL a.antecedencia_min_horas HOUR) <= ?
          OR (
@@ -276,7 +292,7 @@ export async function expirarVencidas(agoraSql) {
            AND DATE_SUB(TIMESTAMP(s.oferecido_data, s.oferecido_hora_inicio), INTERVAL a.antecedencia_min_horas HOUR) <= ?
          )
        )`,
-    [agoraSql, agoraSql],
+    [agoraSql, unidadeId, agoraSql, agoraSql],
   );
 }
 

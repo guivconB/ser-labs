@@ -18,7 +18,12 @@ function erro(code, message) {
 }
 
 export function isValidId(id) {
-  return Number.isSafeInteger(id) && id > 0 && id <= 4_294_967_295;
+  return typeof id !== 'boolean' && Number.isSafeInteger(id) && id > 0 && id <= 4_294_967_295;
+}
+
+function parseInteiro(valor) {
+  if (typeof valor === 'boolean' || valor == null || valor === '') return NaN;
+  return Number(valor);
 }
 
 function textoOpcional(valor, campo, max) {
@@ -69,7 +74,7 @@ function validarDadosCessao(dados, alvo) {
   const curso = textoOpcional(dados.curso, 'curso', 120);
   const disciplina = textoOpcional(dados.disciplina, 'disciplina', 120);
   const papCodigo = textoOpcional(dados.pap_codigo, 'pap_codigo', 30);
-  const qtdAlunos = Number(dados.qtd_alunos);
+  const qtdAlunos = parseInteiro(dados.qtd_alunos);
 
   if (!curso) throw erro('INVALID_TROCA', 'Informe o curso da turma que vai usar o horário');
   if (!Number.isSafeInteger(qtdAlunos) || qtdAlunos < 1 || qtdAlunos > 65_535) {
@@ -93,9 +98,9 @@ export async function solicitarTroca(
   { solicitanteId, unidadeId, timezone = null, now = null },
   body = {},
 ) {
-  const blocoAlvoId = Number(body.bloco_alvo_id);
+  const blocoAlvoId = parseInteiro(body.bloco_alvo_id);
   const temOferta = body.bloco_oferecido_id != null && body.bloco_oferecido_id !== '';
-  const blocoOferecidoId = temOferta ? Number(body.bloco_oferecido_id) : null;
+  const blocoOferecidoId = temOferta ? parseInteiro(body.bloco_oferecido_id) : null;
 
   if (!isValidId(blocoAlvoId)) throw erro('INVALID_TROCA', 'bloco_alvo_id inválido');
   if (temOferta && !isValidId(blocoOferecidoId)) {
@@ -105,7 +110,16 @@ export async function solicitarTroca(
   const agora = nowInTimezone(timezone, now);
 
   return await withTransaction(async (connection) => {
-    const alvo = await trocaModel.lockBloco(connection, blocoAlvoId);
+    const idsParaLock =
+      temOferta && blocoOferecidoId !== blocoAlvoId
+        ? [blocoAlvoId, blocoOferecidoId].sort((a, b) => a - b)
+        : [blocoAlvoId];
+    const travados = new Map();
+    for (const id of idsParaLock) {
+      travados.set(id, await trocaModel.lockBloco(connection, id));
+    }
+
+    const alvo = travados.get(blocoAlvoId);
     exigirBlocoTrocavel(alvo, { unidadeId, agora, timezone, quem: 'pedido' });
 
     if (Number(alvo.docente_id) === solicitanteId) {
@@ -120,6 +134,7 @@ export async function solicitarTroca(
       solicitante_id: solicitanteId,
       destinatario_id: alvo.docente_id,
       laboratorio_id: alvo.laboratorio_id,
+      reserva_alvo_id: alvo.reserva_id,
       bloco_alvo_id: alvo.id,
       alvo_data: alvo.data,
       alvo_hora_inicio: alvo.hora_inicio,
@@ -128,7 +143,7 @@ export async function solicitarTroca(
     };
 
     if (temOferta) {
-      const oferecido = await trocaModel.lockBloco(connection, blocoOferecidoId);
+      const oferecido = travados.get(blocoOferecidoId);
       exigirBlocoTrocavel(oferecido, { unidadeId, agora, timezone, quem: 'oferecido' });
       if (Number(oferecido.docente_id) !== solicitanteId) {
         throw erro('TROCA_FORBIDDEN', 'Você só pode oferecer um horário seu');
@@ -185,8 +200,18 @@ async function aplicarMutua(connection, troca, alvo, oferecido) {
     }
   }
 
-  await trocaModel.moverHorario(connection, alvo.id, novoAlvo);
-  await trocaModel.moverHorario(connection, oferecido.id, novoOferecido);
+  try {
+    await trocaModel.moverHorario(connection, alvo.id, novoAlvo);
+    await trocaModel.moverHorario(connection, oferecido.id, novoOferecido);
+  } catch (err) {
+    if (err?.code === 'ER_DUP_ENTRY' || err?.errno === 1062) {
+      throw erro(
+        'RESERVATION_TIME_CONFLICT',
+        'Já existe um horário desta reserva nesta data e hora',
+      );
+    }
+    throw err;
+  }
   return null;
 }
 
@@ -221,7 +246,8 @@ export async function responderTroca(
   }
   const textoResposta = textoOpcional(resposta, 'resposta', 500);
   const agora = nowInTimezone(timezone, now);
-  await trocaModel.expirarVencidas(agora.toFormat('yyyy-MM-dd HH:mm:ss'));
+  const agoraSql = agora.toFormat('yyyy-MM-dd HH:mm:ss');
+  await trocaModel.expirarVencidas(agoraSql, unidadeId);
 
   const resultado = await withTransaction(async (connection) => {
     const troca = await trocaModel.lockById(connection, id);
@@ -243,7 +269,7 @@ export async function responderTroca(
       if (Number(troca.solicitante_id) !== usuarioId) {
         throw erro('TROCA_FORBIDDEN', 'Só quem pediu a troca pode cancelar o pedido');
       }
-      await trocaModel.responder(connection, id, 'CANCELADA', textoResposta);
+      await trocaModel.responder(connection, id, 'CANCELADA', textoResposta, null, agoraSql);
       return 'OK';
     }
 
@@ -251,25 +277,39 @@ export async function responderTroca(
       throw erro('TROCA_FORBIDDEN', 'Só o professor que recebeu o pedido pode responder');
     }
     if (acaoNormalizada === 'RECUSAR') {
-      await trocaModel.responder(connection, id, 'RECUSADA', textoResposta);
+      await trocaModel.responder(connection, id, 'RECUSADA', textoResposta, null, agoraSql);
       return 'OK';
     }
 
     // ACEITAR: os blocos precisam continuar como estavam quando o pedido foi feito.
-    const alvo = await trocaModel.lockBloco(connection, troca.bloco_alvo_id);
-    const oferecido =
-      troca.tipo === 'MUTUA'
-        ? await trocaModel.lockBloco(connection, troca.bloco_oferecido_id)
-        : null;
+    let alvo;
+    let oferecido = null;
+    if (troca.tipo === 'MUTUA') {
+      const idsParaLock =
+        troca.bloco_oferecido_id !== troca.bloco_alvo_id
+          ? [troca.bloco_alvo_id, troca.bloco_oferecido_id].sort((a, b) => a - b)
+          : [troca.bloco_alvo_id];
+      const travados = new Map();
+      for (const blocoId of idsParaLock) {
+        travados.set(blocoId, await trocaModel.lockBloco(connection, blocoId));
+      }
+      alvo = travados.get(troca.bloco_alvo_id);
+      oferecido = travados.get(troca.bloco_oferecido_id);
+    } else {
+      alvo = await trocaModel.lockBloco(connection, troca.bloco_alvo_id);
+    }
+
     const indisponivel =
       !alvo ||
       Number(alvo.ativo) !== 1 ||
+      Number(alvo.laboratorio_ativo) !== 1 ||
       alvo.reserva_status !== 'APROVADA' ||
       Number(alvo.docente_id) !== Number(troca.destinatario_id) ||
       !mesmoHorario(alvo, troca.alvo_data, troca.alvo_hora_inicio, troca.alvo_hora_fim) ||
       (troca.tipo === 'MUTUA' &&
         (!oferecido ||
           Number(oferecido.ativo) !== 1 ||
+          Number(oferecido.laboratorio_ativo) !== 1 ||
           oferecido.reserva_status !== 'APROVADA' ||
           Number(oferecido.docente_id) !== Number(troca.solicitante_id) ||
           !mesmoHorario(
@@ -285,6 +325,8 @@ export async function responderTroca(
         id,
         'CANCELADA',
         'Um dos horários mudou ou foi cancelado',
+        null,
+        agoraSql,
       );
       return 'INDISPONIVEL';
     }
@@ -302,11 +344,12 @@ export async function responderTroca(
         ? await aplicarMutua(connection, troca, alvo, oferecido)
         : await aplicarCessao(connection, troca, alvo, agora);
 
-    await trocaModel.responder(connection, id, 'ACEITA', textoResposta, reservaCriadaId);
+    await trocaModel.responder(connection, id, 'ACEITA', textoResposta, reservaCriadaId, agoraSql);
     await trocaModel.cancelarPendentesDosBlocos(
       connection,
       [alvo.id, oferecido?.id].filter(Boolean),
       id,
+      agoraSql,
     );
     return 'OK';
   });
@@ -325,6 +368,6 @@ export async function listarTrocas({ usuarioId, unidadeId, tipo, timezone = null
     throw erro('INVALID_TROCA', 'tipo deve ser recebidas ou enviadas');
   }
   const agora = nowInTimezone(timezone, now);
-  await trocaModel.expirarVencidas(agora.toFormat('yyyy-MM-dd HH:mm:ss'));
+  await trocaModel.expirarVencidas(agora.toFormat('yyyy-MM-dd HH:mm:ss'), unidadeId);
   return await trocaModel.listar({ usuarioId, tipo, unidadeId });
 }

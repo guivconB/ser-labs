@@ -80,6 +80,18 @@ const router = express.Router();
  *     responses:
  *       '201':
  *         description: Pedido criado (status PENDENTE)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message: { type: string, example: 'Pedido de troca enviado' }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     id: { type: integer, example: 11 }
+ *                     tipo: { type: string, enum: [MUTUA, CESSAO] }
+ *                     status: { type: string, enum: [PENDENTE] }
  *       '400':
  *         description: Dados inválidos ou horário que já é seu
  *       '403':
@@ -109,6 +121,7 @@ const router = express.Router();
  *             schema:
  *               type: object
  *               properties:
+ *                 message: { type: string, example: 'Pedidos de troca' }
  *                 data:
  *                   type: array
  *                   items: { $ref: '#/components/schemas/Troca' }
@@ -149,6 +162,7 @@ const router = express.Router();
  *             schema:
  *               type: object
  *               properties:
+ *                 message: { type: string, example: 'Pedido de troca atualizado' }
  *                 data: { $ref: '#/components/schemas/Troca' }
  *       '400':
  *         description: Ação inválida
