@@ -3,8 +3,10 @@ import {
   getTourState,
   getTourStorageKey,
   hasSeenTour,
+  isTourDisabled,
   resetTourState,
   saveTourState,
+  setTourDisabled,
 } from './tourStorage.js';
 
 describe('tourStorage (#28)', () => {
@@ -33,5 +35,12 @@ describe('tourStorage (#28)', () => {
 
     resetTourState(1);
     expect(hasSeenTour(1)).toBe(false);
+
+    setTourDisabled(1, true);
+    expect(isTourDisabled(1)).toBe(true);
+    expect(hasSeenTour(1)).toBe(true);
+
+    setTourDisabled(1, false);
+    expect(isTourDisabled(1)).toBe(false);
   });
 });

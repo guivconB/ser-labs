@@ -16,6 +16,7 @@ export function getTourState(userId) {
     return {
       concluido: Boolean(parsed.concluido),
       pulado: Boolean(parsed.pulado),
+      desativado: Boolean(parsed.desativado),
       versao: parsed.versao,
       atualizadoEm: parsed.atualizadoEm ?? null,
     };
@@ -24,16 +25,22 @@ export function getTourState(userId) {
   }
 }
 
-export function hasSeenTour(userId) {
-  const state = getTourState(userId);
-  return Boolean(state && (state.concluido || state.pulado));
+export function isTourDisabled(userId) {
+  return Boolean(getTourState(userId)?.desativado);
 }
 
-export function saveTourState(userId, { concluido = false, pulado = false } = {}) {
+export function hasSeenTour(userId) {
+  const state = getTourState(userId);
+  return Boolean(state && (state.concluido || state.pulado || state.desativado));
+}
+
+export function saveTourState(userId, { concluido = false, pulado = false, desativado } = {}) {
   if (!userId) return null;
+  const atual = getTourState(userId);
   const payload = {
     concluido: Boolean(concluido),
     pulado: Boolean(pulado),
+    desativado: desativado !== undefined ? Boolean(desativado) : Boolean(atual?.desativado),
     versao: TOUR_VERSION,
     atualizadoEm: new Date().toISOString(),
   };
@@ -45,6 +52,15 @@ export function saveTourState(userId, { concluido = false, pulado = false } = {}
   }
 
   return payload;
+}
+
+export function setTourDisabled(userId, desativado) {
+  const atual = getTourState(userId);
+  return saveTourState(userId, {
+    concluido: Boolean(atual?.concluido),
+    pulado: Boolean(atual?.pulado),
+    desativado: Boolean(desativado),
+  });
 }
 
 export function resetTourState(userId) {

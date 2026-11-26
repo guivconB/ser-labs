@@ -1,8 +1,9 @@
 import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PERFIS, useSession } from '@/entities/user';
+import { env } from '@/shared/config/env.js';
 import { saveCookieConsent } from '@/shared/lib';
-import { saveTourState } from '../model/tourStorage.js';
+import { saveTourState, setTourDisabled } from '../model/tourStorage.js';
 import { TutorialGuiado } from './TutorialGuiado.jsx';
 
 jest.mock('@/entities/user', () => ({
@@ -134,5 +135,37 @@ describe('TutorialGuiado (#28)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId('joyride-mock')).toBeInTheDocument();
+  });
+
+  it('não abre quando o usuário desativou os tutoriais ou quando o módulo está desligado via env', () => {
+    saveCookieConsent({ preferencias: false });
+    setTourDisabled(10, true);
+    useSession.mockReturnValue({
+      isAuthenticated: true,
+      user: { id: 10, perfil: PERFIS.DOCENTE, must_change_password: false },
+    });
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <TutorialGuiado />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId('joyride-mock')).not.toBeInTheDocument();
+    unmount();
+
+    setTourDisabled(10, false);
+    env.tutoriaisAtivos = false;
+    try {
+      render(
+        <MemoryRouter
+          initialEntries={[{ pathname: '/painel/docente', state: { iniciarTour: true } }]}
+        >
+          <TutorialGuiado />
+        </MemoryRouter>,
+      );
+      expect(screen.queryByTestId('joyride-mock')).not.toBeInTheDocument();
+    } finally {
+      env.tutoriaisAtivos = true;
+    }
   });
 });

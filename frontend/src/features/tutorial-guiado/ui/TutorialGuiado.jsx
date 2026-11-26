@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ACTIONS, EVENTS, Joyride, STATUS } from 'react-joyride';
 import { useSession } from '@/entities/user';
+import { env } from '@/shared/config/env.js';
 import { getCookieConsent } from '@/shared/lib';
-import { hasSeenTour, saveTourState } from '../model/tourStorage.js';
+import { hasSeenTour, isTourDisabled, saveTourState } from '../model/tourStorage.js';
 import { getTourSteps } from '../model/toursConfig.js';
 import './TutorialGuiado.css';
 
@@ -55,10 +56,11 @@ export function TutorialGuiado() {
   }, [consentVersion]);
 
   const shouldRun = useMemo(() => {
+    if (!env.tutoriaisAtivos) return false;
     if (!isAuthenticated || !userId || mustChangePassword) return false;
     if (steps.length === 0 || dismissedForRun) return false;
     if (forceStart) return true;
-    if (!lgpdOk) return false;
+    if (!lgpdOk || isTourDisabled(userId)) return false;
     return !hasSeenTour(userId);
   }, [
     dismissedForRun,
