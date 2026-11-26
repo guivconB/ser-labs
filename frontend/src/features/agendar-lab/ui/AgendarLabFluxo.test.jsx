@@ -150,7 +150,6 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
       if (Number(id) === LAB_SAUDE.id) return LAB_SAUDE;
       return null;
     });
-    jest.spyOn(dispApi, 'getDisponibilidadeMes').mockResolvedValue([]);
     jest.spyOn(dispApi, 'getDisponibilidadeDia').mockResolvedValue([]);
   });
 
