@@ -291,7 +291,12 @@ const router = express.Router();
  *       '403':
  *         description: Docente tentando listar laboratórios inativos
  */
-router.post('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), createLaboratorio);
+router.post(
+  '/',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  createLaboratorio,
+);
 router.get('/', authMiddleware, listLaboratorios);
 
 /**
@@ -332,7 +337,7 @@ router.get('/', authMiddleware, listLaboratorios);
 router.get(
   '/status-ao-vivo',
   authMiddleware,
-  roleMiddleware('TECNICO', 'COORDENACAO'),
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
   getStatusAoVivo,
 );
 
@@ -462,11 +467,16 @@ router.get('/:id/disponibilidade', authMiddleware, getDisponibilidade);
 router.get(
   '/:id/dashboard',
   authMiddleware,
-  roleMiddleware('TECNICO', 'COORDENACAO'),
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
   getDashboard,
 );
-router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
-router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
+router.put(
+  '/:id',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  updateLaboratorio,
+);
+router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), deleteLaboratorio);
 
 /**
  * @openapi
@@ -503,7 +513,12 @@ router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLabor
  *       '404':
  *         description: Laboratório não encontrado ou já ativo
  */
-router.patch('/:id/reativar', authMiddleware, roleMiddleware('COORDENACAO'), reactivateLaboratorio);
+router.patch(
+  '/:id/reativar',
+  authMiddleware,
+  roleMiddleware('COORDENACAO', 'ADMIN'),
+  reactivateLaboratorio,
+);
 /**
  * @openapi
  * /laboratorios/{id}/foto:
@@ -604,11 +619,16 @@ router.get('/:id/foto', getFoto);
 router.post(
   '/:id/foto',
   authMiddleware,
-  roleMiddleware('TECNICO', 'COORDENACAO'),
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
   receberFoto,
   uploadFoto,
 );
-router.delete('/:id/foto', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), deleteFoto);
+router.delete(
+  '/:id/foto',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  deleteFoto,
+);
 
 /**
  * @openapi
@@ -652,7 +672,7 @@ router.get('/:id/equipamentos', authMiddleware, listEquipamentosByLaboratorio);
 router.post(
   '/:id/equipamentos',
   authMiddleware,
-  roleMiddleware('TECNICO', 'COORDENACAO'),
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
   createEquipamento,
 );
 

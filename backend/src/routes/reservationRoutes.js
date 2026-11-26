@@ -267,7 +267,12 @@ router.post(
   papUpload.single('pap_arquivo'),
   createReservation,
 );
-router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listReservations);
+router.get(
+  '/',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  listReservations,
+);
 router.get('/mine', authMiddleware, roleMiddleware('DOCENTE'), listMine);
 
 /**

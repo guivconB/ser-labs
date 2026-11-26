@@ -16,7 +16,8 @@ import { bearer } from '../helpers/auth.js';
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
 const TECNICO = { id: 2, perfil: 'TECNICO' };
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
-const PERFIS = [DOCENTE, TECNICO, COORDENACAO];
+const ADMIN = { id: 4, perfil: 'ADMIN' };
+const PERFIS = [DOCENTE, TECNICO, COORDENACAO, ADMIN];
 // Mesma pessoa de cada perfil, mas ainda com a senha temporária.
 const PENDENTE_OFFSET = 100;
 
@@ -31,44 +32,44 @@ const MATRIZ = {
   'POST /api/users/login': PUBLICA,
   'POST /api/users/esqueci-senha': PUBLICA,
   'POST /api/users/redefinir-senha': PUBLICA,
-  'POST /api/users': ['COORDENACAO'],
-  'GET /api/users': ['COORDENACAO'],
-  'POST /api/users/import': ['COORDENACAO'],
+  'POST /api/users': ['COORDENACAO', 'ADMIN'],
+  'GET /api/users': ['COORDENACAO', 'ADMIN'],
+  'POST /api/users/import': ['COORDENACAO', 'ADMIN'],
   'PUT /api/users/me/password': LOGADO_COM_SENHA_PENDENTE,
-  'GET /api/users/:id': LOGADO, // o próprio usuário ou a Coordenação (testado à parte)
-  'PUT /api/users/:id': ['COORDENACAO'],
-  'DELETE /api/users/:id': ['COORDENACAO'],
-  'PATCH /api/users/:id/reativar': ['COORDENACAO'],
+  'GET /api/users/:id': LOGADO, // o próprio usuário, Coordenação ou Admin (testado à parte)
+  'PUT /api/users/:id': ['COORDENACAO', 'ADMIN'],
+  'DELETE /api/users/:id': ['COORDENACAO', 'ADMIN'],
+  'PATCH /api/users/:id/reativar': ['COORDENACAO', 'ADMIN'],
 
   'GET /api/areas': LOGADO,
 
   'GET /api/unidades/minhas': LOGADO,
-  'GET /api/unidades': ['COORDENACAO'],
-  'POST /api/unidades': ['COORDENACAO'],
-  'GET /api/unidades/:id': ['COORDENACAO'],
-  'PUT /api/unidades/:id': ['COORDENACAO'],
+  'GET /api/unidades': ['COORDENACAO', 'ADMIN'],
+  'POST /api/unidades': ['COORDENACAO', 'ADMIN'],
+  'GET /api/unidades/:id': ['COORDENACAO', 'ADMIN'],
+  'PUT /api/unidades/:id': ['COORDENACAO', 'ADMIN'],
 
-  'POST /api/laboratorios': ['TECNICO', 'COORDENACAO'],
+  'POST /api/laboratorios': ['TECNICO', 'COORDENACAO', 'ADMIN'],
   'GET /api/laboratorios': LOGADO,
-  'GET /api/laboratorios/status-ao-vivo': ['TECNICO', 'COORDENACAO'],
+  'GET /api/laboratorios/status-ao-vivo': ['TECNICO', 'COORDENACAO', 'ADMIN'],
   'GET /api/laboratorios/:id': LOGADO,
   'GET /api/laboratorios/:id/disponibilidade': LOGADO,
-  'GET /api/laboratorios/:id/dashboard': ['TECNICO', 'COORDENACAO'],
-  'PUT /api/laboratorios/:id': ['TECNICO', 'COORDENACAO'],
-  'DELETE /api/laboratorios/:id': ['COORDENACAO'],
-  'PATCH /api/laboratorios/:id/reativar': ['COORDENACAO'],
+  'GET /api/laboratorios/:id/dashboard': ['TECNICO', 'COORDENACAO', 'ADMIN'],
+  'PUT /api/laboratorios/:id': ['TECNICO', 'COORDENACAO', 'ADMIN'],
+  'DELETE /api/laboratorios/:id': ['COORDENACAO', 'ADMIN'],
+  'PATCH /api/laboratorios/:id/reativar': ['COORDENACAO', 'ADMIN'],
   'GET /api/laboratorios/:id/foto': PUBLICA, // usada direto em <img>, sem token
-  'POST /api/laboratorios/:id/foto': ['TECNICO', 'COORDENACAO'],
-  'DELETE /api/laboratorios/:id/foto': ['TECNICO', 'COORDENACAO'],
+  'POST /api/laboratorios/:id/foto': ['TECNICO', 'COORDENACAO', 'ADMIN'],
+  'DELETE /api/laboratorios/:id/foto': ['TECNICO', 'COORDENACAO', 'ADMIN'],
   'GET /api/laboratorios/:id/equipamentos': LOGADO,
-  'POST /api/laboratorios/:id/equipamentos': ['TECNICO', 'COORDENACAO'],
+  'POST /api/laboratorios/:id/equipamentos': ['TECNICO', 'COORDENACAO', 'ADMIN'],
 
-  'GET /api/equipamentos': ['TECNICO', 'COORDENACAO'],
-  'PUT /api/equipamentos/:id': ['TECNICO', 'COORDENACAO'],
-  'DELETE /api/equipamentos/:id': ['TECNICO', 'COORDENACAO'],
+  'GET /api/equipamentos': ['TECNICO', 'COORDENACAO', 'ADMIN'],
+  'PUT /api/equipamentos/:id': ['TECNICO', 'COORDENACAO', 'ADMIN'],
+  'DELETE /api/equipamentos/:id': ['TECNICO', 'COORDENACAO', 'ADMIN'],
 
   'POST /api/reservations': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
-  'GET /api/reservations': ['TECNICO', 'COORDENACAO'],
+  'GET /api/reservations': ['TECNICO', 'COORDENACAO', 'ADMIN'],
   'GET /api/reservations/mine': ['DOCENTE'],
   'GET /api/reservations/codigo/:codigo': LOGADO,
   'GET /api/reservations/:id/pap': LOGADO,
@@ -86,16 +87,16 @@ const MATRIZ = {
   'POST /api/feedbacks': LOGADO,
 
   'GET /api/turmas/minhas': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
-  'GET /api/turmas': ['COORDENACAO'],
-  'POST /api/turmas': ['COORDENACAO'],
-  'PUT /api/turmas/:id': ['COORDENACAO'],
-  'DELETE /api/turmas/:id': ['COORDENACAO'],
+  'GET /api/turmas': ['COORDENACAO', 'ADMIN'],
+  'POST /api/turmas': ['COORDENACAO', 'ADMIN'],
+  'PUT /api/turmas/:id': ['COORDENACAO', 'ADMIN'],
+  'DELETE /api/turmas/:id': ['COORDENACAO', 'ADMIN'],
 
-  'GET /api/relatorios/ocupacao': ['COORDENACAO'],
-  'GET /api/relatorios/metricas': ['COORDENACAO'],
-  'GET /api/relatorios/exportar': ['COORDENACAO'],
-  'GET /api/relatorios/completo': ['COORDENACAO'],
-  'GET /api/relatorios/exportar-pdf': ['COORDENACAO'],
+  'GET /api/relatorios/ocupacao': ['COORDENACAO', 'ADMIN'],
+  'GET /api/relatorios/metricas': ['COORDENACAO', 'ADMIN'],
+  'GET /api/relatorios/exportar': ['COORDENACAO', 'ADMIN'],
+  'GET /api/relatorios/completo': ['COORDENACAO', 'ADMIN'],
+  'GET /api/relatorios/exportar-pdf': ['COORDENACAO', 'ADMIN'],
 
   'POST /api/lgpd/consentimentos': LOGADO_COM_SENHA_PENDENTE,
   'GET /api/lgpd/meus-dados': LOGADO,

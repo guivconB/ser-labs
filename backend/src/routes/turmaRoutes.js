@@ -78,8 +78,8 @@ router.get(
   roleMiddleware('DOCENTE', 'TECNICO', 'COORDENACAO'),
   listMinhasTurmas,
 );
-router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listTurmas);
-router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createTurma);
-router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO'), updateTurma);
-router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteTurma);
+router.get('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), listTurmas);
+router.post('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), createTurma);
+router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), updateTurma);
+router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), deleteTurma);
 export default router;

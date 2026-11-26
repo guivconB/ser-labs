@@ -148,7 +148,7 @@ Se você vai fazer uma funcionalidade nova, siga este passo a passo:
 ### Onde achar as tarefas e o contexto de produto
 
 - **O que fazer:** a lista numerada de tarefas, feitas e em aberto, está no [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md). Pegue uma, abra a branch e cite o número (`#25`, `#29`...) no PR.
-- **Perfis do sistema:** `DOCENTE`, `TECNICO` e `COORDENACAO`. Um perfil `ADMIN` oculto (administrador do sistema) está planejado na tarefa #25.
+- **Perfis do sistema:** `DOCENTE`, `TECNICO`, `COORDENACAO` e `ADMIN` (perfil oculto de administrador do sistema, criado apenas via `npm run admin:criar` no backend, que atravessa unidades e não solicita/aprova reservas).
 - **Multi-unidade:** toda conta, laboratório, turma e reserva pertence a uma unidade, e o frontend manda o cabeçalho `X-Unidade-Id`. Ao criar uma consulta nova no backend, filtre por `unidade_id`.
 - **Fora do escopo:** mensagens internas (chat) e Metas foram removidas; o reporte de avarias está em stand-by. Não comece essas frentes sem alinhar com a liderança.
 

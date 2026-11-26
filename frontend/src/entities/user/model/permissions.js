@@ -19,11 +19,14 @@ export const PERMISSOES = Object.freeze({
   APROVAR_AGENDAMENTOS: 'aprovar_agendamentos',
   GERENCIAR_LABORATORIOS: 'gerenciar_laboratorios',
 
-  // Só Coordenação
+  // Só Coordenação e Admin
   VER_RELATORIOS: 'ver_relatorios',
   GERENCIAR_TURMAS: 'gerenciar_turmas',
   GERENCIAR_USUARIOS: 'gerenciar_usuarios',
   EXCLUIR_LABORATORIO: 'excluir_laboratorio', // desativar e reativar laboratórios
+
+  // Só Admin
+  GERENCIAR_UNIDADES: 'gerenciar_unidades',
 });
 
 // Textos para exibir as permissões na tela
@@ -41,6 +44,7 @@ export const PERMISSAO_LABEL = Object.freeze({
   [PERMISSOES.GERENCIAR_TURMAS]: 'Gerenciar turmas',
   [PERMISSOES.GERENCIAR_USUARIOS]: 'Gerenciar usuários',
   [PERMISSOES.EXCLUIR_LABORATORIO]: 'Desativar e reativar laboratórios',
+  [PERMISSOES.GERENCIAR_UNIDADES]: 'Gerenciar unidades e instituições',
 });
 
 const P = PERMISSOES;
@@ -67,6 +71,16 @@ const PERMISSOES_POR_PERFIL = Object.freeze({
   [PERFIS.DOCENTE]: new Set(DO_DOCENTE),
   [PERFIS.TECNICO]: new Set(DO_TECNICO),
   [PERFIS.COORDENACAO]: new Set(DA_COORDENACAO),
+  [PERFIS.ADMIN]: new Set([
+    ...COMUNS,
+    P.VER_PAINEL_AO_VIVO,
+    P.GERENCIAR_LABORATORIOS,
+    P.VER_RELATORIOS,
+    P.GERENCIAR_TURMAS,
+    P.GERENCIAR_USUARIOS,
+    P.EXCLUIR_LABORATORIO,
+    P.GERENCIAR_UNIDADES,
+  ]),
 });
 
 export function hasPermission(perfil, permissao) {

@@ -292,19 +292,19 @@ describe('userModel', () => {
   });
 
   describe('findStatusById', () => {
-    it('retorna id, ativo e anonimizado_em ou null quando não encontrado', async () => {
-      const status = { id: 5, ativo: 0, anonimizado_em: null };
+    it('retorna id, perfil, ativo e anonimizado_em ou null quando não encontrado', async () => {
+      const status = { id: 5, perfil: 'DOCENTE', ativo: 0, anonimizado_em: null };
       query.mockResolvedValueOnce([status]).mockResolvedValueOnce([]);
 
       await expect(userModel.findStatusById(5)).resolves.toEqual(status);
       expect(sqlDaChamada()).toMatch(
-        /SELECT id, ativo, anonimizado_em FROM usuarios WHERE id = \?/,
+        /SELECT id, perfil, ativo, anonimizado_em FROM usuarios WHERE id = \?/,
       );
       await expect(userModel.findStatusById(999)).resolves.toBeNull();
     });
 
     it('filtra por unidadeId sem exigir u.ativo = TRUE quando unidadeId é informado', async () => {
-      const status = { id: 5, ativo: 0, anonimizado_em: null };
+      const status = { id: 5, perfil: 'DOCENTE', ativo: 0, anonimizado_em: null };
       query.mockResolvedValueOnce([status]);
 
       await expect(userModel.findStatusById(5, 2)).resolves.toEqual(status);

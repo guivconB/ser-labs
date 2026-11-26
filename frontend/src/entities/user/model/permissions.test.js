@@ -7,12 +7,12 @@ import {
   hasPermission,
 } from './permissions.js';
 
-const { DOCENTE, TECNICO, COORDENACAO } = PERFIS;
+const { DOCENTE, TECNICO, COORDENACAO, ADMIN } = PERFIS;
 const P = PERMISSOES;
 
 describe('permissões por perfil', () => {
   it('todos os perfis têm configurações, mensagens e notificações', () => {
-    for (const perfil of [DOCENTE, TECNICO, COORDENACAO]) {
+    for (const perfil of [DOCENTE, TECNICO, COORDENACAO, ADMIN]) {
       expect(hasPermission(perfil, P.VER_CONFIGURACOES)).toBe(true);
       expect(hasPermission(perfil, P.VER_MENSAGENS)).toBe(true);
       expect(hasPermission(perfil, P.VER_NOTIFICACOES)).toBe(true);
@@ -68,5 +68,15 @@ describe('permissões por perfil', () => {
     expect(getHomePath(DOCENTE)).toBe('/painel/docente');
     expect(getHomePath(TECNICO)).toBe('/painel/tecnico');
     expect(getHomePath(COORDENACAO)).toBe('/painel/tecnico');
+    expect(getHomePath(ADMIN)).toBe('/painel/tecnico');
+  });
+
+  it('o ADMIN gerencia unidades e módulos sem solicitar nem aprovar reservas', () => {
+    expect(hasPermission(ADMIN, P.GERENCIAR_UNIDADES)).toBe(true);
+    expect(hasPermission(ADMIN, P.GERENCIAR_USUARIOS)).toBe(true);
+    expect(hasPermission(ADMIN, P.VER_RELATORIOS)).toBe(true);
+    expect(hasPermission(ADMIN, P.SOLICITAR_AGENDAMENTO)).toBe(false);
+    expect(hasPermission(ADMIN, P.APROVAR_AGENDAMENTOS)).toBe(false);
+    expect(hasPermission(COORDENACAO, P.GERENCIAR_UNIDADES)).toBe(false);
   });
 });

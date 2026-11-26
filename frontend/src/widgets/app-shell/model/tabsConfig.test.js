@@ -24,6 +24,11 @@ describe('tabsConfig', () => {
     });
   });
 
+  it('retorna Painel ao vivo, Gestão e Relatórios para o ADMIN (sem Agendamentos)', () => {
+    const tabs = getTabsForPerfil(PERFIS.ADMIN);
+    expect(tabs.map((t) => t.id)).toEqual(['ao-vivo', 'gestao', 'relatorios']);
+  });
+
   it('retorna lista vazia para perfil nulo ou indefinido', () => {
     expect(getTabsForPerfil(null)).toEqual([]);
     expect(getTabsForPerfil(undefined)).toEqual([]);

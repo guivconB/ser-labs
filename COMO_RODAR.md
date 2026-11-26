@@ -149,6 +149,15 @@ Também cria 8 laboratórios (6 de Saúde e 2 de TI) com seus respectivos equipa
 >
 > O mesmo comando serve para as outras migrations de `backend/db/migrations/`, trocando o nome do arquivo. Aplique **só as que ainda não rodaram no seu banco**, na ordem do nome, e veja o que cada uma faz no [`README` das migrations](./backend/db/migrations/README.md).
 
+#### 🛡️ Criar conta ADMIN oculta (opcional)
+
+Contas `ADMIN` não são criadas por API nem pelo seed. Para criar um administrador do sistema (com entrada mascarada de senha temporária e troca obrigatória no primeiro acesso):
+
+```powershell
+cd backend
+npm run admin:criar
+```
+
 ---
 
 ### 🟢 Passo 2: Iniciar o Servidor Backend (Node.js)

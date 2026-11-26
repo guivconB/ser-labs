@@ -83,6 +83,28 @@ export async function anonymizeUsuarioById(
       return false;
     }
 
+    if (targetUser.perfil === 'ADMIN' && Number(targetUser.ativo) === 1) {
+      const [otherAdmins] = await connection.execute(
+        `SELECT id
+         FROM usuarios
+         WHERE id <> ?
+           AND perfil = 'ADMIN'
+           AND ativo = TRUE
+           AND anonimizado_em IS NULL
+         LIMIT 1
+         FOR UPDATE`,
+        [usuario_id],
+      );
+
+      if (otherAdmins.length === 0) {
+        const error = new Error(
+          'Não é possível anonimizar a única conta ADMIN ativa do sistema. É necessário haver outra conta ADMIN ativa.',
+        );
+        error.code = 'ULTIMO_ADMIN';
+        throw error;
+      }
+    }
+
     const [coordUnits] = await connection.execute(
       `SELECT uu.unidade_id
        FROM usuario_unidades uu

@@ -16,6 +16,7 @@
     "db:test:up": "docker compose --profile test up -d --wait db-test",
     "db:test:down": "docker compose --profile test rm --stop --force db-test",
     "db:seed": "node src/scripts/seedHomologacao.js",
+    "admin:criar": "node src/scripts/criarAdmin.js",
     "lint": "eslint src tests",
     "format": "prettier --write \"{src,tests}/**/*.js\"",
     "format:check": "prettier --check \"{src,tests}/**/*.js\""
