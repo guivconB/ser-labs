@@ -407,9 +407,44 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
 
   const isHealth = area?.codigo === 'SAUDE';
 
-  // 1. Turma obrigatória
+  // 1. Turma obrigatória (pré-cadastrada ou digitada manualmente)
   if (!rascunho.turma_id && !rascunho.turma) {
     erros.push({ campo: 'turma', mensagem: 'Selecione uma turma para a reserva' });
+  } else if (
+    typeof rascunho.turma === 'object' &&
+    rascunho.turma !== null &&
+    rascunho.turma.manual
+  ) {
+    const turmaManual = rascunho.turma;
+    const cursoStr = String(turmaManual.curso ?? '').trim();
+    const discStr = String(turmaManual.disciplina ?? '').trim();
+    const turmaStr = String(turmaManual.turma ?? turmaManual.codigo ?? '').trim();
+    const qtdNum = Number(turmaManual.qtd_alunos);
+
+    if (!turmaStr) {
+      erros.push({ campo: 'turma', mensagem: 'Informe o nome ou código da turma' });
+    } else if (turmaStr.length > 60) {
+      erros.push({ campo: 'turma', mensagem: 'Turma deve ter no máximo 60 caracteres' });
+    }
+    if (!cursoStr) {
+      erros.push({ campo: 'curso', mensagem: 'Informe o curso da reserva' });
+    } else if (cursoStr.length > 120) {
+      erros.push({ campo: 'curso', mensagem: 'Curso deve ter no máximo 120 caracteres' });
+    }
+    if (isHealth && !discStr) {
+      erros.push({
+        campo: 'disciplina',
+        mensagem: 'Disciplina é obrigatória para laboratórios de Saúde',
+      });
+    } else if (discStr.length > 120) {
+      erros.push({ campo: 'disciplina', mensagem: 'Disciplina deve ter no máximo 120 caracteres' });
+    }
+    if (!Number.isInteger(qtdNum) || qtdNum < 1 || qtdNum > 65535) {
+      erros.push({
+        campo: 'qtd_alunos',
+        mensagem: 'Informe uma quantidade inteira de alunos entre 1 e 65535',
+      });
+    }
   }
 
   // 2. Laboratório obrigatório

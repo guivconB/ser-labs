@@ -96,7 +96,7 @@ function getRejectionJustification(req, res) {
 export async function createReservation(req, res, next) {
   try {
     const body = req.body ?? {};
-    const { laboratorio_id, turma_id, curso, disciplina, qtd_alunos, observacao } = body;
+    const { laboratorio_id, turma_id, turma, curso, disciplina, qtd_alunos, observacao } = body;
     let turmaId;
     if (turma_id !== undefined && turma_id !== null && String(turma_id).trim() !== '') {
       turmaId = Number(turma_id);
@@ -150,6 +150,7 @@ export async function createReservation(req, res, next) {
     const payload = {
       docente_id: docenteId,
       laboratorio_id: laboratorioId,
+      turma,
       curso,
       disciplina,
       qtd_alunos: quantidadeAlunos,

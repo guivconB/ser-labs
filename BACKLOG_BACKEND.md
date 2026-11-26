@@ -61,7 +61,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção (tarefa #14).
 - [ ] **Perfil `ADMIN` oculto** (tarefa #25): hoje o `ENUM` de `perfil` só tem `DOCENTE`, `TECNICO` e `COORDENACAO`.
 - [ ] **Gestão de unidades e instituições** (tarefa #26): as rotas `/api/unidades` existem só para a Coordenação e não há painel no frontend; o acesso total deve ser do `ADMIN`.
-- [ ] **Reservas sem `turma_id`** (tarefa #29): aceitar `curso`, `disciplina` e `qtd_alunos` digitados, além da turma pré-cadastrada.
+- [x] **Reservas sem `turma_id`** (tarefa #29): `POST /api/reservations` aceita reservas sem `turma_id` com `turma` (nova coluna `VARCHAR(60) NULL` via migration `2026-11-26_reservas_turma.sql`), `curso`, `disciplina` e `qtd_alunos` digitados manualmente, mantendo validações e fracionamento.
 - [x] **PAP opcional** (tarefa #30): o anexo da PAP e o `pap_codigo` (inclusive na cessão de troca) são opcionais em todas as áreas, mantendo validação de tipo/conteúdo e tamanho (5 MB) quando houver arquivo.
 - [ ] **Cálculo do término dos blocos de 50 min** (tarefa #31), em parceria com o frontend.
 - [x] **Validação e normalização de e-mail institucional:** e-mails convertidos para minúsculas (`trim().toLowerCase()`) no login, cadastro, edição, redefinição de senha e importação, com validação de domínio configurável via `ALLOWED_EMAIL_DOMAINS` e `instituicoes.dominio_email`.
