@@ -64,6 +64,9 @@ function normalizePap(pap, required) {
   if (required && pap.require_arquivo && !pap.conteudo) {
     throw invalidReservation('Informe o arquivo do PAP');
   }
+  if (!required && !pap.conteudo && !codigo && !pap.descricao?.trim()) {
+    return null;
+  }
   if (
     pap.conteudo &&
     (!['image/jpeg', 'image/png', 'application/pdf'].includes(pap.mime_type) ||
@@ -114,7 +117,7 @@ function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules
   return {
     curso: normalizedCurso,
     disciplina: normalizedDisciplina,
-    pap: normalizePap(pap, isHealth),
+    pap: normalizePap(pap, false),
   };
 }
 
@@ -598,5 +601,5 @@ export async function getPapFile(id, unidadeId = undefined) {
     if (!buffer) return null;
     return { ...pap, conteudo: buffer };
   }
-  return pap;
+  return null;
 }

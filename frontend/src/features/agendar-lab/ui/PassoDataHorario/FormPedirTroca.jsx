@@ -99,7 +99,6 @@ export function FormPedirTroca({ alvo, rascunho, agora, onFechar }) {
         novos.qtdAlunos = `A capacidade máxima deste laboratório é de ${lotacao} alunos`;
       }
       if (ehSaude && !disciplina.trim()) novos.disciplina = 'Informe a disciplina';
-      if (ehSaude && !papCodigo.trim()) novos.papCodigo = 'Informe o código da PAP';
     }
     setErros(novos);
     return Object.keys(novos).length === 0;
@@ -229,7 +228,7 @@ export function FormPedirTroca({ alvo, rascunho, agora, onFechar }) {
               />
               {ehSaude && (
                 <TextField
-                  label="Código da PAP"
+                  label="Código da PAP (opcional)"
                   value={papCodigo}
                   onChange={(e) => {
                     setPapCodigo(e.target.value);

@@ -246,7 +246,6 @@ describe('API /api/reservations', () => {
       ['sem laboratório', { ...dadosValidos, laboratorio_id: undefined }],
       ['sem curso em Saúde', { ...dadosValidos, curso: '' }],
       ['sem disciplina em Saúde', { ...dadosValidos, disciplina: '' }],
-      ['sem PAP em Saúde', { ...dadosValidos, pap: undefined }],
       ['com quantidade inválida', { ...dadosValidos, qtd_alunos: 0 }],
       ['com quantidade booleana', { ...dadosValidos, qtd_alunos: true }],
       ['sem horários', { ...dadosValidos, horarios: undefined }],
@@ -254,6 +253,17 @@ describe('API /api/reservations', () => {
       await criar(body).expect(400);
 
       expect(reservationModel.create).not.toHaveBeenCalled();
+    });
+
+    it('cria reserva em Saúde sem PAP (201)', async () => {
+      reservationModel.create.mockResolvedValue(reserva);
+
+      await criar({ ...dadosValidos, pap: undefined }).expect(201);
+
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ pap: null }),
+      );
     });
 
     it('responde 400 quando uma referência não existe', async () => {

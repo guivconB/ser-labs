@@ -453,38 +453,34 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
     }
   }
 
-  // 4. Validação de PAP (obrigatório e arquivo válido apenas em Saúde)
-  if (isHealth) {
-    const arquivo = rascunho.pap?.arquivo;
-    if (!arquivo) {
+  // 4. Validação de PAP (opcional em todas as áreas; se houver arquivo, valida tipo e tamanho)
+  const arquivo =
+    rascunho.pap && typeof rascunho.pap === 'object' && 'arquivo' in rascunho.pap
+      ? rascunho.pap.arquivo
+      : rascunho.pap;
+  if (arquivo) {
+    const tipo = (arquivo.type || '').toLowerCase();
+    const nome = arquivo.name || '';
+    const extensao = nome.split('.').pop()?.toLowerCase();
+
+    const tipoValido =
+      TIPOS_PAP_PERMITIDOS.includes(tipo) ||
+      (['jpg', 'jpeg'].includes(extensao) && (!tipo || tipo === 'image/jpeg')) ||
+      (extensao === 'png' && (!tipo || tipo === 'image/png')) ||
+      (extensao === 'pdf' && (!tipo || tipo === 'application/pdf'));
+
+    if (!tipoValido) {
       erros.push({
         campo: 'pap',
-        mensagem: 'O Plano de Aula Prática (PAP) é obrigatório para laboratórios de Saúde',
+        mensagem: 'O arquivo do PAP deve ser nos formatos JPG, PNG ou PDF',
       });
-    } else {
-      const tipo = (arquivo.type || '').toLowerCase();
-      const nome = arquivo.name || '';
-      const extensao = nome.split('.').pop()?.toLowerCase();
+    }
 
-      const tipoValido =
-        TIPOS_PAP_PERMITIDOS.includes(tipo) ||
-        (['jpg', 'jpeg'].includes(extensao) && (!tipo || tipo === 'image/jpeg')) ||
-        (extensao === 'png' && (!tipo || tipo === 'image/png')) ||
-        (extensao === 'pdf' && (!tipo || tipo === 'application/pdf'));
-
-      if (!tipoValido) {
-        erros.push({
-          campo: 'pap',
-          mensagem: 'O arquivo do PAP deve ser nos formatos JPG, PNG ou PDF',
-        });
-      }
-
-      if (typeof arquivo.size === 'number' && arquivo.size > TAMANHO_MAX_PAP_BYTES) {
-        erros.push({
-          campo: 'pap',
-          mensagem: 'O arquivo do PAP deve ter no máximo 5 MB',
-        });
-      }
+    if (typeof arquivo.size === 'number' && arquivo.size > TAMANHO_MAX_PAP_BYTES) {
+      erros.push({
+        campo: 'pap',
+        mensagem: 'O arquivo do PAP deve ter no máximo 5 MB',
+      });
     }
   }
 

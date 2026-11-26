@@ -88,8 +88,8 @@ function validarDadosCessao(dados, alvo) {
       `Um horário comporta no máximo ${lotacao} alunos neste laboratório`,
     );
   }
-  if (alvo.area === 'SAUDE' && (!disciplina || !papCodigo)) {
-    throw erro('INVALID_TROCA', 'Em laboratórios de Saúde, informe a disciplina e o código da PAP');
+  if (alvo.area === 'SAUDE' && !disciplina) {
+    throw erro('INVALID_TROCA', 'Em laboratórios de Saúde, informe a disciplina');
   }
 
   return { curso, disciplina, qtd_alunos: qtdAlunos, pap_codigo: papCodigo };

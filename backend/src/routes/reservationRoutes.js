@@ -153,7 +153,7 @@ const router = express.Router();
  * /reservations:
  *   post:
  *     summary: Criar reserva
- *     description: Cria a solicitação com status PENDENTE. Reservas pendentes e aprovadas ocupam o horário; curso e quantidade são obrigatórios para todas as áreas, e disciplina e PAP são obrigatórios para Saúde.
+ *     description: Cria a solicitação com status PENDENTE. Reservas pendentes e aprovadas ocupam o horário; curso e quantidade são obrigatórios para todas as áreas, disciplina é obrigatória para Saúde e o anexo do PAP é opcional.
  *     tags:
  *       - Reservas
  *     requestBody:

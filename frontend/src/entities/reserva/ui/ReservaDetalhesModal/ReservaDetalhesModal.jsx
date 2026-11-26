@@ -91,7 +91,8 @@ export function ReservaDetalhesModal({ open, reserva: reservaProp, onClose, onCa
   const dataRelativa = reserva.data ? formatRelativeDate(reserva.data) : 'Data não informada';
   const horarios = Array.isArray(reserva.horarios) ? reserva.horarios : [];
   const ehCancelavel = reserva.status === 'PENDENTE' || reserva.status === 'APROVADA';
-  const temPap = (reserva.pap_codigo || reserva.pap) && areaCodigo === 'SAUDE';
+  const temArquivoPap = Boolean(reserva.pap?.nome_arquivo || reserva.pap?.tamanho_bytes);
+  const temPap = Boolean(reserva.pap_codigo || reserva.pap);
 
   const handleCopy = async () => {
     if (!reserva.codigo) return;
@@ -226,13 +227,13 @@ export function ReservaDetalhesModal({ open, reserva: reservaProp, onClose, onCa
               </span>
             </div>
 
-            {temPap && (
-              <div className="reserva-detalhes__item reserva-detalhes__item--full">
-                <span className="reserva-detalhes__label">Procedimento de Aula Prática (PAP)</span>
-                <div className="reserva-detalhes__pap-linha">
-                  <span className="reserva-detalhes__valor">
-                    {reserva.pap_codigo || reserva.pap?.codigo || 'Anexada'}
-                  </span>
+            <div className="reserva-detalhes__item reserva-detalhes__item--full">
+              <span className="reserva-detalhes__label">Procedimento de Aula Prática (PAP)</span>
+              <div className="reserva-detalhes__pap-linha">
+                <span className="reserva-detalhes__valor">
+                  {temPap ? reserva.pap_codigo || reserva.pap?.codigo || 'Anexada' : 'Sem PAP'}
+                </span>
+                {temArquivoPap && (
                   <button
                     type="button"
                     className="reserva-detalhes__btn-pap"
@@ -242,9 +243,9 @@ export function ReservaDetalhesModal({ open, reserva: reservaProp, onClose, onCa
                     <DownloadIcon />
                     <span>{downloadingPap ? 'Baixando...' : 'Baixar arquivo PAP'}</span>
                   </button>
-                </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
 
           {/* Divisão de grupos (fracionamento) */}

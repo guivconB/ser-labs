@@ -311,18 +311,11 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
       await screen.findByText(/Sua turma será dividida em 2 grupos de até 35 alunos/i),
     ).toBeInTheDocument();
 
-    // Campo de PAP é exibido
-    const uploadInput = screen.getByLabelText(/PAP \(Procedimento de Aula Prática\) \*/i);
+    // Campo de PAP é exibido como opcional
+    const uploadInput = screen.getByLabelText(/PAP \(Procedimento de Aula Prática\) \(opcional\)/i);
     expect(uploadInput).toBeInTheDocument();
 
-    // Tentar avançar sem PAP deve ser bloqueado pela validação
-    fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
-    const errosPap = await screen.findAllByText(
-      /O anexo da PAP é obrigatório para laboratórios de Saúde/i,
-    );
-    expect(errosPap.length).toBeGreaterThan(0);
-
-    // Anexa arquivo PAP
+    // Anexa arquivo PAP (opcional)
     const file = new File(['conteudo fake pdf'], 'roteiro-semiologia.pdf', {
       type: 'application/pdf',
     });
@@ -411,7 +404,9 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
       expect(screen.getByText('Lab de Enfermagem 1')).toBeInTheDocument();
     });
 
-    const uploadInput = await screen.findByLabelText(/PAP \(Procedimento de Aula Prática\) \*/i);
+    const uploadInput = await screen.findByLabelText(
+      /PAP \(Procedimento de Aula Prática\) \(opcional\)/i,
+    );
     const file = new File(['conteudo fake pdf'], 'pap-original.pdf', {
       type: 'application/pdf',
     });
