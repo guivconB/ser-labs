@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { getHomePath, useSession } from '@/entities/user';
 import { CHANGE_PASSWORD_MODO, ChangePasswordForm } from '@/features/change-password';
+import { resetTourState } from '@/features/tutorial-guiado';
+import { Button } from '@/shared/ui/Button';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { useToast } from '@/shared/ui/Toast';
 import { AppShell } from '@/widgets/app-shell';
@@ -27,6 +29,11 @@ export function MinhaContaPage() {
     toast.success('Senha alterada com sucesso!');
   }
 
+  function handleRefazerTutorial() {
+    resetTourState(user?.id);
+    navigate(getHomePath(user?.perfil), { state: { iniciarTour: true } });
+  }
+
   return (
     <AppShell titulo="Minha conta" activeTab="" onTabChange={handleTabChange}>
       {() => (
@@ -34,7 +41,11 @@ export function MinhaContaPage() {
           <SectionHeader
             title="Minha conta"
             subtitle="Confira seus dados e altere sua senha quando quiser."
-          />
+          >
+            <Button type="button" variant="secondary" onClick={handleRefazerTutorial}>
+              Refazer tutorial
+            </Button>
+          </SectionHeader>
 
           <div className="minha-conta__colunas">
             <section className="minha-conta__cartao" aria-labelledby="titulo-meus-dados">

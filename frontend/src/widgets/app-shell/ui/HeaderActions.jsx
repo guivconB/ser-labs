@@ -95,7 +95,7 @@ export function HeaderActions() {
     <div className="app-shell__actions" ref={containerRef}>
       {/* Seletor ou Indicador de Unidade */}
       {unidades.length > 1 ? (
-        <div className="app-shell__unit-wrapper">
+        <div className="app-shell__unit-wrapper" data-tour="header-unidade">
           <label htmlFor="header-unit-select" className="sr-only">
             Unidade ativa
           </label>
@@ -116,6 +116,7 @@ export function HeaderActions() {
       ) : activeUnit ? (
         <span
           className="app-shell__unit-badge"
+          data-tour="header-unidade"
           title={`${activeUnit.nome}${activeUnit.cidade ? ` (${activeUnit.cidade}/${activeUnit.uf})` : ''}`}
         >
           {activeUnit.codigo ? `${activeUnit.codigo} · ${activeUnit.nome}` : activeUnit.nome}
@@ -205,6 +206,7 @@ export function HeaderActions() {
         <div className="app-shell__action-wrapper">
           <button
             type="button"
+            data-tour="notificacoes-sino"
             className="app-shell__icon-btn"
             aria-label={bellAriaLabel}
             aria-expanded={openMenu === 'notificacoes'}

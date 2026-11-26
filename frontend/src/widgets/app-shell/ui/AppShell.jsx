@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSession } from '@/entities/user';
+import { TutorialGuiado } from '@/features/tutorial-guiado';
 import logoInstituicao from '@/shared/assets/brand/logo-uninassau.svg';
 import { Footer } from '@/shared/ui/Footer';
 import { Logo } from '@/shared/ui/Logo';
@@ -98,6 +99,7 @@ export function AppShell({ titulo, activeTab, onTabChange, children }) {
       </main>
 
       <Footer />
+      <TutorialGuiado />
     </div>
   );
 }

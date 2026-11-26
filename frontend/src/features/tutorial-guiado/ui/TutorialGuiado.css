@@ -1,0 +1,12 @@
+@media (prefers-reduced-motion: reduce) {
+  .react-joyride__tooltip,
+  .react-joyride__spotlight,
+  .react-joyride__overlay {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+html[data-high-contrast='true'] .react-joyride__tooltip {
+  border: 2px solid var(--color-focus) !important;
+}

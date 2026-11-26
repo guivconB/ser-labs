@@ -17,6 +17,7 @@ export function CookieBanner() {
   function handleSalvar(aceitarPreferencias) {
     const salvo = saveCookieConsent({ preferencias: aceitarPreferencias });
     setConsentimento(salvo);
+    window.dispatchEvent(new CustomEvent('serlabs:cookie-consent-saved'));
   }
 
   return (
