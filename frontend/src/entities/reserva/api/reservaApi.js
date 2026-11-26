@@ -67,11 +67,18 @@ export function montarPayloadBackend(dadosReserva, horarios) {
   });
 
   const turmaId = dadosReserva.turma_id ?? turma?.id ?? null;
+  const turmaNome =
+    typeof turma?.turma === 'string' && turma.turma.trim()
+      ? turma.turma.trim()
+      : typeof turma?.codigo === 'string' && turma.codigo.trim()
+        ? turma.codigo.trim()
+        : null;
 
   if (ehSaude && papArquivo) {
     const formData = new FormData();
     formData.append('laboratorio_id', String(laboratorioId));
     if (turmaId != null) formData.append('turma_id', String(turmaId));
+    if (turmaNome) formData.append('turma', turmaNome);
     if (turma.curso) formData.append('curso', turma.curso);
     if (turma.disciplina) formData.append('disciplina', turma.disciplina);
     formData.append('qtd_alunos', String(totalAlunos));
@@ -85,6 +92,7 @@ export function montarPayloadBackend(dadosReserva, horarios) {
   return {
     laboratorio_id: laboratorioId,
     ...(turmaId != null ? { turma_id: turmaId } : {}),
+    ...(turmaNome ? { turma: turmaNome } : {}),
     curso: turma.curso ?? null,
     disciplina: turma.disciplina ?? null,
     qtd_alunos: totalAlunos || null,
@@ -131,6 +139,7 @@ export function adaptarReservaListagem(item) {
     data: item.data || primeiroHorario.data,
     hora_inicio: item.hora_inicio || primeiroHorario.hora_inicio,
     hora_fim: item.hora_fim || ultimoHorario.hora_fim,
+    periodo_turma: item.periodo_turma || item.turma || null,
     pap_codigo: item.pap?.codigo || item.pap_codigo || null,
   };
 }

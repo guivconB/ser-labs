@@ -153,7 +153,7 @@ const router = express.Router();
  * /reservations:
  *   post:
  *     summary: Criar reserva
- *     description: Cria a solicitação com status PENDENTE. Reservas pendentes e aprovadas ocupam o horário; curso e quantidade são obrigatórios para todas as áreas, e disciplina e PAP são obrigatórios para Saúde.
+ *     description: Cria a solicitação com status PENDENTE. Reservas pendentes e aprovadas ocupam o horário; curso e quantidade são obrigatórios para todas as áreas, disciplina é obrigatória para Saúde e o anexo do PAP é opcional.
  *     tags:
  *       - Reservas
  *     requestBody:
@@ -169,7 +169,11 @@ const router = express.Router();
  *               turma_id:
  *                 type: integer
  *                 nullable: true
- *                 description: ID da turma do docente; quando informado, preenche curso, disciplina e qtd_alunos automaticamente se omitidos
+ *                 description: ID da turma do docente; quando informado, preenche turma, curso, disciplina e qtd_alunos automaticamente se omitidos
+ *               turma:
+ *                 type: string
+ *                 maxLength: 60
+ *                 description: Nome ou código da turma (obrigatório ou preenchido pela turma_id quando informada)
  *               curso:
  *                 type: string
  *               disciplina:
@@ -209,6 +213,7 @@ const router = express.Router();
  *             properties:
  *               laboratorio_id: { type: integer }
  *               turma_id: { type: integer, nullable: true }
+ *               turma: { type: string, maxLength: 60 }
  *               curso: { type: string }
  *               disciplina: { type: string }
  *               qtd_alunos: { type: integer }

@@ -77,7 +77,7 @@ Todos os perfis têm configurações e notificações.
 - **Tempo de Setup (Buffer):** 5 minutos obrigatórios de intervalo técnico entre turmas contíguas e entre grupos da mesma turma.
 - **Bloqueio em Massa:** É expressamente proibido agendar um semestre inteiro em um único lote.
 - **Formulários Condicionais:**
-  - **Saúde:** Seleção da turma cadastrada (disciplina e alunos automáticos), fracionamento se exceder a lotação, anexo de arquivo PAP (Procedimento de Aula Prática: PDF, JPG ou PNG até 5 MB) obrigatório e código/título opcional.
+  - **Saúde:** Seleção da turma cadastrada (disciplina e alunos automáticos), fracionamento se exceder a lotação, anexo de arquivo PAP (Procedimento de Aula Prática: PDF, JPG ou PNG até 5 MB) opcional e código/título opcional.
   - **TI:** Seleção da turma cadastrada, laboratório, data e horário (duração livre).
 
 ## 🔄 Workflow, Cultura e Git

@@ -246,7 +246,6 @@ describe('API /api/reservations', () => {
       ['sem laboratório', { ...dadosValidos, laboratorio_id: undefined }],
       ['sem curso em Saúde', { ...dadosValidos, curso: '' }],
       ['sem disciplina em Saúde', { ...dadosValidos, disciplina: '' }],
-      ['sem PAP em Saúde', { ...dadosValidos, pap: undefined }],
       ['com quantidade inválida', { ...dadosValidos, qtd_alunos: 0 }],
       ['com quantidade booleana', { ...dadosValidos, qtd_alunos: true }],
       ['sem horários', { ...dadosValidos, horarios: undefined }],
@@ -254,6 +253,17 @@ describe('API /api/reservations', () => {
       await criar(body).expect(400);
 
       expect(reservationModel.create).not.toHaveBeenCalled();
+    });
+
+    it('cria reserva em Saúde sem PAP (201)', async () => {
+      reservationModel.create.mockResolvedValue(reserva);
+
+      await criar({ ...dadosValidos, pap: undefined }).expect(201);
+
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ pap: null }),
+      );
     });
 
     it('responde 400 quando uma referência não existe', async () => {
@@ -291,6 +301,49 @@ describe('API /api/reservations', () => {
           qtd_alunos: 25,
         }),
       );
+    });
+
+    it('cria reserva sem turma_id com turma, curso, disciplina e qtd_alunos digitados e fraciona grupos', async () => {
+      reservationModel.create.mockResolvedValue({ ...reserva, turma_id: null, turma: 'ENF-6A' });
+
+      const inicio1 = blocoFuturo();
+      const inicio2 = {
+        ...inicio1,
+        hora_inicio: '11:00',
+        hora_fim: '12:40',
+      };
+
+      const res = await criar({
+        laboratorio_id: 7,
+        turma: 'ENF-6A',
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 70,
+        horarios: [inicio1, inicio2],
+      }).expect(201);
+
+      expect(res.body.data.turma).toBe('ENF-6A');
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        connection,
+        expect.objectContaining({
+          turma: 'ENF-6A',
+          curso: 'Enfermagem',
+          disciplina: 'Anatomia',
+          qtd_alunos: 70,
+          horarios: expect.arrayContaining([
+            expect.objectContaining({ grupo: 1, qtd_alunos: 35 }),
+            expect.objectContaining({ grupo: 2, qtd_alunos: 35 }),
+          ]),
+        }),
+      );
+      expect(reservationModel.create.mock.calls[0][1].turma_id).toBeUndefined();
+    });
+
+    it('retorna 400 quando turma > 60 ou curso/disciplina > 120 caracteres', async () => {
+      await criar({ ...dadosValidos, turma: 'T'.repeat(61) }).expect(400);
+      await criar({ ...dadosValidos, curso: 'C'.repeat(121) }).expect(400);
+      await criar({ ...dadosValidos, disciplina: 'D'.repeat(121) }).expect(400);
+      expect(reservationModel.create).not.toHaveBeenCalled();
     });
 
     it('retorna 400 para turma_id inválido, 404 para inexistente, 409 para inativa e 403 para outro docente', async () => {

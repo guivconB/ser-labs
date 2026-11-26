@@ -174,7 +174,7 @@ describe('PassoLaboratorio (W4)', () => {
     expect(screen.getByLabelText(/Código ou título da PAP/i)).toBeInTheDocument();
   });
 
-  it('validarPassoLaboratorio valida ausência de laboratório e obrigatoriedade de PAP em Saúde', () => {
+  it('validarPassoLaboratorio valida ausência de laboratório e permite Saúde com ou sem PAP', () => {
     expect(validarPassoLaboratorio({ laboratorio: null })).toEqual({
       laboratorio: 'Escolha o laboratório',
     });
@@ -188,16 +188,14 @@ describe('PassoLaboratorio (W4)', () => {
       }),
     ).toEqual({});
 
-    // Saúde sem PAP é inválido
+    // Saúde sem PAP também é válido (PAP é opcional)
     expect(
       validarPassoLaboratorio({
         area: AREA_SAUDE,
         laboratorio: LAB_ENFERMAGEM,
         pap: null,
       }),
-    ).toEqual({
-      pap: 'O anexo da PAP é obrigatório para laboratórios de Saúde',
-    });
+    ).toEqual({});
 
     // Saúde com PAP é válido
     expect(

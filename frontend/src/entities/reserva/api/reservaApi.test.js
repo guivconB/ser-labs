@@ -208,6 +208,35 @@ describe('reservaApi (backend real)', () => {
       expect(bodyEnviado.pap).toBeNull();
       expect(bodyEnviado.qtd_alunos).toBe(35);
     });
+
+    it('envia reserva manual sem turma_id com turma, curso, disciplina e qtd_alunos', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: async () => ({ data: { id: 1000 } }),
+      });
+
+      await criarReserva({
+        laboratorio_id: 7,
+        area: AREA_TI_REAL,
+        turma: {
+          id: null,
+          manual: true,
+          turma: 'ADS-3B',
+          curso: 'Análise e Desenvolvimento de Sistemas',
+          disciplina: 'Estrutura de Dados',
+          qtd_alunos: 40,
+        },
+        horarios: [{ data: '2026-11-20', hora_inicio: '19:00', hora_fim: '20:30' }],
+      });
+
+      const bodyEnviado = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
+      expect(bodyEnviado.turma_id).toBeUndefined();
+      expect(bodyEnviado.turma).toBe('ADS-3B');
+      expect(bodyEnviado.curso).toBe('Análise e Desenvolvimento de Sistemas');
+      expect(bodyEnviado.disciplina).toBe('Estrutura de Dados');
+      expect(bodyEnviado.qtd_alunos).toBe(40);
+    });
   });
 
   describe('Ações de aula e feedback', () => {
