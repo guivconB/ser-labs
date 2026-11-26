@@ -98,12 +98,13 @@ function normalizePap(pap, required) {
   };
 }
 
-function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules) {
+function validateReservationFields({ turma, curso, disciplina, qtd_alunos, pap }, rules) {
   if (!Number.isSafeInteger(qtd_alunos) || qtd_alunos < 1 || qtd_alunos > 65_535) {
     throw invalidReservation('qtd_alunos deve ser um inteiro entre 1 e 65535');
   }
 
   const isHealth = rules.codigo === 'SAUDE';
+  const normalizedTurma = validateOptionalText(turma, 'turma', 60);
   const normalizedCurso = validateOptionalText(curso, 'curso', 120);
   const normalizedDisciplina = validateOptionalText(disciplina, 'disciplina', 120);
 
@@ -115,6 +116,7 @@ function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules
   }
 
   return {
+    turma: normalizedTurma,
     curso: normalizedCurso,
     disciplina: normalizedDisciplina,
     pap: normalizePap(pap, false),
@@ -313,6 +315,7 @@ export async function createReservation({
   docente_id,
   laboratorio_id,
   turma_id = null,
+  turma: turmaNome = null,
   curso,
   disciplina,
   qtd_alunos,
@@ -371,6 +374,8 @@ export async function createReservation({
     }
   }
 
+  const resolvedTurma =
+    turmaNome != null && String(turmaNome).trim() !== '' ? turmaNome : turma?.turma;
   const resolvedCurso = curso != null && String(curso).trim() !== '' ? curso : turma?.curso;
   const resolvedDisciplina =
     disciplina != null && String(disciplina).trim() !== '' ? disciplina : turma?.disciplina;
@@ -381,7 +386,13 @@ export async function createReservation({
       : qtd_alunos;
 
   const fields = validateReservationFields(
-    { curso: resolvedCurso, disciplina: resolvedDisciplina, qtd_alunos: resolvedQtdAlunos, pap },
+    {
+      turma: resolvedTurma,
+      curso: resolvedCurso,
+      disciplina: resolvedDisciplina,
+      qtd_alunos: resolvedQtdAlunos,
+      pap,
+    },
     rules,
   );
   validateReservationTimes(horarios, rules, new Date(), timezone);

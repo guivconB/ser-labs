@@ -27,8 +27,40 @@ export function PainelTurma({ rascunho }) {
       <div className="painel-turma painel-turma--empty">
         <h4 className="painel-turma__title">Detalhes da turma</h4>
         <p className="painel-turma__hint">
-          Selecione uma turma no formulário para visualizar os detalhes cadastrais aqui.
+          {rascunho?.modoTurmaManual
+            ? 'Preencha os dados da turma ao lado para visualizar o resumo aqui.'
+            : 'Selecione uma turma no formulário para visualizar os detalhes cadastrais aqui.'}
         </p>
+      </div>
+    );
+  }
+
+  if (turma.manual) {
+    return (
+      <div className="painel-turma">
+        <h4 className="painel-turma__title">Detalhes da turma (manual)</h4>
+
+        <dl className="painel-turma__dl">
+          <div className="painel-turma__item">
+            <dt>Turma</dt>
+            <dd>{turma.turma || turma.codigo || '—'}</dd>
+          </div>
+
+          <div className="painel-turma__item">
+            <dt>Curso</dt>
+            <dd>{turma.curso || '—'}</dd>
+          </div>
+
+          <div className="painel-turma__item">
+            <dt>Disciplina</dt>
+            <dd>{turma.disciplina || 'Não informada'}</dd>
+          </div>
+
+          <div className="painel-turma__item">
+            <dt>Qtd. de alunos</dt>
+            <dd>{turma.qtd_alunos ? `${turma.qtd_alunos} alunos` : '—'}</dd>
+          </div>
+        </dl>
       </div>
     );
   }

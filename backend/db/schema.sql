@@ -192,6 +192,7 @@ CREATE TABLE reservas (
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
   turma_id INT UNSIGNED NULL,
+  turma VARCHAR(60) NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
   -- curso é obrigatório para todas as áreas; disciplina é obrigatória para Saúde (validação da aplicação)
   curso VARCHAR(120) NULL,
