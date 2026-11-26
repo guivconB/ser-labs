@@ -91,7 +91,7 @@ describe('PassoTurma (W3)', () => {
     renderPassoTurma({ rascunho: { turma: null } });
 
     expect(
-      await screen.findByText(/Você ainda não tem turmas cadastradas\. Fale com a Coordenação\./i),
+      await screen.findByText(/Você ainda não tem turmas cadastradas\. Fale com a Coordenação/i),
     ).toBeInTheDocument();
   });
 
@@ -157,5 +157,77 @@ describe('PassoTurma (W3)', () => {
     expect(screen.getByText('Presencial')).toBeInTheDocument();
     expect(screen.getByText('13:00 – 15:40')).toBeInTheDocument();
     expect(screen.getByText('Segunda e Quarta')).toBeInTheDocument();
+  });
+
+  it('permite alternar para digitação manual, preencher campos e validar limites', async () => {
+    jest.spyOn(turmaApi, 'getMinhasTurmas').mockResolvedValue([TURMA_1]);
+    const onChange = jest.fn();
+
+    const { rerender } = renderPassoTurma({
+      rascunho: { modoTurmaManual: false, turma: null },
+      onChange,
+    });
+
+    const toggle = await screen.findByRole('switch', { name: /Digitar manualmente/i });
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledWith({ modoTurmaManual: true, turma: null });
+
+    onChange.mockClear();
+    rerender(
+      <SessionProvider>
+        <PassoTurma rascunho={{ modoTurmaManual: true, turma: null }} onChange={onChange} />
+      </SessionProvider>,
+    );
+
+    fireEvent.change(await screen.findByLabelText('Ex.: ENF-6A ou ADS-3B'), {
+      target: { value: 'ENF-6A' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({
+      turma: expect.objectContaining({ id: null, manual: true, turma: 'ENF-6A', codigo: 'ENF-6A' }),
+    });
+
+    expect(
+      validarPassoTurma({
+        modoTurmaManual: true,
+        turma: { id: null, manual: true, turma: '', curso: '', disciplina: '', qtd_alunos: 0 },
+      }),
+    ).toEqual({
+      turmaNome: 'Informe o nome ou código da turma',
+      curso: 'Informe o curso',
+      qtd_alunos: 'Informe uma quantidade inteira de alunos entre 1 e 65535',
+    });
+
+    expect(
+      validarPassoTurma({
+        modoTurmaManual: true,
+        turma: {
+          id: null,
+          manual: true,
+          turma: 'ENF-6A',
+          curso: 'Enfermagem',
+          disciplina: 'Anatomia',
+          qtd_alunos: 42,
+        },
+      }),
+    ).toEqual({});
+
+    render(
+      <PainelTurma
+        rascunho={{
+          modoTurmaManual: true,
+          turma: {
+            id: null,
+            manual: true,
+            turma: 'ENF-6A',
+            curso: 'Enfermagem',
+            disciplina: 'Anatomia',
+            qtd_alunos: 42,
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('Detalhes da turma (manual)')).toBeInTheDocument();
+    expect(screen.getByText('ENF-6A')).toBeInTheDocument();
+    expect(screen.getByText('42 alunos')).toBeInTheDocument();
   });
 });

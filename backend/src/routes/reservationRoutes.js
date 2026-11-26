@@ -169,7 +169,11 @@ const router = express.Router();
  *               turma_id:
  *                 type: integer
  *                 nullable: true
- *                 description: ID da turma do docente; quando informado, preenche curso, disciplina e qtd_alunos automaticamente se omitidos
+ *                 description: ID da turma do docente; quando informado, preenche turma, curso, disciplina e qtd_alunos automaticamente se omitidos
+ *               turma:
+ *                 type: string
+ *                 maxLength: 60
+ *                 description: Nome ou código da turma (obrigatório ou preenchido pela turma_id quando informada)
  *               curso:
  *                 type: string
  *               disciplina:
@@ -209,6 +213,7 @@ const router = express.Router();
  *             properties:
  *               laboratorio_id: { type: integer }
  *               turma_id: { type: integer, nullable: true }
+ *               turma: { type: string, maxLength: 60 }
  *               curso: { type: string }
  *               disciplina: { type: string }
  *               qtd_alunos: { type: integer }

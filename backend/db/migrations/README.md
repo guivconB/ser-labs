@@ -32,3 +32,4 @@ Aplique somente as que o seu banco ainda não tem, sempre na ordem do nome e dep
 | `2026-11-25_notificacoes.sql`                   | Cria `notificacoes` (sino do header).                                                                                                        |
 | `2026-11-25_object_storage_refs.sql`            | Adiciona as colunas de Object Storage em `laboratorios` e `paps`; as colunas `LONGBLOB` ficam para ler registros antigos.                    |
 | `2026-11-25_reservas_turma_id.sql`              | Adiciona `reservas.turma_id` (`NULL` nas reservas antigas).                                                                                  |
+| `2026-11-26_reservas_turma.sql`                 | Adiciona `reservas.turma` (`VARCHAR(60) NULL`) para reservas sem `turma_id` com turma digitada manualmente.                                  |
