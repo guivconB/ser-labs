@@ -4,9 +4,10 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 - [`PLANO_IMPLEMENTACAO_BACKEND.md`](./PLANO_IMPLEMENTACAO_BACKEND.md): setup inicial (MVC, Docker, Swagger, testes);
 - [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md): telas do frontend e o contrato de dados que cada uma espera;
+- [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md): lista numerada de tudo o que foi feito e do que falta, com os pedidos novos do cliente (tarefas #25 a #31);
 - [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md): como subir, recriar e migrar o banco.
 
-> Levantamento atualizado em **16/11/2026** sobre a `develop` (`e41f122`, PR #88). O contrato exato de cada rota está no Swagger (`/api-docs`). Quando um item for resolvido, marque o checkbox e cite o PR.
+> Levantamento atualizado em **25/11/2026** sobre a `develop` (PR #99). O contrato exato de cada rota está no Swagger (`/api-docs`). Quando um item for resolvido, marque o checkbox e cite o PR.
 
 ---
 
@@ -31,7 +32,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Turmas.** Tabela `turmas`, `GET /api/turmas/minhas` (Docente) e CRUD `/api/turmas` (Coordenação), com a tela de gestão no front (PR #79). A quantidade de alunos vem da turma.
 - [x] **PAP como arquivo.** `paps` guarda `nome_arquivo` e `mime_type`, o `codigo` é opcional e o arquivo é baixado em `GET /api/reservations/:id/pap`.
 - [x] **Justificativa obrigatória na rejeição** (PR #77): `PATCH /api/reservations/:id/reject` exige texto não vazio de até 2000 caracteres.
-- [x] **Troca de horário entre Docentes** (tarefa #7): `POST /api/trocas`, `GET /api/trocas?tipo=recebidas|enviadas` e `PATCH /api/trocas/:id` (`ACEITAR`, `RECUSAR` ou `CANCELAR`), só para o Docente, com a tabela `solicitacoes_troca` (migration `2026-11-24_solicitacoes_troca.sql`). Troca **mútua** (oferece um bloco aprovado seu no mesmo laboratório e os dois trocam data e hora) ou **cessão** (só pede; se aceita, o bloco vira uma reserva nova e aprovada de quem pediu). Vale quando o outro professor aceita, sem aval do Técnico, e só com mais de 72 h de antecedência; depois disso o pedido expira. Frontend pendente (tarefa #8) e aviso por e-mail fica para as notificações (tarefa #19).
+- [x] **Troca de horário entre Docentes** (tarefa #7): `POST /api/trocas`, `GET /api/trocas?tipo=recebidas|enviadas` e `PATCH /api/trocas/:id` (`ACEITAR`, `RECUSAR` ou `CANCELAR`), só para o Docente, com a tabela `solicitacoes_troca` (migration `2026-11-24_solicitacoes_troca.sql`). Troca **mútua** (oferece um bloco aprovado seu no mesmo laboratório e os dois trocam data e hora) ou **cessão** (só pede; se aceita, o bloco vira uma reserva nova e aprovada de quem pediu). Vale quando o outro professor aceita, sem aval do Técnico, e só com mais de 72 h de antecedência; depois disso o pedido expira. Frontend entregue (tarefa #8): ação no bloco ocupado do Wizard e solicitações no sino do header. O aviso aparece como notificação interna (tarefa #19).
 - [x] **Início e fim de aula e feedback** (PR #78): `POST /api/reserva-blocos/:id/inicio`, `POST /api/reserva-blocos/:id/fim` e `POST /api/feedbacks`, com as tabelas `uso_laboratorio` e `feedbacks` (migration `2026-11-12_aula_e_feedback.sql` e `schema.sql`).
 
 **Laboratórios e relatórios**
@@ -55,9 +56,14 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 ## 2. Pendências
 
 - [x] **`reservas.turma_id`.** Migration `2026-11-25_reservas_turma_id.sql` e `schema.sql` vinculam `reservas.turma_id` a `turmas(id)` (`NULL` para retrocompatibilidade). `POST /api/reservations` valida a turma ativa do docente/unidade e deriva `curso`, `disciplina` e `qtd_alunos` quando omitidos; consultas retornam `turma_id` e o Wizard envia `turma_id`.
-- [ ] **Cores fora da identidade (validar com a PO).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
+- [ ] **Cores fora da identidade (validar com a PO, tarefa #14).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
 - [x] **Trava para a última Coordenação na LGPD** (PR #93): `DELETE /api/lgpd/meus-dados` bloqueia com `409` a anonimização da única conta `COORDENACAO` ativa.
-- [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção.
+- [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção (tarefa #14).
+- [ ] **Perfil `ADMIN` oculto** (tarefa #25): hoje o `ENUM` de `perfil` só tem `DOCENTE`, `TECNICO` e `COORDENACAO`.
+- [ ] **Gestão de unidades e instituições** (tarefa #26): as rotas `/api/unidades` existem só para a Coordenação e não há painel no frontend; o acesso total deve ser do `ADMIN`.
+- [ ] **Reservas sem `turma_id`** (tarefa #29): aceitar `curso`, `disciplina` e `qtd_alunos` digitados, além da turma pré-cadastrada.
+- [ ] **PAP opcional** (tarefa #30): hoje é obrigatório em Saúde em `reservationServices.js` e na cessão de troca.
+- [ ] **Cálculo do término dos blocos de 50 min** (tarefa #31), em parceria com o frontend.
 - [x] **Validação e normalização de e-mail institucional:** e-mails convertidos para minúsculas (`trim().toLowerCase()`) no login, cadastro, edição, redefinição de senha e importação, com validação de domínio configurável via `ALLOWED_EMAIL_DOMAINS` e `instituicoes.dominio_email`.
 
 ---
@@ -73,7 +79,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 4. Depois do MVP (endpoints)
 
-Nenhum endpoint pendente no momento.
+Os endpoints novos já estão descritos nas tarefas #25, #26, #29 e #30 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md). Fora delas, nenhum endpoint está pendente.
 
 ---
 
@@ -83,20 +89,20 @@ Nenhum endpoint pendente no momento.
 
 ---
 
-## 6. Backlog adiado (fora do MVP, decisão de 12/11/2026)
+## 6. Fora do escopo e em stand-by (decisão de 25/11/2026)
 
-Nada disto será feito agora. Fica registrado para não se perder.
-
-| Item                                     | Situação                                                       | O que falta                                                                                                           |
-| ---------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Mensagens internas** (chat)            | Sem tabela nem rota; o dropdown é só texto fixo                | Tabelas de conversas e mensagens, `/api/mensagens` e a decisão Q-H2                                                   |
-| **Metas do Docente** e barra do semestre | Em stand-by                                                    | Decisão e desenho                                                                                                     |
-| **Importação de turmas por CSV** (T4)    | Opcional                                                       | Rota de importação e prévia no front                                                                                  |
+| Item                                     | Situação                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Mensagens internas** (chat)            | **Removido do escopo.** Não será feito (era a tarefa #20). O dropdown do header deve sair da interface. |
+| **Metas do Docente** e barra do semestre | **Removido do escopo.** Não será feito (era a tarefa #24).                                              |
+| **Reporte de avarias** (sem QR Code)     | **Stand-by.** Depende de conversa com a equipe de inventário; a tabela `ocorrencias` já existe.         |
+| **Importação de turmas por CSV** (T4)    | Opcional (tarefa #18). Falta a rota de importação e a prévia no front.                                  |
 
 ---
 
 ## Ordem sugerida
 
-1. Decidir a trava da última Coordenação na LGPD e a revisão dos textos legais.
-2. `reservas.turma_id`.
-3. Busca por código, reativar usuário e importação de usuários por CSV (depois do MVP).
+1. Perfil `ADMIN` oculto (#25) e, em seguida, o painel de unidades (#26).
+2. Ajustes pedidos pelo cliente no Wizard: PAP opcional (#30), digitação manual de turma e disciplina (#29) e cálculo do término dos blocos de 50 min (#31).
+3. Revisão de cores e dos textos legais (#14), antes de produção.
+4. Opcionais: importação de turmas por CSV (#18) e governança (#23).

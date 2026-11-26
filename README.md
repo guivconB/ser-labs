@@ -10,6 +10,7 @@ Este repositório é estruturado como um **Monorepo** contendo os projetos de Fr
 > Para rodar e escrever testes, veja o [Guia de Testes](./TESTES.md).  
 > Para entender o banco MySQL no Docker, conectar com Workbench/DBeaver e resolver problemas de porta, veja o [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md).  
 > O que ainda falta no backend (o que já foi entregue, pendências, decisões de arquitetura e endpoints) está no [Backlog do Backend](./BACKLOG_BACKEND.md).  
+> A lista numerada de tarefas feitas e em aberto está no [Plano de Tarefas](./PLANO_DE_TAREFAS.md).  
 > Para a conformidade com a LGPD (consentimento e direitos do titular), veja o [Guia da LGPD](./LGPD.md); para acessibilidade e VLibras, o [Guia de Acessibilidade](./ACESSIBILIDADE.md).
 
 ## 🎯 Escopo (MVP)
@@ -59,7 +60,7 @@ O objetivo principal é gerenciar a ocupação de laboratórios através de um s
 
 ## 👥 Atores e Permissões
 
-Todos os perfis têm configurações, mensagens internas e notificações.
+Todos os perfis têm configurações e notificações.
 
 1. **Docente:** Solicita agendamentos de laboratório e vê o próprio histórico. Não possui permissão de aprovação.
 2. **Técnico de Laboratório:** Acompanha todos os laboratórios no painel ao vivo, avalia e aprova/rejeita reservas baseado no setup e alimenta manualmente os inventários.

@@ -48,6 +48,24 @@ Os emails de reserva passam por uma fila no banco (`notification_outbox`): a rot
 
 Os modelos ficam em `backend/src/emails`: `layout.js` é o padrão visual de todos os emails e cada arquivo de `templates/` é um email. Para criar um novo, adicione o arquivo e registre em `backend/src/emails/index.js`.
 
+### Outras variáveis do `backend/.env` (opcionais no ambiente local)
+
+O `backend/.env.example` traz mais variáveis, todas com valor padrão que funciona localmente. Só mexa nelas ao configurar um ambiente de produção ou de homologação:
+
+| Variável                                                                            | Para que serve                                                                                                                                                  |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RUN_NOTIFICATIONS_WORKER`                                                          | `true` (padrão) faz a própria API enviar os emails da fila. Com várias réplicas da API, deixe `false` nelas e `true` só no processo dedicado ao worker.         |
+| `CORS_ORIGIN`                                                                       | Origens permitidas no CORS, separadas por vírgula (ex.: `https://serlabs.edu.br`). Vazio libera todas, o que só serve para desenvolvimento.                     |
+| `STORAGE_DRIVER`                                                                    | `db` (padrão) grava PAPs e fotos de laboratório no MySQL. `s3` envia para um bucket S3, Cloudflare R2 ou MinIO.                                                 |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Dados do bucket, usados só com `STORAGE_DRIVER=s3`.                                                                                                             |
+| `ALLOWED_EMAIL_DOMAINS`                                                             | Domínios de e-mail aceitos no cadastro, na edição e na importação CSV de usuários, separados por vírgula. Vazio usa o domínio da instituição que está no banco. |
+
+O fuso horário vem da **unidade** (`unidades.timezone`); o `TZ` do ambiente (`America/Maceio` por padrão) só é usado como reserva.
+
+### Instituição e unidade (multi-unidade)
+
+O sistema é multi-instituição e multi-unidade: toda conta, laboratório, turma e reserva pertence a uma **unidade**. O `schema.sql` e o seed criam a instituição `SER` e a unidade `AJU` (Aracaju). Quem tem vínculo com mais de uma unidade escolhe a ativa no seletor do header, e o frontend envia o cabeçalho `X-Unidade-Id` em todas as chamadas. Hoje não há tela para criar ou editar unidades: isso está planejado nas tarefas #25 (perfil `ADMIN`) e #26 (painel de unidades) do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md).
+
 > **⚠️ Tem MySQL instalado no Windows?** Então a porta `3306` já está ocupada por ele. Antes de subir o banco, troque para `DB_PORT=3308` **nos dois arquivos** (`.env` e `backend/.env`). Não use `3307`, que é do banco de testes. Explicação completa no [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
 
 ---
@@ -129,7 +147,7 @@ Também cria 8 laboratórios (6 de Saúde e 2 de TI) com seus respectivos equipa
 > docker exec serlabs-mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -u$MYSQL_USER serlabs_db < /tmp/migration.sql'
 > ```
 >
-> O mesmo comando serve para as outras migrations de `backend/db/migrations/`, trocando o nome do arquivo.
+> O mesmo comando serve para as outras migrations de `backend/db/migrations/`, trocando o nome do arquivo. Aplique **só as que ainda não rodaram no seu banco**, na ordem do nome, e veja o que cada uma faz no [`README` das migrations](./backend/db/migrations/README.md).
 
 ---
 
@@ -202,7 +220,7 @@ npm run dev
 10. Entre como **Docente** (`docente@serlabs.edu.br` / `docente123`).
 11. Em **Meus Laboratórios**, clique em `+ Agendar Lab`:
     - Envie um pedido em TI (turma `CC040NNA`);
-    - Envie um pedido em Saúde com upload de arquivo PAP (PDF, PNG ou JPG até 5 MB) e código opcional;
+    - Envie um pedido em Saúde com upload de arquivo PAP (PDF, PNG ou JPG até 5 MB) e código opcional (hoje o PAP é obrigatório em Saúde; a tarefa #30 vai torná-lo opcional);
     - Teste uma turma com fracionamento em múltiplos grupos, como `BIO020MNA` (70 alunos, 2 grupos), alterando o horário do grupo 2 para um horário diferente do sugerido automaticamente.
 12. Confira no banco (`SELECT codigo, status FROM reservas` e `SELECT * FROM reserva_blocos`) que os pedidos foram gravados com `PENDENTE`, código `TI-AAAA-NNNNN` / `SAU-AAAA-NNNNN`, arquivo gravado na tabela `paps` e os horários individualizados por grupo.
 
@@ -228,6 +246,20 @@ npm run dev
     - Em **Relatórios**: visualize a taxa de ocupação do mês, horas reservadas, docentes mais frequentes, horários de pico, métricas gerenciais e realize o download da planilha pelo botão **Exportar CSV**.
 18. **Minha conta** (todos os perfis):
     - Visualizar os dados cadastrais e realizar a alteração de senha de acesso.
+
+##### D. Troca de horário entre Docentes
+
+19. Com o **Docente** (`docente@serlabs.edu.br`) e o **Docente 2** (`docente2@serlabs.edu.br`), deixe uma reserva **aprovada** de cada um no mesmo laboratório, com mais de 72 h de antecedência.
+20. Como Docente, abra o Wizard, vá até o horário ocupado do outro professor e use a ação de troca (`↻`): peça o horário só pedindo (**cessão**) ou oferecendo um horário aprovado seu (**troca mútua**).
+21. Entre com o outro Docente: o pedido aparece no **sino** do header, em solicitações recebidas. Aceite, recuse ou deixe expirar e confira que, ao aceitar, os blocos mudam de dono (ou, na cessão, vira uma reserva nova já aprovada). Quem pediu pode **cancelar** o pedido enquanto ele estiver pendente. Não há aval do Técnico.
+
+##### E. Notificações, equipamentos, unidades e importação
+
+22. **Notificações:** faça uma ação que gere aviso (criar, aprovar ou rejeitar uma reserva, pedir uma troca). O sino mostra o contador e a lista; marque uma como lida e use **marcar todas como lidas**.
+23. **Equipamentos** (Técnico ou Coordenação): em **Laboratórios**, abra os equipamentos de um laboratório, crie, edite e exclua. Equipamento com ocorrência registrada é só inativado.
+24. **Usuários (Coordenação):** use **Importar CSV** (relatório de linhas com erro ao final) e **Reativar** em um usuário desativado.
+25. **Relatórios (Coordenação):** troque o período entre 1, 3 e 6 meses e exporte o CSV; o nome do arquivo traz a faixa de meses.
+26. **Unidade:** com um usuário vinculado a mais de uma unidade, troque a unidade ativa no header e confira que as telas recarregam só com os dados dela.
 
 ---
 

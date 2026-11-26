@@ -402,7 +402,7 @@ O esperado é a lista das tabelas definidas no `schema.sql`.
 
 ### Se falta só uma tabela nova (ex.: `tokens_redefinicao_senha`)
 
-Quando o `schema.sql` muda e o seu banco local já existia, a mudança não aparece sozinha. Sem apagar nada, rode os arquivos de `backend/db/migrations/` que você ainda não aplicou, pelo Workbench/DBeaver (seção 7). Para esta tabela é o `2026-11-11_tokens_redefinicao_senha.sql`; sem ela, as rotas de "esqueci a senha" respondem 500. A fila de avisos de reserva é o `2026-11-11_notification_outbox.sql`; sem ela, criar, aprovar, rejeitar e cancelar reserva respondem 500.
+Quando o `schema.sql` muda e o seu banco local já existia, a mudança não aparece sozinha. Sem apagar nada, rode os arquivos de `backend/db/migrations/` que você ainda não aplicou, pelo Workbench/DBeaver (seção 7). Existem várias migrations (a lista completa e o que cada uma faz está no [`README` das migrations](./backend/db/migrations/README.md)). Alguns exemplos do que acontece **sem** elas: sem `2026-11-11_tokens_redefinicao_senha.sql` as rotas de "esqueci a senha" respondem 500; sem `2026-11-11_notification_outbox.sql`, criar, aprovar, rejeitar e cancelar reserva respondem 500; sem `2026-11-23_multi_unidade_instituicao.sql`, o login e as consultas por unidade falham; sem `2026-11-24_solicitacoes_troca.sql`, as rotas `/api/trocas` falham; sem `2026-11-25_notificacoes.sql`, o sino do header não carrega.
 
 ### Se o `serlabs_db` existe mas está vazio (sem tabelas)
 
