@@ -256,4 +256,90 @@ describe('Perfil ADMIN oculto e anti-escalada (#25)', () => {
     expect(resDelete.status).toBe(409);
     expect(userModel.deactivateById).not.toHaveBeenCalled();
   });
+
+  it('ADMIN faz login com todas as unidades ativas e recebe 403 se X-Unidade-Id for inativa', async () => {
+    const bcrypt = (await import('bcrypt')).default;
+    const hash = await bcrypt.hash('SenhaForte123', 10);
+    userModel.findByEmail.mockResolvedValue({
+      id: ADMIN_USER.id,
+      nome: 'Admin',
+      email: 'admin@serlabs.edu.br',
+      senha_hash: hash,
+      perfil: 'ADMIN',
+      unidade_id: 1,
+      ativo: 1,
+      must_change_password: 0,
+    });
+    userModel.findAllActiveUnits.mockResolvedValue([
+      { id: 1, instituicao_id: 1, codigo: 'AJU', nome: 'Aracaju', timezone: 'America/Maceio' },
+      { id: 2, instituicao_id: 2, codigo: 'SSA', nome: 'Salvador', timezone: 'America/Bahia' },
+    ]);
+
+    const loginRes = await request(app)
+      .post('/api/users/login')
+      .send({ email: 'admin@serlabs.edu.br', senha: 'SenhaForte123' });
+
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.user.perfil).toBe('ADMIN');
+    expect(loginRes.body.user.unidades).toHaveLength(2);
+
+    userModel.findActiveUnitById.mockResolvedValueOnce(null);
+    const forbidden = await request(app)
+      .get('/api/users')
+      .set('Authorization', bearer({ id: ADMIN_USER.id, perfil: 'ADMIN' }))
+      .set('X-Unidade-Id', '999');
+    expect(forbidden.status).toBe(403);
+  });
+
+  it('ADMIN consegue visualizar, editar e reativar usuário de outra unidade', async () => {
+    const authAdmin = bearer({ id: ADMIN_USER.id, perfil: 'ADMIN' });
+    userModel.findById.mockResolvedValue({
+      id: 20,
+      unidade_id: 2,
+      nome: 'Docente Unidade 2',
+      email: 'doc2@serlabs.edu.br',
+      perfil: 'DOCENTE',
+      ativo: 1,
+      anonimizado_em: null,
+    });
+    userModel.findUserUnits.mockResolvedValue([]);
+
+    await request(app).get('/api/users/20').set('Authorization', authAdmin).expect(200);
+
+    userModel.findStatusById.mockResolvedValue({
+      id: 20,
+      perfil: 'DOCENTE',
+      ativo: 1,
+      anonimizado_em: null,
+    });
+    userModel.updateById.mockResolvedValue({
+      id: 20,
+      unidade_id: 2,
+      nome: 'Docente Atualizado',
+      email: 'doc2@serlabs.edu.br',
+      perfil: 'DOCENTE',
+      ativo: 1,
+    });
+    await request(app)
+      .put('/api/users/20')
+      .set('Authorization', authAdmin)
+      .send({ nome: 'Docente Atualizado', email: 'doc2@serlabs.edu.br' })
+      .expect(200);
+
+    userModel.findStatusById.mockResolvedValue({
+      id: 20,
+      perfil: 'DOCENTE',
+      ativo: 0,
+      anonimizado_em: null,
+    });
+    userModel.reactivateById.mockResolvedValue({
+      id: 20,
+      unidade_id: 2,
+      nome: 'Docente Atualizado',
+      email: 'doc2@serlabs.edu.br',
+      perfil: 'DOCENTE',
+      ativo: 1,
+    });
+    await request(app).patch('/api/users/20/reativar').set('Authorization', authAdmin).expect(200);
+  });
 });

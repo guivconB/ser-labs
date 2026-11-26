@@ -334,4 +334,18 @@ describe('userModel', () => {
       await expect(userModel.reactivateById(999)).resolves.toBeNull();
     });
   });
+
+  describe('findActiveUnitById e findAllActiveUnits', () => {
+    it('retorna unidade ativa por ID ou null, e lista todas as unidades ativas', async () => {
+      const unidade = { id: 2, codigo: 'SSA', nome: 'Salvador' };
+      query
+        .mockResolvedValueOnce([unidade])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([unidade]);
+
+      await expect(userModel.findActiveUnitById(2)).resolves.toEqual(unidade);
+      await expect(userModel.findActiveUnitById(99)).resolves.toBeNull();
+      await expect(userModel.findAllActiveUnits()).resolves.toEqual([unidade]);
+    });
+  });
 });
