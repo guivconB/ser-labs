@@ -307,6 +307,7 @@ describe('API /api/unidades e Isolamento Multi-Unidade (Tenant)', () => {
         .expect(404);
 
       userModel.findById.mockResolvedValueOnce({ id: 3, perfil: 'DOCENTE' });
+      userModel.findById.mockResolvedValue({ id: 3, perfil: 'DOCENTE' });
       unidadeModel.upsertVinculo.mockResolvedValueOnce({
         id: 10,
         usuario_id: 3,
@@ -319,6 +320,35 @@ describe('API /api/unidades e Isolamento Multi-Unidade (Tenant)', () => {
         .set('Authorization', bearer(COORDENACAO))
         .send({ usuario_id: 3, perfil: 'DOCENTE' })
         .expect(201);
+
+      userModel.findById.mockResolvedValue({ id: 3, perfil: 'DOCENTE' });
+      unidadeModel.upsertVinculo.mockResolvedValueOnce({
+        id: 10,
+        usuario_id: 3,
+        unidade_id: 1,
+        perfil: 'COORDENACAO',
+        ativo: true,
+      });
+      await request(app)
+        .put('/api/unidades/1/vinculos/3')
+        .set('Authorization', bearer(ADMIN))
+        .send({ perfil: 'COORDENACAO' })
+        .expect(200);
+
+      await request(app)
+        .delete('/api/unidades/1/vinculos/1')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(403);
+
+      unidadeModel.deactivateVinculo.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      await request(app)
+        .delete('/api/unidades/1/vinculos/3')
+        .set('Authorization', bearer(ADMIN))
+        .expect(200);
+      await request(app)
+        .delete('/api/unidades/1/vinculos/3')
+        .set('Authorization', bearer(ADMIN))
+        .expect(404);
     });
   });
 

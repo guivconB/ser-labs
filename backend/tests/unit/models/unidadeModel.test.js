@@ -100,4 +100,35 @@ describe('unidadeModel', () => {
 
     expect(updated).toMatchObject({ id: 2, nome: 'Manaus Centro', ativo: false });
   });
+
+  it('findByCoordenacao, contagens de bloqueio e gestão de vínculos', async () => {
+    query
+      .mockResolvedValueOnce([{ id: 1, codigo: 'AJU', ativo: 1 }])
+      .mockResolvedValueOnce([{ total: 4 }])
+      .mockResolvedValueOnce([{ total: 2 }])
+      .mockResolvedValueOnce([
+        { id: 10, usuario_id: 3, unidade_id: 1, padrao: 1, ativo: 1, usuario_ativo: 1 },
+      ])
+      .mockResolvedValueOnce({ affectedRows: 1 })
+      .mockResolvedValueOnce([{ id: 10, usuario_id: 3, unidade_id: 1, padrao: 0, ativo: 1 }])
+      .mockResolvedValueOnce({ affectedRows: 1 });
+
+    const coords = await unidadeModel.findByCoordenacao(1, { ativo: true });
+    expect(coords[0]).toMatchObject({ id: 1, ativo: true });
+
+    expect(await unidadeModel.countFutureActiveReservations(1, '2026-11-26')).toBe(4);
+    expect(await unidadeModel.countActiveUserLinks(1)).toBe(2);
+
+    const vinculos = await unidadeModel.findVinculos(1);
+    expect(vinculos[0]).toMatchObject({ padrao: true, ativo: true, usuario_ativo: true });
+
+    const saved = await unidadeModel.upsertVinculo({
+      unidade_id: 1,
+      usuario_id: 3,
+      perfil: 'DOCENTE',
+    });
+    expect(saved).toMatchObject({ usuario_id: 3, padrao: false, ativo: true });
+
+    expect(await unidadeModel.deactivateVinculo(1, 3)).toBe(true);
+  });
 });

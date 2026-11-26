@@ -83,4 +83,112 @@ describe('API /api/instituicoes (#26)', () => {
     expect(res.body.error).toMatch(/unidade\(s\) ativa\(s\)/i);
     expect(instituicaoModel.updateById).not.toHaveBeenCalled();
   });
+
+  it('valida filtros, IDs inválidos, 404 e 409 de duplicidade', async () => {
+    instituicaoModel.findAll.mockResolvedValue([]);
+    await request(app)
+      .get('/api/instituicoes?ativo=true')
+      .set('Authorization', bearer(ADMIN))
+      .expect(200);
+    await request(app)
+      .get('/api/instituicoes?ativo=false')
+      .set('Authorization', bearer(ADMIN))
+      .expect(200);
+    await request(app)
+      .get('/api/instituicoes?ativo=todos')
+      .set('Authorization', bearer(ADMIN))
+      .expect(200);
+    await request(app)
+      .get('/api/instituicoes?ativo=invalido')
+      .set('Authorization', bearer(ADMIN))
+      .expect(400);
+
+    instituicaoModel.findById.mockResolvedValueOnce({
+      id: 1,
+      codigo: 'SER',
+      nome: 'Ser',
+      ativo: true,
+    });
+    await request(app).get('/api/instituicoes/1').set('Authorization', bearer(ADMIN)).expect(200);
+
+    instituicaoModel.findById.mockResolvedValueOnce(null);
+    await request(app).get('/api/instituicoes/99').set('Authorization', bearer(ADMIN)).expect(404);
+    await request(app).get('/api/instituicoes/abc').set('Authorization', bearer(ADMIN)).expect(400);
+
+    await request(app)
+      .post('/api/instituicoes')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: '', nome: '' })
+      .expect(400);
+
+    const dupErr = new Error('dup');
+    dupErr.code = 'ER_DUP_ENTRY';
+    instituicaoModel.create.mockRejectedValueOnce(dupErr);
+    await request(app)
+      .post('/api/instituicoes')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'Ser' })
+      .expect(409);
+
+    await request(app)
+      .put('/api/instituicoes/abc')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'Ser' })
+      .expect(400);
+
+    await request(app)
+      .put('/api/instituicoes/1')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'Ser', dominio_email: 'invalido' })
+      .expect(400);
+
+    await request(app)
+      .post('/api/instituicoes')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'INVALIDO @', nome: 'Ser' })
+      .expect(400);
+
+    await request(app)
+      .post('/api/instituicoes')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'x'.repeat(121) })
+      .expect(400);
+
+    await request(app)
+      .post('/api/instituicoes')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'Ser', cnpj: '1'.repeat(19) })
+      .expect(400);
+
+    await request(app)
+      .put('/api/instituicoes/1')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'Ser', ativo: 'sim' })
+      .expect(400);
+
+    instituicaoModel.findById.mockResolvedValueOnce(null);
+    await request(app)
+      .put('/api/instituicoes/99')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'Ser' })
+      .expect(404);
+
+    instituicaoModel.findById.mockResolvedValueOnce({
+      id: 1,
+      codigo: 'SER',
+      nome: 'Ser',
+      ativo: true,
+    });
+    instituicaoModel.updateById.mockResolvedValueOnce({
+      id: 1,
+      codigo: 'SER',
+      nome: 'Ser 2',
+      ativo: true,
+    });
+    await request(app)
+      .put('/api/instituicoes/1')
+      .set('Authorization', bearer(ADMIN))
+      .send({ codigo: 'SER', nome: 'Ser 2', ativo: true })
+      .expect(200);
+  });
 });
