@@ -5,10 +5,16 @@ import { buildLaboratorio, mysqlError } from '../helpers/factories.js';
 
 jest.unstable_mockModule('../../src/models/unidadeModel.js', () => ({
   findByUsuario: jest.fn(),
+  findByCoordenacao: jest.fn(),
   findAll: jest.fn(),
   findById: jest.fn(),
   create: jest.fn(),
   updateById: jest.fn(),
+  countFutureActiveReservations: jest.fn(),
+  countActiveUserLinks: jest.fn(),
+  findVinculos: jest.fn(),
+  upsertVinculo: jest.fn(),
+  deactivateVinculo: jest.fn(),
 }));
 
 jest.unstable_mockModule('../../src/models/laboratorioModel.js', () => ({
@@ -50,6 +56,7 @@ const { default: swaggerSpec } = await import('../../src/docs/swaggerConfig.js')
 
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
 const DOCENTE = { id: 3, perfil: 'DOCENTE' };
+const ADMIN = { id: 99, perfil: 'ADMIN' };
 
 const UNIDADE_AJU = {
   id: 1,
@@ -77,7 +84,7 @@ beforeEach(() => {
   userModel.findActiveById.mockImplementation(async (id) => ({
     id,
     unidade_id: 1,
-    perfil: id === 1 ? 'COORDENACAO' : 'DOCENTE',
+    perfil: id === 99 ? 'ADMIN' : id === 1 ? 'COORDENACAO' : 'DOCENTE',
     area_id: null,
     ativo: 1,
     must_change_password: 0,
@@ -147,42 +154,36 @@ describe('API /api/unidades e Isolamento Multi-Unidade (Tenant)', () => {
     });
   });
 
-  describe('Rotas administrativas de unidades (COORDENACAO)', () => {
-    it('lista, busca, cria e atualiza unidades', async () => {
+  describe('Rotas administrativas de unidades (ADMIN x COORDENACAO)', () => {
+    it('ADMIN lista, busca, cria e atualiza unidades', async () => {
       unidadeModel.findAll.mockResolvedValue([UNIDADE_AJU, UNIDADE_MAO]);
       const listRes = await request(app)
         .get('/api/unidades?ativo=true')
-        .set('Authorization', bearer(COORDENACAO))
+        .set('Authorization', bearer(ADMIN))
         .expect(200);
       expect(listRes.body.data).toHaveLength(2);
       expect(unidadeModel.findAll).toHaveBeenCalledWith({ ativo: true });
 
       await request(app)
         .get('/api/unidades?ativo=invalido')
-        .set('Authorization', bearer(COORDENACAO))
+        .set('Authorization', bearer(ADMIN))
         .expect(400);
 
       unidadeModel.findById.mockResolvedValueOnce(UNIDADE_MAO).mockResolvedValueOnce(null);
       const getRes = await request(app)
         .get('/api/unidades/2')
-        .set('Authorization', bearer(COORDENACAO))
+        .set('Authorization', bearer(ADMIN))
         .expect(200);
       expect(getRes.body.data).toEqual(UNIDADE_MAO);
 
-      await request(app)
-        .get('/api/unidades/99')
-        .set('Authorization', bearer(COORDENACAO))
-        .expect(404);
+      await request(app).get('/api/unidades/99').set('Authorization', bearer(ADMIN)).expect(404);
 
-      await request(app)
-        .get('/api/unidades/abc')
-        .set('Authorization', bearer(COORDENACAO))
-        .expect(400);
+      await request(app).get('/api/unidades/abc').set('Authorization', bearer(ADMIN)).expect(400);
 
       unidadeModel.create.mockResolvedValueOnce(UNIDADE_MAO);
       const createRes = await request(app)
         .post('/api/unidades')
-        .set('Authorization', bearer(COORDENACAO))
+        .set('Authorization', bearer(ADMIN))
         .send({
           codigo: 'MAO',
           nome: 'Unidade Manaus',
@@ -196,7 +197,7 @@ describe('API /api/unidades e Isolamento Multi-Unidade (Tenant)', () => {
       unidadeModel.create.mockRejectedValueOnce(mysqlError('ER_DUP_ENTRY'));
       await request(app)
         .post('/api/unidades')
-        .set('Authorization', bearer(COORDENACAO))
+        .set('Authorization', bearer(ADMIN))
         .send({
           codigo: 'MAO',
           nome: 'Unidade Manaus',
@@ -209,7 +210,7 @@ describe('API /api/unidades e Isolamento Multi-Unidade (Tenant)', () => {
       unidadeModel.updateById.mockResolvedValueOnce({ ...UNIDADE_MAO, nome: 'Manaus Nova' });
       const updateRes = await request(app)
         .put('/api/unidades/2')
-        .set('Authorization', bearer(COORDENACAO))
+        .set('Authorization', bearer(ADMIN))
         .send({
           codigo: 'MAO',
           nome: 'Manaus Nova',
@@ -225,19 +226,129 @@ describe('API /api/unidades e Isolamento Multi-Unidade (Tenant)', () => {
           timezone: 'America/Manaus',
         }),
       );
+    });
 
-      // Coordenador sem vínculo com a unidade 3 não pode editá-la nem desativá-la
-      await request(app)
-        .put('/api/unidades/3')
+    it('ADMIN bloqueia desativação de unidade com reservas futuras ou vínculos ativos (409)', async () => {
+      unidadeModel.findById.mockResolvedValue(UNIDADE_MAO);
+      unidadeModel.countFutureActiveReservations.mockResolvedValueOnce(3);
+
+      const resRes = await request(app)
+        .put('/api/unidades/2')
+        .set('Authorization', bearer(ADMIN))
+        .send({ codigo: 'MAO', nome: 'Unidade Manaus', cidade: 'Manaus', uf: 'AM', ativo: false })
+        .expect(409);
+      expect(resRes.body.error).toMatch(/reserva\(s\) futura\(s\)/i);
+
+      unidadeModel.countFutureActiveReservations.mockResolvedValueOnce(0);
+      unidadeModel.countActiveUserLinks.mockResolvedValueOnce(2);
+      const linkRes = await request(app)
+        .put('/api/unidades/2')
+        .set('Authorization', bearer(ADMIN))
+        .send({ codigo: 'MAO', nome: 'Unidade Manaus', cidade: 'Manaus', uf: 'AM', ativo: false })
+        .expect(409);
+      expect(linkRes.body.error).toMatch(/vínculo\(s\) de usuário ativo\(s\)/i);
+    });
+
+    it('COORDENACAO vê apenas próprias unidades, é isolada de outras e não cria/edita unidades', async () => {
+      unidadeModel.findByCoordenacao.mockResolvedValue([UNIDADE_AJU]);
+      const listCoord = await request(app)
+        .get('/api/unidades')
         .set('Authorization', bearer(COORDENACAO))
-        .send({
-          codigo: 'SP1',
-          nome: 'Unidade SP',
-          cidade: 'São Paulo',
-          uf: 'SP',
-          ativo: false,
-        })
+        .expect(200);
+      expect(listCoord.body.data).toEqual([UNIDADE_AJU]);
+      expect(unidadeModel.findByCoordenacao).toHaveBeenCalledWith(COORDENACAO.id, {});
+
+      // Unidade 3 não tem vínculo de COORDENACAO -> 403
+      await request(app)
+        .get('/api/unidades/3')
+        .set('Authorization', bearer(COORDENACAO))
         .expect(403);
+
+      // COORDENACAO não cria nem edita/desativa unidade -> 403
+      await request(app)
+        .post('/api/unidades')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ codigo: 'SP1', nome: 'Unidade SP', cidade: 'São Paulo', uf: 'SP' })
+        .expect(403);
+
+      await request(app)
+        .put('/api/unidades/1')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ codigo: 'AJU', nome: 'Unidade Aracaju', cidade: 'Aracaju', uf: 'SE', ativo: false })
+        .expect(403);
+    });
+
+    it('gerencia vínculos de unidade respeitando isolamento e ocultando ADMIN', async () => {
+      unidadeModel.findById.mockResolvedValue(UNIDADE_AJU);
+      unidadeModel.findVinculos.mockResolvedValue([]);
+      await request(app)
+        .get('/api/unidades/1/vinculos')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(200);
+
+      await request(app)
+        .get('/api/unidades/3/vinculos')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(403);
+
+      // Rejeita perfil ADMIN no vínculo
+      await request(app)
+        .post('/api/unidades/1/vinculos')
+        .set('Authorization', bearer(ADMIN))
+        .send({ usuario_id: 3, perfil: 'ADMIN' })
+        .expect(400);
+
+      // Rejeita vincular um usuário que é ADMIN
+      userModel.findById.mockResolvedValueOnce({ id: 99, perfil: 'ADMIN' });
+      await request(app)
+        .post('/api/unidades/1/vinculos')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ usuario_id: 99, perfil: 'DOCENTE' })
+        .expect(404);
+
+      userModel.findById.mockResolvedValueOnce({ id: 3, perfil: 'DOCENTE' });
+      userModel.findById.mockResolvedValue({ id: 3, perfil: 'DOCENTE' });
+      unidadeModel.upsertVinculo.mockResolvedValueOnce({
+        id: 10,
+        usuario_id: 3,
+        unidade_id: 1,
+        perfil: 'DOCENTE',
+        ativo: true,
+      });
+      await request(app)
+        .post('/api/unidades/1/vinculos')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ usuario_id: 3, perfil: 'DOCENTE' })
+        .expect(201);
+
+      userModel.findById.mockResolvedValue({ id: 3, perfil: 'DOCENTE' });
+      unidadeModel.upsertVinculo.mockResolvedValueOnce({
+        id: 10,
+        usuario_id: 3,
+        unidade_id: 1,
+        perfil: 'COORDENACAO',
+        ativo: true,
+      });
+      await request(app)
+        .put('/api/unidades/1/vinculos/3')
+        .set('Authorization', bearer(ADMIN))
+        .send({ perfil: 'COORDENACAO' })
+        .expect(200);
+
+      await request(app)
+        .delete('/api/unidades/1/vinculos/1')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(403);
+
+      unidadeModel.deactivateVinculo.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      await request(app)
+        .delete('/api/unidades/1/vinculos/3')
+        .set('Authorization', bearer(ADMIN))
+        .expect(200);
+      await request(app)
+        .delete('/api/unidades/1/vinculos/3')
+        .set('Authorization', bearer(ADMIN))
+        .expect(404);
     });
   });
 

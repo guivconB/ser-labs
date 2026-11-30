@@ -1,10 +1,13 @@
 import express from 'express';
 import {
   createUnidade,
+  deleteVinculo,
   getUnidade,
   listMinhasUnidades,
   listUnidades,
+  listVinculos,
   updateUnidade,
+  upsertVinculo,
 } from '../controllers/unidadeController.js';
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
@@ -148,7 +151,7 @@ router.get('/minhas', authMiddleware, listMinhasUnidades);
  *         description: Já existe uma unidade com este código nesta instituição
  */
 router.get('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), listUnidades);
-router.post('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), createUnidade);
+router.post('/', authMiddleware, roleMiddleware('ADMIN'), createUnidade);
 
 /**
  * @openapi
@@ -209,6 +212,67 @@ router.post('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), createU
  *         description: Código duplicado na instituição
  */
 router.get('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), getUnidade);
-router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), updateUnidade);
+router.put('/:id', authMiddleware, roleMiddleware('ADMIN'), updateUnidade);
+
+/**
+ * @openapi
+ * /unidades/{id}/vinculos:
+ *   get:
+ *     summary: Listar vínculos de usuários de uma unidade (ADMIN ou Coordenação da unidade; oculta ADMIN)
+ *     tags: [Unidades]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       '200': { description: Lista de vínculos }
+ *       '403': { description: Sem permissão na unidade }
+ *   post:
+ *     summary: Vincular ou atualizar vínculo de usuário na unidade (ADMIN ou Coordenação da unidade)
+ *     tags: [Unidades]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       '201': { description: Vínculo salvo }
+ *       '400': { description: Dados inválidos }
+ *       '403': { description: Sem permissão na unidade }
+ * /unidades/{id}/vinculos/{usuarioId}:
+ *   put:
+ *     summary: Atualizar perfil/área/status do vínculo do usuário na unidade
+ *     tags: [Unidades]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200': { description: Vínculo atualizado }
+ *   delete:
+ *     summary: Desativar vínculo do usuário na unidade
+ *     tags: [Unidades]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200': { description: Vínculo desativado }
+ */
+router.get('/:id/vinculos', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), listVinculos);
+router.post('/:id/vinculos', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), upsertVinculo);
+router.put(
+  '/:id/vinculos/:usuarioId',
+  authMiddleware,
+  roleMiddleware('COORDENACAO', 'ADMIN'),
+  upsertVinculo,
+);
+router.delete(
+  '/:id/vinculos/:usuarioId',
+  authMiddleware,
+  roleMiddleware('COORDENACAO', 'ADMIN'),
+  deleteVinculo,
+);
 
 export default router;

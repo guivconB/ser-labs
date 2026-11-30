@@ -8,6 +8,7 @@ import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import { CalendarioReservas } from '@/widgets/calendario-reservas';
 import { FilaAprovacoes } from '@/widgets/fila-aprovacoes';
 import { GestaoTurmas } from '@/widgets/gestao-turmas';
+import { GestaoUnidades } from '@/widgets/gestao-unidades';
 import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
 import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
@@ -53,6 +54,12 @@ const SUBABAS = {
         permissao: PERMISSOES.GERENCIAR_USUARIOS,
         Componente: GestaoUsuarios,
       },
+      {
+        value: 'unidades',
+        label: 'Unidades',
+        permissao: PERMISSOES.GERENCIAR_USUARIOS,
+        Componente: GestaoUnidades,
+      },
     ],
   },
 };
@@ -63,6 +70,7 @@ const TAB_POR_SUBABA = {
   laboratorios: 'gestao',
   turmas: 'gestao',
   usuarios: 'gestao',
+  unidades: 'gestao',
 };
 
 function getSubabasPermitidas(tabId, perfil) {
