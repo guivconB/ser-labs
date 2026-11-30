@@ -143,6 +143,38 @@ export async function create(
     throw modelError('RESERVATION_TIME_CONFLICT', 'O horário solicitado já está ocupado');
   }
 
+  const [docenteConflictRows] = await connection.execute(
+    `SELECT rb.id FROM reserva_blocos rb
+       JOIN reservas r ON r.id = rb.reserva_id
+       WHERE r.docente_id = ? AND rb.laboratorio_id <> ?
+         AND r.status IN ('PENDENTE', 'APROVADA')
+         AND rb.ativo = TRUE
+         AND (${horarios
+           .map(
+             () =>
+               `(rb.data = ? AND TIMESTAMP(rb.data, rb.hora_inicio) < TIMESTAMP(?, ?)
+                 AND TIMESTAMP(rb.data, rb.hora_fim) > TIMESTAMP(?, ?))`,
+           )
+           .join(' OR ')}) LIMIT 1`,
+    [
+      docente_id,
+      laboratorio_id,
+      ...horarios.flatMap((block) => [
+        block.data,
+        block.data,
+        block.hora_fim,
+        block.data,
+        block.hora_inicio,
+      ]),
+    ],
+  );
+  if (docenteConflictRows.length > 0) {
+    throw modelError(
+      'DOCENTE_TIME_CONFLICT',
+      'Você já possui uma reserva neste horário em outro laboratório',
+    );
+  }
+
   let result;
   const targetUnidadeId = rules.unidade_id ?? unidade_id;
   if (targetUnidadeId !== undefined && targetUnidadeId !== null) {

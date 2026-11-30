@@ -76,6 +76,62 @@ describe('horarios.js (Regras de horários, turnos e sequenciamento)', () => {
       // 13:50 entraria em conflito com 14:00 por causa do buffer de 5 min (13:50 + 50 = 14:40 > 14:00)
       expect(opcoes.inicio).toContain('13:00'); // 13:00 - 13:50: termina 13:50 <= 14:00 - 5 min (13:55) -> Válido!
       expect(opcoes.inicio).not.toContain('14:40'); // dentro de 14:00-15:40
+      expect(opcoes.finsPorInicio['13:00']).toEqual(['13:50']);
+    });
+
+    it('mantém opções válidas para grupo sugerido com buffer de 5 min (ex.: 14:45 após 14:40) nos turnos Manhã, Tarde e Noite', () => {
+      const grupo1 = {
+        grupo: 1,
+        qtd_alunos: 35,
+        hora_inicio: '13:00',
+        hora_fim: '14:40',
+        manual: true,
+      };
+      const grupo2 = {
+        grupo: 2,
+        qtd_alunos: 35,
+        hora_inicio: '14:45',
+        hora_fim: '16:25',
+        manual: false,
+      };
+
+      const opcoesTarde = opcoesDoGrupo(AREA_SAUDE, [], [grupo1, grupo2], grupo2, 'TARDE');
+      expect(opcoesTarde.inicio).toContain('14:45');
+      expect(opcoesTarde.finsPorInicio['14:45']).toEqual(['15:35', '16:25', '17:15']);
+
+      const g1Manha = {
+        grupo: 1,
+        qtd_alunos: 35,
+        hora_inicio: '07:30',
+        hora_fim: '09:10',
+        manual: true,
+      };
+      const g2Manha = {
+        grupo: 2,
+        qtd_alunos: 35,
+        hora_inicio: '09:15',
+        hora_fim: '10:55',
+        manual: false,
+      };
+      const opcoesManha = opcoesDoGrupo(AREA_SAUDE, [], [g1Manha, g2Manha], g2Manha, 'MANHA');
+      expect(opcoesManha.finsPorInicio['09:15']).toEqual(['10:05', '10:55', '11:45', '12:35']);
+
+      const g1Noite = {
+        grupo: 1,
+        qtd_alunos: 35,
+        hora_inicio: '18:30',
+        hora_fim: '20:10',
+        manual: true,
+      };
+      const g2Noite = {
+        grupo: 2,
+        qtd_alunos: 35,
+        hora_inicio: '20:15',
+        hora_fim: '21:55',
+        manual: false,
+      };
+      const opcoesNoite = opcoesDoGrupo(AREA_SAUDE, [], [g1Noite, g2Noite], g2Noite, 'NOITE');
+      expect(opcoesNoite.finsPorInicio['20:15']).toEqual(['21:05', '21:55']);
     });
   });
 });

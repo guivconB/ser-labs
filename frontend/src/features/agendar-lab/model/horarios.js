@@ -89,7 +89,14 @@ export function opcoesDoGrupo(
   turnoAlvo = null,
 ) {
   const base = horariosDoDia(area, turnoAlvo);
+  const isSaude = area?.codigo === 'SAUDE';
+  const blocoMin = isSaude ? Number(area?.duracao_bloco_min ?? 50) : 5;
   const bufferMin = Number(area?.buffer_min ?? 5);
+
+  const turnoChave = turnoAlvo ? turnoAlvo.toUpperCase() : null;
+  const limitesTurno = turnoChave ? LIMITES_TURNOS[turnoChave] : null;
+  const turnoMinInicio = limitesTurno ? timeToMinutes(limitesTurno.inicio) : 0;
+  const turnoMaxFim = limitesTurno ? timeToMinutes(limitesTurno.fim) : 23 * 60 + 59;
 
   const outrosIntervalos = (outrosGrupos || [])
     .filter((g) => g && g !== grupoAtual && g.hora_inicio && g.hora_fim)
@@ -100,63 +107,61 @@ export function opcoesDoGrupo(
 
   const todosOcupados = [...(ocupados || []), ...outrosIntervalos];
 
-  // Inícios que possuem ao menos 1 término válido e sem conflito
-  const iniciosValidos = base.inicio.filter((inicioStr) => {
-    return base.fim.some((fimStr) => {
-      const startMins = timeToMinutes(inicioStr);
-      const endMins = timeToMinutes(fimStr);
-      if (endMins <= startMins) return false;
+  const candidatosInicio = [...base.inicio];
+  if (grupoAtual?.hora_inicio && !candidatosInicio.includes(grupoAtual.hora_inicio)) {
+    const atualStartMins = timeToMinutes(grupoAtual.hora_inicio);
+    if (
+      atualStartMins !== null &&
+      atualStartMins >= turnoMinInicio &&
+      atualStartMins < turnoMaxFim
+    ) {
+      candidatosInicio.push(grupoAtual.hora_inicio);
+      candidatosInicio.sort();
+    }
+  }
 
-      // Em Saúde, a duração do bloco deve ser múltipla de duracao_bloco_min
-      if (area?.codigo === 'SAUDE') {
-        const blocoMin = Number(area?.duracao_bloco_min ?? 50);
-        if ((endMins - startMins) % blocoMin !== 0) return false;
+  const finsPorInicio = {};
+  const iniciosValidos = [];
+  const finsSet = new Set();
+
+  for (const inicioStr of candidatosInicio) {
+    const startMins = timeToMinutes(inicioStr);
+    if (startMins === null) continue;
+
+    let candidatosFim;
+    if (isSaude && !base.inicio.includes(inicioStr)) {
+      // Início sugerido com buffer (ex.: 14:45 após 14:40): gera fins múltiplos de blocoMin dentro do turno
+      candidatosFim = [];
+      for (let m = startMins + blocoMin; m <= turnoMaxFim; m += blocoMin) {
+        candidatosFim.push(minutesToTime(m));
       }
-
-      return !temConflito({ hora_inicio: inicioStr, hora_fim: fimStr }, todosOcupados, bufferMin);
-    });
-  });
-
-  // Se o grupo já possui um início escolhido, filtra os fins compatíveis com esse início e sem conflito
-  let finsValidos;
-  if (grupoAtual?.hora_inicio) {
-    const startMins = timeToMinutes(grupoAtual.hora_inicio);
-    finsValidos = base.fim.filter((fimStr) => {
-      const endMins = timeToMinutes(fimStr);
-      if (endMins <= startMins) return false;
-
-      if (area?.codigo === 'SAUDE') {
-        const blocoMin = Number(area?.duracao_bloco_min ?? 50);
-        if ((endMins - startMins) % blocoMin !== 0) return false;
-      }
-
-      return !temConflito(
-        { hora_inicio: grupoAtual.hora_inicio, hora_fim: fimStr },
-        todosOcupados,
-        bufferMin,
-      );
-    });
-  } else {
-    // Fins que possuem ao menos 1 início válido e sem conflito
-    finsValidos = base.fim.filter((fimStr) => {
-      return base.inicio.some((inicioStr) => {
-        const startMins = timeToMinutes(inicioStr);
+    } else {
+      candidatosFim = base.fim.filter((fimStr) => {
         const endMins = timeToMinutes(fimStr);
-        if (endMins <= startMins) return false;
-
-        if (area?.codigo === 'SAUDE') {
-          const blocoMin = Number(area?.duracao_bloco_min ?? 50);
-          if ((endMins - startMins) % blocoMin !== 0) return false;
-        }
-
-        return !temConflito({ hora_inicio: inicioStr, hora_fim: fimStr }, todosOcupados, bufferMin);
+        if (endMins === null || endMins <= startMins) return false;
+        if (isSaude && (endMins - startMins) % blocoMin !== 0) return false;
+        return true;
       });
-    });
+    }
+
+    const finsValidosInicio = candidatosFim.filter(
+      (fimStr) =>
+        !temConflito({ hora_inicio: inicioStr, hora_fim: fimStr }, todosOcupados, bufferMin),
+    );
+
+    if (finsValidosInicio.length > 0) {
+      finsPorInicio[inicioStr] = finsValidosInicio;
+      iniciosValidos.push(inicioStr);
+      for (const fimStr of finsValidosInicio) {
+        finsSet.add(fimStr);
+      }
+    }
   }
 
   return {
     inicio: iniciosValidos,
-    fim: finsValidos,
+    fim: Array.from(finsSet).sort(),
+    finsPorInicio,
   };
 }
 
