@@ -34,6 +34,7 @@ const MATRIZ = {
   'POST /api/users': ['COORDENACAO'],
   'GET /api/users': ['COORDENACAO'],
   'POST /api/users/import': ['COORDENACAO'],
+  'PUT /api/users/me': LOGADO,
   'PUT /api/users/me/password': LOGADO_COM_SENHA_PENDENTE,
   'GET /api/users/:id': LOGADO, // o próprio usuário ou a Coordenação (testado à parte)
   'PUT /api/users/:id': ['COORDENACAO'],
@@ -88,6 +89,7 @@ const MATRIZ = {
   'GET /api/turmas/minhas': ['DOCENTE', 'TECNICO', 'COORDENACAO'],
   'GET /api/turmas': ['COORDENACAO'],
   'POST /api/turmas': ['COORDENACAO'],
+  'POST /api/turmas/import': ['COORDENACAO'],
   'PUT /api/turmas/:id': ['COORDENACAO'],
   'DELETE /api/turmas/:id': ['COORDENACAO'],
 

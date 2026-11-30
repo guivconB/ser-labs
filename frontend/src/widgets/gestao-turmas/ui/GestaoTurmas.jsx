@@ -8,6 +8,7 @@ import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
 import { TurmaModal } from './TurmaModal.jsx';
+import { ImportarTurmasModal } from './ImportarTurmasModal.jsx';
 import './GestaoTurmas.css';
 
 const FILTROS_TURNO = [
@@ -44,6 +45,7 @@ export function GestaoTurmas() {
 
   // Modais e diálogos
   const [modalTurmaAberto, setModalTurmaAberto] = useState(false);
+  const [modalImportarAberto, setModalImportarAberto] = useState(false);
   const [turmaEmEdicao, setTurmaEmEdicao] = useState(null);
   const [turmaParaDesativar, setTurmaParaDesativar] = useState(null);
   const [desativando, setDesativando] = useState(false);
@@ -261,6 +263,9 @@ export function GestaoTurmas() {
         title="Turmas"
         subtitle="Cadastre e acompanhe as turmas para agendamento dos laboratórios"
       >
+        <Button variant="outline" onClick={() => setModalImportarAberto(true)}>
+          Importar CSV
+        </Button>
         <Button variant="primary" onClick={handleNovaTurma}>
           + Nova turma
         </Button>
@@ -565,6 +570,16 @@ export function GestaoTurmas() {
         docentesErro={docentesErro}
         todasTurmas={turmas || []}
         onSuccess={handleSucessoTurma}
+      />
+
+      {/* Modal Importar Turmas via CSV */}
+      <ImportarTurmasModal
+        open={modalImportarAberto}
+        onClose={() => setModalImportarAberto(false)}
+        onSuccess={() => {
+          toast.success('Turmas importadas com sucesso!');
+          setTentativa((prev) => prev + 1);
+        }}
       />
 
       {/* Diálogo de confirmação para desativar */}
