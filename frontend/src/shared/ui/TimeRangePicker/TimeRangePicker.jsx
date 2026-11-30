@@ -358,15 +358,21 @@ export function TimeRangePicker({
   const usarListaFixa = horarios != null;
   const listaInicio = usarListaFixa ? normalizeTimeList(horarios.inicio) : [];
   const listaFim = usarListaFixa ? normalizeTimeList(horarios.fim) : [];
+  const finsPorInicio = usarListaFixa ? horarios.finsPorInicio : null;
   const getEndFor = (startStr) => {
     if (!startStr) return [];
-    if (usarListaFixa) return listaFim.filter((fim) => fim > startStr);
+    if (usarListaFixa) {
+      if (finsPorInicio && Array.isArray(finsPorInicio[startStr])) {
+        return normalizeTimeList(finsPorInicio[startStr]);
+      }
+      return listaFim.filter((fim) => fim > startStr);
+    }
     return getEndSlots(startStr, min, max, stepMinutes, alignEndToStep);
   };
 
   // Gera slots iniciais de partida (só inícios com fim possível)
   const allStartSlots = usarListaFixa
-    ? listaInicio.filter((inicio) => listaFim.some((fim) => fim > inicio))
+    ? listaInicio.filter((inicio) => getEndFor(inicio).length > 0)
     : generateStartSlots(min, max, stepMinutes, alignEndToStep);
 
   // Valores iniciais para o rascunho

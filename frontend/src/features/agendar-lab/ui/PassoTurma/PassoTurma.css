@@ -4,6 +4,11 @@
   gap: 16px;
 }
 
+.passo-turma__modo-toggle {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+
 .passo-turma__grid {
   display: flex;
   flex-direction: column;

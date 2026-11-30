@@ -567,5 +567,22 @@ describe('rascunhoReducer (Gerenciador de Rascunho do Wizard)', () => {
       const reiniciado = rascunhoReducer(preenchido, { type: 'REINICIAR' });
       expect(reiniciado).toEqual(RASCUNHO_INICIAL);
     });
+
+    it('DEFINIR_MODO_TURMA limpa turma e grupos ao trocar de modo', () => {
+      const preenchido = {
+        ...RASCUNHO_INICIAL,
+        modoTurmaManual: false,
+        turma: TURMA_35,
+        grupos: [{ grupo: 1, qtd_alunos: 35 }],
+      };
+
+      const manual = rascunhoReducer(preenchido, {
+        type: 'DEFINIR_MODO_TURMA',
+        modoTurmaManual: true,
+      });
+      expect(manual.modoTurmaManual).toBe(true);
+      expect(manual.turma).toBeNull();
+      expect(manual.grupos).toEqual([]);
+    });
   });
 });

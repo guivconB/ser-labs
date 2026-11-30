@@ -9,32 +9,6 @@ export function PainelDataHorario({ rascunho }) {
       <h4 className="painel-data-horario__title">Regras e Disponibilidade</h4>
 
       <section className="painel-data-horario__section">
-        <h5 className="painel-data-horario__subtitle">Legenda dos turnos no calendário</h5>
-        <ul className="painel-data-horario__legend-list">
-          <li className="painel-data-horario__legend-item">
-            <span className="painel-data-horario__dot painel-data-horario__dot--free" />
-            <span>
-              <strong>Verde (Livre):</strong> menos de 50% dos minutos ocupados e espaço livre para
-              novas aulas.
-            </span>
-          </li>
-          <li className="painel-data-horario__legend-item">
-            <span className="painel-data-horario__dot painel-data-horario__dot--pending" />
-            <span>
-              <strong>Amarelo (Quase ocupado):</strong> mais de 50% ocupado, mas ainda cabe ao menos
-              um bloco.
-            </span>
-          </li>
-          <li className="painel-data-horario__legend-item">
-            <span className="painel-data-horario__dot painel-data-horario__dot--busy" />
-            <span>
-              <strong>Vermelho (Ocupado):</strong> sem espaço disponível para agendamento no turno.
-            </span>
-          </li>
-        </ul>
-      </section>
-
-      <section className="painel-data-horario__section">
         <h5 className="painel-data-horario__subtitle">Prazos de agendamento</h5>
         <ul className="painel-data-horario__rules-list">
           <li>

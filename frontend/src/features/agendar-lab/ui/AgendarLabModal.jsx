@@ -357,7 +357,7 @@ export function AgendarLabModal({
     try {
       const dadosReserva = {
         laboratorio_id: rascunho.laboratorio?.id,
-        turma_id: rascunho.turma?.id,
+        turma_id: rascunho.turma?.id ?? null,
         turma: rascunho.turma,
         laboratorio: rascunho.laboratorio,
         area: rascunho.area,
@@ -407,6 +407,13 @@ export function AgendarLabModal({
 
   const handleChangeRascunho = useCallback((alteracoes) => {
     if (!alteracoes || typeof alteracoes !== 'object') return;
+    if ('modoTurmaManual' in alteracoes) {
+      dispatch({
+        type: 'DEFINIR_MODO_TURMA',
+        payload: alteracoes.modoTurmaManual,
+        modoTurmaManual: alteracoes.modoTurmaManual,
+      });
+    }
     if ('turma' in alteracoes) {
       dispatch({ type: 'DEFINIR_TURMA', payload: alteracoes.turma, turma: alteracoes.turma });
     }

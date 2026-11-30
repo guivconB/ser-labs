@@ -1,4 +1,5 @@
 import * as userService from '../services/userServices.js';
+import { recordAuditLog } from '../services/auditLogService.js';
 
 function isValidUserId(id) {
   return Number.isSafeInteger(id) && id > 0;
@@ -91,6 +92,15 @@ export async function createUser(req, res, next) {
     };
 
     const result = await userService.createUser(createPayload);
+
+    await recordAuditLog({
+      unidadeId: targetUnidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'CREATE_USER',
+      entidade: 'usuarios',
+      entidadeId: result.user.id,
+      detalhes: { perfil: result.user.perfil, email: result.user.email },
+    });
 
     return res.status(201).json({
       message: 'Conta criada',
@@ -407,6 +417,14 @@ export async function deleteUser(req, res, next) {
       });
     }
 
+    await recordAuditLog({
+      unidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'DEACTIVATE_USER',
+      entidade: 'usuarios',
+      entidadeId: userId,
+    });
+
     return res.status(200).json({
       message: 'Usuário desativado com sucesso',
     });
@@ -441,6 +459,14 @@ export async function reactivateUser(req, res, next) {
       });
     }
 
+    await recordAuditLog({
+      unidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'REACTIVATE_USER',
+      entidade: 'usuarios',
+      entidadeId: userId,
+    });
+
     user.ativo = Boolean(Number(user.ativo));
 
     return res.status(200).json({
@@ -467,6 +493,14 @@ export async function importUsers(req, res, next) {
       unidade_id: unidadeId,
     });
 
+    await recordAuditLog({
+      unidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'IMPORT_USERS',
+      entidade: 'usuarios',
+      detalhes: { criados: result.criados, erros: result.erros.length },
+    });
+
     return res.status(200).json({
       message: 'Importação processada',
       criados: result.criados,
@@ -477,6 +511,28 @@ export async function importUsers(req, res, next) {
       return res.status(400).json({ error: error.message });
     }
 
+    return next(error);
+  }
+}
+
+export async function updateOwnProfile(req, res, next) {
+  try {
+    const user = await userService.updateOwnProfile(Number(req.user.id), req.body ?? {});
+    if (!user) {
+      return res.status(404).json({ error: 'Usuário não encontrado' });
+    }
+    user.ativo = Boolean(Number(user.ativo));
+    return res.status(200).json({
+      message: 'Perfil atualizado com sucesso',
+      data: user,
+    });
+  } catch (error) {
+    if (error.code === 'INVALID_PROFILE_DATA') {
+      return res.status(400).json({ error: error.message });
+    }
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Matrícula já está em uso por outro usuário' });
+    }
     return next(error);
   }
 }

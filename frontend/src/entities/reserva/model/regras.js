@@ -407,9 +407,44 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
 
   const isHealth = area?.codigo === 'SAUDE';
 
-  // 1. Turma obrigatória
+  // 1. Turma obrigatória (pré-cadastrada ou digitada manualmente)
   if (!rascunho.turma_id && !rascunho.turma) {
     erros.push({ campo: 'turma', mensagem: 'Selecione uma turma para a reserva' });
+  } else if (
+    typeof rascunho.turma === 'object' &&
+    rascunho.turma !== null &&
+    rascunho.turma.manual
+  ) {
+    const turmaManual = rascunho.turma;
+    const cursoStr = String(turmaManual.curso ?? '').trim();
+    const discStr = String(turmaManual.disciplina ?? '').trim();
+    const turmaStr = String(turmaManual.turma ?? turmaManual.codigo ?? '').trim();
+    const qtdNum = Number(turmaManual.qtd_alunos);
+
+    if (!turmaStr) {
+      erros.push({ campo: 'turma', mensagem: 'Informe o nome ou código da turma' });
+    } else if (turmaStr.length > 60) {
+      erros.push({ campo: 'turma', mensagem: 'Turma deve ter no máximo 60 caracteres' });
+    }
+    if (!cursoStr) {
+      erros.push({ campo: 'curso', mensagem: 'Informe o curso da reserva' });
+    } else if (cursoStr.length > 120) {
+      erros.push({ campo: 'curso', mensagem: 'Curso deve ter no máximo 120 caracteres' });
+    }
+    if (isHealth && !discStr) {
+      erros.push({
+        campo: 'disciplina',
+        mensagem: 'Disciplina é obrigatória para laboratórios de Saúde',
+      });
+    } else if (discStr.length > 120) {
+      erros.push({ campo: 'disciplina', mensagem: 'Disciplina deve ter no máximo 120 caracteres' });
+    }
+    if (!Number.isInteger(qtdNum) || qtdNum < 1 || qtdNum > 65535) {
+      erros.push({
+        campo: 'qtd_alunos',
+        mensagem: 'Informe uma quantidade inteira de alunos entre 1 e 65535',
+      });
+    }
   }
 
   // 2. Laboratório obrigatório
@@ -453,38 +488,34 @@ export function validarReserva(rascunho, area, agora, ocupados = []) {
     }
   }
 
-  // 4. Validação de PAP (obrigatório e arquivo válido apenas em Saúde)
-  if (isHealth) {
-    const arquivo = rascunho.pap?.arquivo;
-    if (!arquivo) {
+  // 4. Validação de PAP (opcional em todas as áreas; se houver arquivo, valida tipo e tamanho)
+  const arquivo =
+    rascunho.pap && typeof rascunho.pap === 'object' && 'arquivo' in rascunho.pap
+      ? rascunho.pap.arquivo
+      : rascunho.pap;
+  if (arquivo) {
+    const tipo = (arquivo.type || '').toLowerCase();
+    const nome = arquivo.name || '';
+    const extensao = nome.split('.').pop()?.toLowerCase();
+
+    const tipoValido =
+      TIPOS_PAP_PERMITIDOS.includes(tipo) ||
+      (['jpg', 'jpeg'].includes(extensao) && (!tipo || tipo === 'image/jpeg')) ||
+      (extensao === 'png' && (!tipo || tipo === 'image/png')) ||
+      (extensao === 'pdf' && (!tipo || tipo === 'application/pdf'));
+
+    if (!tipoValido) {
       erros.push({
         campo: 'pap',
-        mensagem: 'O Plano de Aula Prática (PAP) é obrigatório para laboratórios de Saúde',
+        mensagem: 'O arquivo do PAP deve ser nos formatos JPG, PNG ou PDF',
       });
-    } else {
-      const tipo = (arquivo.type || '').toLowerCase();
-      const nome = arquivo.name || '';
-      const extensao = nome.split('.').pop()?.toLowerCase();
+    }
 
-      const tipoValido =
-        TIPOS_PAP_PERMITIDOS.includes(tipo) ||
-        (['jpg', 'jpeg'].includes(extensao) && (!tipo || tipo === 'image/jpeg')) ||
-        (extensao === 'png' && (!tipo || tipo === 'image/png')) ||
-        (extensao === 'pdf' && (!tipo || tipo === 'application/pdf'));
-
-      if (!tipoValido) {
-        erros.push({
-          campo: 'pap',
-          mensagem: 'O arquivo do PAP deve ser nos formatos JPG, PNG ou PDF',
-        });
-      }
-
-      if (typeof arquivo.size === 'number' && arquivo.size > TAMANHO_MAX_PAP_BYTES) {
-        erros.push({
-          campo: 'pap',
-          mensagem: 'O arquivo do PAP deve ter no máximo 5 MB',
-        });
-      }
+    if (typeof arquivo.size === 'number' && arquivo.size > TAMANHO_MAX_PAP_BYTES) {
+      erros.push({
+        campo: 'pap',
+        mensagem: 'O arquivo do PAP deve ter no máximo 5 MB',
+      });
     }
   }
 

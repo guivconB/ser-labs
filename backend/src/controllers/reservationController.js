@@ -1,4 +1,5 @@
 import * as reservationService from '../services/reservationServices.js';
+import { recordAuditLog } from '../services/auditLogService.js';
 
 // Erros inesperados não são tratados aqui: o Express 5 encaminha as promises rejeitadas para o
 // handler central (middlewares/errorHandler.js), que responde 500 genérico e registra o log.
@@ -14,6 +15,7 @@ const STATUS_POR_CODIGO = {
   TURMA_INACTIVE: 409,
   RESERVATION_NOT_PENDING: 409,
   RESERVATION_TIME_CONFLICT: 409,
+  DOCENTE_TIME_CONFLICT: 409,
   RESERVATION_NOT_CANCELLABLE: 409,
   RESERVATION_CANCEL_DEADLINE: 409,
 };
@@ -96,7 +98,7 @@ function getRejectionJustification(req, res) {
 export async function createReservation(req, res, next) {
   try {
     const body = req.body ?? {};
-    const { laboratorio_id, turma_id, curso, disciplina, qtd_alunos, observacao } = body;
+    const { laboratorio_id, turma_id, turma, curso, disciplina, qtd_alunos, observacao } = body;
     let turmaId;
     if (turma_id !== undefined && turma_id !== null && String(turma_id).trim() !== '') {
       turmaId = Number(turma_id);
@@ -150,6 +152,7 @@ export async function createReservation(req, res, next) {
     const payload = {
       docente_id: docenteId,
       laboratorio_id: laboratorioId,
+      turma,
       curso,
       disciplina,
       qtd_alunos: quantidadeAlunos,
@@ -348,6 +351,15 @@ export async function approveReservation(req, res, next) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
 
+    await recordAuditLog({
+      unidadeId: unidadeId ?? req.user?.unidade_id ?? null,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'APPROVE_RESERVATION',
+      entidade: 'reservas',
+      entidadeId: reservationId,
+      detalhes: justification ? { justificativa: justification } : null,
+    });
+
     return res.status(200).json({ message: 'Reserva aprovada com sucesso' });
   } catch (error) {
     return respondWithReservationError(res, error) ?? next(error);
@@ -377,6 +389,15 @@ export async function rejectReservation(req, res, next) {
     if (!rejected) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
+
+    await recordAuditLog({
+      unidadeId: unidadeId ?? req.user?.unidade_id ?? null,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'REJECT_RESERVATION',
+      entidade: 'reservas',
+      entidadeId: reservationId,
+      detalhes: { justificativa: justification },
+    });
 
     return res.status(200).json({ message: 'Reserva rejeitada com sucesso' });
   } catch (error) {

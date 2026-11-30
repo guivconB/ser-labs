@@ -226,12 +226,13 @@ export function PassoRevisao({
               </div>
               <div>
                 <dt>Disciplina</dt>
-                <dd>{turma.disciplina}</dd>
+                <dd>{turma.disciplina || '—'}</dd>
               </div>
               <div>
-                <dt>Código / Período</dt>
+                <dt>{turma.periodo ? 'Código / Período' : 'Turma'}</dt>
                 <dd>
-                  {turma.codigo} · {turma.periodo}
+                  {turma.codigo || turma.turma || '—'}
+                  {turma.periodo ? ` · ${turma.periodo}` : ''}
                 </dd>
               </div>
               <div>

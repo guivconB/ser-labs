@@ -5,6 +5,7 @@ import {
   createUser,
   loginUser,
   changeOwnPassword,
+  updateOwnProfile,
   listUsers,
   getUser,
   updateUser,
@@ -378,6 +379,39 @@ router.post(
  */
 // Única rota liberada para quem ainda está com a senha temporária
 router.put('/me/password', authMiddlewareAllowPendingPassword, changeOwnPassword);
+
+/**
+ * @openapi
+ * /users/me:
+ *   put:
+ *     summary: Atualizar dados não-sensíveis do próprio usuário (/minha-conta)
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               nome: { type: string, maxLength: 120 }
+ *               matricula: { type: string, maxLength: 40, nullable: true }
+ *               curso_vinculado: { type: string, maxLength: 120, nullable: true }
+ *               setor: { type: string, maxLength: 120, nullable: true }
+ *               turno: { type: string, enum: [MANHA, TARDE, NOITE], nullable: true }
+ *     responses:
+ *       '200':
+ *         description: Perfil atualizado com sucesso
+ *       '400':
+ *         description: Dados inválidos
+ *       '401':
+ *         description: Não autenticado
+ *       '409':
+ *         description: Matrícula já em uso
+ */
+router.put('/me', authMiddleware, updateOwnProfile);
 
 /**
  * @openapi
