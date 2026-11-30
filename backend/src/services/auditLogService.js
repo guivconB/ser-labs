@@ -22,10 +22,7 @@ export async function recordAuditLog({
       entidade_id: entidadeId ?? null,
       detalhes,
     });
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.warn('Falha ao registrar trilha de auditoria:', error?.message || error);
-    }
+  } catch {
     return null;
   }
 }

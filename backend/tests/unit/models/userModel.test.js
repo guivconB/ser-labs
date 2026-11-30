@@ -334,4 +334,27 @@ describe('userModel', () => {
       await expect(userModel.reactivateById(999)).resolves.toBeNull();
     });
   });
+
+  describe('updateOwnProfile', () => {
+    it('atualiza apenas os campos permitidos e devolve o usuário atualizado', async () => {
+      const updated = buildUser({ id: 7, nome: 'Novo Nome', turno: 'NOITE' });
+      query.mockResolvedValueOnce({ affectedRows: 1 }).mockResolvedValueOnce([updated]);
+
+      const result = await userModel.updateOwnProfile(7, { nome: 'Novo Nome', turno: 'NOITE' });
+
+      expect(sqlDaChamada(0)).toMatch(/UPDATE usuarios SET nome = \?, turno = \?/);
+      expect(paramsDaChamada(0)).toEqual(['Novo Nome', 'NOITE', 7]);
+      expect(result).toBe(updated);
+    });
+
+    it('retorna o usuário atual sem UPDATE quando nenhum campo permitido é enviado', async () => {
+      const current = buildUser({ id: 7 });
+      query.mockResolvedValueOnce([current]);
+
+      const result = await userModel.updateOwnProfile(7, {});
+
+      expect(sqlDaChamada(0)).toMatch(/SELECT/);
+      expect(result).toBe(current);
+    });
+  });
 });

@@ -57,5 +57,33 @@ describe('turmaServices.importTurmasFromCsv', () => {
     ).rejects.toMatchObject({
       code: 'INVALID_CSV',
     });
+    await expect(turmaServices.importTurmasFromCsv(null)).rejects.toMatchObject({
+      code: 'INVALID_CSV',
+    });
+    await expect(
+      turmaServices.importTurmasFromCsv(Buffer.from('docente_id,curso,turma,qtd_alunos\n', 'utf8')),
+    ).rejects.toMatchObject({
+      code: 'INVALID_CSV',
+    });
+  });
+
+  it('reporta docente não encontrado por e-mail e erro de modelo sem interromper lote', async () => {
+    userModel.findByEmail.mockResolvedValueOnce(null);
+    userModel.findById.mockResolvedValueOnce({ id: 10, perfil: 'DOCENTE', unidade_id: 1 });
+    userModel.findUserUnitLink.mockResolvedValueOnce({ perfil: 'DOCENTE', unidade_id: 1 });
+    turmaModel.create.mockRejectedValueOnce(new Error('Falha inesperada'));
+
+    const csv = [
+      'docente_id,docente_email,curso,turma,qtd_alunos',
+      ',naoexiste@serlabs.edu.br,TI,TI-1,20',
+      '10,,TI,TI-2,25',
+    ].join('\n');
+
+    const result = await turmaServices.importTurmasFromCsv(Buffer.from(csv, 'utf8'), {
+      unidade_id: 1,
+    });
+
+    expect(result.criados).toBe(0);
+    expect(result.erros).toHaveLength(2);
   });
 });

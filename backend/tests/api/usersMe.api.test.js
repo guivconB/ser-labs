@@ -49,13 +49,22 @@ describe('PUT /api/users/me', () => {
     const res = await request(app)
       .put('/api/users/me')
       .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
-      .send({ nome: 'Prof. Atualizado', turno: 'NOITE' });
+      .send({
+        nome: 'Prof. Atualizado',
+        turno: 'NOITE',
+        matricula: 'MAT-001',
+        curso_vinculado: 'Enfermagem',
+        setor: 'Saúde',
+      });
 
     expect(res.status).toBe(200);
     expect(res.body.data.nome).toBe('Prof. Atualizado');
     expect(userModel.updateOwnProfile).toHaveBeenCalledWith(7, {
       nome: 'Prof. Atualizado',
       turno: 'NOITE',
+      matricula: 'MAT-001',
+      curso_vinculado: 'Enfermagem',
+      setor: 'Saúde',
     });
   });
 
@@ -79,5 +88,63 @@ describe('PUT /api/users/me', () => {
       .send({ turno: 'MADRUGADA' });
 
     expect(res.status).toBe(400);
+
+    const emptyName = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({ nome: '   ' });
+    expect(emptyName.status).toBe(400);
+
+    const noFields = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({});
+    expect(noFields.status).toBe(400);
+
+    const invalidTypes = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({ matricula: 12345 });
+    expect(invalidTypes.status).toBe(400);
+
+    const longName = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({ nome: 'A'.repeat(121) });
+    expect(longName.status).toBe(400);
+
+    userModel.updateOwnProfile.mockResolvedValueOnce({
+      id: 7,
+      nome: 'Prof',
+      turno: null,
+      ativo: 1,
+    });
+    const clearTurno = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({ turno: '', matricula: '   ' });
+    expect(clearTurno.status).toBe(200);
+
+    userModel.updateOwnProfile.mockResolvedValueOnce(null);
+    const notFound = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({ nome: 'Prof' });
+    expect(notFound.status).toBe(404);
+
+    const dupErr = new Error('dup');
+    dupErr.code = 'ER_DUP_ENTRY';
+    userModel.updateOwnProfile.mockRejectedValueOnce(dupErr);
+    const conflict = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({ matricula: 'DUP-1' });
+    expect(conflict.status).toBe(409);
+
+    const longMat = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
+      .send({ matricula: 'M'.repeat(41) });
+    expect(longMat.status).toBe(400);
   });
 });
