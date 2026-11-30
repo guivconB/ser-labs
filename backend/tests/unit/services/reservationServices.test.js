@@ -371,19 +371,30 @@ describe('reservationServices', () => {
     expect(reservationModel.create).not.toHaveBeenCalled();
   });
 
-  it('exige curso, disciplina e PAP para Saúde', async () => {
-    for (const data of [
-      createData({ curso: undefined }),
-      createData({ disciplina: undefined }),
-      createData({ pap: undefined }),
-      createData({ pap: { descricao: 'sem código' } }),
-    ]) {
+  it('exige curso e disciplina para Saúde, mas mantém PAP opcional', async () => {
+    for (const data of [createData({ curso: undefined }), createData({ disciplina: undefined })]) {
       await expect(reservationService.createReservation(data)).rejects.toMatchObject({
         code: 'INVALID_RESERVATION',
       });
     }
 
     expect(reservationModel.create).not.toHaveBeenCalled();
+
+    await expect(
+      reservationService.createReservation(createData({ pap: undefined })),
+    ).resolves.toMatchObject({ id: expect.any(Number) });
+    expect(reservationModel.create).toHaveBeenLastCalledWith(
+      connection,
+      expect.objectContaining({ pap: null }),
+    );
+
+    await expect(
+      reservationService.createReservation(createData({ pap: {} })),
+    ).resolves.toMatchObject({ id: expect.any(Number) });
+    expect(reservationModel.create).toHaveBeenLastCalledWith(
+      connection,
+      expect.objectContaining({ pap: null }),
+    );
   });
 
   it('repassa o agora injetado para cancelamento e minhas reservas', async () => {
@@ -487,10 +498,8 @@ describe('reservationServices', () => {
 
   it('cobre validações de PAP, horários e período', async () => {
     await expect(
-      reservationService.createReservation(
-        createData({ pap: { require_arquivo: true, codigo: 'PAP' } }),
-      ),
-    ).rejects.toThrow('arquivo do PAP');
+      reservationService.createReservation(createData({ pap: 'invalido' })),
+    ).rejects.toThrow('dados do PAP');
 
     await expect(
       reservationService.createReservation(createData({ pap: { codigo: 'PAP', descricao: 3 } })),

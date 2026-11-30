@@ -417,7 +417,8 @@ export function FilaAprovacoes() {
             const areaCodigo =
               reserva.laboratorio?.area_codigo || reserva.area_codigo || reserva.area || 'SAUDE';
             const ehSaude = areaCodigo === 'SAUDE';
-            const temPap = (reserva.pap_codigo || reserva.pap) && ehSaude;
+            const temArquivoPap = Boolean(reserva.pap?.nome_arquivo || reserva.pap?.tamanho_bytes);
+            const temPap = Boolean(reserva.pap_codigo || reserva.pap);
             const dataRelativa = reserva.data
               ? formatRelativeDate(reserva.data)
               : 'Data não informada';
@@ -478,11 +479,15 @@ export function FilaAprovacoes() {
                       <dd>{reserva.qtd_alunos} alunos</dd>
                     </div>
 
-                    {temPap && (
-                      <div className="fila-card__detalhe-item fila-card__detalhe-item--pap">
-                        <dt>PAP</dt>
-                        <dd className="fila-card__pap-info">
-                          <span>{reserva.pap_codigo || reserva.pap?.codigo || 'Anexada'}</span>
+                    <div className="fila-card__detalhe-item fila-card__detalhe-item--pap">
+                      <dt>PAP</dt>
+                      <dd className="fila-card__pap-info">
+                        <span>
+                          {temPap
+                            ? reserva.pap_codigo || reserva.pap?.codigo || 'Anexada'
+                            : 'Sem PAP'}
+                        </span>
+                        {temArquivoPap && (
                           <button
                             type="button"
                             className="fila-card__btn-pap"
@@ -496,9 +501,9 @@ export function FilaAprovacoes() {
                               {downloadingPapId === reserva.id ? 'Baixando...' : 'Baixar PAP'}
                             </span>
                           </button>
-                        </dd>
-                      </div>
-                    )}
+                        )}
+                      </dd>
+                    </div>
                   </dl>
 
                   {horarios.length > 1 && (

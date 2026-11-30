@@ -67,24 +67,6 @@
   gap: 8px;
 }
 
-.seletor-data__legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.seletor-data__legend-dot--free {
-  background-color: var(--color-status-free);
-}
-
-.seletor-data__legend-dot--pending {
-  background-color: var(--color-status-pending);
-}
-
-.seletor-data__legend-dot--busy {
-  background-color: var(--color-status-busy);
-}
-
 .seletor-data__legend-badge {
   width: 8px;
   height: 8px;

@@ -56,7 +56,7 @@ const router = express.Router();
  *     description: |
  *       Com `bloco_oferecido_id` é uma troca MUTUA: o bloco oferecido precisa ser seu, aprovado e no
  *       mesmo laboratório, e os dois trocam data e hora quando o outro aceitar. Sem ele é uma CESSAO:
- *       informe curso e qtd_alunos (e, em Saúde, disciplina e pap_codigo); se aceita, o bloco passa
+ *       informe curso e qtd_alunos (e, em Saúde, disciplina; pap_codigo é opcional); se aceita, o bloco passa
  *       para uma reserva nova sua, já aprovada. Os dois horários precisam começar depois da
  *       antecedência mínima da área (72 h). Não precisa de aprovação do Técnico.
  *     tags: [Trocas]
@@ -76,7 +76,7 @@ const router = express.Router();
  *               curso: { type: string, description: 'Só CESSAO' }
  *               disciplina: { type: string, description: 'Só CESSAO; obrigatória em Saúde' }
  *               qtd_alunos: { type: integer, description: 'Só CESSAO' }
- *               pap_codigo: { type: string, description: 'Só CESSAO; obrigatório em Saúde' }
+ *               pap_codigo: { type: string, description: 'Só CESSAO (opcional)' }
  *     responses:
  *       '201':
  *         description: Pedido criado (status PENDENTE)

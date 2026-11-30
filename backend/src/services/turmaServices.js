@@ -1,3 +1,4 @@
+import { parse } from 'csv-parse/sync';
 import * as turmaModel from '../models/turmaModel.js';
 import * as userModel from '../models/userModel.js';
 
@@ -143,3 +144,91 @@ export async function updateTurma(id, data, unidadeId = undefined) {
 }
 export const deleteTurma = (id, unidadeId = undefined) =>
   unidadeId !== undefined ? turmaModel.remove(id, unidadeId) : turmaModel.remove(id);
+
+export async function importTurmasFromCsv(buffer, { unidade_id } = {}) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    const error = new Error('Arquivo CSV vazio');
+    error.code = 'INVALID_CSV';
+    throw error;
+  }
+
+  const content = buffer
+    .toString('utf8')
+    .replace(/^\uFEFF/, '')
+    .trim();
+  if (!content) {
+    const error = new Error('Arquivo CSV vazio');
+    error.code = 'INVALID_CSV';
+    throw error;
+  }
+
+  let records;
+  try {
+    records = parse(content, {
+      columns: (header) => header.map((col) => String(col).trim().toLowerCase()),
+      skip_empty_lines: true,
+      trim: true,
+      bom: true,
+      delimiter: [',', ';'],
+      relax_column_count: true,
+    });
+  } catch {
+    const error = new Error('Arquivo CSV inválido ou malformado');
+    error.code = 'INVALID_CSV';
+    throw error;
+  }
+
+  if (!Array.isArray(records) || records.length === 0) {
+    const error = new Error('O arquivo CSV não possui linhas de dados');
+    error.code = 'INVALID_CSV';
+    throw error;
+  }
+
+  let criados = 0;
+  const erros = [];
+
+  for (const [index, row] of records.entries()) {
+    const linha = index + 2;
+    try {
+      let docenteId = row.docente_id;
+      const docenteEmail =
+        typeof row.docente_email === 'string' ? row.docente_email.trim().toLowerCase() : '';
+
+      if (!docenteId && docenteEmail) {
+        const docente = await userModel.findByEmail(docenteEmail);
+        if (!docente) {
+          erros.push({ linha, motivo: `Docente não encontrado para o e-mail ${docenteEmail}` });
+          continue;
+        }
+        docenteId = docente.id;
+      }
+
+      const payloadRaw = {
+        docente_id: docenteId,
+        curso: row.curso,
+        disciplina: row.disciplina || null,
+        periodo: row.periodo || null,
+        turma: row.turma,
+        qtd_alunos: row.qtd_alunos,
+        lider: row.lider || null,
+        turno: row.turno ? String(row.turno).trim().toUpperCase() : null,
+        modalidade: row.modalidade || null,
+        horario: row.horario || null,
+        dias_semana: row.dias_semana ? String(row.dias_semana).trim().toUpperCase() : null,
+      };
+
+      const { error, data } = validateTurma(payloadRaw);
+      if (error) {
+        erros.push({ linha, motivo: error });
+        continue;
+      }
+
+      await createTurma(unidade_id !== undefined ? { ...data, unidade_id } : data);
+      criados += 1;
+    } catch (error) {
+      erros.push({ linha, motivo: error?.message || 'Erro ao processar linha' });
+    }
+  }
+
+  return { criados, erros };
+}

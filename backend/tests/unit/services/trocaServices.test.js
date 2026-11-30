@@ -141,7 +141,7 @@ describe('solicitarTroca', () => {
     });
   });
 
-  it('recusa CESSAO sem curso, com alunos demais ou, em Saúde, sem disciplina e PAP', async () => {
+  it('recusa CESSAO sem curso, com alunos demais ou, em Saúde, sem disciplina', async () => {
     trocaModel.lockBloco.mockResolvedValue(bloco());
     await expect(
       service.solicitarTroca(CTX, { bloco_alvo_id: 70, qtd_alunos: 10 }),
@@ -160,7 +160,17 @@ describe('solicitarTroca', () => {
     ).rejects.toMatchObject({ message: expect.stringMatching(/no máximo 35 alunos/) });
     await expect(
       service.solicitarTroca(CTX, { bloco_alvo_id: 70, curso: 'Enfermagem', qtd_alunos: 30 }),
-    ).rejects.toMatchObject({ message: expect.stringMatching(/disciplina e o código da PAP/) });
+    ).rejects.toMatchObject({ message: expect.stringMatching(/disciplina/) });
+
+    trocaModel.insert.mockResolvedValue(99);
+    await expect(
+      service.solicitarTroca(CTX, {
+        bloco_alvo_id: 70,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 30,
+      }),
+    ).resolves.toMatchObject({ id: 99, tipo: 'CESSAO' });
   });
 
   it('não deixa pedir o próprio horário, horário não aprovado, de outra unidade ou dentro das 72 h', async () => {

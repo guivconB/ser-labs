@@ -120,19 +120,18 @@ describe('FormPedirTroca', () => {
     );
   });
 
-  it('em Saúde exige disciplina e código da PAP e mostra o erro do servidor', async () => {
+  it('em Saúde exige disciplina, mantém código da PAP opcional e mostra o erro do servidor', async () => {
     reservaApi.getMinhasReservas.mockResolvedValue([]);
     renderForm({
       rascunho: { ...rascunho('SAUDE'), turma: { curso: 'Enfermagem', qtd_alunos: 20 } },
     });
 
-    await screen.findByLabelText('Código da PAP');
+    await screen.findByLabelText('Código da PAP (opcional)');
     fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }));
     expect(await screen.findByText('Informe a disciplina')).toBeInTheDocument();
-    expect(screen.getByText('Informe o código da PAP')).toBeInTheDocument();
+    expect(screen.queryByText('Informe o código da PAP')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Disciplina'), { target: { value: 'Anatomia' } });
-    fireEvent.change(screen.getByLabelText('Código da PAP'), { target: { value: 'PAP-9' } });
     trocaApi.solicitarTroca.mockRejectedValueOnce(
       new Error('A troca só pode ser feita com mais de 72 horas de antecedência'),
     );

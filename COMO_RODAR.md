@@ -229,7 +229,7 @@ npm run dev
 10. Entre como **Docente** (`docente@serlabs.edu.br` / `docente123`).
 11. Em **Meus Laboratórios**, clique em `+ Agendar Lab`:
     - Envie um pedido em TI (turma `CC040NNA`);
-    - Envie um pedido em Saúde com upload de arquivo PAP (PDF, PNG ou JPG até 5 MB) e código opcional (hoje o PAP é obrigatório em Saúde; a tarefa #30 vai torná-lo opcional);
+    - Envie um pedido em Saúde com ou sem upload de arquivo PAP (opcional; quando enviado, PDF, PNG ou JPG até 5 MB) e código opcional;
     - Teste uma turma com fracionamento em múltiplos grupos, como `BIO020MNA` (70 alunos, 2 grupos), alterando o horário do grupo 2 para um horário diferente do sugerido automaticamente.
 12. Confira no banco (`SELECT codigo, status FROM reservas` e `SELECT * FROM reserva_blocos`) que os pedidos foram gravados com `PENDENTE`, código `TI-AAAA-NNNNN` / `SAU-AAAA-NNNNN`, arquivo gravado na tabela `paps` e os horários individualizados por grupo.
 

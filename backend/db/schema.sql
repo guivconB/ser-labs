@@ -192,6 +192,7 @@ CREATE TABLE reservas (
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
   turma_id INT UNSIGNED NULL,
+  turma VARCHAR(60) NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
   -- curso é obrigatório para todas as áreas; disciplina é obrigatória para Saúde (validação da aplicação)
   curso VARCHAR(120) NULL,
@@ -395,3 +396,20 @@ INSERT INTO usuario_unidades (usuario_id, unidade_id, perfil, area_id, padrao, a
 SELECT id, unidade_id, perfil, area_id, TRUE, TRUE
 FROM usuarios
 WHERE email = 'coordenacao@serlabs.edu.br';
+
+-- Trilha de auditoria para ações administrativas críticas (Tarefa #23)
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  unidade_id INT UNSIGNED NULL,
+  usuario_id INT UNSIGNED NULL,
+  acao VARCHAR(60) NOT NULL,
+  entidade VARCHAR(60) NOT NULL,
+  entidade_id INT UNSIGNED NULL,
+  detalhes JSON NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_logs_unidade_data (unidade_id, criado_em),
+  INDEX idx_audit_logs_entidade (entidade, entidade_id),
+  INDEX idx_audit_logs_usuario (usuario_id, criado_em),
+  CONSTRAINT fk_audit_logs_unidade FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON DELETE SET NULL,
+  CONSTRAINT fk_audit_logs_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB;

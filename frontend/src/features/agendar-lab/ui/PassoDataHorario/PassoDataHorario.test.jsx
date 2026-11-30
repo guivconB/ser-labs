@@ -56,12 +56,7 @@ describe('PassoDataHorario (W6, W7)', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date(2026, 10, 10, 10, 0, 0), doNotFake: SO_DATA });
     jest.restoreAllMocks();
-    jest.spyOn(dispApi, 'getDisponibilidadeMes').mockResolvedValue([
-      {
-        data: isoDateFromToday(6),
-        turnos: { MANHA: 'LIVRE', TARDE: 'LIVRE', NOITE: 'LIVRE' },
-      },
-    ]);
+    jest.spyOn(dispApi, 'getDisponibilidadeMes');
     jest.spyOn(dispApi, 'getDisponibilidadeDia').mockResolvedValue([
       {
         id: 101,
@@ -111,6 +106,10 @@ describe('PassoDataHorario (W6, W7)', () => {
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'DEFINIR_DATA', data: dataValida }),
     );
+    expect(dispApi.getDisponibilidadeMes).not.toHaveBeenCalled();
+    expect(screen.queryByText('Livre')).not.toBeInTheDocument();
+    expect(screen.queryByText('Quase ocupado')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ocupado')).not.toBeInTheDocument();
   });
 
   it('para área de TI (antecedencia_max_dias = null), não bloqueia datas além de 15 dias', async () => {
