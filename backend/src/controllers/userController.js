@@ -64,7 +64,7 @@ export async function createUser(req, res, next) {
         });
       }
 
-      if (parsedUnidadeId !== scopedUnidadeId) {
+      if (parsedUnidadeId !== scopedUnidadeId && req.user?.perfil !== 'ADMIN') {
         const canAccess =
           typeof userService.validateUserUnitAccess === 'function'
             ? await userService.validateUserUnitAccess(Number(req.user.id), parsedUnidadeId)
@@ -267,14 +267,18 @@ export async function getUser(req, res) {
   }
 
   const isOwnAccount = Number(req.user.id) === userId;
-  if (!isOwnAccount && req.user.perfil !== 'COORDENACAO') {
+  const isAdmin = req.user.perfil === 'ADMIN';
+  if (!isOwnAccount && !isAdmin && req.user.perfil !== 'COORDENACAO') {
     return res.status(403).json({ error: 'Acesso não autorizado' });
   }
 
   const unidadeId = getScopedUnidadeId(req);
   const user = await userService.getUserById(userId);
 
-  if (!user || (!isOwnAccount && !userBelongsToUnit(user, unidadeId))) {
+  if (
+    !user ||
+    (!isOwnAccount && !isAdmin && (user.perfil === 'ADMIN' || !userBelongsToUnit(user, unidadeId)))
+  ) {
     return res.status(404).json({
       error: 'Usuário não encontrado',
     });
@@ -298,7 +302,13 @@ export async function updateUser(req, res, next) {
       });
     }
 
-    const { nome, email } = req.body ?? {};
+    const { nome, email, perfil } = req.body ?? {};
+
+    if (perfil !== undefined && String(perfil).trim().toUpperCase() === 'ADMIN') {
+      return res.status(403).json({
+        error: 'Não é permitido atribuir perfil ADMIN pela API',
+      });
+    }
 
     if (!nome || !email) {
       return res.status(400).json({
@@ -306,10 +316,14 @@ export async function updateUser(req, res, next) {
       });
     }
 
+    const isAdmin = req.user.perfil === 'ADMIN';
     const unidadeId = getScopedUnidadeId(req);
     const existingUser = await userService.getUserById(userId);
 
-    if (!existingUser || !userBelongsToUnit(existingUser, unidadeId)) {
+    if (
+      !existingUser ||
+      (!isAdmin && (existingUser.perfil === 'ADMIN' || !userBelongsToUnit(existingUser, unidadeId)))
+    ) {
       return res.status(404).json({
         error: 'Usuário não encontrado',
       });
@@ -355,57 +369,74 @@ export async function updateUser(req, res, next) {
   }
 }
 
-// Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
-export async function deleteUser(req, res) {
-  const userId = Number(req.params.id);
+// Permissão (COORDENACAO ou ADMIN) é checada pelo roleMiddleware na rota
+export async function deleteUser(req, res, next) {
+  try {
+    const userId = Number(req.params.id);
 
-  if (!isValidUserId(userId)) {
-    return res.status(400).json({
-      error: 'ID do usuário inválido',
-    });
-  }
+    if (!isValidUserId(userId)) {
+      return res.status(400).json({
+        error: 'ID do usuário inválido',
+      });
+    }
 
-  if (Number(req.user.id) === userId) {
-    return res.status(403).json({
-      error: 'Você não pode desativar a própria conta',
-    });
-  }
+    if (Number(req.user.id) === userId) {
+      return res.status(403).json({
+        error: 'Você não pode desativar a própria conta',
+      });
+    }
 
-  const unidadeId = getScopedUnidadeId(req);
-  if (
-    typeof userService.validateUserUnitAccess === 'function' &&
-    userService.hasUnitAccessValidator?.()
-  ) {
-    const targetLink = await userService.validateUserUnitAccess(userId, unidadeId);
-    if (!targetLink) {
+    const isAdmin = req.user.perfil === 'ADMIN';
+    const existingUser =
+      typeof userService.getUserById === 'function' ? await userService.getUserById(userId) : null;
+    if (existingUser && !isAdmin && existingUser.perfil === 'ADMIN') {
       return res.status(404).json({
         error: 'Usuário não encontrado ou já desativado',
       });
     }
-  }
 
-  const deactivated = await userService.deactivateUser(userId);
+    const unidadeId = getScopedUnidadeId(req);
+    if (
+      !isAdmin &&
+      typeof userService.validateUserUnitAccess === 'function' &&
+      userService.hasUnitAccessValidator?.()
+    ) {
+      const targetLink = await userService.validateUserUnitAccess(userId, unidadeId);
+      if (!targetLink) {
+        return res.status(404).json({
+          error: 'Usuário não encontrado ou já desativado',
+        });
+      }
+    }
 
-  if (!deactivated) {
-    return res.status(404).json({
-      error: 'Usuário não encontrado ou já desativado',
+    const deactivated = await userService.deactivateUser(userId);
+
+    if (!deactivated) {
+      return res.status(404).json({
+        error: 'Usuário não encontrado ou já desativado',
+      });
+    }
+
+    await recordAuditLog({
+      unidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'DEACTIVATE_USER',
+      entidade: 'usuarios',
+      entidadeId: userId,
     });
+
+    return res.status(200).json({
+      message: 'Usuário desativado com sucesso',
+    });
+  } catch (error) {
+    if (error instanceof userService.UltimoAdminError) {
+      return res.status(409).json({ error: error.message });
+    }
+    return next(error);
   }
-
-  await recordAuditLog({
-    unidadeId,
-    usuarioId: Number(req.user?.id) || null,
-    acao: 'DEACTIVATE_USER',
-    entidade: 'usuarios',
-    entidadeId: userId,
-  });
-
-  return res.status(200).json({
-    message: 'Usuário desativado com sucesso',
-  });
 }
 
-// Permissão (COORDENACAO) é checada pelo roleMiddleware na rota
+// Permissão (COORDENACAO ou ADMIN) é checada pelo roleMiddleware na rota
 export async function reactivateUser(req, res, next) {
   try {
     const userId = Number(req.params.id);
@@ -416,8 +447,11 @@ export async function reactivateUser(req, res, next) {
       });
     }
 
-    const unidadeId = getScopedUnidadeId(req);
-    const user = await userService.reactivateUser(userId, unidadeId);
+    const isAdmin = req.user.perfil === 'ADMIN';
+    const unidadeId = isAdmin ? undefined : getScopedUnidadeId(req);
+    const user = await userService.reactivateUser(userId, unidadeId, {
+      callerPerfil: req.user.perfil,
+    });
 
     if (!user) {
       return res.status(404).json({

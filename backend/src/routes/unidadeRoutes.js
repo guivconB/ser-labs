@@ -147,8 +147,8 @@ router.get('/minhas', authMiddleware, listMinhasUnidades);
  *       '409':
  *         description: Já existe uma unidade com este código nesta instituição
  */
-router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUnidades);
-router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUnidade);
+router.get('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), listUnidades);
+router.post('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), createUnidade);
 
 /**
  * @openapi
@@ -208,7 +208,7 @@ router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUnidade);
  *       '409':
  *         description: Código duplicado na instituição
  */
-router.get('/:id', authMiddleware, roleMiddleware('COORDENACAO'), getUnidade);
-router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO'), updateUnidade);
+router.get('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), getUnidade);
+router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), updateUnidade);
 
 export default router;

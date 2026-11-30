@@ -59,7 +59,7 @@ CREATE TABLE usuarios (
   email VARCHAR(160) NOT NULL UNIQUE,
   senha_hash VARCHAR(255) NOT NULL,
   matricula VARCHAR(30) NULL UNIQUE,
-  perfil ENUM('DOCENTE','TECNICO','COORDENACAO') NOT NULL,
+  perfil ENUM('DOCENTE','TECNICO','COORDENACAO','ADMIN') NOT NULL,
   curso_vinculado VARCHAR(120) NULL,                     -- Docente
   setor VARCHAR(80) NULL,                                -- Coordenação
   turno ENUM('MANHA','TARDE','NOITE') NULL,              -- Técnico
@@ -77,7 +77,7 @@ CREATE TABLE usuario_unidades (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   usuario_id INT UNSIGNED NOT NULL,
   unidade_id INT UNSIGNED NOT NULL,
-  perfil ENUM('DOCENTE','TECNICO','COORDENACAO') NOT NULL,
+  perfil ENUM('DOCENTE','TECNICO','COORDENACAO','ADMIN') NOT NULL,
   area_id TINYINT UNSIGNED NULL,
   padrao BOOLEAN NOT NULL DEFAULT FALSE,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,

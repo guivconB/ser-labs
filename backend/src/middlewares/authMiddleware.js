@@ -74,35 +74,47 @@ function createAuthMiddleware({ allowPendingPassword = false } = {}) {
       let activeAreaId = user.area_id;
       let activeTimezone = user.timezone ?? undefined;
 
-      const canValidateUnit =
-        typeof userService.validateUserUnitAccess === 'function' &&
-        (typeof userService.hasUnitAccessValidator !== 'function' ||
-          userService.hasUnitAccessValidator());
-
-      if (!headerUnit.hasHeader && user.vinculo_ativo !== undefined) {
-        if (Number(user.vinculo_ativo) !== 1) {
-          return res.status(403).json({
-            error: 'Você não possui vínculo ativo com a unidade selecionada',
-          });
+      if (user.perfil === 'ADMIN') {
+        if (headerUnit.hasHeader && typeof userService.validateAdminUnitAccess === 'function') {
+          const activeUnit = await userService.validateAdminUnitAccess(activeUnitId);
+          if (!activeUnit) {
+            return res.status(403).json({
+              error: 'Unidade selecionada não encontrada ou inativa',
+            });
+          }
+          activeTimezone = activeUnit.timezone ?? activeTimezone;
         }
-      } else if (
-        headerUnit.hasHeader ||
-        (canValidateUnit && user.vinculo_ativo === undefined && user.timezone === undefined)
-      ) {
-        if (canValidateUnit) {
-          const link = await userService.validateUserUnitAccess(Number(user.id), activeUnitId);
-          if (!link) {
+      } else {
+        const canValidateUnit =
+          typeof userService.validateUserUnitAccess === 'function' &&
+          (typeof userService.hasUnitAccessValidator !== 'function' ||
+            userService.hasUnitAccessValidator());
+
+        if (!headerUnit.hasHeader && user.vinculo_ativo !== undefined) {
+          if (Number(user.vinculo_ativo) !== 1) {
             return res.status(403).json({
               error: 'Você não possui vínculo ativo com a unidade selecionada',
             });
           }
-          activePerfil = link.perfil ?? activePerfil;
-          activeAreaId = link.area_id !== undefined ? link.area_id : activeAreaId;
-          activeTimezone = link.timezone ?? activeTimezone;
-        } else if (user.unidade_id != null && Number(user.unidade_id) !== activeUnitId) {
-          return res.status(403).json({
-            error: 'Você não possui vínculo ativo com a unidade selecionada',
-          });
+        } else if (
+          headerUnit.hasHeader ||
+          (canValidateUnit && user.vinculo_ativo === undefined && user.timezone === undefined)
+        ) {
+          if (canValidateUnit) {
+            const link = await userService.validateUserUnitAccess(Number(user.id), activeUnitId);
+            if (!link) {
+              return res.status(403).json({
+                error: 'Você não possui vínculo ativo com a unidade selecionada',
+              });
+            }
+            activePerfil = link.perfil ?? activePerfil;
+            activeAreaId = link.area_id !== undefined ? link.area_id : activeAreaId;
+            activeTimezone = link.timezone ?? activeTimezone;
+          } else if (user.unidade_id != null && Number(user.unidade_id) !== activeUnitId) {
+            return res.status(403).json({
+              error: 'Você não possui vínculo ativo com a unidade selecionada',
+            });
+          }
         }
       }
 

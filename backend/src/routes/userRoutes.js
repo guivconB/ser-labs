@@ -274,8 +274,8 @@ router.post('/redefinir-senha', resetPassword);
  *       '403':
  *         description: Perfil sem permissão
  */
-router.post('/', authMiddleware, roleMiddleware('COORDENACAO'), createUser);
-router.get('/', authMiddleware, roleMiddleware('COORDENACAO'), listUsers);
+router.post('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), createUser);
+router.get('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), listUsers);
 
 /**
  * @openapi
@@ -337,7 +337,13 @@ function handleCsvUpload(req, res, next) {
   });
 }
 
-router.post('/import', authMiddleware, roleMiddleware('COORDENACAO'), handleCsvUpload, importUsers);
+router.post(
+  '/import',
+  authMiddleware,
+  roleMiddleware('COORDENACAO', 'ADMIN'),
+  handleCsvUpload,
+  importUsers,
+);
 
 /**
  * @openapi
@@ -498,8 +504,8 @@ router.put('/me', authMiddleware, updateOwnProfile);
  *         description: Usuário não encontrado ou já desativado
  */
 router.get('/:id', authMiddleware, getUser);
-router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO'), updateUser);
-router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteUser);
+router.put('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), updateUser);
+router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), deleteUser);
 
 /**
  * @openapi
@@ -539,6 +545,11 @@ router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteUser)
  *       '409':
  *         description: Conta anonimizada pela LGPD não pode ser reativada
  */
-router.patch('/:id/reativar', authMiddleware, roleMiddleware('COORDENACAO'), reactivateUser);
+router.patch(
+  '/:id/reativar',
+  authMiddleware,
+  roleMiddleware('COORDENACAO', 'ADMIN'),
+  reactivateUser,
+);
 
 export default router;

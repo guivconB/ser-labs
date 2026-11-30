@@ -77,7 +77,7 @@ const router = express.Router();
  *       '403':
  *         description: Perfil sem permissão
  */
-router.get('/ocupacao', authMiddleware, roleMiddleware('COORDENACAO'), getOcupacao);
+router.get('/ocupacao', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), getOcupacao);
 
 /**
  * @openapi
@@ -116,7 +116,7 @@ router.get('/ocupacao', authMiddleware, roleMiddleware('COORDENACAO'), getOcupac
  *       '403':
  *         description: Perfil sem permissão
  */
-router.get('/metricas', authMiddleware, roleMiddleware('COORDENACAO'), getMetricas);
+router.get('/metricas', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), getMetricas);
 
 /**
  * @openapi
@@ -159,7 +159,7 @@ router.get('/metricas', authMiddleware, roleMiddleware('COORDENACAO'), getMetric
  *       '403':
  *         description: Perfil sem permissão
  */
-router.get('/exportar', authMiddleware, roleMiddleware('COORDENACAO'), exportarRelatorio);
+router.get('/exportar', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), exportarRelatorio);
 
 /**
  * @openapi
@@ -196,7 +196,7 @@ router.get('/exportar', authMiddleware, roleMiddleware('COORDENACAO'), exportarR
  *       '403':
  *         description: Perfil sem permissão
  */
-router.get('/completo', authMiddleware, roleMiddleware('COORDENACAO'), getCompleto);
+router.get('/completo', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), getCompleto);
 
 /**
  * @openapi
@@ -238,6 +238,11 @@ router.get('/completo', authMiddleware, roleMiddleware('COORDENACAO'), getComple
  *       '403':
  *         description: Perfil sem permissão
  */
-router.get('/exportar-pdf', authMiddleware, roleMiddleware('COORDENACAO'), exportarRelatorioPdf);
+router.get(
+  '/exportar-pdf',
+  authMiddleware,
+  roleMiddleware('COORDENACAO', 'ADMIN'),
+  exportarRelatorioPdf,
+);
 
 export default router;

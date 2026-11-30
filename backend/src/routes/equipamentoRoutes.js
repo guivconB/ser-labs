@@ -82,8 +82,23 @@ const router = express.Router();
  *       '403': { description: Técnico fora da própria área }
  *       '404': { description: Equipamento não encontrado }
  */
-router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listEquipamentos);
-router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateEquipamento);
-router.delete('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), deleteEquipamento);
+router.get(
+  '/',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  listEquipamentos,
+);
+router.put(
+  '/:id',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  updateEquipamento,
+);
+router.delete(
+  '/:id',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  deleteEquipamento,
+);
 
 export default router;

@@ -103,16 +103,19 @@ export async function findAll(unidadeId = undefined) {
       FROM usuarios u
       LEFT JOIN usuario_unidades uu
         ON uu.usuario_id = u.id AND uu.unidade_id = ?
-      WHERE (uu.unidade_id = ? AND uu.ativo = TRUE)
-         OR (uu.id IS NULL AND u.unidade_id = ? AND NOT EXISTS (
-           SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id
-         ))
+      WHERE u.perfil <> 'ADMIN'
+        AND (
+          (uu.unidade_id = ? AND uu.ativo = TRUE AND uu.perfil <> 'ADMIN')
+          OR (uu.id IS NULL AND u.unidade_id = ? AND NOT EXISTS (
+            SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id
+          ))
+        )
       ORDER BY u.id
     `;
     return await query(sql, [unidadeId, unidadeId, unidadeId]);
   }
 
-  const sql = `SELECT ${DIRECTORY_COLUMNS} FROM usuarios ORDER BY id`;
+  const sql = `SELECT ${DIRECTORY_COLUMNS} FROM usuarios WHERE perfil <> 'ADMIN' ORDER BY id`;
 
   return await query(sql);
 }
@@ -122,16 +125,20 @@ export async function findActiveById(id) {
     `SELECT
        id,
        unidade_id,
-       COALESCE(
-         (SELECT uu.perfil FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE LIMIT 1),
-         perfil
-       ) AS perfil,
+       CASE
+         WHEN perfil = 'ADMIN' THEN 'ADMIN'
+         ELSE COALESCE(
+           (SELECT uu.perfil FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE LIMIT 1),
+           perfil
+         )
+       END AS perfil,
        COALESCE(
          (SELECT uu.area_id FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = TRUE LIMIT 1),
          area_id
        ) AS area_id,
        (SELECT un.timezone FROM unidades un WHERE un.id = usuarios.unidade_id AND un.ativo = TRUE LIMIT 1) AS timezone,
        CASE
+         WHEN perfil = 'ADMIN' THEN 1
          WHEN NOT EXISTS (SELECT 1 FROM unidades un WHERE un.id = usuarios.unidade_id AND un.ativo = TRUE) THEN 0
          WHEN EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id AND uu.unidade_id = usuarios.unidade_id AND uu.ativo = FALSE) THEN 0
          WHEN EXISTS (SELECT 1 FROM usuario_unidades uu WHERE uu.usuario_id = usuarios.id)
@@ -144,6 +151,41 @@ export async function findActiveById(id) {
     [id],
   );
   return results.length > 0 ? results[0] : null;
+}
+
+export async function findActiveUnitById(unidadeId) {
+  const rows = await query(
+    `SELECT
+       un.id,
+       un.instituicao_id,
+       un.codigo,
+       un.nome,
+       un.cidade,
+       un.uf,
+       un.timezone
+     FROM unidades un
+     WHERE un.id = ? AND un.ativo = TRUE
+     LIMIT 1`,
+    [unidadeId],
+  );
+  return rows[0] ?? null;
+}
+
+export async function findAllActiveUnits() {
+  const rows = await query(
+    `SELECT
+       un.id,
+       un.instituicao_id,
+       un.codigo,
+       un.nome,
+       un.cidade,
+       un.uf,
+       un.timezone
+     FROM unidades un
+     WHERE un.ativo = TRUE
+     ORDER BY un.id ASC`,
+  );
+  return rows;
 }
 
 export async function findUserUnitLink(usuarioId, unidadeId) {
@@ -325,7 +367,7 @@ export async function countActiveByPerfil(perfil) {
 export async function findStatusById(id, unidadeId = undefined) {
   if (unidadeId !== undefined && unidadeId !== null) {
     const results = await query(
-      `SELECT u.id, u.ativo, u.anonimizado_em
+      `SELECT u.id, u.perfil, u.ativo, u.anonimizado_em
        FROM usuarios u
        LEFT JOIN usuario_unidades uu
          ON uu.usuario_id = u.id AND uu.unidade_id = ?
@@ -344,7 +386,7 @@ export async function findStatusById(id, unidadeId = undefined) {
   }
 
   const results = await query(
-    'SELECT id, ativo, anonimizado_em FROM usuarios WHERE id = ? LIMIT 1',
+    'SELECT id, perfil, ativo, anonimizado_em FROM usuarios WHERE id = ? LIMIT 1',
     [id],
   );
 

@@ -59,7 +59,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [ ] **Cores fora da identidade (validar com a PO, tarefa #14).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
 - [x] **Trava para a última Coordenação na LGPD** (PR #93): `DELETE /api/lgpd/meus-dados` bloqueia com `409` a anonimização da única conta `COORDENACAO` ativa.
 - [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção (tarefa #14).
-- [ ] **Perfil `ADMIN` oculto** (tarefa #25): hoje o `ENUM` de `perfil` só tem `DOCENTE`, `TECNICO` e `COORDENACAO`.
+- [x] **Perfil `ADMIN` oculto** (tarefa #25, branch `feat/perfil-admin`): `ENUM` de `perfil` em `usuarios` e `usuario_unidades` ampliado com `'ADMIN'` (`schema.sql` e migration `2026-11-26_perfil_admin.sql`); criação exclusiva via CLI (`npm run admin:criar`) com senha mascarada e troca obrigatória no primeiro acesso; oculto em listagens, busca por ID, CSV e `esqueci-senha`; atravessa unidades via `X-Unidade-Id`; acesso aos módulos de gestão/laboratórios/equipamentos/turmas/relatórios, sem solicitar/aprovar reservas ou trocas; trava do último `ADMIN` ativo na LGPD e desativação (`409`).
 - [ ] **Gestão de unidades e instituições** (tarefa #26): as rotas `/api/unidades` existem só para a Coordenação e não há painel no frontend; o acesso total deve ser do `ADMIN`.
 - [x] **Reservas sem `turma_id`** (tarefa #29): `POST /api/reservations` aceita reservas sem `turma_id` com `turma` (nova coluna `VARCHAR(60) NULL` via migration `2026-11-26_reservas_turma.sql`), `curso`, `disciplina` e `qtd_alunos` digitados manualmente, mantendo validações e fracionamento.
 - [x] **PAP opcional** (tarefa #30): o anexo da PAP e o `pap_codigo` (inclusive na cessão de troca) são opcionais em todas as áreas, mantendo validação de tipo/conteúdo e tamanho (5 MB) quando houver arquivo.
@@ -74,6 +74,11 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - **Não há cron.** Uma aula iniciada e nunca finalizada deixa de contar assim que passa do `hora_fim` do bloco, então nada precisa "fechar" o uso. O `node-cron` não está instalado, e o desenho antigo (`POST /api/laboratorios/:id/iniciar` e `/encerrar`, com `encerrado_por = 'SISTEMA'`) foi **descartado**.
 - **Decisão da PO (12/11/2026):** qualquer perfil logado (Docente, Técnico ou Coordenação) pode iniciar e finalizar uma aula, sem restrição de dono nem de área. O `:id` das rotas é o `bloco_id` que o `/mine` devolve: cada card do Docente é um bloco.
 - **Feedback:** só depois de a aula estar finalizada, nota de 1 a 5, comentário opcional e um feedback por usuário e por bloco.
+- **Perfil `ADMIN` (decisões da tarefa #25):**
+  - `ADMIN` atravessa todas as instituições e unidades (não depende de vínculo em `usuario_unidades`) e tem acesso total aos módulos de gestão (`Usuários`, `Unidades`, `Instituições`, `Laboratórios`, `Equipamentos`, `Turmas`, `Relatórios`, leitura de `Reservas`), **mas não solicita, aprova, rejeita, cancela reservas nem participa de trocas de horário**.
+  - Nenhuma rota HTTP cria ou promove alguém a `ADMIN`; contas `ADMIN` são criadas exclusivamente pelo script `npm run admin:criar` (com entrada de senha mascarada no terminal e `must_change_password = TRUE`).
+  - `ADMIN` é oculto para os demais perfis (`GET /api/users` filtra `ADMIN`, e `GET/PUT/DELETE/PATCH /api/users/:id` respondem `404` quando o alvo é `ADMIN`).
+  - A última conta `ADMIN` ativa não pode ser desativada nem anonimizada via LGPD (`409`).
 
 ---
 

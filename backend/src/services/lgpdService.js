@@ -8,6 +8,7 @@ export const TERMOS_VERSAO_ATUAL = '1.0';
 export const TIPOS_CONSENTIMENTO = ['TERMOS_USO', 'POLITICA_PRIVACIDADE'];
 
 export class UltimaCoordenacaoError extends Error {}
+export class UltimoAdminError extends Error {}
 
 export async function registrarConsentimentos({
   usuarioId,
@@ -77,6 +78,9 @@ export async function anonimizarContaPropria(usuarioId, { senha_atual }) {
   } catch (error) {
     if (error?.code === 'ULTIMA_COORDENACAO') {
       throw new UltimaCoordenacaoError(error.message);
+    }
+    if (error?.code === 'ULTIMO_ADMIN') {
+      throw new UltimoAdminError(error.message);
     }
     throw error;
   }

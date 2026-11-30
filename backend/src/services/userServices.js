@@ -101,6 +101,13 @@ export async function validateUserUnitAccess(usuarioId, unidadeId) {
   return await userModel.findUserUnitLink(usuarioId, unidadeId);
 }
 
+export async function validateAdminUnitAccess(unidadeId) {
+  if (typeof userModel.findActiveUnitById !== 'function') {
+    return { id: unidadeId };
+  }
+  return await userModel.findActiveUnitById(unidadeId);
+}
+
 export async function createUser({
   nome,
   email,
@@ -169,10 +176,18 @@ export async function loginUser({ email, senha }) {
     throw new Error('JWT_SECRET não configurado');
   }
 
-  const unidades =
-    typeof userModel.findUserUnits === 'function'
-      ? ((await userModel.findUserUnits(user.id)) ?? [])
-      : [];
+  const isAdmin = user.perfil === 'ADMIN';
+  let unidades = [];
+  if (isAdmin && typeof userModel.findAllActiveUnits === 'function') {
+    const allUnits = (await userModel.findAllActiveUnits()) ?? [];
+    unidades = allUnits.map((u) => ({
+      ...u,
+      perfil: 'ADMIN',
+      padrao: Number(u.id) === Number(user.unidade_id || 1),
+    }));
+  } else if (typeof userModel.findUserUnits === 'function') {
+    unidades = (await userModel.findUserUnits(user.id)) ?? [];
+  }
 
   const defaultUnitId = Number(user.unidade_id) || unidades[0]?.id || 1;
   const activeUnit =
@@ -181,7 +196,7 @@ export async function loginUser({ email, senha }) {
     unidades[0] ??
     null;
 
-  const activePerfil = activeUnit?.perfil ?? user.perfil;
+  const activePerfil = isAdmin ? 'ADMIN' : (activeUnit?.perfil ?? user.perfil);
   const jwtPayload = {
     id: user.id,
     perfil: activePerfil,
@@ -225,6 +240,7 @@ export const SENHA_MAX = 72;
 
 export class SenhaInvalidaError extends Error {}
 export class UsuarioAnonimizadoError extends Error {}
+export class UltimoAdminError extends Error {}
 
 export async function changePassword(id, { senha_atual, senha_nova }) {
   const hashAtual = await userModel.findPasswordHashById(id);
@@ -288,16 +304,28 @@ export async function updateUser(id, data, { unidade_id } = {}) {
 }
 
 export async function deactivateUser(id) {
+  if (
+    typeof userModel.findById === 'function' &&
+    typeof userModel.countActiveByPerfil === 'function'
+  ) {
+    const target = await userModel.findById(id);
+    if (target?.perfil === 'ADMIN' && Number(target.ativo) === 1) {
+      const totalAdmins = await userModel.countActiveByPerfil('ADMIN');
+      if (totalAdmins <= 1) {
+        throw new UltimoAdminError('Não é possível desativar a única conta ADMIN ativa do sistema');
+      }
+    }
+  }
   return await userModel.deactivateById(id);
 }
 
-export async function reactivateUser(id, unidadeId = undefined) {
+export async function reactivateUser(id, unidadeId = undefined, { callerPerfil } = {}) {
   const status =
     unidadeId !== undefined
       ? await userModel.findStatusById(id, unidadeId)
       : await userModel.findStatusById(id);
 
-  if (!status) {
+  if (!status || (status.perfil === 'ADMIN' && callerPerfil !== 'ADMIN')) {
     return null;
   }
 
