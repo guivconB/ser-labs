@@ -420,3 +420,27 @@ export async function findInstitutionDomainByUnidadeId(unidadeId) {
   );
   return rows[0]?.dominio_email ?? null;
 }
+
+export async function updateOwnProfile(id, fields) {
+  const allowedKeys = ['nome', 'matricula', 'curso_vinculado', 'setor', 'turno'];
+  const updates = [];
+  const params = [];
+
+  for (const key of allowedKeys) {
+    if (Object.prototype.hasOwnProperty.call(fields, key)) {
+      updates.push(`${key} = ?`);
+      params.push(fields[key]);
+    }
+  }
+
+  if (updates.length === 0) {
+    return await findById(id);
+  }
+
+  params.push(id);
+  await query(
+    `UPDATE usuarios SET ${updates.join(', ')} WHERE id = ? AND anonimizado_em IS NULL`,
+    params,
+  );
+  return await findById(id);
+}

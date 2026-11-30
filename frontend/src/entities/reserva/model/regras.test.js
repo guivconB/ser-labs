@@ -431,20 +431,16 @@ describe('Regras puras de agendamento (regras.js)', () => {
       );
     });
 
-    it('Saúde: exige arquivo de PAP', () => {
+    it('Saúde: permite reserva sem PAP (PAP é opcional)', () => {
       const semPap = { ...rascunhoValidoSaude, pap: null };
       const resSemPap = validarReserva(semPap, AREA_SAUDE, agoraPadrao);
-      expect(resSemPap.valido).toBe(false);
-      expect(resSemPap.erros).toContainEqual(
-        expect.objectContaining({ campo: 'pap', mensagem: expect.stringMatching(/PAP/i) }),
-      );
+      expect(resSemPap.valido).toBe(true);
+      expect(resSemPap.erros).toHaveLength(0);
 
       const papSemArquivo = { ...rascunhoValidoSaude, pap: { arquivo: null } };
       const resPapSemArq = validarReserva(papSemArquivo, AREA_SAUDE, agoraPadrao);
-      expect(resPapSemArq.valido).toBe(false);
-      expect(resPapSemArq.erros).toContainEqual(
-        expect.objectContaining({ campo: 'pap', mensagem: expect.stringMatching(/PAP/i) }),
-      );
+      expect(resPapSemArq.valido).toBe(true);
+      expect(resPapSemArq.erros).toHaveLength(0);
     });
 
     it('Saúde: rejeita PAP em formato não permitido (.docx) ou maior que 5 MB', () => {

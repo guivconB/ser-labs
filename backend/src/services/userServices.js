@@ -528,3 +528,77 @@ export async function importUsersFromCsv(buffer, { unidade_id } = {}) {
 
   return { criados, erros };
 }
+
+function normalizeOptionalString(value, fieldName, maxLength) {
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') {
+    const err = new Error(`${fieldName} deve ser um texto válido`);
+    err.code = 'INVALID_PROFILE_DATA';
+    throw err;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > maxLength) {
+    const err = new Error(`${fieldName} deve ter no máximo ${maxLength} caracteres`);
+    err.code = 'INVALID_PROFILE_DATA';
+    throw err;
+  }
+  return trimmed;
+}
+
+/**
+ * Atualiza apenas dados não-sensíveis do próprio usuário logado em /minha-conta.
+ */
+export async function updateOwnProfile(userId, payload = {}) {
+  const updates = {};
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'nome')) {
+    if (typeof payload.nome !== 'string' || !payload.nome.trim()) {
+      const err = new Error('nome não pode ser vazio');
+      err.code = 'INVALID_PROFILE_DATA';
+      throw err;
+    }
+    const nome = payload.nome.trim();
+    if (nome.length > 120) {
+      const err = new Error('nome deve ter no máximo 120 caracteres');
+      err.code = 'INVALID_PROFILE_DATA';
+      throw err;
+    }
+    updates.nome = nome;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'matricula')) {
+    updates.matricula = normalizeOptionalString(payload.matricula, 'matricula', 40);
+  }
+  if (Object.prototype.hasOwnProperty.call(payload, 'curso_vinculado')) {
+    updates.curso_vinculado = normalizeOptionalString(
+      payload.curso_vinculado,
+      'curso_vinculado',
+      120,
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(payload, 'setor')) {
+    updates.setor = normalizeOptionalString(payload.setor, 'setor', 120);
+  }
+  if (Object.prototype.hasOwnProperty.call(payload, 'turno')) {
+    if (payload.turno === null || payload.turno === '') {
+      updates.turno = null;
+    } else if (typeof payload.turno !== 'string' || !TURNOS.includes(payload.turno)) {
+      const err = new Error(`turno inválido. Valores aceitos: ${TURNOS.join(', ')}`);
+      err.code = 'INVALID_PROFILE_DATA';
+      throw err;
+    } else {
+      updates.turno = payload.turno;
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    const err = new Error('Informe ao menos um campo permitido para atualização');
+    err.code = 'INVALID_PROFILE_DATA';
+    throw err;
+  }
+
+  const updated = await userModel.updateOwnProfile(userId, updates);
+  if (!updated) return null;
+  return updated;
+}

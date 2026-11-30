@@ -139,6 +139,35 @@ describe('reservationModel', () => {
     ).resolves.toBe(false);
   });
 
+  it('impede reserva simultânea do mesmo docente em outro laboratório no mesmo horário', async () => {
+    const horarios = [
+      {
+        data: '2026-12-01',
+        hora_inicio: '10:00',
+        hora_fim: '10:50',
+        grupo: 1,
+        qtd_alunos: 35,
+      },
+    ];
+    connection.execute
+      .mockResolvedValueOnce([[rules], []])
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([[{ id: 44 }], []]);
+
+    await expect(
+      reservationModel.create(connection, {
+        docente_id: 3,
+        laboratorio_id: 7,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 35,
+        horarios,
+      }),
+    ).rejects.toMatchObject({
+      code: 'DOCENTE_TIME_CONFLICT',
+    });
+  });
+
   it('cria reserva pendente com blocos ativos para reservar o horário imediatamente', async () => {
     const reservation = { id: 8, status: 'PENDENTE', area: 'SAUDE' };
     const horarios = [
@@ -152,6 +181,7 @@ describe('reservationModel', () => {
     ];
     connection.execute
       .mockResolvedValueOnce([[rules], []])
+      .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([{ insertId: 8 }, []])
       .mockResolvedValueOnce([{}, []])
@@ -182,16 +212,19 @@ describe('reservationModel', () => {
       '10:00',
       5,
     ]);
-    expect(connection.execute.mock.calls[2]).toEqual([
-      expect.stringContaining('INSERT INTO reservas'),
-      [3, 7, null, 'Enfermagem', 'Anatomia', 35, null],
-    ]);
+    expect(connection.execute.mock.calls[2][0]).toMatch(
+      /r\.docente_id = \? AND rb\.laboratorio_id <> \?/,
+    );
     expect(connection.execute.mock.calls[3]).toEqual([
+      expect.stringContaining('INSERT INTO reservas'),
+      [3, 7, null, null, 'Enfermagem', 'Anatomia', 35, null],
+    ]);
+    expect(connection.execute.mock.calls[4]).toEqual([
       'INSERT INTO paps (reserva_id, codigo, descricao) VALUES (?, ?, ?)',
       [8, 'PAP-1', null],
     ]);
-    expect(connection.execute.mock.calls[4][0]).toMatch(/ativo\)/);
-    expect(connection.execute.mock.calls[4][1]).toEqual([
+    expect(connection.execute.mock.calls[5][0]).toMatch(/ativo\)/);
+    expect(connection.execute.mock.calls[5][1]).toEqual([
       8,
       7,
       '2026-12-01',
@@ -201,11 +234,11 @@ describe('reservationModel', () => {
       35,
       true,
     ]);
-    expect(connection.execute).toHaveBeenCalledTimes(7);
-    expect(connection.execute.mock.calls[5][0]).toMatch(/a\.codigo AS area/);
-    expect(connection.execute.mock.calls[5][0]).toMatch(/WHERE r\.id = \?/);
-    expect(connection.execute.mock.calls[5][1]).toEqual([8]);
-    expect(connection.execute.mock.calls[6][0]).toMatch(/UPDATE reservas SET codigo/);
+    expect(connection.execute).toHaveBeenCalledTimes(8);
+    expect(connection.execute.mock.calls[6][0]).toMatch(/a\.codigo AS area/);
+    expect(connection.execute.mock.calls[6][0]).toMatch(/WHERE r\.id = \?/);
+    expect(connection.execute.mock.calls[6][1]).toEqual([8]);
+    expect(connection.execute.mock.calls[7][0]).toMatch(/UPDATE reservas SET codigo/);
     expect(connection.commit).not.toHaveBeenCalled();
     expect(connection.release).not.toHaveBeenCalled();
   });

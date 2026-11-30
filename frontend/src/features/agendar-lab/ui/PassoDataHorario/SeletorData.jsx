@@ -1,10 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  calcularDataLimite,
-  diaPermitido,
-  getDisponibilidadeMes,
-  TurnoDots,
-} from '@/entities/reserva';
+import { useCallback, useMemo, useState } from 'react';
+import { calcularDataLimite, diaPermitido } from '@/entities/reserva';
 import { Calendar } from '@/shared/ui/Calendar';
 import './PassoDataHorario.css';
 
@@ -17,12 +12,10 @@ function obterAnoMes(date) {
 }
 
 export function SeletorData({ rascunho, onChange, dispatch, agora = new Date() }) {
-  const labId = rascunho?.laboratorio?.id;
   const area = rascunho?.area;
   const turma = rascunho?.turma;
 
   const [mesVisivel, setMesVisivel] = useState(() => obterAnoMes(agora));
-  const [disponibilidadeMes, setDisponibilidadeMes] = useState({});
   const [mostrarLegenda, setMostrarLegenda] = useState(false);
 
   const maxDias =
@@ -35,30 +28,6 @@ export function SeletorData({ rascunho, onChange, dispatch, agora = new Date() }
     const [ano, mes] = dataLimiteISO.split('-');
     return `${ano}-${mes}`;
   }, [dataLimiteISO]);
-
-  useEffect(() => {
-    if (!labId || !mesVisivel) return undefined;
-    let ativo = true;
-    getDisponibilidadeMes(labId, mesVisivel)
-      .then((dados) => {
-        if (!ativo) return;
-        if (Array.isArray(dados)) {
-          const mapa = {};
-          for (const item of dados) {
-            mapa[item.data] = item.turnos;
-          }
-          setDisponibilidadeMes(mapa);
-        } else {
-          setDisponibilidadeMes({});
-        }
-      })
-      .catch(() => {
-        if (ativo) setDisponibilidadeMes({});
-      });
-    return () => {
-      ativo = false;
-    };
-  }, [labId, mesVisivel]);
 
   const handleSelectData = (novaData) => {
     if (!novaData) return;
@@ -74,10 +43,10 @@ export function SeletorData({ rascunho, onChange, dispatch, agora = new Date() }
     [area, agora],
   );
 
+  const temDiasRegulares = Boolean(turma?.dias_semana?.length);
+
   const renderDay = useCallback(
     (dataISO) => {
-      const turnos = disponibilidadeMes[dataISO];
-
       let ehDiaTurma = false;
       const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataISO);
       if (match && turma?.dias_semana) {
@@ -86,50 +55,39 @@ export function SeletorData({ rascunho, onChange, dispatch, agora = new Date() }
         ehDiaTurma = turma.dias_semana.includes(codDia);
       }
 
+      if (!ehDiaTurma) return null;
+
       return (
         <div className="seletor-data__day-cell">
-          {ehDiaTurma && (
-            <span
-              className="seletor-data__turma-indicator"
-              title="Dia de aula regular da turma"
-              aria-label="Dia de aula da turma"
-            />
-          )}
-          {turnos && <TurnoDots turnos={turnos} />}
+          <span
+            className="seletor-data__turma-indicator"
+            title="Dia de aula regular da turma"
+            aria-label="Dia de aula da turma"
+          />
         </div>
       );
     },
-    [disponibilidadeMes, turma],
+    [turma],
   );
 
   return (
     <div className="seletor-data">
       <div className="seletor-data__header">
         <label className="seletor-data__label">Escolha a data no calendário</label>
-        <button
-          type="button"
-          className="seletor-data__info-btn"
-          aria-expanded={mostrarLegenda}
-          onClick={() => setMostrarLegenda((prev) => !prev)}
-        >
-          <span aria-hidden="true">ⓘ</span> Legenda de turnos
-        </button>
+        {temDiasRegulares && (
+          <button
+            type="button"
+            className="seletor-data__info-btn"
+            aria-expanded={mostrarLegenda}
+            onClick={() => setMostrarLegenda((prev) => !prev)}
+          >
+            <span aria-hidden="true">ⓘ</span> Legenda
+          </button>
+        )}
       </div>
 
-      {mostrarLegenda && (
+      {temDiasRegulares && mostrarLegenda && (
         <div className="seletor-data__legend-popover" role="region" aria-label="Legenda">
-          <div className="seletor-data__legend-item">
-            <span className="seletor-data__legend-dot seletor-data__legend-dot--free" />
-            <span>Livre</span>
-          </div>
-          <div className="seletor-data__legend-item">
-            <span className="seletor-data__legend-dot seletor-data__legend-dot--pending" />
-            <span>Quase ocupado</span>
-          </div>
-          <div className="seletor-data__legend-item">
-            <span className="seletor-data__legend-dot seletor-data__legend-dot--busy" />
-            <span>Ocupado</span>
-          </div>
           <div className="seletor-data__legend-item">
             <span className="seletor-data__legend-badge" />
             <span>Dia de aula regular</span>
