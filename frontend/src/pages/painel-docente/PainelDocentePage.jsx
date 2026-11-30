@@ -204,6 +204,7 @@ export function PainelDocentePage() {
                     {/* Card "+ Agendar Lab" */}
                     <button
                       type="button"
+                      data-tour="btn-agendar"
                       className="painel-docente__agendar-card"
                       onClick={() => setIsModalOpen(true)}
                     >
