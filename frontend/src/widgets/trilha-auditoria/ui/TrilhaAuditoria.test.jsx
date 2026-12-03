@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { getAuditoria } from '@/entities/auditoria';
-import { PERFIS, useSession } from '@/entities/user';
+import { PERFIS, listUsers, useSession } from '@/entities/user';
 import { TrilhaAuditoria } from './TrilhaAuditoria.jsx';
 
 jest.mock('@/entities/auditoria', () => ({
@@ -11,6 +11,7 @@ jest.mock('@/entities/auditoria', () => ({
 jest.mock('@/entities/user', () => ({
   ...jest.requireActual('@/entities/user'),
   useSession: jest.fn(),
+  listUsers: jest.fn(),
 }));
 
 const LOG_EXEMPLO = {
@@ -39,6 +40,7 @@ describe('TrilhaAuditoria (#37)', () => {
         unidade: { id: 1, codigo: 'AJU', nome: 'Unidade Aracaju', timezone: 'America/Maceio' },
       },
     });
+    listUsers.mockRejectedValue(new Error('sem lista'));
   });
 
   it('exibe estado de carregamento e depois a tabela formatada no fuso da unidade', async () => {
@@ -162,6 +164,62 @@ describe('TrilhaAuditoria (#37)', () => {
         page: 1,
         limit: 20,
       });
+    });
+  });
+
+  it('filtra pelo autor escolhido na lista de usuários da unidade', async () => {
+    listUsers.mockResolvedValue({
+      data: [
+        { id: 7, nome: 'Zélia Docente', perfil: PERFIS.DOCENTE },
+        { id: 3, nome: 'Ana Técnica', perfil: PERFIS.TECNICO },
+      ],
+    });
+    getAuditoria.mockResolvedValue({
+      data: [LOG_EXEMPLO],
+      pagination: { page: 1, limit: 20, total: 1, total_pages: 1 },
+    });
+
+    render(<TrilhaAuditoria />);
+    const select = await screen.findByRole('combobox', { name: 'Autor' });
+    const opcoes = Array.from(select.querySelectorAll('option')).map((o) => o.textContent);
+    expect(opcoes).toEqual([
+      'Todos os autores',
+      'Ana Técnica (Técnico de Laboratório)',
+      'Zélia Docente (Docente)',
+    ]);
+
+    fireEvent.change(select, { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+    await waitFor(() => {
+      expect(getAuditoria).toHaveBeenLastCalledWith(expect.objectContaining({ usuario_id: '7' }));
+    });
+  });
+
+  it('volta para a página 1 ao trocar a unidade ativa', async () => {
+    getAuditoria.mockResolvedValue({
+      data: [LOG_EXEMPLO],
+      pagination: { page: 1, limit: 20, total: 25, total_pages: 2 },
+    });
+
+    const { rerender } = render(<TrilhaAuditoria />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Próxima' }));
+    await waitFor(() => {
+      expect(getAuditoria).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    });
+
+    useSession.mockReturnValue({
+      user: {
+        id: 1,
+        nome: 'Coordenação Geral',
+        perfil: PERFIS.COORDENACAO,
+        unidade_id: 2,
+        unidade: { id: 2, codigo: 'REC', nome: 'Unidade Recife', timezone: 'America/Recife' },
+      },
+    });
+    rerender(<TrilhaAuditoria />);
+
+    await waitFor(() => {
+      expect(getAuditoria).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
     });
   });
 

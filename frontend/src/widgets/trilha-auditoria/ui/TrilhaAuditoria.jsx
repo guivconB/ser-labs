@@ -8,7 +8,7 @@ import {
   formatResumoDetalhes,
   getAuditoria,
 } from '@/entities/auditoria';
-import { PERFIS, useSession } from '@/entities/user';
+import { PERFIL_LABEL, PERFIS, listUsers, useSession } from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
@@ -26,6 +26,18 @@ const LIMIT_PADRAO = 20;
 
 const OPCOES_ACAO = Object.entries(ACOES_AUDITORIA);
 const OPCOES_ENTIDADE = Object.entries(ENTIDADES_AUDITORIA);
+
+function ordenarAutores(resposta) {
+  const lista = Array.isArray(resposta?.data)
+    ? resposta.data
+    : Array.isArray(resposta)
+      ? resposta
+      : [];
+  return lista
+    .filter((u) => u && u.id != null && u.nome)
+    .map((u) => ({ id: String(u.id), nome: u.nome, perfil: u.perfil }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
 
 function resolverTimezoneUnidade(user) {
   if (user?.unidade?.timezone) return user.unidade.timezone;
@@ -55,6 +67,36 @@ export function TrilhaAuditoria() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
+
+  // Ao trocar a unidade ativa no header, volta para a página 1: a página atual pode não
+  // existir na outra unidade (ex.: estar na página 5 e a nova unidade ter só 2 páginas).
+  // O autor escolhido também sai do filtro, porque a lista de usuários é da unidade.
+  const [unidadeAnteriorId, setUnidadeAnteriorId] = useState(unidadeAtivaId);
+  if (unidadeAnteriorId !== unidadeAtivaId) {
+    setUnidadeAnteriorId(unidadeAtivaId);
+    setPage(1);
+    setRascunho((prev) => ({ ...prev, usuario_id: '' }));
+    setFiltros((prev) => (prev.usuario_id ? { ...prev, usuario_id: '' } : prev));
+    setCarregando(true);
+    setErro('');
+  }
+
+  // Autores para o filtro: usuários da unidade ativa (GET /api/users já aplica o escopo).
+  // Se a lista não carregar, o filtro volta a ser o campo numérico de ID.
+  const [autores, setAutores] = useState(null);
+  useEffect(() => {
+    let ativo = true;
+    listUsers()
+      .then((res) => {
+        if (ativo) setAutores(ordenarAutores(res));
+      })
+      .catch(() => {
+        if (ativo) setAutores(null);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [unidadeAtivaId]);
 
   const recarregar = useCallback(() => {
     setCarregando(true);
@@ -206,18 +248,36 @@ export function TrilhaAuditoria() {
 
           <div className="trilha-auditoria__campo">
             <label htmlFor="auditoria-usuario" className="trilha-auditoria__label">
-              ID do autor
+              {autores ? 'Autor' : 'ID do autor'}
             </label>
-            <input
-              id="auditoria-usuario"
-              type="number"
-              min="1"
-              step="1"
-              placeholder="Ex.: 1"
-              className="trilha-auditoria__input"
-              value={rascunho.usuario_id}
-              onChange={(e) => handleAlterarCampo('usuario_id', e.target.value)}
-            />
+            {autores ? (
+              <select
+                id="auditoria-usuario"
+                className="trilha-auditoria__input"
+                value={rascunho.usuario_id}
+                onChange={(e) => handleAlterarCampo('usuario_id', e.target.value)}
+              >
+                <option value="">Todos os autores</option>
+                {autores.map((autor) => (
+                  <option key={autor.id} value={autor.id}>
+                    {PERFIL_LABEL[autor.perfil]
+                      ? `${autor.nome} (${PERFIL_LABEL[autor.perfil]})`
+                      : autor.nome}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id="auditoria-usuario"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="Ex.: 1"
+                className="trilha-auditoria__input"
+                value={rascunho.usuario_id}
+                onChange={(e) => handleAlterarCampo('usuario_id', e.target.value)}
+              />
+            )}
           </div>
         </div>
 
