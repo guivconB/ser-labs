@@ -1,7 +1,11 @@
+import { lazy } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { getHomePath, hasPermission, useSession } from '@/entities/user';
-import { SemPermissaoPage } from '@/pages/sem-permissao';
 import { ROUTES } from '@/shared/config/routes.js';
+
+const SemPermissaoPage = lazy(() =>
+  import('@/pages/sem-permissao').then((module) => ({ default: module.SemPermissaoPage })),
+);
 
 // Sem login: manda para /login e lembra a página pedida.
 // Logado, mas sem a permissão: exibe a página 403 com aviso amigável.
