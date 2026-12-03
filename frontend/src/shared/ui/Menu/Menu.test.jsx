@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Menu, Popover } from './index.js';
 
 describe('Menu', () => {
-  it('navega com setas, Home/End, prende o foco com Tab/Shift+Tab e devolve foco no Escape', () => {
+  it('navega com setas, Home/End e devolve foco no Escape', () => {
     const onEditar = jest.fn();
     const onExcluir = jest.fn();
 
@@ -41,20 +41,38 @@ describe('Menu', () => {
     fireEvent.keyDown(menu, { key: 'End' });
     expect(itemExcluir).toHaveFocus();
 
-    // Tab fica preso dentro do menu (volta ao primeiro)
-    fireEvent.keyDown(menu, { key: 'Tab' });
-    expect(itemEditar).toHaveFocus();
-
-    // Shift+Tab fica preso dentro do menu (vai ao último)
-    fireEvent.keyDown(menu, { key: 'Tab', shiftKey: true });
-    expect(itemExcluir).toHaveFocus();
-
     // Home volta para o primeiro
     fireEvent.keyDown(menu, { key: 'Home' });
     expect(itemEditar).toHaveFocus();
 
     // Escape fecha o menu e devolve foco ao gatilho
     fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('Tab fecha o menu e segue para o próximo elemento; Shift+Tab volta ao gatilho', () => {
+    render(
+      <div>
+        <Menu
+          triggerLabel="Ações"
+          items={[
+            { id: 'a', label: 'Abrir', onSelect: jest.fn() },
+            { id: 'b', label: 'Baixar', onSelect: jest.fn() },
+          ]}
+        />
+        <button type="button">Depois do menu</button>
+      </div>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Ações' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Depois do menu' })).toHaveFocus();
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab', shiftKey: true });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
@@ -93,10 +111,40 @@ describe('Menu', () => {
 });
 
 describe('Popover', () => {
-  it('abre, prende foco com Tab, fecha com Escape devolvendo foco e fecha ao clicar fora', () => {
+  it('não prende o foco: Tab no último fecha e segue a página, Shift+Tab no primeiro volta ao gatilho', () => {
     render(
       <div>
         <Popover triggerLabel="Ajuda" ariaLabel="Ajuda rápida">
+          <button type="button">Ação 1</button>
+          <button type="button">Ação 2</button>
+        </Popover>
+        <button type="button">Elemento externo</button>
+      </div>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Ajuda' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('button', { name: 'Ação 1' })).toHaveFocus();
+
+    // Tab no meio do painel segue o fluxo normal (o navegador move o foco)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab' });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    screen.getByRole('button', { name: 'Ação 2' }).focus();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Elemento externo' })).toHaveFocus();
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Tab', shiftKey: true });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('com trapFocus, prende o foco com Tab, fecha com Escape devolvendo foco e fecha ao clicar fora', () => {
+    render(
+      <div>
+        <Popover triggerLabel="Ajuda" ariaLabel="Ajuda rápida" trapFocus>
           {({ close }) => (
             <div>
               <button type="button">Ação 1</button>

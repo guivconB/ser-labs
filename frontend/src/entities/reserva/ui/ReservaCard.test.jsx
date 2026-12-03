@@ -66,8 +66,9 @@ describe('ReservaCard (Bloco C1)', () => {
   it('renderiza todos os campos do ticket da reserva e a data relativa', () => {
     render(<ReservaCard reserva={RESERVA_EXEMPLO} variant="proxima" />);
 
-    expect(screen.getByText('Saúde')).toBeInTheDocument();
-    expect(screen.getByText('Aprovada')).toBeInTheDocument();
+    // A cor dos chips vem só dos tons do Badge
+    expect(screen.getByText('Saúde').closest('.ui-badge')).toHaveClass('ui-badge--saude');
+    expect(screen.getByText('Aprovada').closest('.ui-badge')).toHaveClass('ui-badge--success');
     expect(
       screen.getByRole('heading', { name: /Farmacotécnica, Farmacognosia e Bromatologia/i }),
     ).toBeInTheDocument();
@@ -97,7 +98,8 @@ describe('ReservaCard (Bloco C1)', () => {
     expect(screen.queryByText('Tecnologia')).not.toBeInTheDocument();
     expect(screen.getByText('—', { selector: '.reserva-card__status' })).toBeInTheDocument();
     expect(screen.getByText('—', { selector: '.reserva-card__area-chip' })).toBeInTheDocument();
-    expect(container.querySelector('.reserva-card__status--desconhecido')).toBeInTheDocument();
+    expect(container.querySelector('.reserva-card__status')).toHaveClass('ui-badge--neutral');
+    expect(container.querySelector('.reserva-card__area-chip')).toHaveClass('ui-badge--neutral');
     expect(container.querySelector('.reserva-card--area-saude')).not.toBeInTheDocument();
     expect(container.querySelector('.reserva-card--area-ti')).not.toBeInTheDocument();
   });
@@ -106,15 +108,11 @@ describe('ReservaCard (Bloco C1)', () => {
     const { container, rerender } = render(
       <ReservaCard reserva={{ ...RESERVA_EXEMPLO, status: '   ' }} />,
     );
-    expect(container.querySelector('.reserva-card__status')).toHaveClass(
-      'reserva-card__status--desconhecido',
-    );
+    expect(container.querySelector('.reserva-card__status')).toHaveClass('ui-badge--neutral');
     expect(screen.getByText('—', { selector: '.reserva-card__status' })).toBeInTheDocument();
 
     rerender(<ReservaCard reserva={{ ...RESERVA_EXEMPLO, status: 'EM_ANALISE' }} />);
-    expect(container.querySelector('.reserva-card__status')).toHaveClass(
-      'reserva-card__status--desconhecido',
-    );
+    expect(container.querySelector('.reserva-card__status')).toHaveClass('ui-badge--neutral');
   });
 
   it('copia o código do agendamento ao clicar em Copiar', async () => {

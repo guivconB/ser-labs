@@ -66,58 +66,6 @@ describe('App (rotas)', () => {
     expect(await screen.findByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
   });
 
-  it('exibe LoadingScreen somente após o atraso mínimo durante restauração lenta da sessão', async () => {
-    jest.useFakeTimers();
-    let resolver;
-    const restoreSession = jest.fn(
-      () =>
-        new Promise((resolve) => {
-          resolver = resolve;
-        }),
-    );
-
-    renderAt('/', { restoreSession });
-
-    // Antes dos 300 ms, o Loading não pisca
-    expect(screen.queryByRole('status', { name: 'Restaurando sessão…' })).not.toBeInTheDocument();
-
-    act(() => {
-      jest.advanceTimersByTime(300);
-    });
-    expect(screen.getByRole('status', { name: 'Restaurando sessão…' })).toBeInTheDocument();
-
-    await act(async () => {
-      resolver(null);
-    });
-
-    jest.useRealTimers();
-    expect(await screen.findByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
-  });
-
-  it('não pisca LoadingScreen quando a restauração da sessão termina antes dos 300 ms', async () => {
-    jest.useFakeTimers();
-    let resolver;
-    const restoreSession = jest.fn(
-      () =>
-        new Promise((resolve) => {
-          resolver = resolve;
-        }),
-    );
-
-    renderAt('/', { restoreSession });
-    act(() => {
-      jest.advanceTimersByTime(100);
-    });
-    expect(screen.queryByRole('status', { name: 'Restaurando sessão…' })).not.toBeInTheDocument();
-
-    await act(async () => {
-      resolver(null);
-    });
-
-    jest.useRealTimers();
-    expect(await screen.findByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
-  });
-
   it('não existe cadastro público: "/registrar" cai na página 404', async () => {
     renderAt('/registrar');
     expect(await screen.findByRole('heading', { name: /404/i })).toBeInTheDocument();

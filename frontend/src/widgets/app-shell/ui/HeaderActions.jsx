@@ -19,7 +19,7 @@ function getInitials(nome = '') {
 export function HeaderActions() {
   const { user, signOut, switchUnit } = useSession();
   const navigate = useNavigate();
-  const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
+  const [openMenu, setOpenMenu] = useState(null); // 'info' | 'notificacoes' | 'perfil' | null
   // Pedidos de troca de horário entram no sino do Docente (a API de trocas é só dele)
   const ehDocente = user?.perfil === 'DOCENTE';
   const unidades = Array.isArray(user?.unidades) ? user.unidades : [];
@@ -51,7 +51,6 @@ export function HeaderActions() {
 
   if (!user) return null;
 
-  const canVerMensagens = hasPermission(user.perfil, PERMISSOES.VER_MENSAGENS);
   const canVerNotificacoes = hasPermission(user.perfil, PERMISSOES.VER_NOTIFICACOES);
   const canVerConfiguracoes = hasPermission(user.perfil, PERMISSOES.VER_CONFIGURACOES);
   const perfilLabel = PERFIL_LABEL[user.perfil] ?? user.perfil;
@@ -131,32 +130,6 @@ export function HeaderActions() {
           <strong>15 dias</strong>; em <strong>Tecnologia</strong> não há limite máximo.
         </p>
       </Popover>
-
-      {/* Ícone de Mensagens Internas */}
-      {canVerMensagens && (
-        <Popover
-          className="app-shell__action-wrapper"
-          panelClassName="app-shell__dropdown"
-          open={openMenu === 'mensagens'}
-          onOpenChange={(nextOpen) => handleMenuChange('mensagens', nextOpen)}
-          ariaLabel="Mensagens internas"
-          trigger={({ triggerProps }) => (
-            <IconButton
-              {...triggerProps}
-              icon="chat"
-              className="app-shell__icon-btn"
-              aria-label="Mensagens"
-              title="Mensagens internas"
-            />
-          )}
-        >
-          <h3 className="app-shell__dropdown-title">Mensagens internas</h3>
-          <p className="app-shell__dropdown-text">
-            Nenhuma mensagem no momento. Em breve você poderá conversar diretamente com a equipe
-            técnica por aqui.
-          </p>
-        </Popover>
-      )}
 
       {/* Ícone de Notificações */}
       {canVerNotificacoes && (

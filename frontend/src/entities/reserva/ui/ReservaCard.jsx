@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatRelativeDate } from '@/shared/lib';
 import { Badge } from '@/shared/ui/Badge';
 import { getAreaIllustration } from '../model/areaIllustrations.js';
-import { getAreaLabel, getStatusLabel, getStatusModifier } from '../model/labels.js';
+import { getAreaLabel, getStatusLabel } from '../model/labels.js';
 import './ReservaCard.css';
 
 const STATUS_BADGE_TONE = Object.freeze({
@@ -59,7 +59,6 @@ export function ReservaCard({
   const areaTone = areaCodigo === 'SAUDE' ? 'saude' : areaCodigo === 'TI' ? 'ti' : 'neutral';
   const statusLabel = getStatusLabel(reserva.status);
   const statusTone = STATUS_BADGE_TONE[reserva.status] ?? 'neutral';
-  const statusClass = `reserva-card__status--${getStatusModifier(reserva.status)}`;
   const illustration = ilustracaoSrc ?? getAreaIllustration(areaCodigo);
   const dataRelativa = formatRelativeDate(reserva.data);
   const isHoje = dataRelativa === 'Hoje';
@@ -96,20 +95,11 @@ export function ReservaCard({
       )}
 
       <header className="reserva-card__header">
-        <Badge
-          tone={areaTone}
-          className={[
-            'reserva-card__area-chip',
-            areaCodigo === 'SAUDE' && 'reserva-card__area-chip--saude',
-            areaCodigo === 'TI' && 'reserva-card__area-chip--ti',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
+        <Badge tone={areaTone} className="reserva-card__area-chip">
           {areaNome}
         </Badge>
 
-        <Badge tone={statusTone} className={`reserva-card__status ${statusClass}`}>
+        <Badge tone={statusTone} className="reserva-card__status">
           {statusLabel}
         </Badge>
       </header>

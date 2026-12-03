@@ -59,60 +59,10 @@
 }
 
 .reserva-card__area-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: var(--radius-pill);
-  font-size: calc(12px * var(--a11y-font-scale, 1));
+  /* Cor, padding e borda vêm do Badge (tons saude/ti/neutral); aqui só a tipografia do chip */
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  background: var(--color-status-muted-bg);
-  color: var(--color-status-muted-text);
-}
-
-.reserva-card__area-chip--saude {
-  background: var(--color-chip-saude);
-  color: var(--color-chip-saude-text);
-}
-
-.reserva-card__area-chip--ti {
-  background: var(--color-chip-ti);
-  color: var(--color-chip-ti-text);
-}
-
-.reserva-card__status {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: var(--radius-pill);
-  font-size: calc(12px * var(--a11y-font-scale, 1));
-  font-weight: 600;
-}
-
-.reserva-card__status--aprovada {
-  background: var(--color-status-free-bg);
-  color: var(--color-status-free-text);
-}
-
-.reserva-card__status--pendente {
-  background: var(--color-status-pending-bg);
-  color: var(--color-status-pending-text);
-}
-
-.reserva-card__status--rejeitada {
-  background: var(--color-status-busy-bg);
-  color: var(--color-status-busy-text);
-}
-
-.reserva-card__status--cancelada {
-  background: var(--color-status-muted-bg);
-  color: var(--color-status-muted-text);
-}
-
-.reserva-card__status--desconhecido {
-  background: var(--color-status-muted-bg);
-  color: var(--color-status-muted-text);
 }
 
 .reserva-card__lab-section {

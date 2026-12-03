@@ -67,38 +67,4 @@ describe('SessionProvider', () => {
     );
     spy.mockRestore();
   });
-
-  it('expõe isRestoring=true enquanto restoreSession assíncrono não termina', async () => {
-    let resolver;
-    const restoreSession = jest.fn(
-      () =>
-        new Promise((resolve) => {
-          resolver = resolve;
-        }),
-    );
-
-    function RestoreProbe() {
-      const { isRestoring, isAuthenticated, user } = useSession();
-      if (isRestoring) return <p>restaurando</p>;
-      return <p>{isAuthenticated ? `restaurado: ${user.nome}` : 'sem sessão'}</p>;
-    }
-
-    render(
-      <SessionProvider restoreSession={restoreSession}>
-        <RestoreProbe />
-      </SessionProvider>,
-    );
-
-    expect(screen.getByText('restaurando')).toBeInTheDocument();
-
-    await act(async () => {
-      resolver({
-        token: makeToken({ id: 3, perfil: 'TECNICO' }),
-        expiresAt: Date.now() + 60_000,
-        user: { id: 3, nome: 'Carla', perfil: 'TECNICO' },
-      });
-    });
-
-    expect(screen.getByText('restaurado: Carla')).toBeInTheDocument();
-  });
 });

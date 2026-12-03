@@ -12,48 +12,10 @@ import {
 // setTimeout não aceita atrasos maiores que ~24,8 dias
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
-export function SessionProvider({ children, restoreSession }) {
-  const [session, setSession] = useState(() => (restoreSession ? null : readStoredSession()));
-  const [isRestoring, setIsRestoring] = useState(() => Boolean(restoreSession));
+export function SessionProvider({ children }) {
+  const [session, setSession] = useState(readStoredSession);
   // true quando o backend recusou o token (expirado ou conta inativada)
   const [sessionExpired, setSessionExpired] = useState(false);
-
-  // Restaura sessão de forma assíncrona quando um restaurador customizado é fornecido
-  useEffect(() => {
-    if (!restoreSession) return undefined;
-
-    let active = true;
-
-    let result;
-    try {
-      result = Promise.resolve(restoreSession());
-    } catch (error) {
-      result = Promise.reject(error);
-    }
-
-    result
-      .then((restored) => {
-        if (!active) return;
-        if (!restored || isSessionExpired(restored)) {
-          clearStoredSession();
-          setSession(null);
-        } else {
-          setSession(restored);
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        clearStoredSession();
-        setSession(null);
-      })
-      .finally(() => {
-        if (active) setIsRestoring(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [restoreSession]);
 
   const signOut = useCallback(() => {
     clearStoredSession();
@@ -134,14 +96,13 @@ export function SessionProvider({ children, restoreSession }) {
       user: session?.user ?? null,
       token: session?.token ?? null,
       isAuthenticated: Boolean(session),
-      isRestoring,
       sessionExpired,
       signIn,
       signOut,
       completePasswordChange,
       switchUnit,
     }),
-    [session, isRestoring, sessionExpired, signIn, signOut, completePasswordChange, switchUnit],
+    [session, sessionExpired, signIn, signOut, completePasswordChange, switchUnit],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

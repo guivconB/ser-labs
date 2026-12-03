@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { IconButton } from '@/shared/ui/IconButton';
+import { focusNextTabbableAfter } from './focusOutside.js';
 import './Menu.css';
 
 const FOCUSABLE_SELECTOR =
@@ -7,7 +8,9 @@ const FOCUSABLE_SELECTOR =
 
 /**
  * Popover ancorado acessível (`role="dialog"`).
- * Fecha com Escape (devolvendo foco ao gatilho) e ao clicar fora, com foco preso opcional.
+ * Fecha com Escape (devolvendo foco ao gatilho) e ao clicar fora. É não modal: por padrão
+ * o Tab não fica preso; ao sair do último elemento o popover fecha e o foco segue a página,
+ * e Shift+Tab no primeiro volta ao gatilho. `trapFocus` prende o foco, se for preciso.
  */
 export function Popover({
   trigger,
@@ -18,7 +21,7 @@ export function Popover({
   open,
   defaultOpen = false,
   onOpenChange,
-  trapFocus = true,
+  trapFocus = false,
   className,
   panelClassName,
   children,
@@ -94,9 +97,30 @@ export function Popover({
   }, [isOpen, setOpen]);
 
   const handlePanelKeyDown = (event) => {
-    if (!trapFocus || event.key !== 'Tab' || !panelRef.current) return;
+    if (event.key !== 'Tab' || !panelRef.current) return;
 
     const focusables = Array.from(panelRef.current.querySelectorAll(FOCUSABLE_SELECTOR));
+
+    if (!trapFocus) {
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      const saindoParaTras =
+        event.shiftKey &&
+        (focusables.length === 0 || active === first || active === panelRef.current);
+      const saindoParaFrente = !event.shiftKey && (focusables.length === 0 || active === last);
+
+      if (saindoParaTras) {
+        event.preventDefault();
+        setOpen(false, { returnFocus: true });
+      } else if (saindoParaFrente) {
+        event.preventDefault();
+        const moved = focusNextTabbableAfter(containerRef.current);
+        setOpen(false, { returnFocus: !moved });
+      }
+      return;
+    }
+
     if (focusables.length === 0) {
       event.preventDefault();
       panelRef.current.focus();

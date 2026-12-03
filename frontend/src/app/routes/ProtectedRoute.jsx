@@ -2,7 +2,6 @@ import { lazy } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { getHomePath, hasPermission, useSession } from '@/entities/user';
 import { ROUTES } from '@/shared/config/routes.js';
-import { DelayedLoadingScreen } from '@/shared/ui/LoadingScreen';
 
 const SemPermissaoPage = lazy(() =>
   import('@/pages/sem-permissao').then((module) => ({ default: module.SemPermissaoPage })),
@@ -11,12 +10,8 @@ const SemPermissaoPage = lazy(() =>
 // Sem login: manda para /login e lembra a página pedida.
 // Logado, mas sem a permissão: exibe a página 403 com aviso amigável.
 export function ProtectedRoute({ permissao, allowPendingPassword = false }) {
-  const { user, isAuthenticated, isRestoring, sessionExpired } = useSession();
+  const { user, isAuthenticated, sessionExpired } = useSession();
   const location = useLocation();
-
-  if (isRestoring) {
-    return <DelayedLoadingScreen label="Restaurando sessão…" />;
-  }
 
   if (!isAuthenticated) {
     return (
@@ -42,11 +37,7 @@ export function ProtectedRoute({ permissao, allowPendingPassword = false }) {
 
 // Login e cadastro: quem já está logado vai direto para o painel
 export function PublicOnlyRoute() {
-  const { user, isAuthenticated, isRestoring } = useSession();
-
-  if (isRestoring) {
-    return <DelayedLoadingScreen label="Restaurando sessão…" />;
-  }
+  const { user, isAuthenticated } = useSession();
 
   if (isAuthenticated) {
     const destino = user.must_change_password ? ROUTES.TROCAR_SENHA : getHomePath(user.perfil);

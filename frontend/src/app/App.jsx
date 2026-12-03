@@ -1,12 +1,13 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { PERMISSOES, SessionProvider, useSession } from '@/entities/user';
+import { PERMISSOES, SessionProvider } from '@/entities/user';
 import { ROUTES } from '@/shared/config/routes.js';
 import { AccessibilityWidget } from '@/shared/ui/AccessibilityWidget';
 import { DEFAULT_LOADING_DELAY_MS, DelayedLoadingScreen } from '@/shared/ui/LoadingScreen';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { CookieBanner } from '@/widgets/cookie-banner';
 import { PainelRedirect, ProtectedRoute, PublicOnlyRoute } from './routes/ProtectedRoute.jsx';
+import { RouteErrorBoundary } from './routes/RouteErrorBoundary.jsx';
 
 const ForgotPasswordPage = lazy(() =>
   import('@/pages/forgot-password').then((module) => ({ default: module.ForgotPasswordPage })),
@@ -50,22 +51,16 @@ const TrocarSenhaPage = lazy(() =>
   import('@/pages/trocar-senha').then((module) => ({ default: module.TrocarSenhaPage })),
 );
 
-function SessionGate({ children, loadingDelayMs = DEFAULT_LOADING_DELAY_MS }) {
-  const { isRestoring } = useSession();
-
-  if (isRestoring) {
-    return <DelayedLoadingScreen delayMs={loadingDelayMs} label="Restaurando sessão…" />;
-  }
-
-  return children;
-}
-
-function App({ restoreSession, loadingDelayMs = DEFAULT_LOADING_DELAY_MS } = {}) {
+// A sessão é lida de forma síncrona do armazenamento local (SessionProvider), então o
+// Loading só aparece no carregamento das páginas lazy. Se o arquivo de uma página não
+// carregar (por exemplo, logo depois de um deploy), o RouteErrorBoundary mostra a tela
+// de erro com o botão para recarregar, em vez de deixar a tela em branco.
+function App({ loadingDelayMs = DEFAULT_LOADING_DELAY_MS } = {}) {
   return (
-    <SessionProvider restoreSession={restoreSession}>
+    <SessionProvider>
       <ToastProvider>
-        <SessionGate loadingDelayMs={loadingDelayMs}>
-          <BrowserRouter>
+        <BrowserRouter>
+          <RouteErrorBoundary>
             <Suspense fallback={<DelayedLoadingScreen delayMs={loadingDelayMs} />}>
               <Routes>
                 <Route element={<PublicOnlyRoute />}>
@@ -102,10 +97,10 @@ function App({ restoreSession, loadingDelayMs = DEFAULT_LOADING_DELAY_MS } = {})
                 <Route path="*" element={<NaoEncontradaPage />} />
               </Routes>
             </Suspense>
-            <AccessibilityWidget />
-            <CookieBanner />
-          </BrowserRouter>
-        </SessionGate>
+          </RouteErrorBoundary>
+          <AccessibilityWidget />
+          <CookieBanner />
+        </BrowserRouter>
       </ToastProvider>
     </SessionProvider>
   );

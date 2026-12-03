@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { IconButton } from '@/shared/ui/IconButton';
+import { focusNextTabbableAfter } from './focusOutside.js';
 import './Menu.css';
-
-const FOCUSABLE_SELECTOR =
-  '[role="menuitem"]:not([disabled]):not([aria-disabled="true"]), button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const MENUITEM_SELECTOR = '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])';
 
 /**
  * Menu suspenso acessível (WAI-ARIA menu button).
- * Suporta navegação por setas (↑/↓/Home/End), foco preso com Tab/Shift+Tab,
- * fechamento por Escape ou clique fora e retorno automático do foco ao gatilho.
+ * Suporta navegação por setas (↑/↓/Home/End), fechamento por Escape ou clique fora e
+ * retorno automático do foco ao gatilho. Como no padrão WAI-ARIA, Tab não fica preso:
+ * fecha o menu e segue para o próximo elemento da página (Shift+Tab volta ao gatilho).
  */
 export function Menu({
   trigger,
@@ -118,7 +117,6 @@ export function Menu({
     if (!panelRef.current) return;
 
     const menuItems = Array.from(panelRef.current.querySelectorAll(MENUITEM_SELECTOR));
-    const focusables = Array.from(panelRef.current.querySelectorAll(FOCUSABLE_SELECTOR));
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -151,22 +149,11 @@ export function Menu({
       return;
     }
 
-    // Foco preso (Tab / Shift+Tab) dentro do menu aberto
+    // Tab sai do menu: fecha e segue para o próximo elemento; Shift+Tab volta ao gatilho
     if (event.key === 'Tab') {
       event.preventDefault();
-      if (focusables.length === 0) {
-        panelRef.current.focus();
-        return;
-      }
-
-      const currentIndex = focusables.indexOf(document.activeElement);
-      if (event.shiftKey) {
-        const prevIndex = currentIndex <= 0 ? focusables.length - 1 : currentIndex - 1;
-        focusables[prevIndex].focus();
-      } else {
-        const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % focusables.length;
-        focusables[nextIndex].focus();
-      }
+      const moved = !event.shiftKey && focusNextTabbableAfter(containerRef.current);
+      setOpen(false, { returnFocus: !moved });
     }
   };
 
