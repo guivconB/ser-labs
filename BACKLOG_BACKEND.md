@@ -62,7 +62,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 **Backend (levantadas em 02/12/2026, Frente 7 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md))**
 
-- [ ] **E-mail em `audit_logs` (tarefa #35).** A ação `CREATE_USER` grava o e-mail em `audit_logs.detalhes`, e a anonimização da LGPD não limpa essa tabela.
+- [x] **E-mail em `audit_logs` (tarefa #35).** `CREATE_USER` grava apenas `{ perfil }` em `detalhes` (com sanitização em `auditLogService.js`) e `DELETE /api/lgpd/meus-dados` limpa dados pessoais legados de `audit_logs.detalhes` do titular na mesma transação.
 - [ ] **Trilha de auditoria incompleta (tarefa #37).** Faltam a edição de usuário, unidades, instituições, vínculos, laboratórios e o cancelamento de reservas, além de uma rota de consulta (`GET /api/auditoria`).
 - [ ] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Remover; o `/api/health` cobre o teste de vida.
 - [ ] **`bancadas.qr_token` (tarefa #34, issue #37).** Remover a coluna com uma migration, já que o QR Code saiu do escopo.

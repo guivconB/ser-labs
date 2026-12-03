@@ -199,6 +199,25 @@ export async function anonymizeUsuarioById(
       usuario_id,
     ]);
 
+    // Remove eventuais dados pessoais legados de `audit_logs.detalhes` referentes ao titular,
+    // preservando `acao`, datas, IDs e metadados não pessoais para manter a trilha de auditoria.
+    await connection.execute(
+      `UPDATE audit_logs
+       SET detalhes = JSON_REMOVE(
+         detalhes,
+         '$.email',
+         '$.nome',
+         '$.matricula',
+         '$.curso_vinculado',
+         '$.setor',
+         '$.turno'
+       )
+       WHERE entidade = 'usuarios'
+         AND entidade_id = ?
+         AND detalhes IS NOT NULL`,
+      [usuario_id],
+    );
+
     await connection.execute(
       `UPDATE reserva_blocos rb
        JOIN reservas r ON r.id = rb.reserva_id

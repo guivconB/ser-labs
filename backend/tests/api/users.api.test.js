@@ -27,8 +27,14 @@ jest.unstable_mockModule('../../src/models/passwordResetModel.js', () => ({
   resetPasswordWithToken: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../src/models/auditLogModel.js', () => ({
+  create: jest.fn(),
+  findAll: jest.fn(),
+}));
+
 const userModel = await import('../../src/models/userModel.js');
 const passwordResetModel = await import('../../src/models/passwordResetModel.js');
+const auditLogModel = await import('../../src/models/auditLogModel.js');
 const { default: app } = await import('../../src/app.js');
 
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
@@ -159,6 +165,20 @@ describe('API /api/users', () => {
       const [gravado] = userModel.create.mock.calls[0];
       expect(gravado).toMatchObject({ ...novoUsuario, curso_vinculado: 'Enfermagem' });
       await expect(bcrypt.compare(res.body.tempPassword, gravado.senha_hash)).resolves.toBe(true);
+
+      // Auditoria de CREATE_USER grava apenas dados não pessoais (perfil), sem e-mail (LGPD).
+      expect(auditLogModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'CREATE_USER',
+          entidade: 'usuarios',
+          entidade_id: 20,
+          detalhes: { perfil: 'DOCENTE' },
+        }),
+      );
+      const [auditPayload] = auditLogModel.create.mock.calls[0];
+      expect(auditPayload.detalhes).not.toHaveProperty('email');
+      expect(auditPayload.detalhes).not.toHaveProperty('nome');
+      expect(auditPayload.detalhes).not.toHaveProperty('matricula');
     });
 
     it('responde 401 sem token', async () => {
@@ -786,6 +806,17 @@ describe('API /api/users', () => {
         erros: [{ linha: 3, motivo: 'nome é obrigatório (até 120 caracteres)' }],
       });
       expect(JSON.stringify(res.body)).not.toContain('senha_hash');
+
+      expect(auditLogModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'IMPORT_USERS',
+          entidade: 'usuarios',
+          detalhes: { criados: 1, erros: 1 },
+        }),
+      );
+      expect(JSON.stringify(auditLogModel.create.mock.calls[0][0].detalhes)).not.toContain(
+        'maria@serlabs.edu.br',
+      );
     });
 
     it('retorna 400 quando arquivo CSV está ausente ou vazio e 403 para não-COORDENACAO', async () => {

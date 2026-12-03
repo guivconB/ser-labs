@@ -51,6 +51,58 @@ describe('auditLogService.recordAuditLog', () => {
     expect(auditLogModel.create).not.toHaveBeenCalled();
   });
 
+  it('remove dados pessoais de detalhes antes de gravar na auditoria', async () => {
+    auditLogModel.create.mockResolvedValue({ id: 2 });
+
+    await recordAuditLog({
+      unidadeId: 1,
+      usuarioId: 1,
+      acao: 'CREATE_USER',
+      entidade: 'usuarios',
+      entidadeId: 20,
+      detalhes: {
+        perfil: 'DOCENTE',
+        email: 'ana@serlabs.edu.br',
+        nome: 'Ana Lima',
+        matricula: 'DOC-20',
+        curso_vinculado: 'Enfermagem',
+        setor: 'Saúde',
+        turno: 'MANHA',
+      },
+    });
+
+    expect(auditLogModel.create).toHaveBeenCalledWith({
+      unidade_id: 1,
+      usuario_id: 1,
+      acao: 'CREATE_USER',
+      entidade: 'usuarios',
+      entidade_id: 20,
+      detalhes: { perfil: 'DOCENTE' },
+    });
+  });
+
+  it('grava detalhes como null quando só havia dados pessoais', async () => {
+    auditLogModel.create.mockResolvedValue({ id: 3 });
+
+    await recordAuditLog({
+      unidadeId: 1,
+      usuarioId: 1,
+      acao: 'CREATE_USER',
+      entidade: 'usuarios',
+      entidadeId: 21,
+      detalhes: { email: 'so-email@serlabs.edu.br' },
+    });
+
+    expect(auditLogModel.create).toHaveBeenCalledWith({
+      unidade_id: 1,
+      usuario_id: 1,
+      acao: 'CREATE_USER',
+      entidade: 'usuarios',
+      entidade_id: 21,
+      detalhes: null,
+    });
+  });
+
   it('lista logs de auditoria delegando para o model', async () => {
     auditLogModel.findAll.mockResolvedValue([{ id: 1 }]);
     const logs = await listAuditLogs({ unidadeId: 1, limit: 10 });
