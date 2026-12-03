@@ -70,6 +70,8 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Swagger de `POST /api/turmas/import` (tarefa #39).** Documentados o `requestBody` (`multipart/form-data`, campo `arquivo`, colunas obrigatórias/opcionais e exemplo de CSV), a resposta `{ message, criados, erros }` e os erros `400`, `401`, `403`, `413` e `500`.
 - [x] **`npm audit` reprovando o `verify` (tarefa #38).** Vulnerabilidades críticas e altas corrigidas via `npm audit fix` (sem `--force`) em `frontend/` e `backend/`, com `npm run verify` passando integralmente.
 
+- [x] **Edição completa de usuário pela Coordenação (tarefa #41, issue #30).** `PUT /api/users/:id` aceita os mesmos campos do cadastro (`nome`, `email`, `perfil`, `matricula`, `curso_vinculado`, `setor`, `turno`, `area_id`), com a validação reunida em `validateUser` (`userServices.js`, usada também no cadastro). Perfil e área são gravados no vínculo da unidade ativa (`usuario_unidades`) e, se ela for a unidade padrão, em `usuarios`, numa transação. Ao trocar de perfil, os campos do perfil antigo são limpos e Técnico exige área. Respostas `409` com `code`: `PROPRIO_PERFIL` (a Coordenação não muda o próprio perfil), `ULTIMA_COORDENACAO`, `DOCENTE_COM_PENDENCIAS` (turmas ativas ou reservas futuras, com as quantidades em `detalhes`) e `PERFIL_ADMIN`; matrícula duplicada também dá `409`. A listagem `GET /api/users` passou a devolver `curso_vinculado`, `setor` e `turno`. Sem migration.
+
 **Já resolvido nesta seção (histórico)**
 
 - [x] **`reservas.turma_id`** (tarefa #10): migration `2026-11-25_reservas_turma_id.sql`; `POST /api/reservations` valida a turma ativa do docente/unidade e deriva `curso`, `disciplina` e `qtd_alunos` quando omitidos.
@@ -113,7 +115,7 @@ Todos os registros são **imutáveis** (não há rota de edição nem de exclus�
 | Senha | `RESET_PASSWORD` | `POST /api/users/redefinir-senha` | `usuarios` | `SUCESSO` / `FALHA` | ✅ | Nunca grava token nem senha |
 | Dados próprios | `UPDATE_OWN_PROFILE` | `PUT /api/users/me` | `usuarios` | `SUCESSO` | ✅ | Grava apenas nomes dos `campos_alterados` |
 | Usuários | `CREATE_USER` | `POST /api/users` | `usuarios` | `SUCESSO` | ✅ | Grava apenas `{ perfil }` (#35) |
-| Usuários | `UPDATE_USER` | `PUT /api/users/:id` | `usuarios` | `SUCESSO` | ✅ | Grava apenas `campos_alterados` (#37) |
+| Usuários | `UPDATE_USER` | `PUT /api/users/:id` | `usuarios` | `SUCESSO` | ✅ | Grava `campos_alterados` (#37); desde a #41 também `alteracoes` (antes/depois) de `perfil`, `area_id`, `turno`, `setor` e `curso_vinculado`. Nome, e-mail e matrícula entram só como alterados, sem valor |
 | Usuários | `DEACTIVATE_USER` | `DELETE /api/users/:id` | `usuarios` | `SUCESSO` | ✅ | — |
 | Usuários | `REACTIVATE_USER` | `PATCH /api/users/:id/reativar` | `usuarios` | `SUCESSO` | ✅ | — |
 | Usuários | `IMPORT_USERS` | `POST /api/users/import` | `usuarios` | `SUCESSO` | ✅ | Grava `{ criados, erros }` |

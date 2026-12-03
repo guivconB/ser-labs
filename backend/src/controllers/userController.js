@@ -18,6 +18,9 @@ function userSummary(user) {
     email: user.email,
     matricula: user.matricula ?? null,
     perfil: user.perfil,
+    curso_vinculado: user.curso_vinculado ?? null,
+    setor: user.setor ?? null,
+    turno: user.turno ?? null,
     area_id: user.area_id ?? null,
     ativo: Boolean(Number(user.ativo)),
     anonimizado: Boolean(user.anonimizado_em),
@@ -35,18 +38,7 @@ export async function createUser(req, res, next) {
       });
     }
 
-    if (!userService.PERFIS.includes(perfil)) {
-      return res.status(400).json({
-        error: `perfil inválido. Valores aceitos: ${userService.PERFIS.join(', ')}`,
-      });
-    }
-
-    if (turno != null && !userService.TURNOS.includes(turno)) {
-      return res.status(400).json({
-        error: `turno inválido. Valores aceitos: ${userService.TURNOS.join(', ')}`,
-      });
-    }
-
+    // perfil, turno, área e tamanhos são validados em userService.validateUser
     const scopedUnidadeId = getScopedUnidadeId(req);
     let targetUnidadeId = scopedUnidadeId;
 
@@ -113,7 +105,7 @@ export async function createUser(req, res, next) {
       tempPassword: result.tempPassword,
     });
   } catch (error) {
-    if (error.code === 'INVALID_EMAIL') {
+    if (error.code === 'INVALID_EMAIL' || error.code === 'INVALID_USER_DATA') {
       return res.status(400).json({ error: error.message });
     }
 
@@ -399,7 +391,8 @@ export async function updateUser(req, res, next) {
       });
     }
 
-    const { nome, email, perfil } = req.body ?? {};
+    const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
+      req.body ?? {};
 
     if (perfil !== undefined && String(perfil).trim().toUpperCase() === 'ADMIN') {
       return res.status(403).json({
@@ -434,15 +427,17 @@ export async function updateUser(req, res, next) {
 
     const user = await userService.updateUser(
       userId,
+      { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id },
       {
-        nome,
-        email,
+        unidade_id: unidadeId,
+        editorId: Number(req.user?.id) || null,
+        timezone: req.user?.timezone,
       },
-      { unidade_id: unidadeId },
     );
 
     user.ativo = Boolean(Number(user.ativo));
 
+    // Nome, e-mail e matrícula são dados pessoais: só entra que mudaram, sem o valor (LGPD).
     await recordAuditLog({
       req,
       unidadeId: user.unidade_id ?? existingUser.unidade_id ?? unidadeId,
@@ -450,8 +445,17 @@ export async function updateUser(req, res, next) {
       entidade: 'usuarios',
       entidadeId: userId,
       detalhes: buildAuditDiff(existingUser, user, {
-        campos: ['nome', 'email'],
-        camposComValor: [],
+        campos: [
+          'nome',
+          'email',
+          'matricula',
+          'perfil',
+          'curso_vinculado',
+          'setor',
+          'turno',
+          'area_id',
+        ],
+        camposComValor: ['perfil', 'curso_vinculado', 'setor', 'turno', 'area_id'],
       }),
     });
 
@@ -460,7 +464,7 @@ export async function updateUser(req, res, next) {
       data: user,
     });
   } catch (error) {
-    if (error.code === 'INVALID_EMAIL') {
+    if (error.code === 'INVALID_EMAIL' || error.code === 'INVALID_USER_DATA') {
       return res.status(400).json({ error: error.message });
     }
 
@@ -468,9 +472,26 @@ export async function updateUser(req, res, next) {
       return res.status(409).json({ error: error.message });
     }
 
-    if (error.code === 'ER_DUP_ENTRY') {
+    if (error instanceof userService.EdicaoUsuarioConflitoError) {
       return res.status(409).json({
-        error: 'Já existe um usuário com este email',
+        error: error.message,
+        code: error.code,
+        ...(error.detalhes ? { detalhes: error.detalhes } : {}),
+      });
+    }
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      const duplicouMatricula = /matricula/i.test(error.message ?? '');
+      return res.status(409).json({
+        error: duplicouMatricula
+          ? 'Já existe um usuário com esta matrícula'
+          : 'Já existe um usuário com este email',
+      });
+    }
+
+    if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+      return res.status(400).json({
+        error: 'area_id não corresponde a nenhuma área cadastrada',
       });
     }
 

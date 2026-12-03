@@ -9,7 +9,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { montarOpcoesArea } from './areas.js';
 
 const MENSAGEM_AREAS_INDISPONIVEIS =
-  'Não foi possível carregar as áreas. Feche e abra o cadastro de novo.';
+  'Não foi possível carregar as áreas. Feche e abra o formulário de novo.';
 
 const OPCOES_PERFIL = [
   { value: 'DOCENTE', label: 'Docente' },
@@ -25,6 +25,17 @@ const OPCOES_TURNO = [
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Campos de cada perfil, no formato do backend (iguais no cadastro e na edição).
+function montarCamposDoPerfil({ perfil, matricula, cursoVinculado, setor, turno }) {
+  return {
+    perfil,
+    matricula: matricula.trim() || null,
+    curso_vinculado: perfil === 'DOCENTE' && cursoVinculado.trim() ? cursoVinculado.trim() : null,
+    setor: perfil === 'COORDENACAO' && setor.trim() ? setor.trim() : null,
+    turno: perfil === 'TECNICO' && turno ? turno : null,
+  };
+}
+
 function UsuarioFormContent({
   usuario,
   areas,
@@ -37,6 +48,8 @@ function UsuarioFormContent({
   const toast = useToast();
   const alertRef = useRef(null);
   const isEdit = Boolean(usuario);
+  // A Coordenação não pode mudar o próprio perfil (o backend responde 409).
+  const editandoPropriaConta = isEdit && getUser()?.id === usuario.id;
 
   const [nome, setNome] = useState(usuario?.nome ?? '');
   const [email, setEmail] = useState(usuario?.email ?? '');
@@ -90,15 +103,15 @@ function UsuarioFormContent({
       novosErros.email = 'Informe um e-mail válido.';
     }
 
+    if (!perfil) {
+      novosErros.perfil = 'Selecione um perfil.';
+    }
+
+    if (perfil === 'TECNICO' && !areaId) {
+      novosErros.areaId = 'Selecione a área de atuação do técnico.';
+    }
+
     if (!isEdit) {
-      if (!perfil) {
-        novosErros.perfil = 'Selecione um perfil.';
-      }
-
-      if (perfil === 'TECNICO' && !areaId) {
-        novosErros.areaId = 'Selecione a área de atuação do técnico.';
-      }
-
       if (!aceiteLgpd) {
         novosErros.aceiteLgpd =
           'É obrigatório confirmar a ciência dos Termos de Uso e da Política de Privacidade.';
@@ -117,12 +130,22 @@ function UsuarioFormContent({
 
     setLoadingParent(true);
 
+    const camposDoPerfil = montarCamposDoPerfil({
+      perfil,
+      matricula,
+      cursoVinculado,
+      setor,
+      turno,
+    });
+
     try {
       if (isEdit) {
-        // No PUT o backend aceita apenas nome e email
+        // A área só vai quando o perfil é Técnico; nos outros perfis fica como está no banco.
         const res = await updateUser(usuario.id, {
           nome: nome.trim(),
           email: email.trim().toLowerCase(),
+          ...camposDoPerfil,
+          ...(perfil === 'TECNICO' ? { area_id: Number(areaId) } : {}),
         });
 
         // Se for o próprio usuário da sessão, atualiza os dados locais de sessão
@@ -136,6 +159,10 @@ function UsuarioFormContent({
                 ...sessionUser,
                 nome: res?.data?.nome ?? nome.trim(),
                 email: res?.data?.email ?? email.trim().toLowerCase(),
+                matricula: res?.data?.matricula ?? camposDoPerfil.matricula,
+                curso_vinculado: res?.data?.curso_vinculado ?? camposDoPerfil.curso_vinculado,
+                setor: res?.data?.setor ?? camposDoPerfil.setor,
+                turno: res?.data?.turno ?? camposDoPerfil.turno,
               },
             });
           }
@@ -148,12 +175,7 @@ function UsuarioFormContent({
         const payload = {
           nome: nome.trim(),
           email: email.trim().toLowerCase(),
-          perfil,
-          matricula: matricula.trim() || null,
-          curso_vinculado:
-            perfil === 'DOCENTE' && cursoVinculado.trim() ? cursoVinculado.trim() : null,
-          setor: perfil === 'COORDENACAO' && setor.trim() ? setor.trim() : null,
-          turno: perfil === 'TECNICO' && turno ? turno : null,
+          ...camposDoPerfil,
           area_id: perfil === 'TECNICO' && areaId ? Number(areaId) : null,
         };
 
@@ -184,9 +206,6 @@ function UsuarioFormContent({
           <span className="gestao-usuarios__chip gestao-usuarios__chip--perfil">
             {PERFIL_LABEL[usuario.perfil] ?? usuario.perfil}
           </span>
-          {usuario.matricula && (
-            <span className="gestao-usuarios__chip">Matrícula: {usuario.matricula}</span>
-          )}
           <span
             className={`gestao-usuarios__chip ${
               usuario.ativo ? 'gestao-usuarios__chip--ativo' : 'gestao-usuarios__chip--inativo'
@@ -219,72 +238,78 @@ function UsuarioFormContent({
           required
         />
 
-        {!isEdit && (
+        <SelectField
+          id="user-perfil"
+          label="Perfil de acesso"
+          options={OPCOES_PERFIL}
+          value={perfil}
+          onChange={(e) => handlePerfilChange(e.target.value)}
+          error={erros.perfil}
+          disabled={loadingParent || editandoPropriaConta}
+          aria-describedby={
+            editandoPropriaConta && !erros.perfil ? 'user-perfil-proprio' : undefined
+          }
+          required
+        />
+        {editandoPropriaConta && (
+          <p id="user-perfil-proprio" className="gestao-usuarios__form-hint">
+            Você não pode alterar o seu próprio perfil. Peça a outra pessoa da Coordenação.
+          </p>
+        )}
+
+        <TextField
+          id="user-matricula"
+          label="Matrícula (opcional)"
+          value={matricula}
+          onChange={(e) => setMatricula(e.target.value)}
+          disabled={loadingParent}
+        />
+
+        {perfil === 'DOCENTE' && (
+          <TextField
+            id="user-curso"
+            label="Curso vinculado (ex.: Engenharia)"
+            value={cursoVinculado}
+            onChange={(e) => setCursoVinculado(e.target.value)}
+            disabled={loadingParent}
+          />
+        )}
+
+        {perfil === 'TECNICO' && (
           <>
             <SelectField
-              id="user-perfil"
-              label="Perfil de acesso"
-              options={OPCOES_PERFIL}
-              value={perfil}
-              onChange={(e) => handlePerfilChange(e.target.value)}
-              error={erros.perfil}
+              id="user-turno"
+              label="Turno"
+              options={OPCOES_TURNO}
+              value={turno}
+              onChange={(e) => setTurno(e.target.value)}
               disabled={loadingParent}
+            />
+            <SelectField
+              id="user-area"
+              label="Área de atuação"
+              options={montarOpcoesArea(areas)}
+              value={areaId}
+              onChange={(e) => setAreaId(e.target.value)}
+              error={erros.areaId ?? (areasErro ? MENSAGEM_AREAS_INDISPONIVEIS : undefined)}
+              disabled={loadingParent || areasErro}
               required
             />
+          </>
+        )}
 
-            <TextField
-              id="user-matricula"
-              label="Matrícula (opcional)"
-              value={matricula}
-              onChange={(e) => setMatricula(e.target.value)}
-              disabled={loadingParent}
-            />
+        {perfil === 'COORDENACAO' && (
+          <TextField
+            id="user-setor"
+            label="Setor (ex.: Acadêmico)"
+            value={setor}
+            onChange={(e) => setSetor(e.target.value)}
+            disabled={loadingParent}
+          />
+        )}
 
-            {perfil === 'DOCENTE' && (
-              <TextField
-                id="user-curso"
-                label="Curso vinculado (ex.: Engenharia)"
-                value={cursoVinculado}
-                onChange={(e) => setCursoVinculado(e.target.value)}
-                disabled={loadingParent}
-              />
-            )}
-
-            {perfil === 'TECNICO' && (
-              <>
-                <SelectField
-                  id="user-turno"
-                  label="Turno"
-                  options={OPCOES_TURNO}
-                  value={turno}
-                  onChange={(e) => setTurno(e.target.value)}
-                  disabled={loadingParent}
-                />
-                <SelectField
-                  id="user-area"
-                  label="Área de atuação"
-                  options={montarOpcoesArea(areas)}
-                  value={areaId}
-                  onChange={(e) => setAreaId(e.target.value)}
-                  error={erros.areaId ?? (areasErro ? MENSAGEM_AREAS_INDISPONIVEIS : undefined)}
-                  disabled={loadingParent || areasErro}
-                  required
-                />
-              </>
-            )}
-
-            {perfil === 'COORDENACAO' && (
-              <>
-                <TextField
-                  id="user-setor"
-                  label="Setor (ex.: Acadêmico)"
-                  value={setor}
-                  onChange={(e) => setSetor(e.target.value)}
-                  disabled={loadingParent}
-                />
-              </>
-            )}
-
+        {!isEdit && (
+          <>
             <div className="gestao-usuarios__lgpd">
               <label className="gestao-usuarios__lgpd-label" htmlFor="user-aceite-lgpd">
                 <input

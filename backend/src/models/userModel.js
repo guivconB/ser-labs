@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 
 // Colunas públicas (nunca retorna senha_hash)
 const PUBLIC_COLUMNS = `
@@ -17,7 +17,7 @@ const PUBLIC_COLUMNS = `
 `;
 
 const DIRECTORY_COLUMNS =
-  'id, unidade_id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em';
+  'id, unidade_id, nome, email, matricula, perfil, curso_vinculado, setor, turno, area_id, ativo, anonimizado_em';
 
 // Toda conta criada aqui nasce com senha temporária, então exige troca no primeiro acesso.
 export async function create({
@@ -97,6 +97,7 @@ export async function findAll(unidadeId = undefined) {
   if (unidadeId !== undefined && unidadeId !== null) {
     const sql = `
       SELECT u.id, u.unidade_id, u.nome, u.email, u.matricula,
+             u.curso_vinculado, u.setor, u.turno,
              COALESCE(uu.perfil, u.perfil) AS perfil,
              COALESCE(uu.area_id, u.area_id) AS area_id,
              u.ativo, u.anonimizado_em
@@ -328,18 +329,134 @@ export async function updatePasswordById(id, senha_hash) {
   return result.affectedRows > 0;
 }
 
-export async function updateById(id, { nome, email }) {
-  const sql = `
-    UPDATE usuarios
-    SET
-      nome = ?,
-      email = ?
-    WHERE id = ? AND anonimizado_em IS NULL
-  `;
+const EDITABLE_COLUMNS = [
+  'nome',
+  'email',
+  'matricula',
+  'perfil',
+  'curso_vinculado',
+  'setor',
+  'turno',
+  'area_id',
+];
 
-  await query(sql, [nome, email, id]);
+/**
+ * Edita os dados de um usuário (só as colunas enviadas). Perfil e área valem por unidade:
+ * atualiza o vínculo em usuario_unidades da unidade informada e, se ela for a unidade
+ * padrão do usuário, também usuarios.perfil/area_id. Tudo numa transação.
+ */
+export async function updateById(id, fields, { unidade_id } = {}) {
+  await withTransaction(async (connection) => {
+    const [rows] = await connection.execute(
+      'SELECT unidade_id FROM usuarios WHERE id = ? AND anonimizado_em IS NULL FOR UPDATE',
+      [id],
+    );
+    if (rows.length === 0) return;
+
+    const unidadePadrao = Number(rows[0].unidade_id);
+    const atualizaPerfilGlobal = unidade_id == null || Number(unidade_id) === unidadePadrao;
+
+    const sets = [];
+    const params = [];
+    for (const coluna of EDITABLE_COLUMNS) {
+      if (!Object.hasOwn(fields, coluna) || fields[coluna] === undefined) continue;
+      if ((coluna === 'perfil' || coluna === 'area_id') && !atualizaPerfilGlobal) continue;
+      sets.push(`${coluna} = ?`);
+      params.push(fields[coluna]);
+    }
+
+    if (sets.length > 0) {
+      await connection.execute(
+        `UPDATE usuarios SET ${sets.join(', ')} WHERE id = ? AND anonimizado_em IS NULL`,
+        [...params, id],
+      );
+    }
+
+    if (unidade_id == null) return;
+
+    const vinculoSets = [];
+    const vinculoParams = [];
+    for (const coluna of ['perfil', 'area_id']) {
+      if (Object.hasOwn(fields, coluna) && fields[coluna] !== undefined) {
+        vinculoSets.push(`${coluna} = ?`);
+        vinculoParams.push(fields[coluna]);
+      }
+    }
+    if (vinculoSets.length > 0) {
+      await connection.execute(
+        `UPDATE usuario_unidades SET ${vinculoSets.join(', ')} WHERE usuario_id = ? AND unidade_id = ?`,
+        [...vinculoParams, id, unidade_id],
+      );
+    }
+  });
 
   return await findById(id);
+}
+
+// Perfil e área que valem para o usuário na unidade (vínculo; sem vínculo, o da tabela usuarios).
+export async function findUnitProfile(id, unidadeId) {
+  const results = await query(
+    `SELECT u.id,
+            COALESCE(uu.perfil, u.perfil) AS perfil,
+            COALESCE(uu.area_id, u.area_id) AS area_id
+     FROM usuarios u
+     LEFT JOIN usuario_unidades uu
+       ON uu.usuario_id = u.id AND uu.unidade_id = ?
+     WHERE u.id = ?
+     LIMIT 1`,
+    [unidadeId ?? null, id],
+  );
+
+  return results.length > 0 ? results[0] : null;
+}
+
+// Outras contas de Coordenação ativas na unidade (mesma regra da trava da LGPD).
+export async function countOtherActiveCoordenacoes(unidadeId, excludeUserId) {
+  const results = await query(
+    `SELECT COUNT(*) AS total
+     FROM usuarios u
+     LEFT JOIN usuario_unidades uu
+       ON uu.usuario_id = u.id AND uu.unidade_id = ?
+     WHERE u.id <> ?
+       AND u.ativo = TRUE
+       AND u.anonimizado_em IS NULL
+       AND (
+         (uu.unidade_id = ? AND uu.ativo = TRUE AND uu.perfil = 'COORDENACAO')
+         OR (
+           uu.id IS NULL
+           AND u.unidade_id = ?
+           AND u.perfil = 'COORDENACAO'
+           AND NOT EXISTS (SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id)
+         )
+       )`,
+    [unidadeId, excludeUserId, unidadeId, unidadeId],
+  );
+
+  return Number(results[0]?.total ?? 0);
+}
+
+// Turmas ativas e reservas futuras (pendentes ou aprovadas) de um docente na unidade.
+export async function countDocentePendencias(docenteId, unidadeId, hojeSql) {
+  const [turmas] = await query(
+    'SELECT COUNT(*) AS total FROM turmas WHERE docente_id = ? AND unidade_id = ? AND ativo = TRUE',
+    [docenteId, unidadeId],
+  );
+  const [reservas] = await query(
+    `SELECT COUNT(DISTINCT r.id) AS total
+     FROM reservas r
+     JOIN reserva_blocos rb ON rb.reserva_id = r.id
+     WHERE r.docente_id = ?
+       AND r.unidade_id = ?
+       AND r.status IN ('PENDENTE', 'APROVADA')
+       AND rb.ativo = TRUE
+       AND rb.data >= ?`,
+    [docenteId, unidadeId, hojeSql],
+  );
+
+  return {
+    turmas: Number(turmas?.total ?? 0),
+    reservas: Number(reservas?.total ?? 0),
+  };
 }
 
 // Desativa em vez de apagar: reservas, aprovações e ocorrências referenciam usuarios(id)

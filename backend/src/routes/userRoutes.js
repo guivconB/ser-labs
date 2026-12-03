@@ -466,7 +466,14 @@ router.put('/me', authMiddleware, updateOwnProfile);
  *       '404':
  *         description: Usuário não encontrado
  *   put:
- *     summary: Editar nome e email (somente Coordenação)
+ *     summary: Editar os dados de um usuário (Coordenação e ADMIN)
+ *     description: |
+ *       Aceita os mesmos campos do cadastro. Campos omitidos não mudam. Perfil e área valem para a
+ *       unidade ativa (vínculo em `usuario_unidades`) e são gravados numa transação.
+ *       Ao trocar o perfil, os campos que não valem para o novo perfil são limpos
+ *       (`curso_vinculado` só vale para Docente, `setor` para Coordenação e `turno` para Técnico).
+ *       Técnico exige `area_id`.
+ *       A auditoria (`UPDATE_USER`) registra quais campos mudaram; nome, e-mail e matrícula entram sem o valor.
  *     tags:
  *       - Usuários
  *     security:
@@ -481,8 +488,38 @@ router.put('/me', authMiddleware, updateOwnProfile);
  *             properties:
  *               nome:
  *                 type: string
+ *                 maxLength: 120
  *               email:
  *                 type: string
+ *               perfil:
+ *                 type: string
+ *                 enum: [DOCENTE, TECNICO, COORDENACAO]
+ *                 description: ADMIN não pode ser atribuído pela API (403).
+ *               matricula:
+ *                 type: string
+ *                 nullable: true
+ *                 maxLength: 30
+ *               curso_vinculado:
+ *                 type: string
+ *                 nullable: true
+ *                 maxLength: 120
+ *               setor:
+ *                 type: string
+ *                 nullable: true
+ *                 maxLength: 80
+ *               turno:
+ *                 type: string
+ *                 nullable: true
+ *                 enum: [MANHA, TARDE, NOITE]
+ *               area_id:
+ *                 type: integer
+ *                 nullable: true
+ *           example:
+ *             nome: Maria Souza
+ *             email: maria@faculdade.edu.br
+ *             perfil: TECNICO
+ *             turno: NOITE
+ *             area_id: 1
  *     responses:
  *       '200':
  *         description: Usuário atualizado
@@ -494,15 +531,29 @@ router.put('/me', authMiddleware, updateOwnProfile);
  *                 data:
  *                   $ref: '#/components/schemas/Usuario'
  *       '400':
- *         description: Dados inválidos
+ *         description: Dados inválidos (perfil ou turno fora do enum, tamanho excedido, Técnico sem área ou `area_id` inexistente)
  *       '401':
  *         description: Não autenticado
  *       '403':
- *         description: Perfil sem permissão
+ *         description: Perfil sem permissão ou tentativa de atribuir ADMIN
  *       '404':
  *         description: Usuário não encontrado
  *       '409':
- *         description: Email já cadastrado
+ *         description: |
+ *           Conflito. `error` traz a mensagem e, nas regras de perfil, `code` indica o motivo:
+ *           `PROPRIO_PERFIL` (a Coordenação tentou mudar o próprio perfil),
+ *           `ULTIMA_COORDENACAO` (é a única Coordenação ativa da unidade),
+ *           `DOCENTE_COM_PENDENCIAS` (o Docente tem turmas ativas ou reservas futuras; `detalhes` traz
+ *           `turmas_ativas` e `reservas_futuras`), `PERFIL_ADMIN` (conta ADMIN).
+ *           Sem `code`: e-mail ou matrícula já cadastrados, ou conta anonimizada pela LGPD.
+ *         content:
+ *           application/json:
+ *             example:
+ *               error: O docente ainda tem 1 turma(s) ativa(s) e 2 reserva(s) futura(s) nesta unidade. Transfira ou cancele antes de mudar o perfil.
+ *               code: DOCENTE_COM_PENDENCIAS
+ *               detalhes:
+ *                 turmas_ativas: 1
+ *                 reservas_futuras: 2
  *   delete:
  *     summary: Desativar usuário (somente Coordenação)
  *     description: Marca ativo = FALSE. O registro é mantido porque reservas, aprovações e ocorrências apontam para ele.

@@ -4,11 +4,113 @@ import { parse } from 'csv-parse/sync';
 import jwt from 'jsonwebtoken';
 import * as passwordResetModel from '../models/passwordResetModel.js';
 import * as userModel from '../models/userModel.js';
+import { nowInTimezone } from '../config/timezone.js';
 import { dispararEmail } from './emailService.js';
 
 // Mesmos valores dos ENUMs usuarios.perfil e usuarios.turno no schema.sql
 export const PERFIS = ['DOCENTE', 'TECNICO', 'COORDENACAO'];
 export const TURNOS = ['MANHA', 'TARDE', 'NOITE'];
+
+// Tamanhos das colunas de usuarios no schema.sql
+const TAMANHOS = { nome: 120, matricula: 30, curso_vinculado: 120, setor: 80 };
+
+// Campos que só fazem sentido para um perfil; ao trocar de perfil, os dos outros são limpos.
+// A área fica de fora: o cadastro aceita área para qualquer perfil e o Técnico a exige.
+const CAMPOS_DO_PERFIL = {
+  curso_vinculado: ['DOCENTE'],
+  setor: ['COORDENACAO'],
+  turno: ['TECNICO'],
+};
+
+function invalidUserDataError(message) {
+  const error = new Error(message);
+  error.code = 'INVALID_USER_DATA';
+  return error;
+}
+
+// Erro de regra de negócio na edição de um usuário pela Coordenação (responde 409).
+export class EdicaoUsuarioConflitoError extends Error {
+  constructor(message, code, detalhes = undefined) {
+    super(message);
+    this.code = code;
+    if (detalhes !== undefined) this.detalhes = detalhes;
+  }
+}
+
+function optionalText(value, campo) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== 'string') {
+    throw invalidUserDataError(`${campo} deve ser um texto válido`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > TAMANHOS[campo]) {
+    throw invalidUserDataError(`${campo} deve ter no máximo ${TAMANHOS[campo]} caracteres`);
+  }
+  return trimmed;
+}
+
+function optionalAreaId(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && /^\s*\d+\s*$/.test(value)
+        ? Number(value)
+        : NaN;
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    throw invalidUserDataError('area_id deve ser um inteiro positivo');
+  }
+  return parsed;
+}
+
+/**
+ * Valida e normaliza os dados de cadastro/edição de um usuário (exceto o e-mail, que tem
+ * a validação institucional própria). Devolve só os campos presentes no payload.
+ */
+export function validateUser(payload = {}, { exigirPerfil = false } = {}) {
+  const result = {};
+
+  if (payload.nome !== undefined) {
+    if (typeof payload.nome !== 'string' || !payload.nome.trim()) {
+      throw invalidUserDataError('nome não pode ser vazio');
+    }
+    const nome = payload.nome.trim();
+    if (nome.length > TAMANHOS.nome) {
+      throw invalidUserDataError(`nome deve ter no máximo ${TAMANHOS.nome} caracteres`);
+    }
+    result.nome = nome;
+  }
+
+  if (payload.perfil !== undefined || exigirPerfil) {
+    if (!PERFIS.includes(payload.perfil)) {
+      throw invalidUserDataError(`perfil inválido. Valores aceitos: ${PERFIS.join(', ')}`);
+    }
+    result.perfil = payload.perfil;
+  }
+
+  if (payload.turno !== undefined) {
+    if (payload.turno === null || payload.turno === '') {
+      result.turno = null;
+    } else if (!TURNOS.includes(payload.turno)) {
+      throw invalidUserDataError(`turno inválido. Valores aceitos: ${TURNOS.join(', ')}`);
+    } else {
+      result.turno = payload.turno;
+    }
+  }
+
+  for (const campo of ['matricula', 'curso_vinculado', 'setor']) {
+    const valor = optionalText(payload[campo], campo);
+    if (valor !== undefined) result[campo] = valor;
+  }
+
+  const areaId = optionalAreaId(payload.area_id);
+  if (areaId !== undefined) result.area_id = areaId;
+
+  return result;
+}
 
 const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DEFAULT_ALLOWED_EMAIL_DOMAINS = [
@@ -119,21 +221,19 @@ export async function createUser({
   area_id,
   unidade_id,
 }) {
+  const campos = validateUser(
+    { nome, perfil, matricula, curso_vinculado, setor, turno, area_id },
+    { exigirPerfil: true },
+  );
   const normalizedEmail = await validateInstitutionalEmail(email, { unidade_id });
   const tempPassword = generatePassword();
 
   const senha_hash = await bcrypt.hash(tempPassword, 10);
 
   const payload = {
-    nome: typeof nome === 'string' ? nome.trim() : nome,
+    ...campos,
     email: normalizedEmail,
     senha_hash,
-    perfil,
-    matricula,
-    curso_vinculado,
-    setor,
-    turno,
-    area_id,
   };
   if (unidade_id !== undefined) {
     payload.unidade_id = unidade_id;
@@ -145,8 +245,8 @@ export async function createUser({
     await userModel.linkUserToUnit({
       usuario_id: user.id,
       unidade_id: unidade_id ?? user.unidade_id ?? 1,
-      perfil,
-      area_id: area_id ?? null,
+      perfil: campos.perfil,
+      area_id: campos.area_id ?? null,
       padrao: true,
       ativo: true,
     });
@@ -303,19 +403,99 @@ export async function getUserById(id) {
   return user;
 }
 
-export async function updateUser(id, data, { unidade_id } = {}) {
+// Regras de quem muda de perfil na unidade (tarefa #41 / issue #30).
+async function validarTrocaDePerfil(id, atual, novoPerfil, { unidade_id, editorId, timezone }) {
+  if (atual.perfil === 'ADMIN') {
+    throw new EdicaoUsuarioConflitoError(
+      'O perfil de uma conta ADMIN não pode ser alterado pela API',
+      'PERFIL_ADMIN',
+    );
+  }
+
+  if (editorId != null && Number(editorId) === Number(id)) {
+    throw new EdicaoUsuarioConflitoError(
+      'Você não pode alterar o seu próprio perfil. Peça a outra pessoa da Coordenação.',
+      'PROPRIO_PERFIL',
+    );
+  }
+
+  if (atual.perfil === 'COORDENACAO') {
+    const outras = await userModel.countOtherActiveCoordenacoes(unidade_id, id);
+    if (outras === 0) {
+      throw new EdicaoUsuarioConflitoError(
+        'Não é possível tirar o perfil da única conta de Coordenação ativa da unidade.',
+        'ULTIMA_COORDENACAO',
+      );
+    }
+  }
+
+  if (atual.perfil === 'DOCENTE' && novoPerfil !== 'DOCENTE') {
+    const hojeSql = nowInTimezone(timezone).toFormat('yyyy-MM-dd');
+    const { turmas, reservas } = await userModel.countDocentePendencias(id, unidade_id, hojeSql);
+    if (turmas > 0 || reservas > 0) {
+      throw new EdicaoUsuarioConflitoError(
+        `O docente ainda tem ${turmas} turma(s) ativa(s) e ${reservas} reserva(s) futura(s) nesta unidade. Transfira ou cancele antes de mudar o perfil.`,
+        'DOCENTE_COM_PENDENCIAS',
+        { turmas_ativas: turmas, reservas_futuras: reservas },
+      );
+    }
+  }
+}
+
+/**
+ * Edição de um usuário pela Coordenação (ou ADMIN). Aceita os mesmos campos do cadastro;
+ * perfil e área valem para a unidade ativa (usuario_unidades) e são gravados numa transação.
+ */
+export async function updateUser(id, data, { unidade_id, editorId, timezone } = {}) {
   const normalizedEmail = await validateInstitutionalEmail(data.email, { unidade_id });
+  const campos = validateUser({
+    nome: data.nome,
+    perfil: data.perfil,
+    matricula: data.matricula,
+    curso_vinculado: data.curso_vinculado,
+    setor: data.setor,
+    turno: data.turno,
+    area_id: data.area_id,
+  });
+
   if (typeof userModel.findStatusById === 'function') {
     const status = await userModel.findStatusById(id);
     if (status?.anonimizado_em != null) {
       throw new UsuarioAnonimizadoError('Não é possível editar uma conta anonimizada pela LGPD');
     }
   }
-  return await userModel.updateById(id, {
-    ...data,
-    nome: typeof data.nome === 'string' ? data.nome.trim() : data.nome,
-    email: normalizedEmail,
-  });
+
+  const mexeNoPerfilOuArea = campos.perfil !== undefined || campos.area_id !== undefined;
+  const atual = mexeNoPerfilOuArea ? await userModel.findUnitProfile(id, unidade_id) : null;
+
+  if (campos.perfil !== undefined) {
+    if (atual && campos.perfil !== atual.perfil) {
+      await validarTrocaDePerfil(id, atual, campos.perfil, { unidade_id, editorId, timezone });
+    }
+    for (const [campo, perfis] of Object.entries(CAMPOS_DO_PERFIL)) {
+      if (!perfis.includes(campos.perfil)) campos[campo] = null;
+    }
+  }
+
+  const perfilFinal = campos.perfil ?? atual?.perfil;
+  const areaFinal = campos.area_id !== undefined ? campos.area_id : (atual?.area_id ?? null);
+  if (mexeNoPerfilOuArea && perfilFinal === 'TECNICO' && areaFinal == null) {
+    throw invalidUserDataError('Informe a área de atuação (area_id) do técnico');
+  }
+
+  const user = await userModel.updateById(
+    id,
+    { ...campos, email: normalizedEmail },
+    { unidade_id },
+  );
+
+  // O perfil e a área que valem são os do vínculo com a unidade ativa.
+  if (user && mexeNoPerfilOuArea) {
+    if (campos.perfil !== undefined) user.perfil = campos.perfil;
+    if (campos.area_id !== undefined) user.area_id = campos.area_id;
+  }
+
+  return user;
 }
 
 export async function deactivateUser(id) {
