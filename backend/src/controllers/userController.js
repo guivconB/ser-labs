@@ -1,5 +1,5 @@
 import * as userService from '../services/userServices.js';
-import { recordAuditLog } from '../services/auditLogService.js';
+import { buildAuditDiff, recordAuditLog } from '../services/auditLogService.js';
 
 function isValidUserId(id) {
   return Number.isSafeInteger(id) && id > 0;
@@ -99,7 +99,7 @@ export async function createUser(req, res, next) {
       acao: 'CREATE_USER',
       entidade: 'usuarios',
       entidadeId: result.user.id,
-      detalhes: { perfil: result.user.perfil, email: result.user.email },
+      detalhes: { perfil: result.user.perfil },
     });
 
     return res.status(201).json({
@@ -345,6 +345,18 @@ export async function updateUser(req, res, next) {
     );
 
     user.ativo = Boolean(Number(user.ativo));
+
+    await recordAuditLog({
+      unidadeId: user.unidade_id ?? existingUser.unidade_id ?? unidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'UPDATE_USER',
+      entidade: 'usuarios',
+      entidadeId: userId,
+      detalhes: buildAuditDiff(existingUser, user, {
+        campos: ['nome', 'email'],
+        camposComValor: [],
+      }),
+    });
 
     return res.status(200).json({
       message: 'Usuário atualizado com sucesso',

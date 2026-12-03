@@ -85,23 +85,32 @@ describe('lgpdModel', () => {
       const ok = await lgpdModel.anonymizeUsuarioById(9, 'hash_inutilizavel', agora);
 
       expect(ok).toBe(true);
-      expect(executeMock).toHaveBeenCalledTimes(6);
+      expect(executeMock).toHaveBeenCalledTimes(7);
       expect(executeMock.mock.calls[0][0]).toMatch(/FROM usuarios\s+WHERE id = \?\s+FOR UPDATE/);
       expect(executeMock.mock.calls[2][0]).toMatch(/UPDATE usuarios/);
       expect(executeMock.mock.calls[2][1]).toEqual(['hash_inutilizavel', 9]);
       expect(executeMock.mock.calls[3][0]).toMatch(/DELETE FROM tokens_redefinicao_senha/);
       expect(executeMock.mock.calls[3][1]).toEqual([9]);
 
+      // Limpa dados pessoais legados em audit_logs apenas para o titular, mantendo trilha.
+      expect(executeMock.mock.calls[4][0]).toMatch(/UPDATE audit_logs/);
+      expect(executeMock.mock.calls[4][0]).toMatch(/JSON_REMOVE\(/);
+      expect(executeMock.mock.calls[4][0]).toMatch(/'\$\.email'/);
+      expect(executeMock.mock.calls[4][0]).toMatch(
+        /WHERE entidade = 'usuarios'\s+AND entidade_id = \?/,
+      );
+      expect(executeMock.mock.calls[4][1]).toEqual([9]);
+
       // Só os horários que ainda não começaram são liberados.
-      expect(executeMock.mock.calls[4][0]).toMatch(/UPDATE reserva_blocos/);
-      expect(executeMock.mock.calls[4][0]).toMatch(/r\.status IN \('PENDENTE', 'APROVADA'\)/);
-      expect(executeMock.mock.calls[4][0]).toMatch(/TIMESTAMP\(rb\.data, rb\.hora_inicio\) > \?/);
-      expect(executeMock.mock.calls[4][1]).toEqual([9, '2026-11-17 10:30:00']);
+      expect(executeMock.mock.calls[5][0]).toMatch(/UPDATE reserva_blocos/);
+      expect(executeMock.mock.calls[5][0]).toMatch(/r\.status IN \('PENDENTE', 'APROVADA'\)/);
+      expect(executeMock.mock.calls[5][0]).toMatch(/TIMESTAMP\(rb\.data, rb\.hora_inicio\) > \?/);
+      expect(executeMock.mock.calls[5][1]).toEqual([9, '2026-11-17 10:30:00']);
 
       // Reserva que ficou sem nenhum horário ativo vira CANCELADA.
-      expect(executeMock.mock.calls[5][0]).toMatch(/SET r\.status = 'CANCELADA'/);
-      expect(executeMock.mock.calls[5][0]).toMatch(/NOT EXISTS/);
-      expect(executeMock.mock.calls[5][1]).toEqual([9]);
+      expect(executeMock.mock.calls[6][0]).toMatch(/SET r\.status = 'CANCELADA'/);
+      expect(executeMock.mock.calls[6][0]).toMatch(/NOT EXISTS/);
+      expect(executeMock.mock.calls[6][1]).toEqual([9]);
     });
 
     it('bloqueia anonimização com ULTIMA_COORDENACAO quando usuário é a única Coordenação ativa de uma unidade', async () => {
@@ -148,7 +157,7 @@ describe('lgpdModel', () => {
       const ok = await lgpdModel.anonymizeUsuarioById(1, 'hash');
 
       expect(ok).toBe(true);
-      expect(executeMock).toHaveBeenCalledTimes(8);
+      expect(executeMock).toHaveBeenCalledTimes(9);
     });
 
     it('retorna false quando o usuário não existe ou já foi anonimizado', async () => {
