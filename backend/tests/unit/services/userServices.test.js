@@ -16,6 +16,9 @@ jest.unstable_mockModule('../../../src/models/userModel.js', () => ({
   findById: jest.fn(),
   findActiveById: jest.fn(),
   updateById: jest.fn(),
+  findUnitProfile: jest.fn(),
+  countOtherActiveCoordenacoes: jest.fn(),
+  countDocentePendencias: jest.fn(),
   deactivateById: jest.fn(),
   findStatusById: jest.fn(),
   reactivateById: jest.fn(),
@@ -207,7 +210,6 @@ describe('userServices', () => {
     it.each([
       ['getUsers', 'findAll', []],
       ['getUserById', 'findById', [4]],
-      ['updateUser', 'updateById', [4, { nome: 'N', email: 'e@serlabs.edu.br' }]],
       ['deactivateUser', 'deactivateById', [4]],
     ])('%s repassa para userModel.%s', async (serviceFn, modelFn, args) => {
       userModel[modelFn].mockResolvedValue('resultado');
@@ -220,6 +222,167 @@ describe('userServices', () => {
   it('expõe os mesmos valores dos ENUMs do schema.sql', () => {
     expect(userService.PERFIS).toEqual(['DOCENTE', 'TECNICO', 'COORDENACAO']);
     expect(userService.TURNOS).toEqual(['MANHA', 'TARDE', 'NOITE']);
+  });
+
+  describe('validateUser', () => {
+    it('normaliza textos, converte area_id e devolve só os campos enviados', () => {
+      expect(
+        userService.validateUser({
+          nome: '  Ana  ',
+          perfil: 'TECNICO',
+          matricula: ' 123 ',
+          setor: '',
+          turno: 'NOITE',
+          area_id: '2',
+        }),
+      ).toEqual({
+        nome: 'Ana',
+        perfil: 'TECNICO',
+        matricula: '123',
+        setor: null,
+        turno: 'NOITE',
+        area_id: 2,
+      });
+      expect(userService.validateUser({})).toEqual({});
+    });
+
+    it.each([
+      ['perfil fora do enum', { perfil: 'ALUNO' }, /perfil inválido/],
+      ['perfil ADMIN', { perfil: 'ADMIN' }, /perfil inválido/],
+      ['turno fora do enum', { turno: 'MADRUGADA' }, /turno inválido/],
+      ['nome vazio', { nome: '   ' }, /nome não pode ser vazio/],
+      ['nome longo', { nome: 'a'.repeat(121) }, /no máximo 120/],
+      ['matrícula longa', { matricula: '1'.repeat(31) }, /matricula deve ter no máximo 30/],
+      ['setor longo', { setor: 's'.repeat(81) }, /setor deve ter no máximo 80/],
+      ['curso que não é texto', { curso_vinculado: 5 }, /curso_vinculado deve ser um texto/],
+      ['area_id negativo', { area_id: -1 }, /area_id deve ser um inteiro positivo/],
+      ['area_id texto', { area_id: 'abc' }, /area_id deve ser um inteiro positivo/],
+    ])('rejeita %s com INVALID_USER_DATA', (_caso, payload, mensagem) => {
+      expect(() => userService.validateUser(payload)).toThrow(mensagem);
+      try {
+        userService.validateUser(payload);
+      } catch (error) {
+        expect(error.code).toBe('INVALID_USER_DATA');
+      }
+    });
+
+    it('exige o perfil quando pedido (cadastro)', () => {
+      expect(() => userService.validateUser({ nome: 'A' }, { exigirPerfil: true })).toThrow(
+        /perfil inválido/,
+      );
+    });
+  });
+
+  describe('updateUser (edição pela Coordenação)', () => {
+    const base = { nome: 'Ana', email: 'ana@serlabs.edu.br' };
+    const opcoes = { unidade_id: 1, editorId: 1, timezone: 'America/Maceio' };
+
+    beforeEach(() => {
+      userModel.findStatusById.mockResolvedValue({ id: 7, ativo: 1, anonimizado_em: null });
+      userModel.updateById.mockImplementation(async (id, campos) => buildUser({ id, ...campos }));
+      userModel.countOtherActiveCoordenacoes.mockResolvedValue(1);
+      userModel.countDocentePendencias.mockResolvedValue({ turmas: 0, reservas: 0 });
+    });
+
+    it('só nome e e-mail: não consulta o perfil da unidade', async () => {
+      await userService.updateUser(7, base, opcoes);
+
+      expect(userModel.findUnitProfile).not.toHaveBeenCalled();
+      expect(userModel.updateById).toHaveBeenCalledWith(7, base, { unidade_id: 1 });
+    });
+
+    it('Docente vira Técnico: limpa o curso e grava turno e área', async () => {
+      userModel.findUnitProfile.mockResolvedValue({ id: 7, perfil: 'DOCENTE', area_id: null });
+
+      const user = await userService.updateUser(
+        7,
+        { ...base, perfil: 'TECNICO', turno: 'MANHA', area_id: 2, curso_vinculado: 'Medicina' },
+        opcoes,
+      );
+
+      expect(userModel.updateById).toHaveBeenCalledWith(
+        7,
+        {
+          ...base,
+          perfil: 'TECNICO',
+          turno: 'MANHA',
+          area_id: 2,
+          curso_vinculado: null,
+          setor: null,
+        },
+        { unidade_id: 1 },
+      );
+      expect(user.perfil).toBe('TECNICO');
+      expect(user.area_id).toBe(2);
+      expect(userModel.countDocentePendencias).toHaveBeenCalledWith(7, 1, expect.any(String));
+    });
+
+    it('mantém o perfil igual sem disparar as travas de troca', async () => {
+      userModel.findUnitProfile.mockResolvedValue({ id: 1, perfil: 'COORDENACAO', area_id: null });
+
+      await userService.updateUser(1, { ...base, perfil: 'COORDENACAO', setor: 'Saúde' }, opcoes);
+
+      expect(userModel.countOtherActiveCoordenacoes).not.toHaveBeenCalled();
+      expect(userModel.updateById).toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'o próprio perfil',
+        1,
+        { id: 1, perfil: 'COORDENACAO', area_id: null },
+        'DOCENTE',
+        'PROPRIO_PERFIL',
+      ],
+      ['uma conta ADMIN', 7, { id: 7, perfil: 'ADMIN', area_id: null }, 'DOCENTE', 'PERFIL_ADMIN'],
+    ])('bloqueia mudar %s', async (_caso, id, atual, novoPerfil, code) => {
+      userModel.findUnitProfile.mockResolvedValue(atual);
+
+      await expect(
+        userService.updateUser(id, { ...base, perfil: novoPerfil }, opcoes),
+      ).rejects.toMatchObject({ code });
+      expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('bloqueia tirar o perfil da última Coordenação da unidade', async () => {
+      userModel.findUnitProfile.mockResolvedValue({ id: 7, perfil: 'COORDENACAO', area_id: null });
+      userModel.countOtherActiveCoordenacoes.mockResolvedValue(0);
+
+      await expect(
+        userService.updateUser(7, { ...base, perfil: 'DOCENTE' }, opcoes),
+      ).rejects.toBeInstanceOf(userService.EdicaoUsuarioConflitoError);
+      expect(userModel.countOtherActiveCoordenacoes).toHaveBeenCalledWith(1, 7);
+      expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('bloqueia Docente com turmas ou reservas futuras e informa as quantidades', async () => {
+      userModel.findUnitProfile.mockResolvedValue({ id: 7, perfil: 'DOCENTE', area_id: null });
+      userModel.countDocentePendencias.mockResolvedValue({ turmas: 2, reservas: 1 });
+
+      await expect(
+        userService.updateUser(7, { ...base, perfil: 'COORDENACAO' }, opcoes),
+      ).rejects.toMatchObject({
+        code: 'DOCENTE_COM_PENDENCIAS',
+        detalhes: { turmas_ativas: 2, reservas_futuras: 1 },
+      });
+      expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('exige área quando o perfil final é Técnico', async () => {
+      userModel.findUnitProfile.mockResolvedValue({ id: 7, perfil: 'DOCENTE', area_id: null });
+
+      await expect(
+        userService.updateUser(7, { ...base, perfil: 'TECNICO' }, opcoes),
+      ).rejects.toMatchObject({ code: 'INVALID_USER_DATA' });
+      expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('rejeita perfil inválido antes de tocar no banco', async () => {
+      await expect(
+        userService.updateUser(7, { ...base, perfil: 'ALUNO' }, opcoes),
+      ).rejects.toMatchObject({ code: 'INVALID_USER_DATA' });
+      expect(userModel.findStatusById).not.toHaveBeenCalled();
+    });
   });
 
   describe('changePassword', () => {

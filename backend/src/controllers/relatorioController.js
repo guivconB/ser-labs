@@ -1,4 +1,5 @@
 import * as relatorioService from '../services/relatorioServices.js';
+import { recordAuditLog } from '../services/auditLogService.js';
 
 function getScopedUnidadeId(req) {
   const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
@@ -49,6 +50,19 @@ export async function exportarRelatorio(req, res) {
   const payload = unidadeId !== undefined ? { ...filtros, unidade_id: unidadeId } : filtros;
   const csv = await relatorioService.gerarCsvRelatorio(payload);
 
+  await recordAuditLog({
+    req,
+    unidadeId,
+    acao: 'EXPORT_RELATORIO_CSV',
+    entidade: 'relatorios',
+    detalhes: {
+      formato: 'CSV',
+      mes_ano: filtros.mes_ano,
+      meses: filtros.meses,
+      area_codigo: filtros.area_codigo ?? 'TODAS',
+    },
+  });
+
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader(
     'Content-Disposition',
@@ -89,6 +103,19 @@ export async function exportarRelatorioPdf(req, res) {
     ...(req?.user?.timezone ? { timezone: req.user.timezone } : {}),
   };
   const pdfBuffer = await relatorioService.gerarPdfRelatorio(payload);
+
+  await recordAuditLog({
+    req,
+    unidadeId,
+    acao: 'EXPORT_RELATORIO_PDF',
+    entidade: 'relatorios',
+    detalhes: {
+      formato: 'PDF',
+      mes_ano: filtros.mes_ano,
+      meses: filtros.meses,
+      area_codigo: filtros.area_codigo ?? 'TODAS',
+    },
+  });
 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader(

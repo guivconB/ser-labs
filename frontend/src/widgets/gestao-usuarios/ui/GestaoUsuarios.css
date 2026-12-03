@@ -414,6 +414,12 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+.gestao-usuarios__form-hint {
+  margin: -4px 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
 .gestao-usuarios__modal-actions {
   display: flex;
   justify-content: flex-end;

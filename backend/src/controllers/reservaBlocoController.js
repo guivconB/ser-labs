@@ -1,4 +1,5 @@
 import * as reservaBlocoService from '../services/reservaBlocoServices.js';
+import { recordAuditLog } from '../services/auditLogService.js';
 
 const STATUS_POR_CODIGO = {
   INVALID_BLOCO_ID: 400,
@@ -38,6 +39,19 @@ export async function iniciar(req, res, next) {
         ? await reservaBlocoService.iniciarAula(blocoId, Number(req.user.id), null, options)
         : await reservaBlocoService.iniciarAula(blocoId, Number(req.user.id));
 
+    await recordAuditLog({
+      unidadeId: options.unidadeId,
+      usuarioId: Number(req.user.id),
+      perfil: req.user.perfil,
+      acao: 'START_CLASS',
+      entidade: 'uso_laboratorio',
+      entidadeId: blocoId,
+      detalhes: {
+        reserva_id: data.reserva_id,
+        laboratorio_id: data.laboratorio_id,
+      },
+    });
+
     return res.status(200).json({
       message: 'Aula iniciada com sucesso',
       data,
@@ -59,6 +73,19 @@ export async function finalizar(req, res, next) {
       options !== undefined
         ? await reservaBlocoService.finalizarAula(blocoId, Number(req.user.id), null, options)
         : await reservaBlocoService.finalizarAula(blocoId, Number(req.user.id));
+
+    await recordAuditLog({
+      unidadeId: options.unidadeId,
+      usuarioId: Number(req.user.id),
+      perfil: req.user.perfil,
+      acao: 'FINISH_CLASS',
+      entidade: 'uso_laboratorio',
+      entidadeId: blocoId,
+      detalhes: {
+        reserva_id: data.reserva_id,
+        laboratorio_id: data.laboratorio_id,
+      },
+    });
 
     return res.status(200).json({
       message: 'Aula finalizada com sucesso',

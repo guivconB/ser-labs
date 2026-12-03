@@ -123,6 +123,9 @@ describe('Integração: usuários com MySQL real', () => {
       email: email('docente'),
       matricula: 'INT-0001',
       perfil: 'DOCENTE',
+      curso_vinculado: 'Enfermagem',
+      setor: null,
+      turno: null,
       area_id: 1,
       ativo: true,
       anonimizado: false,
@@ -195,6 +198,108 @@ describe('Integração: usuários com MySQL real', () => {
     });
     expect(perfil.body.data).toHaveProperty('criado_em');
     expect(perfil.body.data).not.toHaveProperty('senha_hash');
+  });
+
+  describe('edição completa pela Coordenação (issue #30)', () => {
+    async function perfilEfetivo(id) {
+      const [vinculo] = await query(
+        'SELECT perfil, area_id FROM usuario_unidades WHERE usuario_id = ? AND unidade_id = 1',
+        [id],
+      );
+      const [usuario] = await query(
+        'SELECT perfil, area_id, curso_vinculado FROM usuarios WHERE id = ?',
+        [id],
+      );
+      return { vinculo, usuario };
+    }
+
+    it('Docente vira Técnico: grava em usuarios e no vínculo da unidade, e o login já vê o perfil novo', async () => {
+      const cadastro = await cadastrar({
+        nome: 'Docente Promovida',
+        email: email('promovida'),
+        perfil: 'DOCENTE',
+        curso_vinculado: 'Enfermagem',
+      });
+      expect(cadastro.status).toBe(201);
+      const { id } = cadastro.body.data;
+
+      const res = await comoCoordenacao(request(app).put(`/api/users/${id}`))
+        .send({
+          nome: 'Docente Promovida',
+          email: email('promovida'),
+          perfil: 'TECNICO',
+          turno: 'MANHA',
+          area_id: 1,
+          matricula: 'INT-PROMO',
+        })
+        .expect(200);
+
+      expect(res.body.data).toMatchObject({
+        perfil: 'TECNICO',
+        turno: 'MANHA',
+        area_id: 1,
+        curso_vinculado: null,
+        matricula: 'INT-PROMO',
+      });
+      const { vinculo, usuario } = await perfilEfetivo(id);
+      expect(vinculo).toMatchObject({ perfil: 'TECNICO', area_id: 1 });
+      expect(usuario).toMatchObject({ perfil: 'TECNICO', area_id: 1, curso_vinculado: null });
+
+      const login1 = await login({ email: email('promovida'), senha: cadastro.body.tempPassword });
+      expect(login1.body.user).toMatchObject({ perfil: 'TECNICO' });
+
+      const [auditoria] = await query(
+        "SELECT detalhes FROM audit_logs WHERE acao = 'UPDATE_USER' AND entidade_id = ? ORDER BY id DESC LIMIT 1",
+        [id],
+      );
+      const detalhes = JSON.stringify(auditoria.detalhes);
+      expect(detalhes).toContain('perfil');
+      expect(detalhes).not.toContain('INT-PROMO');
+    });
+
+    it('Docente com turma ativa não muda de perfil (409 com as quantidades)', async () => {
+      const cadastro = await cadastrar({
+        nome: 'Docente Com Turma',
+        email: email('comturma'),
+        perfil: 'DOCENTE',
+      });
+      const { id } = cadastro.body.data;
+      await query(
+        "INSERT INTO turmas (unidade_id, docente_id, curso, turma, qtd_alunos) VALUES (1, ?, 'Enfermagem', 'INT-T1', 20)",
+        [id],
+      );
+
+      try {
+        const res = await comoCoordenacao(request(app).put(`/api/users/${id}`)).send({
+          nome: 'Docente Com Turma',
+          email: email('comturma'),
+          perfil: 'COORDENACAO',
+        });
+
+        expect(res.status).toBe(409);
+        expect(res.body).toMatchObject({
+          code: 'DOCENTE_COM_PENDENCIAS',
+          detalhes: { turmas_ativas: 1, reservas_futuras: 0 },
+        });
+        const { vinculo } = await perfilEfetivo(id);
+        expect(vinculo.perfil).toBe('DOCENTE');
+      } finally {
+        await query('DELETE FROM turmas WHERE docente_id = ?', [id]);
+      }
+    });
+
+    it('a Coordenação não muda o próprio perfil', async () => {
+      const [seed] = await query('SELECT id, nome FROM usuarios WHERE email = ?', [SEED.email]);
+
+      const res = await comoCoordenacao(request(app).put(`/api/users/${seed.id}`)).send({
+        nome: seed.nome,
+        email: SEED.email,
+        perfil: 'DOCENTE',
+      });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('PROPRIO_PERFIL');
+    });
   });
 
   describe('erros do MySQL viram respostas HTTP corretas', () => {

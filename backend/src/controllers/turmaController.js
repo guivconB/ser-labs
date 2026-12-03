@@ -41,7 +41,21 @@ export async function createTurma(req, res) {
   const unidadeId = getScopedUnidadeId(req);
   const payload = unidadeId !== undefined ? { ...data, unidade_id: unidadeId } : data;
   try {
-    return res.status(201).json({ data: await turmaService.createTurma(payload) });
+    const created = await turmaService.createTurma(payload);
+
+    await recordAuditLog({
+      req,
+      unidadeId,
+      acao: 'CREATE_TURMA',
+      entidade: 'turmas',
+      entidadeId: created.id,
+      detalhes: {
+        codigo: created.codigo,
+        qtd_alunos: created.qtd_alunos,
+      },
+    });
+
+    return res.status(201).json({ data: created });
   } catch (error) {
     if (error.code === 'INVALID_TURMA') return res.status(400).json({ error: error.message });
     throw error;
@@ -65,6 +79,19 @@ export async function updateTurma(req, res) {
     throw error;
   }
   if (!turma) return res.status(404).json({ error: 'Turma não encontrada' });
+
+  await recordAuditLog({
+    req,
+    unidadeId,
+    acao: 'UPDATE_TURMA',
+    entidade: 'turmas',
+    entidadeId: id,
+    detalhes: {
+      codigo: turma.codigo,
+      ativo: turma.ativo,
+    },
+  });
+
   return res.status(200).json({ data: turma });
 }
 
@@ -79,6 +106,15 @@ export async function deleteTurma(req, res) {
   if (!removed) {
     return res.status(404).json({ error: 'Turma não encontrada' });
   }
+
+  await recordAuditLog({
+    req,
+    unidadeId,
+    acao: 'DELETE_TURMA',
+    entidade: 'turmas',
+    entidadeId: id,
+  });
+
   return res.status(200).json({ message: 'Turma removida com sucesso' });
 }
 
@@ -94,8 +130,8 @@ export async function importTurmas(req, res, next) {
     });
 
     await recordAuditLog({
+      req,
       unidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'IMPORT_TURMAS',
       entidade: 'turmas',
       detalhes: { criados: result.criados, erros: result.erros.length },

@@ -12,6 +12,7 @@ jest.unstable_mockModule('../../src/models/auditLogModel.js', () => ({
   create: jest.fn(),
   findAll: jest.fn(),
   findPaginated: jest.fn(),
+  findForExport: jest.fn(),
 }));
 
 jest.unstable_mockModule('../../src/models/userModel.js', () => ({
@@ -273,11 +274,30 @@ describe('API GET /api/auditoria (#37)', () => {
       ateExclusiveSql: '2026-12-04 00:00:00',
       acao: 'UPDATE_USER',
       entidade: 'usuarios',
+      resultado: null,
       usuarioId: 1,
       ocultarAdmin: true,
       page: 1,
       limit: 100,
     });
+  });
+
+  it('filtra por resultado (SUCESSO/FALHA) e retorna 400 para resultado inválido', async () => {
+    auditLogModel.findPaginated.mockResolvedValue({ items: [], total: 0 });
+
+    await request(app)
+      .get('/api/auditoria?resultado=falha')
+      .set('Authorization', bearer(ADMIN))
+      .expect(200);
+
+    expect(auditLogModel.findPaginated).toHaveBeenLastCalledWith(
+      expect.objectContaining({ resultado: 'FALHA' }),
+    );
+
+    await request(app)
+      .get('/api/auditoria?resultado=INVALIDO')
+      .set('Authorization', bearer(ADMIN))
+      .expect(400);
   });
 
   it('COORDENACAO recebe 403 ao tentar consultar outra unidade por header ou query', async () => {
@@ -308,13 +328,114 @@ describe('API GET /api/auditoria (#37)', () => {
     await request(app).get('/api/auditoria').set('Authorization', bearer(ADMIN)).expect(500);
   });
 
-  it('documenta GET /auditoria no Swagger com parâmetros e respostas esperados', () => {
+  it('documenta GET /auditoria e GET /auditoria/export no Swagger com parâmetros e respostas esperados', () => {
     const op = swaggerSpec.paths['/auditoria']?.get;
     expect(op).toBeDefined();
     expect(op.responses).toHaveProperty('200');
     expect(op.responses).toHaveProperty('400');
     expect(op.responses).toHaveProperty('401');
     expect(op.responses).toHaveProperty('403');
+
+    const opExport = swaggerSpec.paths['/auditoria/export']?.get;
+    expect(opExport).toBeDefined();
+    expect(opExport.responses).toHaveProperty('200');
+    expect(opExport.responses).toHaveProperty('400');
+    expect(opExport.responses).toHaveProperty('401');
+    expect(opExport.responses).toHaveProperty('403');
+  });
+
+  describe('GET /api/auditoria/export (#40)', () => {
+    it('retorna 401 sem token e 403 para DOCENTE, TECNICO e COORDENACAO em outra unidade', async () => {
+      await request(app).get('/api/auditoria/export').expect(401);
+      await request(app)
+        .get('/api/auditoria/export')
+        .set('Authorization', bearer(DOCENTE))
+        .expect(403);
+      await request(app)
+        .get('/api/auditoria/export')
+        .set('Authorization', bearer(TECNICO))
+        .expect(403);
+      await request(app)
+        .get('/api/auditoria/export')
+        .set('Authorization', bearer(COORD))
+        .set('X-Unidade-Id', '2')
+        .expect(403);
+    });
+
+    it('retorna 400 para filtros inválidos na exportação', async () => {
+      await request(app)
+        .get('/api/auditoria/export?resultado=INVALIDO')
+        .set('Authorization', bearer(ADMIN))
+        .expect(400);
+    });
+
+    it('exporta CSV com filtros, oculta ADMIN para COORDENACAO e registra EXPORT_AUDITORIA_CSV', async () => {
+      auditLogModel.create.mockResolvedValue({ id: 99 });
+      auditLogModel.findForExport.mockResolvedValue({
+        items: [
+          {
+            id: 1,
+            unidade_codigo: 'AJU',
+            unidade_nome: 'Unidade Aracaju',
+            unidade_timezone: 'America/Maceio',
+            usuario_id: 3,
+            usuario_nome: 'Fulano Docente',
+            usuario_perfil: 'DOCENTE',
+            acao: 'CANCEL_RESERVATION',
+            resultado: 'SUCESSO',
+            entidade: 'reservas',
+            entidade_id: 42,
+            entidade_codigo: 'SAU-2026-00042',
+            detalhes: { perfil_autor: 'DOCENTE' },
+            criado_em: '2026-12-03T05:00:00.000Z',
+          },
+        ],
+        truncated: true,
+      });
+
+      const res = await request(app)
+        .get('/api/auditoria/export?acao=cancel_reservation&resultado=sucesso')
+        .set('Authorization', bearer(COORD))
+        .set('X-Unidade-Id', '1')
+        .expect(200);
+
+      expect(res.headers['content-type']).toMatch(/text\/csv/);
+      expect(res.headers['content-disposition']).toMatch(/historico-atividades-.*\.csv/);
+      expect(res.headers['x-audit-export-truncated']).toBe('true');
+      expect(res.text).toContain('SAU-2026-00042');
+      expect(res.text).toContain('03/12/2026 02:00');
+      expect(auditLogModel.findForExport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          unidadeIds: [1],
+          acao: 'CANCEL_RESERVATION',
+          resultado: 'SUCESSO',
+          ocultarAdmin: true,
+        }),
+      );
+      expect(auditLogModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'EXPORT_AUDITORIA_CSV',
+          perfil: 'COORDENACAO',
+          resultado: 'SUCESSO',
+          entidade: 'auditoria',
+        }),
+      );
+    });
+
+    it('ADMIN exporta CSV de todas as unidades sem ocultar ADMIN', async () => {
+      auditLogModel.create.mockResolvedValue({ id: 100 });
+      auditLogModel.findForExport.mockResolvedValue({ items: [], truncated: false });
+
+      const res = await request(app)
+        .get('/api/auditoria/export')
+        .set('Authorization', bearer(ADMIN))
+        .expect(200);
+
+      expect(res.headers['x-audit-export-truncated']).toBe('false');
+      expect(auditLogModel.findForExport).toHaveBeenCalledWith(
+        expect.objectContaining({ unidadeIds: null, ocultarAdmin: false }),
+      );
+    });
   });
 });
 
@@ -353,7 +474,9 @@ describe('Gravação da trilha de auditoria nas novas ações (#37)', () => {
     expect(auditLogModel.create).toHaveBeenCalledWith({
       unidade_id: 1,
       usuario_id: 1,
+      perfil: 'COORDENACAO',
       acao: 'UPDATE_USER',
+      resultado: 'SUCESSO',
       entidade: 'usuarios',
       entidade_id: 10,
       detalhes: { campos_alterados: ['nome', 'email'] },

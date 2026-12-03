@@ -16,6 +16,7 @@ export {
   importUsersCsv,
   listMinhasUnidades,
   listUsers,
+  logoutUser,
   reactivateUser,
   updateOwnProfile,
   updateUser,

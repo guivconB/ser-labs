@@ -1,8 +1,24 @@
 import { DateTime } from 'luxon';
+import { nowInTimezone, resolveTimezone } from '../config/timezone.js';
 import * as auditLogModel from '../models/auditLogModel.js';
 
 export const DEFAULT_AUDIT_LIMIT = 20;
 export const MAX_AUDIT_LIMIT = 100;
+export const MAX_AUDIT_EXPORT_LIMIT = 5000;
+export const AUDIT_RESULTADOS = ['SUCESSO', 'FALHA'];
+
+/**
+ * Retenção de registros de auditoria (decisão pendente com PO e jurídico — tarefa #40).
+ * Mantido como `null` (sem expurgo automático) até definição formal do prazo legal.
+ */
+export const AUDIT_RETENTION_DAYS = null;
+
+export function getAuditRetentionPolicy() {
+  return {
+    enabled: Number.isInteger(AUDIT_RETENTION_DAYS) && AUDIT_RETENTION_DAYS > 0,
+    retentionDays: AUDIT_RETENTION_DAYS,
+  };
+}
 
 const CAMPOS_PESSOAIS_PROIBIDOS = new Set([
   'email',
@@ -13,6 +29,11 @@ const CAMPOS_PESSOAIS_PROIBIDOS = new Set([
   'turno',
   'senha',
   'senha_hash',
+  'senha_atual',
+  'senha_nova',
+  'token',
+  'ip',
+  'user_agent',
 ]);
 
 function sanitizeDetalhesValue(value) {
@@ -162,6 +183,18 @@ export function validateAuditoriaFiltros(queryParams = {}) {
     }
   }
 
+  let resultado = null;
+  if (
+    queryParams.resultado !== undefined &&
+    queryParams.resultado !== null &&
+    String(queryParams.resultado).trim() !== ''
+  ) {
+    resultado = String(queryParams.resultado).trim().toUpperCase();
+    if (!AUDIT_RESULTADOS.includes(resultado)) {
+      return { error: `resultado inválido. Valores aceitos: ${AUDIT_RESULTADOS.join(', ')}` };
+    }
+  }
+
   const page = pageParsed.value ?? 1;
   const limit = Math.min(limitParsed.value ?? DEFAULT_AUDIT_LIMIT, MAX_AUDIT_LIMIT);
 
@@ -175,6 +208,7 @@ export function validateAuditoriaFiltros(queryParams = {}) {
         : null,
       acao,
       entidade,
+      resultado,
       usuarioId: usuarioParsed.value,
       unidadeId: unidadeParsed.value,
       page,
@@ -183,25 +217,66 @@ export function validateAuditoriaFiltros(queryParams = {}) {
   };
 }
 
+export function formatCriadoEmNaUnidade(criadoEm, timezone = null) {
+  if (!criadoEm) return null;
+  const zone = resolveTimezone(timezone);
+  let dt;
+  if (criadoEm instanceof Date) {
+    dt = DateTime.fromJSDate(criadoEm, { zone });
+  } else {
+    const str = String(criadoEm);
+    dt = str.includes('T') ? DateTime.fromISO(str, { zone }) : DateTime.fromSQL(str, { zone });
+    if (!dt.isValid) {
+      dt = nowInTimezone(zone, str);
+    }
+  }
+  return dt.isValid ? dt.setZone(zone).toFormat('dd/MM/yyyy HH:mm') : String(criadoEm);
+}
+
+function enrichAuditItem(item, fallbackTimezone = null) {
+  if (!item || typeof item !== 'object') return item;
+  const zone = resolveTimezone(item.unidade_timezone || fallbackTimezone);
+  return {
+    ...item,
+    unidade_timezone: item.unidade_timezone ?? zone,
+    criado_em_local: formatCriadoEmNaUnidade(item.criado_em, zone),
+  };
+}
+
 /**
- * Registra um evento administrativo crítico na trilha de auditoria.
- * Falhas de gravação não devem interromper o fluxo principal da requisição.
- * Dados pessoais (ex.: e-mail, nome, matrícula) são removidos de `detalhes` em conformidade com a LGPD.
+ * Registra um evento na trilha de auditoria / histórico de atividades.
+ * Falhas de gravação nunca devem interromper o fluxo principal da requisição.
+ * Dados pessoais (ex.: e-mail, nome, matrícula, senha) são removidos de `detalhes` em conformidade com a LGPD.
  */
 export async function recordAuditLog({
+  req = null,
   unidadeId = null,
   usuarioId = null,
+  perfil = null,
   acao,
+  resultado = 'SUCESSO',
   entidade,
   entidadeId = null,
   detalhes = null,
 }) {
   try {
     if (!acao || !entidade) return null;
+    const resolvedUsuarioId = usuarioId ?? (Number(req?.user?.id) || null);
+    const rawPerfil = perfil ?? req?.user?.perfil ?? null;
+    const normalizedResultado = AUDIT_RESULTADOS.includes(String(resultado).toUpperCase())
+      ? String(resultado).toUpperCase()
+      : 'SUCESSO';
+    const normalizedPerfil =
+      typeof rawPerfil === 'string' && rawPerfil.trim()
+        ? rawPerfil.trim().toUpperCase().slice(0, 20)
+        : null;
+
     return await auditLogModel.create({
       unidade_id: unidadeId ?? null,
-      usuario_id: usuarioId ?? null,
+      usuario_id: resolvedUsuarioId,
+      perfil: normalizedPerfil,
       acao: String(acao).slice(0, 60),
+      resultado: normalizedResultado,
       entidade: String(entidade).slice(0, 60),
       entidade_id: entidadeId ?? null,
       detalhes: sanitizeDetalhes(detalhes),
@@ -221,10 +296,12 @@ export async function queryAuditLogs({
   ateExclusiveSql = null,
   acao = null,
   entidade = null,
+  resultado = null,
   usuarioId = null,
   ocultarAdmin = false,
   page = 1,
   limit = DEFAULT_AUDIT_LIMIT,
+  fallbackTimezone = null,
 } = {}) {
   const safeLimit = Math.min(Math.max(Number(limit) || DEFAULT_AUDIT_LIMIT, 1), MAX_AUDIT_LIMIT);
   const safePage = Math.max(Number(page) || 1, 1);
@@ -235,6 +312,7 @@ export async function queryAuditLogs({
     ateExclusiveSql,
     acao,
     entidade,
+    resultado,
     usuarioId,
     ocultarAdmin,
     page: safePage,
@@ -242,12 +320,98 @@ export async function queryAuditLogs({
   });
 
   return {
-    data: items,
+    data: items.map((item) => enrichAuditItem(item, fallbackTimezone)),
     pagination: {
       page: safePage,
       limit: safeLimit,
       total,
       total_pages: total === 0 ? 0 : Math.ceil(total / safeLimit),
     },
+  };
+}
+
+function escapeCsvCell(raw) {
+  if (raw === null || raw === undefined) return '';
+  let str = String(raw).replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(';') || str.includes('"')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+const AUDIT_CSV_HEADER =
+  'DataHora;Fuso;Unidade;Usuario;Perfil;Acao;Resultado;Entidade;EntidadeId;Codigo;Detalhes';
+
+export async function exportAuditLogsCsv({
+  unidadeIds = null,
+  deSql = null,
+  ateExclusiveSql = null,
+  de = null,
+  ate = null,
+  acao = null,
+  entidade = null,
+  resultado = null,
+  usuarioId = null,
+  ocultarAdmin = false,
+  fallbackTimezone = null,
+  maxRows = MAX_AUDIT_EXPORT_LIMIT,
+} = {}) {
+  const { items, truncated } = await auditLogModel.findForExport({
+    unidadeIds,
+    deSql,
+    ateExclusiveSql,
+    acao,
+    entidade,
+    resultado,
+    usuarioId,
+    ocultarAdmin,
+    maxRows,
+  });
+
+  const lines = [AUDIT_CSV_HEADER];
+  for (const rawItem of items) {
+    const item = enrichAuditItem(rawItem, fallbackTimezone);
+    const unidadeLabel = item.unidade_codigo
+      ? `${item.unidade_codigo} - ${item.unidade_nome ?? ''}`.trim()
+      : item.unidade_id != null
+        ? `#${item.unidade_id}`
+        : 'Global';
+    const detalhesStr = item.detalhes ? JSON.stringify(item.detalhes) : '';
+    lines.push(
+      [
+        item.criado_em_local ?? item.criado_em,
+        item.unidade_timezone ?? '',
+        unidadeLabel,
+        item.usuario_nome ?? 'Sistema',
+        item.usuario_perfil ?? '',
+        item.acao,
+        item.resultado ?? 'SUCESSO',
+        item.entidade,
+        item.entidade_id ?? '',
+        item.entidade_codigo ?? '',
+        detalhesStr,
+      ]
+        .map(escapeCsvCell)
+        .join(';'),
+    );
+  }
+
+  const sufixoPeriodo =
+    de && ate
+      ? `${de}-a-${ate}`
+      : de
+        ? `a-partir-${de}`
+        : ate
+          ? `ate-${ate}`
+          : nowInTimezone(fallbackTimezone).toFormat('yyyy-MM-dd');
+
+  return {
+    csv: `\uFEFF${lines.join('\n')}`,
+    filename: `historico-atividades-${sufixoPeriodo}.csv`,
+    total: items.length,
+    truncated,
   };
 }

@@ -1,4 +1,5 @@
 import * as feedbackService from '../services/feedbackServices.js';
+import { recordAuditLog } from '../services/auditLogService.js';
 
 const STATUS_POR_CODIGO = {
   BLOCK_NOT_FOUND: 404,
@@ -30,6 +31,19 @@ export async function criar(req, res, next) {
     };
 
     const resultado = await feedbackService.enviarFeedback(payload);
+
+    await recordAuditLog({
+      unidadeId: scopedUnit,
+      usuarioId: Number(req.user.id),
+      perfil: req.user.perfil,
+      acao: 'CREATE_FEEDBACK',
+      entidade: 'feedbacks',
+      entidadeId: resultado.id,
+      detalhes: {
+        reserva_bloco_id: data.reserva_bloco_id,
+        nota: data.nota,
+      },
+    });
 
     return res.status(201).json({
       message: 'Feedback registrado com sucesso',
