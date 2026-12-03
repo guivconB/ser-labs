@@ -2,7 +2,6 @@ import express from 'express';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs/swaggerConfig.js';
-import helloRoute from './routes/hello.routes.js';
 import healthRoutes from './routes/healthRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import areaRoutes from './routes/areaRoutes.js';
@@ -42,8 +41,7 @@ app.use(express.json());
 // Swagger Documentation Route
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
-// Base routes for testing and healthcheck
-app.use('/api/hello', helloRoute);
+// Healthcheck route
 app.use('/api/health', healthRoutes);
 
 app.use('/api/users', userRoutes);
