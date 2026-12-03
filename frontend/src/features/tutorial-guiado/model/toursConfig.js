@@ -93,7 +93,7 @@ export function getTourSteps(perfil) {
           target: '#tab-gestao',
           title: 'Gestão da unidade',
           content:
-            'Cadastre e importe usuários, gerencie turmas, laboratórios e os vínculos da sua unidade.',
+            'Cadastre e importe usuários, gerencie turmas, laboratórios, vínculos e acompanhe a trilha de auditoria da sua unidade.',
         },
         {
           ...STEP_DEFAULTS,
@@ -110,7 +110,7 @@ export function getTourSteps(perfil) {
           target: '#tab-gestao',
           title: 'Gestão de Unidades e Instituições',
           content:
-            'Acesse a subaba Unidades para criar e gerenciar instituições, campi, fusos horários e vínculos de usuários.',
+            'Acesse as subabas Unidades e Auditoria para gerenciar instituições, campi, fusos horários, vínculos e consultar o histórico administrativo.',
         },
         {
           ...STEP_DEFAULTS,

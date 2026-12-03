@@ -17,6 +17,7 @@ import instituicaoRoutes from './routes/instituicaoRoutes.js';
 import trocaRoutes from './routes/trocaRoutes.js';
 import equipamentoRoutes from './routes/equipamentoRoutes.js';
 import notificacaoRoutes from './routes/notificacaoRoutes.js';
+import auditoriaRoutes from './routes/auditoriaRoutes.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 
 export function buildCorsOptions(corsOrigin = process.env.CORS_ORIGIN) {
@@ -58,6 +59,7 @@ app.use('/api/instituicoes', instituicaoRoutes);
 app.use('/api/trocas', trocaRoutes);
 app.use('/api/equipamentos', equipamentoRoutes);
 app.use('/api/notificacoes', notificacaoRoutes);
+app.use('/api/auditoria', auditoriaRoutes);
 
 // Rota inexistente: responde em JSON, no mesmo formato de erro do resto da API.
 app.use((req, res) => {

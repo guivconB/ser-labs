@@ -8,6 +8,8 @@ Como o sistema trata dados pessoais, registra o consentimento e atende o direito
 
 - **Cadastro** (tabela `usuarios`): nome, e-mail, matrícula, curso vinculado, setor e turno.
 - **Histórico de uso:** reservas, aprovações, ocorrências e feedbacks ligados ao usuário pelo ID.
+- **Trilha de auditoria** (tabela `audit_logs`): registra apenas ação, entidade, IDs de referência, data/hora e metadados operacionais não pessoais (quais campos mudaram em `campos_alterados`, valores `antes`/`depois` apenas de campos não pessoais como `perfil`, `ativo`, `timezone` e `capacidade`, ou totais de importação). Campos pessoais (`email`, `nome`, `matricula`, `curso_vinculado`, `setor`, `turno`, `senha`) não são gravados em `detalhes` (sanitização recursiva em `auditLogService.js`).
+  - **Quem consulta (`GET /api/auditoria`):** somente `ADMIN` (todas as unidades, respeitando `X-Unidade-Id` quando enviado) e `COORDENACAO` (apenas nas unidades em que atua como Coordenação, recebendo `403` em qualquer outra e sem nunca visualizar registros cujo autor ou alvo seja `ADMIN`). Demais perfis recebem `403`.
 
 ---
 
@@ -42,7 +44,7 @@ Tudo acontece numa **única transação**: ou muda tudo, ou nada.
 - A senha é trocada por um hash que ninguém consegue usar, e a conta fica inativa (`ativo = FALSE`). A data fica em `usuarios.anonimizado_em`.
 - Os tokens de redefinição de senha da pessoa são apagados.
 - **Nada é apagado das reservas, aprovações e ocorrências:** elas continuam apontando para o mesmo ID, para não quebrar o histórico e a auditoria. Só deixa de existir quem a pessoa era.
-- **Trilha de auditoria (`audit_logs`):** os registros continuam apontando para o mesmo ID e não são alterados. Atenção: a ação `CREATE_USER` guarda hoje o **e-mail** do usuário criado em `detalhes`, e a anonimização não limpa esse campo. A correção está na tarefa #35 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md).
+- **Trilha de auditoria (`audit_logs`):** os registros continuam existindo com a mesma `acao`, datas e IDs para preservar a integridade da trilha. Na mesma transação da anonimização, eventuais dados pessoais legados gravados em `detalhes` (`email`, `nome`, `matricula`, `curso_vinculado`, `setor` e `turno`) nos registros referentes ao titular (`entidade = 'usuarios'` e `entidade_id = <id>`) são removidos, sem tocar em registros de outras pessoas. Novos registros de auditoria já não gravam dados pessoais em `detalhes`, e na consulta (`GET /api/auditoria`) autores anonimizados são exibidos como **"Usuário anonimizado"**.
 
 Uma conta já anonimizada não pode ser anonimizada de novo.
 
@@ -58,5 +60,5 @@ Uma conta já anonimizada não pode ser anonimizada de novo.
 
 ## 5. Testes
 
-- Backend: `backend/tests/api/lgpd.api.test.js` e `backend/tests/unit/models/lgpdModel.test.js`.
+- Backend: `backend/tests/api/lgpd.api.test.js`, `backend/tests/api/lgpdAudit.api.test.js`, `backend/tests/unit/models/lgpdModel.test.js` e `backend/tests/integration/lgpd.int.test.js`.
 - Frontend: `CookieBanner.test.jsx` e `LegalPages.test.jsx`.

@@ -121,6 +121,7 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
       fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
       expect(screen.queryByRole('radio', { name: 'Turmas' })).not.toBeInTheDocument();
       expect(screen.queryByRole('radio', { name: 'Usuários' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'Auditoria' })).not.toBeInTheDocument();
     });
   });
 
@@ -131,7 +132,7 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
       expect(nomesDasAbas()).toEqual(['Painel ao vivo', 'Agendamentos', 'Gestão', 'Relatórios']);
     });
 
-    it('navega pelas sub-abas de Gestão (Laboratórios, Turmas e Usuários) e por Relatórios', async () => {
+    it('navega pelas sub-abas de Gestão (Laboratórios, Turmas, Usuários e Auditoria) e por Relatórios', async () => {
       renderComo('COORDENACAO');
 
       fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
@@ -143,6 +144,9 @@ describe('PainelTecnicoPage (blocos D, E e F)', () => {
 
       fireEvent.click(within(subnavGestao).getByRole('radio', { name: 'Usuários' }));
       expect(await screen.findByRole('heading', { name: 'Usuários' })).toBeInTheDocument();
+
+      fireEvent.click(within(subnavGestao).getByRole('radio', { name: 'Auditoria' }));
+      expect(await screen.findByRole('heading', { name: 'Auditoria' })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('tab', { name: 'Relatórios' }));
       expect(await screen.findByRole('heading', { name: 'Relatórios' })).toBeInTheDocument();

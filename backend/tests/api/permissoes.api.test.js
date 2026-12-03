@@ -58,6 +58,8 @@ const MATRIZ = {
   'GET /api/instituicoes/:id': ['ADMIN'],
   'PUT /api/instituicoes/:id': ['ADMIN'],
 
+  'GET /api/auditoria': ['COORDENACAO', 'ADMIN'],
+
   'POST /api/laboratorios': ['TECNICO', 'COORDENACAO', 'ADMIN'],
   'GET /api/laboratorios': LOGADO,
   'GET /api/laboratorios/status-ao-vivo': ['TECNICO', 'COORDENACAO', 'ADMIN'],

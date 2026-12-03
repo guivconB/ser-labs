@@ -409,6 +409,9 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   INDEX idx_audit_logs_unidade_data (unidade_id, criado_em),
   INDEX idx_audit_logs_entidade (entidade, entidade_id),
   INDEX idx_audit_logs_usuario (usuario_id, criado_em),
+  INDEX idx_audit_logs_acao_data (acao, criado_em),
+  INDEX idx_audit_logs_entidade_data (entidade, criado_em),
+  INDEX idx_audit_logs_criado_em (criado_em),
   CONSTRAINT fk_audit_logs_unidade FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON DELETE SET NULL,
   CONSTRAINT fk_audit_logs_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
