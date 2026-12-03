@@ -99,7 +99,7 @@ export async function createUser(req, res, next) {
       acao: 'CREATE_USER',
       entidade: 'usuarios',
       entidadeId: result.user.id,
-      detalhes: { perfil: result.user.perfil, email: result.user.email },
+      detalhes: { perfil: result.user.perfil },
     });
 
     return res.status(201).json({
