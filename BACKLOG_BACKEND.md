@@ -67,7 +67,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [ ] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Remover; o `/api/health` cobre o teste de vida.
 - [ ] **`bancadas.qr_token` (tarefa #34, issue #37).** Remover a coluna com uma migration, já que o QR Code saiu do escopo.
 - [ ] **Swagger de `POST /api/turmas/import` (tarefa #39).** Falta documentar o `requestBody` e a resposta.
-- [ ] **`npm audit` reprovando o `verify` (tarefa #38).**
+- [x] **`npm audit` reprovando o `verify` (tarefa #38).** Vulnerabilidades críticas e altas corrigidas via `npm audit fix` (sem `--force`) em `frontend/` e `backend/`, com `npm run verify` passando integralmente.
 
 **Já resolvido nesta seção (histórico)**
 
