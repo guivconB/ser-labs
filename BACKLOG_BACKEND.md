@@ -64,9 +64,9 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 - [x] **E-mail em `audit_logs` (tarefa #35).** `CREATE_USER` grava apenas `{ perfil }` em `detalhes` (com sanitização em `auditLogService.js`) e `DELETE /api/lgpd/meus-dados` limpa dados pessoais legados de `audit_logs.detalhes` do titular na mesma transação.
 - [x] **Trilha de auditoria completa e consulta (tarefa #37).** Passaram a ser auditadas: edição de usuário (`UPDATE_USER`), unidades (`CREATE_UNIDADE`, `UPDATE_UNIDADE`, `DEACTIVATE_UNIDADE`), instituições (`CREATE_INSTITUICAO`, `UPDATE_INSTITUICAO`, `DEACTIVATE_INSTITUICAO`), vínculos (`CREATE_VINCULO`, `UPDATE_VINCULO`, `DELETE_VINCULO`), laboratórios (`CREATE_LABORATORIO`, `UPDATE_LABORATORIO`, `DEACTIVATE_LABORATORIO`, `REACTIVATE_LABORATORIO`) e cancelamento de reservas (`CANCEL_RESERVATION`), sempre sem dados pessoais em `detalhes`. Criada `GET /api/auditoria` (`ADMIN` e `COORDENACAO` da unidade, com ocultação de `ADMIN`, paginação, filtros e índices na migration `2026-12-03_audit_logs_indexes.sql`) e aba **Auditoria** no frontend.
-- [ ] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Remover; o `/api/health` cobre o teste de vida.
-- [ ] **`bancadas.qr_token` (tarefa #34, issue #37).** Remover a coluna com uma migration, já que o QR Code saiu do escopo.
-- [ ] **Swagger de `POST /api/turmas/import` (tarefa #39).** Falta documentar o `requestBody` e a resposta.
+- [x] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Removida (`hello.routes.js` e montagem em `app.js`); o `/api/health` cobre o teste de vida.
+- [x] **`bancadas.qr_token` (tarefa #34, issue #37).** Removida do `schema.sql` com a migration `2026-12-03_remove_bancadas_qr_token.sql`.
+- [x] **Swagger de `POST /api/turmas/import` (tarefa #39).** Documentados o `requestBody` (`multipart/form-data`, campo `arquivo`, colunas obrigatórias/opcionais e exemplo de CSV), a resposta `{ message, criados, erros }` e os erros `400`, `401`, `403`, `413` e `500`.
 - [x] **`npm audit` reprovando o `verify` (tarefa #38).** Vulnerabilidades críticas e altas corrigidas via `npm audit fix` (sem `--force`) em `frontend/` e `backend/`, com `npm run verify` passando integralmente.
 
 **Já resolvido nesta seção (histórico)**
@@ -114,7 +114,7 @@ O único endpoint novo ainda em aberto é o reporte de avarias, que está em sta
 
 | Item                                     | Situação                                                                                           |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **Mensagens internas** (chat)            | **Removido do escopo.** Não será feito (era a tarefa #20). O dropdown do header sai na tarefa #32. |
+| **Mensagens internas** (chat)            | **Removido do escopo.** Não será feito (era a tarefa #20). O dropdown do header foi removido na tarefa #32. |
 | **Metas do Docente** e barra do semestre | **Removido do escopo.** Não será feito (era a tarefa #24).                                         |
 | **Reporte de avarias** (sem QR Code)     | **Stand-by.** Depende de conversa com a equipe de inventário; a tabela `ocorrencias` já existe.    |
 
@@ -124,4 +124,4 @@ O único endpoint novo ainda em aberto é o reporte de avarias, que está em sta
 
 1. Revisão de cores e dos textos legais (#14), antes de produção.
 2. LGPD na auditoria (#35) e auditoria completa com consulta (#37) — concluídas.
-3. Limpezas pequenas: `/api/hello` (#33), `qr_token` (#34), Swagger da importação de turmas (#39) e `npm audit` (#38).
+3. Limpezas pequenas: `/api/hello` (#33), `qr_token` (#34), Swagger da importação de turmas (#39) e `npm audit` (#38) — concluídas.

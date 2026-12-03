@@ -6,7 +6,6 @@ import { PERFIS } from './perfis.js';
 export const PERMISSOES = Object.freeze({
   // Todos os perfis
   VER_CONFIGURACOES: 'ver_configuracoes',
-  VER_MENSAGENS: 'ver_mensagens',
   VER_NOTIFICACOES: 'ver_notificacoes',
   VER_CALENDARIO: 'ver_calendario',
 
@@ -33,7 +32,6 @@ export const PERMISSOES = Object.freeze({
 // Textos para exibir as permissões na tela
 export const PERMISSAO_LABEL = Object.freeze({
   [PERMISSOES.VER_CONFIGURACOES]: 'Configurações',
-  [PERMISSOES.VER_MENSAGENS]: 'Mensagens internas',
   [PERMISSOES.VER_NOTIFICACOES]: 'Notificações',
   [PERMISSOES.VER_CALENDARIO]: 'Calendário de reservas',
   [PERMISSOES.SOLICITAR_AGENDAMENTO]: 'Solicitar agendamento de laboratório',
@@ -51,7 +49,7 @@ export const PERMISSAO_LABEL = Object.freeze({
 
 const P = PERMISSOES;
 
-const COMUNS = [P.VER_CONFIGURACOES, P.VER_MENSAGENS, P.VER_NOTIFICACOES, P.VER_CALENDARIO];
+const COMUNS = [P.VER_CONFIGURACOES, P.VER_NOTIFICACOES, P.VER_CALENDARIO];
 const DO_DOCENTE = [...COMUNS, P.SOLICITAR_AGENDAMENTO, P.VER_PROPRIO_HISTORICO];
 const DO_TECNICO = [
   ...COMUNS,

@@ -27,7 +27,6 @@ const LOGADO = 'logado';
 const LOGADO_COM_SENHA_PENDENTE = 'logado-com-senha-pendente';
 
 const MATRIZ = {
-  'GET /api/hello': PUBLICA,
   'GET /api/health': PUBLICA,
   'POST /api/users/login': PUBLICA,
   'POST /api/users/esqueci-senha': PUBLICA,
