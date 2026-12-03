@@ -108,6 +108,48 @@ export async function changeOwnPassword({ senha_atual, senha_nova }) {
   return put(`${USERS_ENDPOINT}/me/password`, { senha_atual, senha_nova });
 }
 
+// PUT /api/users/me: atualiza dados não-sensíveis do próprio usuário (/minha-conta).
+export async function updateOwnProfile(profileData = {}) {
+  const payload = {};
+
+  if (Object.prototype.hasOwnProperty.call(profileData, 'nome')) {
+    payload.nome =
+      typeof profileData.nome === 'string' ? profileData.nome.trim() : profileData.nome;
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'matricula')) {
+    payload.matricula =
+      typeof profileData.matricula === 'string'
+        ? profileData.matricula.trim() || null
+        : (profileData.matricula ?? null);
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'curso_vinculado')) {
+    payload.curso_vinculado =
+      typeof profileData.curso_vinculado === 'string'
+        ? profileData.curso_vinculado.trim() || null
+        : (profileData.curso_vinculado ?? null);
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'setor')) {
+    payload.setor =
+      typeof profileData.setor === 'string'
+        ? profileData.setor.trim() || null
+        : (profileData.setor ?? null);
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'turno')) {
+    payload.turno = profileData.turno || null;
+  }
+
+  const response = await put(`${USERS_ENDPOINT}/me`, payload);
+
+  if (response?.data) {
+    return {
+      ...response,
+      data: normalizeUser(response.data),
+    };
+  }
+
+  return response;
+}
+
 export async function importUsersCsv(file) {
   const formData = new FormData();
   formData.append('arquivo', file);

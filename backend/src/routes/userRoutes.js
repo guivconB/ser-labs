@@ -397,9 +397,9 @@ router.put('/me/password', authMiddlewareAllowPendingPassword, changeOwnPassword
  *             type: object
  *             properties:
  *               nome: { type: string, maxLength: 120 }
- *               matricula: { type: string, maxLength: 40, nullable: true }
+ *               matricula: { type: string, maxLength: 30, nullable: true }
  *               curso_vinculado: { type: string, maxLength: 120, nullable: true }
- *               setor: { type: string, maxLength: 120, nullable: true }
+ *               setor: { type: string, maxLength: 80, nullable: true }
  *               turno: { type: string, enum: [MANHA, TARDE, NOITE], nullable: true }
  *     responses:
  *       '200':

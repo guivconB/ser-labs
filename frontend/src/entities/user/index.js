@@ -15,6 +15,7 @@ export {
   listUsers,
   reactivateUser,
   registrarConsentimentoLgpd,
+  updateOwnProfile,
   updateUser,
 } from './api/index.js';
 export { normalizeUser } from './model/normalizeUser.js';

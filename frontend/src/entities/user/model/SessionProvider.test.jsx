@@ -1,11 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
-import { getToken } from '@/shared/lib';
+import { getToken, getUser } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { SessionProvider } from './SessionProvider.jsx';
 import { useSession } from './useSession.js';
 
 function Probe() {
-  const { user, isAuthenticated, signIn, signOut } = useSession();
+  const { user, isAuthenticated, signIn, signOut, updateSessionUser } = useSession();
   return (
     <div>
       <p>{isAuthenticated ? `logado: ${user.nome} (${user.perfil})` : 'deslogado'}</p>
@@ -18,6 +18,9 @@ function Probe() {
         }
       >
         entrar
+      </button>
+      <button onClick={() => updateSessionUser({ nome: 'Carla Atualizada', turno: 'TARDE' })}>
+        atualizar
       </button>
       <button onClick={signOut}>sair</button>
     </div>
@@ -38,6 +41,12 @@ describe('SessionProvider', () => {
 
     act(() => screen.getByText('entrar').click());
     expect(screen.getByText('logado: Carla (TECNICO)')).toBeInTheDocument();
+    expect(getToken()).not.toBeNull();
+
+    act(() => screen.getByText('atualizar').click());
+    expect(screen.getByText('logado: Carla Atualizada (TECNICO)')).toBeInTheDocument();
+    expect(getUser().nome).toBe('Carla Atualizada');
+    expect(getUser().turno).toBe('TARDE');
     expect(getToken()).not.toBeNull();
 
     act(() => screen.getByText('sair').click());
