@@ -17,7 +17,7 @@ function getInitials(nome = '') {
 export function HeaderActions() {
   const { user, signOut, switchUnit } = useSession();
   const navigate = useNavigate();
-  const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
+  const [openMenu, setOpenMenu] = useState(null); // 'info' | 'notificacoes' | 'perfil' | null
   const containerRef = useRef(null);
   // Pedidos de troca de horário entram no sino do Docente (a API de trocas é só dele)
   const ehDocente = user?.perfil === 'DOCENTE';
@@ -73,7 +73,6 @@ export function HeaderActions() {
 
   if (!user) return null;
 
-  const canVerMensagens = hasPermission(user.perfil, PERMISSOES.VER_MENSAGENS);
   const canVerNotificacoes = hasPermission(user.perfil, PERMISSOES.VER_NOTIFICACOES);
   const canVerConfiguracoes = hasPermission(user.perfil, PERMISSOES.VER_CONFIGURACOES);
   const perfilLabel = PERFIL_LABEL[user.perfil] ?? user.perfil;
@@ -161,45 +160,6 @@ export function HeaderActions() {
           </div>
         )}
       </div>
-
-      {/* Ícone de Mensagens Internas */}
-      {canVerMensagens && (
-        <div className="app-shell__action-wrapper">
-          <button
-            type="button"
-            className="app-shell__icon-btn"
-            aria-label="Mensagens"
-            aria-expanded={openMenu === 'mensagens'}
-            aria-haspopup="dialog"
-            onClick={() => toggleMenu('mensagens')}
-            title="Mensagens internas"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-          </button>
-
-          {openMenu === 'mensagens' && (
-            <div className="app-shell__dropdown" role="dialog" aria-label="Mensagens internas">
-              <h3 className="app-shell__dropdown-title">Mensagens internas</h3>
-              <p className="app-shell__dropdown-text">
-                Nenhuma mensagem no momento. Em breve você poderá conversar diretamente com a equipe
-                técnica por aqui.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Ícone de Notificações */}
       {canVerNotificacoes && (

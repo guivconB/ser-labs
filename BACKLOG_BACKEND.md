@@ -114,7 +114,7 @@ Os únicos endpoints novos previstos são o de consulta da auditoria (`GET /api/
 
 | Item                                     | Situação                                                                                           |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **Mensagens internas** (chat)            | **Removido do escopo.** Não será feito (era a tarefa #20). O dropdown do header sai na tarefa #32. |
+| **Mensagens internas** (chat)            | **Removido do escopo.** Não será feito (era a tarefa #20). O dropdown do header foi removido na tarefa #32. |
 | **Metas do Docente** e barra do semestre | **Removido do escopo.** Não será feito (era a tarefa #24).                                         |
 | **Reporte de avarias** (sem QR Code)     | **Stand-by.** Depende de conversa com a equipe de inventário; a tabela `ocorrencias` já existe.    |
 

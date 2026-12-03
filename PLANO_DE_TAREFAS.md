@@ -136,7 +136,7 @@ Em vez de manter dezenas de bancos/deploys separados (custo alto de manutenção
 
 |    #    | Tarefa                                                   | Escopo          | Tam. | Depende de | Entrega / Critério de pronto                                                                                                                                                                                                                                                                                                                                            |
 | :-----: | -------------------------------------------------------- | --------------- | :--: | :--------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **#32** | **Remover o dropdown de "Mensagens internas" do header** | Frontend        |  P   |     —      | O chat saiu do escopo em 25/11, mas o ícone e o dropdown continuam em `widgets/app-shell/ui/HeaderActions.jsx`, e a permissão `VER_MENSAGENS` em `entities/user/model/permissions.js`. Remover os dois, ajustar os testes do header e a matriz de permissões do `PLANO_IMPLEMENTACAO_FRONTEND.md`.                                                                      |
+| **#32** | ✅ **Remover o dropdown de "Mensagens internas" do header** | Frontend        |  P   |     —      | **(Concluído)** Removidos o ícone/dropdown de "Mensagens internas" em `widgets/app-shell/ui/HeaderActions.jsx` e a permissão `VER_MENSAGENS` em `entities/user/model/permissions.js`, com testes e matriz de permissões atualizados. |
 | **#33** | **Remover a rota de teste `/api/hello`**                 | Backend         |  P   |     —      | Issue #38. `backend/src/app.js` ainda monta `routes/hello.routes.js`. Remover a rota e o arquivo; o `/api/health` já cobre o teste de vida da API.                                                                                                                                                                                                                      |
 | **#34** | **Remover `qr_token` das bancadas**                      | Banco           |  P   |     —      | Issue #37. A coluna continua em `bancadas` no `schema.sql`, mas o QR Code saiu do escopo. Criar a migration que remove a coluna e atualizar o `BANCO_DE_DADOS.md`.                                                                                                                                                                                                      |
 | **#35** | **Auditoria x LGPD: não guardar e-mail em `audit_logs`** | Backend         |  P   |    #23     | A ação `CREATE_USER` grava o e-mail do usuário criado em `audit_logs.detalhes`, e a anonimização (`DELETE /api/lgpd/meus-dados`) não limpa essa tabela. Guardar só o ID e o perfil, ou limpar `detalhes` na anonimização, e atualizar o `LGPD.md`.                                                                                                                      |
@@ -151,7 +151,7 @@ Em vez de manter dezenas de bancos/deploys separados (custo alto de manutenção
 
 | Item                                     | Situação                                                                                                    |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Mensagens internas (chat do header)**  | **Removido do escopo** (antiga tarefa #20). Não será feito. O dropdown de mensagens do header sai na #32.   |
+| **Mensagens internas (chat do header)**  | **Removido do escopo** (antiga tarefa #20). Não será feito. O dropdown de mensagens foi removido na #32.    |
 | **Metas do Docente e barra do semestre** | **Removido do escopo** (antiga tarefa #24). Não será feito. Vale também para a aba "Metas" do Figma.        |
 | **Reporte de avarias** (sem QR Code)     | **Stand-by.** Depende de conversa com a equipe de inventário. A tabela `ocorrencias` já existe (issue #36). |
 
@@ -163,7 +163,7 @@ As Frentes 1 a 6 estão entregues, exceto a #14 (validação externa) e a #22 (o
 
 - **Antes de produção (produto e jurídico):** **#14** (cores com a PO e textos de `/termos` e `/privacidade` com o jurídico). É o único bloqueio formal para produção.
 - **Pessoa 1 (backend e LGPD):** **#35** (e-mail na auditoria), depois **#37** (auditoria completa e consulta) e **#39** (Swagger da importação de turmas).
-- **Pessoa 2 (frontend):** **#32** (dropdown de mensagens) e **#36** (edição dos próprios dados em `/minha-conta`).
+- **Pessoa 2 (frontend):** **#36** (edição dos próprios dados em `/minha-conta`). _(#32 concluída.)_
 - **Pessoa 3 (limpeza e infra):** **#33** (`/api/hello`), **#34** (`qr_token`) e **#38** (`npm audit`).
 - **Quando houver folga:** **#22** (Loading animado e peças de `shared/ui`).
 - **Aguardando decisão:** reporte de avarias (stand-by).

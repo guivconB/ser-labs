@@ -102,14 +102,13 @@ describe('AppShell (Bloco B)', () => {
     expect(tabMeusLabs).toHaveFocus();
   });
 
-  it('abre dropdowns de informações, mensagens, notificações e perfil e fecha com Escape', () => {
+  it('abre dropdowns de informações, notificações e perfil e fecha com Escape (sem botão de mensagens)', () => {
     renderShellWithPerfil('DOCENTE');
+
+    expect(screen.queryByRole('button', { name: /Mensagens/i })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Informações' }));
     expect(screen.getByRole('dialog', { name: /Informações do SERLabs/i })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mensagens' }));
-    expect(screen.getByRole('dialog', { name: /Mensagens internas/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Notificações' }));
     expect(screen.getByRole('dialog', { name: /Notificações/i })).toBeInTheDocument();
