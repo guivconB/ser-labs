@@ -1,4 +1,5 @@
 import * as equipamentoService from '../services/equipamentoServices.js';
+import { recordAuditLog } from '../services/auditLogService.js';
 
 function parseId(raw, label) {
   const id = Number(raw);
@@ -6,6 +7,12 @@ function parseId(raw, label) {
     return { error: `${label} inválido` };
   }
   return { id };
+}
+
+function getScopedUnidadeId(req) {
+  const unidadeId = req?.unidadeId ?? req?.user?.unidade_id;
+  const parsed = Number(unidadeId);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
 function handleServiceError(res, error, next) {
@@ -60,6 +67,21 @@ export async function createEquipamento(req, res, next) {
       req.user,
       req.unidadeId ?? null,
     );
+
+    await recordAuditLog({
+      unidadeId: getScopedUnidadeId(req),
+      usuarioId: Number(req.user.id),
+      perfil: req.user.perfil,
+      acao: 'CREATE_EQUIPAMENTO',
+      entidade: 'equipamentos',
+      entidadeId: data.id,
+      detalhes: {
+        laboratorio_id: parsed.id,
+        quantidade: data.quantidade,
+        estado: data.estado,
+      },
+    });
+
     return res.status(201).json({
       message: 'Equipamento cadastrado com sucesso',
       data,
@@ -80,6 +102,21 @@ export async function updateEquipamento(req, res, next) {
       req.user,
       req.unidadeId ?? null,
     );
+
+    await recordAuditLog({
+      unidadeId: getScopedUnidadeId(req),
+      usuarioId: Number(req.user.id),
+      perfil: req.user.perfil,
+      acao: 'UPDATE_EQUIPAMENTO',
+      entidade: 'equipamentos',
+      entidadeId: parsed.id,
+      detalhes: {
+        laboratorio_id: data.laboratorio_id,
+        quantidade: data.quantidade,
+        estado: data.estado,
+      },
+    });
+
     return res.status(200).json({
       message: 'Equipamento atualizado com sucesso',
       data,
@@ -99,6 +136,17 @@ export async function deleteEquipamento(req, res, next) {
       req.user,
       req.unidadeId ?? null,
     );
+
+    await recordAuditLog({
+      unidadeId: getScopedUnidadeId(req),
+      usuarioId: Number(req.user.id),
+      perfil: req.user.perfil,
+      acao: 'DELETE_EQUIPAMENTO',
+      entidade: 'equipamentos',
+      entidadeId: parsed.id,
+      detalhes: { inativado: Boolean(result?.inativado) },
+    });
+
     return res.status(200).json(result);
   } catch (error) {
     return handleServiceError(res, error, next);

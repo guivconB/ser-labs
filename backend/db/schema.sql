@@ -396,12 +396,14 @@ SELECT id, unidade_id, perfil, area_id, TRUE, TRUE
 FROM usuarios
 WHERE email = 'coordenacao@serlabs.edu.br';
 
--- Trilha de auditoria para ações administrativas críticas (Tarefa #23)
+-- Trilha de auditoria e histórico de atividades do sistema (Tarefas #23, #37 e #40)
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   unidade_id INT UNSIGNED NULL,
   usuario_id INT UNSIGNED NULL,
+  perfil VARCHAR(20) NULL,
   acao VARCHAR(60) NOT NULL,
+  resultado ENUM('SUCESSO','FALHA') NOT NULL DEFAULT 'SUCESSO',
   entidade VARCHAR(60) NOT NULL,
   entidade_id INT UNSIGNED NULL,
   detalhes JSON NULL,
@@ -410,6 +412,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   INDEX idx_audit_logs_entidade (entidade, entidade_id),
   INDEX idx_audit_logs_usuario (usuario_id, criado_em),
   INDEX idx_audit_logs_acao_data (acao, criado_em),
+  INDEX idx_audit_logs_resultado_data (resultado, criado_em),
   INDEX idx_audit_logs_entidade_data (entidade, criado_em),
   INDEX idx_audit_logs_criado_em (criado_em),
   CONSTRAINT fk_audit_logs_unidade FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON DELETE SET NULL,

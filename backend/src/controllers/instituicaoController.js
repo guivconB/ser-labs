@@ -60,8 +60,8 @@ export async function createInstituicao(req, res, next) {
     const instituicao = await instituicaoService.createInstituicao(data);
 
     await recordAuditLog({
+      req,
       unidadeId: req.unidadeId ?? req.user?.unidade_id ?? null,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'CREATE_INSTITUICAO',
       entidade: 'instituicoes',
       entidadeId: instituicao?.id ?? null,
@@ -102,8 +102,8 @@ export async function updateInstituicao(req, res, next) {
 
     const foiDesativada = Boolean(beforeInstituicao?.ativo) && instituicao.ativo === false;
     await recordAuditLog({
+      req,
       unidadeId: req.unidadeId ?? req.user?.unidade_id ?? null,
-      usuarioId: Number(req.user?.id) || null,
       acao: foiDesativada ? 'DEACTIVATE_INSTITUICAO' : 'UPDATE_INSTITUICAO',
       entidade: 'instituicoes',
       entidadeId: id,

@@ -4,6 +4,7 @@ import multer from 'multer';
 import {
   createUser,
   loginUser,
+  logoutUser,
   changeOwnPassword,
   updateOwnProfile,
   listUsers,
@@ -145,6 +146,24 @@ const router = express.Router();
  *         description: Email ou senha inválidos
  */
 router.post('/login', loginUser);
+
+/**
+ * @openapi
+ * /users/logout:
+ *   post:
+ *     summary: Registrar logout do usuário autenticado na trilha de atividades
+ *     description: Registra o encerramento da sessão no histórico de atividades (inclusive para contas com senha temporária pendente). O descarte do token JWT ocorre no cliente.
+ *     tags:
+ *       - Usuários
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Logout registrado com sucesso
+ *       '401':
+ *         description: Não autenticado
+ */
+router.post('/logout', authMiddlewareAllowPendingPassword, logoutUser);
 
 /**
  * @openapi

@@ -158,18 +158,33 @@ export async function createUser({
   };
 }
 
+function invalidCredentialsError(motivo, user = null) {
+  const error = new Error('Email ou senha inválidos');
+  error.auditContext = {
+    motivo,
+    usuarioId: user?.id ?? null,
+    perfil: user?.perfil ?? null,
+    unidadeId: user?.unidade_id ?? null,
+  };
+  return error;
+}
+
 export async function loginUser({ email, senha }) {
   const normalizedEmail = normalizeEmail(email);
   const user = await userModel.findByEmail(normalizedEmail);
 
-  if (!user || !user.ativo) {
-    throw new Error('Email ou senha inválidos');
+  if (!user) {
+    throw invalidCredentialsError('EMAIL_INEXISTENTE');
+  }
+
+  if (!user.ativo) {
+    throw invalidCredentialsError('CONTA_INATIVA', user);
   }
 
   const passwordMatch = await bcrypt.compare(senha, user.senha_hash);
 
   if (!passwordMatch) {
-    throw new Error('Email ou senha inválidos');
+    throw invalidCredentialsError('SENHA_INCORRETA', user);
   }
 
   if (!process.env.JWT_SECRET) {
@@ -360,13 +375,31 @@ function frontendUrl() {
   return (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
 }
 
-// Não devolve nada de propósito: quem chama responde igual exista ou não a conta,
-// para a rota não revelar quais emails estão cadastrados.
-export async function requestPasswordReset(email) {
+// A resposta é sempre undefined (exista ou não a conta), para não revelar quais emails
+// estão cadastrados. O callback opcional onAudit permite registrar na trilha interna sem expor na API.
+export async function requestPasswordReset(email, { onAudit } = {}) {
   const user = await userModel.findByEmail(normalizeEmail(email));
 
-  if (!user || !user.ativo) return;
-  if (await passwordResetModel.hasRecentToken(user.id, INTERVALO_ENTRE_PEDIDOS_SEG)) return;
+  if (!user || !user.ativo) {
+    onAudit?.({
+      enviado: false,
+      motivo: !user ? 'EMAIL_INEXISTENTE' : 'CONTA_INATIVA',
+      usuarioId: user?.id ?? null,
+      perfil: user?.perfil ?? null,
+      unidadeId: user?.unidade_id ?? null,
+    });
+    return;
+  }
+  if (await passwordResetModel.hasRecentToken(user.id, INTERVALO_ENTRE_PEDIDOS_SEG)) {
+    onAudit?.({
+      enviado: false,
+      motivo: 'INTERVALO_MINIMO',
+      usuarioId: user.id,
+      perfil: user.perfil ?? null,
+      unidadeId: user.unidade_id ?? null,
+    });
+    return;
+  }
 
   const token = randomBytes(32).toString('base64url');
   await passwordResetModel.createToken(user.id, hashToken(token), VALIDADE_DO_LINK_MIN);
@@ -379,6 +412,13 @@ export async function requestPasswordReset(email) {
       link: `${frontendUrl()}/redefinir-senha?token=${token}`,
       validadeMin: VALIDADE_DO_LINK_MIN,
     },
+  });
+
+  onAudit?.({
+    enviado: true,
+    usuarioId: user.id,
+    perfil: user.perfil ?? null,
+    unidadeId: user.unidade_id ?? null,
   });
 }
 
@@ -393,6 +433,12 @@ export async function resetPassword({ token, novaSenha }) {
   }
 
   dispararEmail({ para: user.email, tipo: 'senha-alterada', dados: { nome: user.nome } });
+
+  return {
+    usuarioId: user.id ?? null,
+    perfil: user.perfil ?? null,
+    unidadeId: user.unidade_id ?? null,
+  };
 }
 
 export async function importUsersFromCsv(buffer, { unidade_id } = {}) {

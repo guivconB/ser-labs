@@ -144,6 +144,7 @@ Em vez de manter dezenas de bancos/deploys separados (custo alto de manutenção
 | **#37** | ✅ **Completar a trilha de auditoria**                   | Backend + Front |  M   |    #23     | **(Concluído)** Auditadas as ações de edição de usuário (`UPDATE_USER`), unidades, instituições, vínculos, laboratórios e cancelamento de reservas (`CANCEL_RESERVATION`), sem dados pessoais em `detalhes`. Criada `GET /api/auditoria` (`ADMIN` e `COORDENACAO` da unidade, com filtros, paginação, ocultação de `ADMIN` e índices em `2026-12-03_audit_logs_indexes.sql`), permissão `VER_AUDITORIA`, aba **Auditoria** (`widgets/trilha-auditoria`), passo no Joyride, Swagger, testes e documentação. |
 | **#38** | ✅ **Zerar o `npm audit` do `verify`**                   | Infra           |  P   |     —      | **(Concluído)** Executado `npm audit fix` (sem `--force`) em `frontend/` e `backend/`, eliminando todas as vulnerabilidades críticas e altas (`cross-spawn`, `react-router`/`react-router-dom`, `ws`, além de `eslint`/`@eslint/config-array`). Restam apenas alertas `moderate` em dependências transitivas de desenvolvimento (`glob`/`minimatch` via `jest`, `nodemon` e `swagger-jsdoc`), abaixo do limiar `high` do `verify.mjs`. |
 | **#39** | ✅ **Completar o Swagger de `POST /api/turmas/import`**  | Backend         |  P   |    #18     | **(Concluído)** Documentados no OpenAPI de `backend/src/routes/turmaRoutes.js` o `requestBody` (`multipart/form-data`, campo `arquivo`, limite de 2 MB, colunas obrigatórias e opcionais com exemplo de CSV), a resposta de sucesso (`{ message, criados, erros }`) e os erros `400`, `401`, `403`, `413` e `500`. |
+| **#40** | ✅ **Histórico de atividades do sistema (log de cada ação)** | Banco + Back + Front |  G   | #35, #37 | **(Concluído na branch `feat/40-historico-atividades`)** Colunas `perfil` e `resultado` (`SUCESSO`/`FALHA`) e índice em `audit_logs` (`schema.sql` e migration `2026-12-03_audit_logs_historico_atividades.sql`). Inventário completo no `BACKLOG_BACKEND.md` (notificações lidas fora por ruído). Registro resiliente sem dado pessoal/senha em `detalhes` para login (sucesso/falha), `POST /api/users/logout`, senhas, `PUT /api/users/me`, criação de reservas, trocas, início/fim de aula, feedback, LGPD, exportações (CSV/PDF) e cadastros de equipamentos e turmas. Ampliação de `GET /api/auditoria` (`resultado`, `usuario_perfil`, `criado_em_local` no fuso da unidade, `entidade_codigo`) e novo `GET /api/auditoria/export` em CSV (`ADMIN` e `COORDENACAO` da unidade, ocultando `ADMIN`). Tela **Histórico de atividades** no frontend com `DataTable`, filtros, exportação CSV e visão por usuário agrupada por dia, `LGPD.md`, Swagger e testes (unidade, API, integração e frontend). |
 
 ---
 
@@ -159,11 +160,7 @@ Em vez de manter dezenas de bancos/deploys separados (custo alto de manutenção
 
 ## Parte 3 — O que falta e sugestão de divisão para o time
 
-As Frentes 1 a 6 estão entregues, exceto a #14 (validação externa) e a #22 (opcional). Para o que está em aberto, sem conflito de arquivos:
+As Frentes 1 a 7 estão entregues, restando apenas validações externas de produto e jurídico:
 
-- **Antes de produção (produto e jurídico):** **#14** (cores com a PO e textos de `/termos` e `/privacidade` com o jurídico). É o único bloqueio formal para produção.
-- **Pessoa 1 (backend e LGPD):** _(#35, #37 e #39 concluídas.)_
-- **Pessoa 2 (frontend):** **#36** (edição dos próprios dados em `/minha-conta`). _(#32 concluída.)_
-- **Pessoa 3 (limpeza e infra):** _(#33, #34 e #38 concluídas.)_
-- **Quando houver folga:** **#22** (Loading animado e peças de `shared/ui`).
+- **Antes de produção (produto e jurídico):** **#14** (cores com a PO e textos de `/termos` e `/privacidade` com o jurídico), além das decisões pendentes registradas em [`LGPD.md`](./LGPD.md) (prazo de retenção de `audit_logs` e eventual guarda de IP/navegador) e das decisões em aberto de Loading (Q-L1/Q-L2 em [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md)).
 - **Aguardando decisão:** reporte de avarias (stand-by).
