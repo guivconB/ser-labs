@@ -15,7 +15,9 @@ import { ModalFeedbackLab } from '@/features/feedback-aula';
 import { formatRelativeDate } from '@/shared/lib';
 import { Button } from '@/shared/ui/Button';
 import { Carousel } from '@/shared/ui/Carousel';
+import { DataTable } from '@/shared/ui/DataTable';
 import { Modal } from '@/shared/ui/Modal';
+import { SearchField } from '@/shared/ui/SearchField';
 import { useToast } from '@/shared/ui/Toast';
 import { AppShell, getTabsForPerfil } from '@/widgets/app-shell';
 import { CalendarioReservas } from '@/widgets/calendario-reservas';
@@ -266,19 +268,15 @@ export function PainelDocentePage() {
                     </div>
 
                     <div className="painel-docente__historico-controls">
-                      <div className="painel-docente__search-wrapper">
-                        <label htmlFor="busca-historico" className="sr-only">
-                          Buscar no histórico
-                        </label>
-                        <input
-                          id="busca-historico"
-                          type="search"
-                          className="painel-docente__search-input"
-                          placeholder="Buscar por disciplina, lab ou código..."
-                          value={buscaHistorico}
-                          onChange={(e) => setBuscaHistorico(e.target.value)}
-                        />
-                      </div>
+                      <SearchField
+                        id="busca-historico"
+                        label="Buscar no histórico"
+                        placeholder="Buscar por disciplina, lab ou código..."
+                        value={buscaHistorico}
+                        onChange={setBuscaHistorico}
+                        clearable={false}
+                        className="painel-docente__search-wrapper"
+                      />
 
                       <button
                         type="button"
@@ -342,36 +340,46 @@ export function PainelDocentePage() {
             title={`Detalhes do Histórico (${historicoFiltrado.length})`}
             footer={<Button onClick={() => setHistoricoListaAberto(false)}>Fechar</Button>}
           >
-            <div className="painel-docente__table-wrapper">
-              <table className="painel-docente__table">
-                <thead>
-                  <tr>
-                    <th scope="col">Código</th>
-                    <th scope="col">Laboratório</th>
-                    <th scope="col">Disciplina / Turma</th>
-                    <th scope="col">Data e Hora</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {historicoFiltrado.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <code>{item.codigo}</code>
-                      </td>
-                      <td>{item.laboratorio?.nome}</td>
-                      <td>
-                        {item.disciplina} ({item.periodo_turma})
-                      </td>
-                      <td>
-                        {formatRelativeDate(item.data)} · {item.hora_inicio}–{item.hora_fim}
-                      </td>
-                      <td>{getStatusLabel(item.status)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              ariaLabel="Detalhes do Histórico"
+              data={historicoFiltrado}
+              rowKey="id"
+              emptyTitle="Nenhum agendamento encontrado no histórico"
+              columns={[
+                {
+                  key: 'codigo',
+                  header: 'Código',
+                  sortable: true,
+                  render: (item) => <code>{item.codigo}</code>,
+                },
+                {
+                  key: 'laboratorio',
+                  header: 'Laboratório',
+                  sortable: true,
+                  sortValue: (item) => item.laboratorio?.nome ?? '',
+                  render: (item) => item.laboratorio?.nome ?? '—',
+                },
+                {
+                  key: 'disciplina',
+                  header: 'Disciplina / Turma',
+                  sortable: true,
+                  render: (item) => `${item.disciplina} (${item.periodo_turma})`,
+                },
+                {
+                  key: 'data',
+                  header: 'Data e Hora',
+                  sortable: true,
+                  render: (item) =>
+                    `${formatRelativeDate(item.data)} · ${item.hora_inicio}–${item.hora_fim}`,
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  sortable: true,
+                  render: (item) => getStatusLabel(item.status),
+                },
+              ]}
+            />
           </Modal>
 
           {/* Modal Completo de Detalhes da Reserva com Cancelamento */}

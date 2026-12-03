@@ -41,7 +41,7 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | :---------------------------------------------: | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Intro                                           | `Pag_Intro Button` 92:273                                                                                                                                   | Público                                   |                       ✅                        | ✅ Feita (PR #50)                                                                                                                        | —                                                                                                                                     | Feita (PR #50)                                                          |
 | Login / Registro / Esqueci a senha              | 92:289, 110:133, 113:135, 113:160                                                                                                                           | Público                                   |                       ✅                        | ✅ Login, primeiro acesso (`/trocar-senha`), esqueci e redefinir senha (PR #81); o registro público foi removido                         | ✅ `POST /api/users/login`, `/esqueci-senha` e `/redefinir-senha` (PR #62)                                                            | Concluído                                                               |
-| **Loading**                                     | `Pag_Loading` 98:358                                                                                                                                        | Todos                                     |                🟡 sem keyframes                 | Não existe (`Logo.jsx` tem as 7 esferas em `<circle>`)                                                                                   | —                                                                                                                                     | Seção 3.1                                                               |
+| **Loading**                                     | `Pag_Loading` 98:358                                                                                                                                        | Todos                                     |                🟡 sem keyframes                 | ✅ `shared/ui/LoadingScreen` (animação CSS nível 2, `prefers-reduced-motion`, atraso mínimo 300 ms, `Suspense`/lazy e restauração de sessão) | —                                                                                                                                     | Concluído (tarefa #22, seção 3.1)                                       |
 | Painel do Docente                               | `Pag_Principal` 98:378, 263:863, 300:1583, 263:1499                                                                                                         | Docente                                   |                       ✅                        | ✅ Pronto (PR #41, ajustes no PR #46)                                                                                                    | `GET /api/reservations/mine` na `develop`                                                                                             | Concluído (blocos B e C; aula e feedback no PR #78)                     |
 | **Wizard Agendar Lab** (4 passos + confirmação) | 195:212, 201:723, 201:923, 217:337, 235:160, 314:588, 306:1835, 457:1578, `Frame 88` 455:226, peças 339:442, 339:553, 201:554, 314:118                      | Docente                                   |  🟡 sem PAP, sem confirmação, sem multi-datas   | ✅ Implementado (W1–W9, PR #59) e ligado ao backend real                                                                                 | `POST /api/reservations` na `develop` (PR #14); `GET /api/areas` e `/api/laboratorios` (PR #10); erros tratados centralmente (PR #56) | Concluído (seção 3.2)                                                   |
 | **Começar / Finalizar aula**                    | 263:235 (Começar), 263:1175 (Finalizar), 263:1499 (Começar em verde)                                                                                        | Docente                                   |                       ✅                        | ✅ Integrado com backend real e mock                                                                                                     | `POST /api/reserva-blocos/:id/inicio` e `/fim` prontos                                                                                | Concluído (seção 3.3)                                                   |
@@ -68,9 +68,9 @@ Legenda do Figma: ✅ completo · 🟡 parcial · 🧱 wireframe · ❌ não exi
 
 ## 2. Componentes compartilhados (`shared/ui`)
 
-**Já existe em `frontend/src/shared/ui`** (11/11/2026): `Button` com variantes (U1), `Modal` (U3), `ConfirmDialog` (U4), `Toast` + `useToast` (U8), `TextArea` (U10), `SegmentedControl` (U6), `State` com `EmptyState`/`ErrorState` (U9), `Card`, `Carousel`, `Field` (`TextField`, `SelectField`), `SectionHeader`, `Logo`, `Switch` (U16), `TimeRangePicker` (U13, com suporte a múltiplos turnos e rolagem de roda), `Stepper` (U5), `Calendar` (U12) e `FileUpload` (U17, com drag and drop acessível).
+**Já existe em `frontend/src/shared/ui`**: `Button` com variantes (U1), `Icon` + `IconButton` (U2), `Modal` (U3), `ConfirmDialog` (U4), `Stepper` (U5), `SegmentedControl` (U6), `Badge` (U7), `Toast` + `useToast` (U8), `State` com `EmptyState`/`ErrorState`/`LoadingState` (U9), `TextArea` (U10), `SearchField` (U11), `Calendar` (U12), `TimeRangePicker` (U13), `DataTable` (U14), `Menu`/`Popover` (U15), `Switch` (U16), `FileUpload` (U17), `LoadingScreen` (L1–L4), `Card`, `Carousel`, `Field` (`TextField`, `SelectField`), `SectionHeader`, `Logo`, `Footer` e `AccessibilityWidget`.
 
-**Falta:** U2, U7, U11, U14 e U15.
+**Falta:** nenhum componente base da lista U1–U17.
 
 **O que o Figma mostra:** a página **Componentes** (1:3) tem só as 4 cores e um retângulo "Botão"; não há componentes reutilizáveis lá. O conteúdo de verdade do design system está no frame **`A4 - 1` (332:139)** da página Design System: botões em 3 estilos (preenchido, contorno, texto) × 4 estados (padrão, desabilitado, hover, pressionado), com e sem ícone, botões-ícone quadrados, switch on/off, select e input. **O arquivo não tem variáveis** (`get_variable_defs` volta vazio): as cores precisam ser lidas camada por camada.
 
@@ -122,18 +122,21 @@ Cada componente abaixo deve ser criado **uma vez**, pela subtask indicada. Quem 
 
 Em todos: respeitar `prefers-reduced-motion` (mostrar o símbolo parado com texto "Carregando…"), `role="status"` e texto acessível.
 
-**Regras:** nenhuma de negócio. Não deve aparecer por menos de ~300 ms (evita piscar) — confirmar em Q-L1.
+**Decisões padrão adotadas na tarefa #22** _(validação final da PO pendente em Q-L1 e Q-L2; facilmente ajustável via `DEFAULT_LOADING_DELAY_MS` e variáveis CSS `--loading-duration` / `--loading-orbit-*`)_:
+
+- **Q-L1 (quando aparece e atraso mínimo):** aparece na restauração de sessão no `app/` e como `fallback` do `Suspense` no carregamento lazy das páginas, com atraso mínimo de **300 ms** (`useDelayedVisibility`) para evitar piscar em transições rápidas.
+- **Q-L2 (nível de animação):** **nível 2** — as 7 esferas do símbolo são animadas individualmente só em CSS (`transform` e `opacity`), com órbita curta e atraso escalonado, sem biblioteca de animação. Com `prefers-reduced-motion`, exibe o símbolo parado e o texto `"Carregando…"` visível.
 
 **Dados mockados:** nenhum. **Endpoint:** nenhum.
 
-**Imagens:** `logo-simbolo.svg`, `bolhas-esquerda.svg`, `bolhas-direita.svg` (já baixadas, já estão em `frontend/src/shared/assets/brand/`).
+**Imagens:** `logo-simbolo.svg` (geometria das 7 esferas reproduzida em `<circle>` inline), `bolhas-esquerda.svg`, `bolhas-direita.svg` (em `frontend/src/shared/assets/brand/`).
 
-| #   | Subtask                                 | Entrega                                                                                                       | Tam. |          Depende de           |
-| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- | :--: | :---------------------------: |
-| L1  | `LoadingScreen` estático em `shared/ui` | Fundo, bolhas e símbolo nas posições do 98:358, `role="status"`                                               |  P   | imagens da Intro na `develop` |
-| L2  | Animação das esferas (nível escolhido)  | Keyframes CSS por esfera + modo `prefers-reduced-motion`                                                      | P–M  |           L1, Q-L2            |
-| L3  | Ligar o Loading ao app                  | Usar como `fallback` do `Suspense`/lazy das páginas e enquanto a sessão é lida; atraso mínimo para não piscar |  P   |           L1, Q-L1            |
-| L4  | Testes                                  | Renderiza com `role="status"`; sem animação quando `prefers-reduced-motion`                                   |  P   |              L2               |
+| #   | Subtask                                    | Entrega                                                                                                       | Tam. |          Depende de           |
+| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | :--: | :---------------------------: |
+| L1  | ✅ `LoadingScreen` estático em `shared/ui` | Fundo, bolhas e símbolo nas posições do 98:358, responsivo, `role="status"` e `aria-live="polite"`            |  P   | imagens da Intro na `develop` |
+| L2  | ✅ Animação das esferas (nível 2 em CSS)   | Keyframes CSS por esfera (`transform`/`opacity`) + modo `prefers-reduced-motion` com texto visível            | P–M  |           L1, Q-L2            |
+| L3  | ✅ Ligar o Loading ao app                  | `React.lazy` + `Suspense` nas páginas, restauração de sessão no `app/` e atraso mínimo de 300 ms              |  P   |           L1, Q-L1            |
+| L4  | ✅ Testes                                  | `LoadingScreen.test.jsx` e `App.test.jsx`: `role="status"`, `prefers-reduced-motion`, timer de 300 ms e lazy  |  P   |              L2               |
 
 ---
 
@@ -591,7 +594,7 @@ atualizarMeuPerfil(dados) PUT /api/users/:id   ⚠️ hoje só a Coordenação p
 | O1  | **Busca expansível do Histórico**: lupa vira campo de texto             | `Frame 241` 358:127; aberta em 263:863, 300:1583, 263:1175                       | Já é parte do **C4**; usar o `SearchField` (U11)          |  —   |    U11     |
 | O2  | **Toggle de visualização** "cards × calendário" sob "Meus Laboratórios" | 98:378, 263:235, 263:1175; ícones em 332:392 e 332:393                           | **Feito como aba Calendário** (PR #84), e não como toggle |  M   | Q-O1, U12  |
 | O3  | **Página 404** de verdade (hoje é um `<h1>` inline no `App.jsx`)        | ✅ Feito (PR `feat/gestao-turmas`): página com logo, texto e botão para o início | P                                                         |  —   |
-| O4  | **Ilustração dos cards por área** (Saúde × Tecnologia)                  | `Frame 68` 166:461, `Frame 69` 166:456                                           | Imagens no `ReservaCard` (C1)                             |  P   |     C1     |
+| O4  | **Ilustração dos cards por área** (Saúde × Tecnologia)                  | `Frame 68` 166:461, `Frame 69` 166:456                                           | Espaço preparado no `ReservaCard` (`areaIllustrations.js` + `.reserva-card__illustration`); aguardando assets em `shared/assets/` |  P   |     C1     |
 | O5  | **Rota sem permissão** (403): hoje o `ProtectedRoute` redireciona       | ✅ Feito (PR `feat/gestao-turmas`): mensagem amigável com botão para o painel    | P                                                         |  —   |
 
 ---
@@ -730,8 +733,8 @@ Nada aqui foi decidido. Cada item depende de produto ou de desenho.
 
 **Loading**
 
-- **Q-L1.** Quando a tela de Loading aparece: só ao abrir o app, entre o login e o painel, ou em toda troca de página?
-- **Q-L2.** Qual nível de animação (1, 2 ou 3)? Quem desenhou tem vídeo/GIF do movimento?
+- **Q-L1.** _(Padrão implementado na #22; aguardando validação da PO)_ Quando a tela de Loading aparece: implementado na restauração da sessão e como `fallback` do carregamento lazy das páginas, com atraso mínimo de **300 ms** (`DEFAULT_LOADING_DELAY_MS`) para não piscar. Confirmar com a PO se o gatilho e o atraso atendem.
+- **Q-L2.** _(Padrão implementado na #22; aguardando validação da PO)_ Qual nível de animação (1, 2 ou 3)? Implementado no **nível 2** (cada uma das 7 esferas com órbita curta e atraso escalonado só em CSS, `transform` e `opacity`, sem biblioteca externa). Confirmar com a PO/design se há ajuste desejado no ritmo.
 
 **Wizard**
 

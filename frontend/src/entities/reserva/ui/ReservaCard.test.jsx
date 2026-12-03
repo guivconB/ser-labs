@@ -261,4 +261,22 @@ describe('ReservaCard (Bloco C1)', () => {
       expect(screen.queryByRole('button', { name: 'Finalizar aula' })).not.toBeInTheDocument();
     });
   });
+
+  describe('Ilustração por área (O4)', () => {
+    it('não renderiza ilustração quando não há asset registrado', () => {
+      const { container } = render(<ReservaCard reserva={RESERVA_EXEMPLO} />);
+      expect(container.querySelector('.reserva-card__illustration')).not.toBeInTheDocument();
+    });
+
+    it('renderiza espaço decorativo quando ilustracaoSrc é fornecido', () => {
+      const { container } = render(
+        <ReservaCard reserva={RESERVA_EXEMPLO} ilustracaoSrc="/assets/saude.svg" />,
+      );
+      const slot = container.querySelector('.reserva-card__illustration');
+      expect(slot).toBeInTheDocument();
+      expect(slot).toHaveAttribute('aria-hidden', 'true');
+      expect(slot.querySelector('img')).toHaveAttribute('src', '/assets/saude.svg');
+      expect(slot.querySelector('img')).toHaveAttribute('alt', '');
+    });
+  });
 });

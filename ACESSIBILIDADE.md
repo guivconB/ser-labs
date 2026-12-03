@@ -30,7 +30,9 @@ O widget oficial do governo está no `frontend/index.html`: os elementos `vw`, `
 
 - **Pular para o conteúdo:** nas telas com cabeçalho (`AppShell`), o primeiro item ao apertar `Tab` é o link "pular para o conteúdo" (`.skip-link`), que leva ao `<main id="main-content">`.
 - **Abas do painel** (`role="tablist"`): `←` e `→` trocam de aba, e `Home` e `End` vão para a primeira e a última.
-- **Menus e diálogos do cabeçalho** têm `aria-haspopup`, e os cabeçalhos das tabelas usam `scope="col"`.
+- **Menus e diálogos do cabeçalho** (`shared/ui/Menu` e `Popover`) têm `aria-haspopup`, `aria-expanded`, navegação por setas (`↑`, `↓`, `Home`, `End`), foco preso (`Tab`/`Shift+Tab`), fechamento com `Esc` e retorno de foco ao gatilho; os cabeçalhos das tabelas (`shared/ui/DataTable`) usam `scope="col"` e `aria-sort`.
+- **Botões apenas de ícone** (`shared/ui/IconButton`) exigem `aria-label` (com aviso em desenvolvimento quando omitido); campos de busca (`shared/ui/SearchField`) mantêm `<label>` vinculado e suportam `Esc` para limpar/fechar sem perder foco.
+- **Tela de carregamento** (`shared/ui/LoadingScreen`) expõe `role="status"` e `aria-live="polite"`, e em `prefers-reduced-motion` desativa as animações das esferas e mantém o texto `"Carregando…"` visível.
 - **Foco visível:** os campos de busca das páginas de gestão mostram o contorno de foco do teclado (`:focus-visible`).
 
 ---
@@ -49,4 +51,5 @@ O widget oficial do governo está no `frontend/index.html`: os elementos `vw`, `
 
 - `AccessibilityWidget.test.jsx` cobre o menu.
 - `AppShell.test.jsx` e `tabsConfig.test.js` cobrem o link de pular, as abas e a navegação por teclado.
+- `LoadingScreen.test.jsx`, `IconButton.test.jsx`, `SearchField.test.jsx`, `DataTable.test.jsx` e `Menu.test.jsx` cobrem `role="status"`, `prefers-reduced-motion`, `aria-label`, navegação por setas, foco preso e retorno do foco.
 - O jsdom não reproduz perda de foco nem o VLibras: confira os dois **no navegador**.

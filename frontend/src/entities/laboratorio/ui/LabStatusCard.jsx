@@ -1,3 +1,4 @@
+import { Badge } from '@/shared/ui/Badge';
 import { AREA_LABEL } from '../model/areas.js';
 import './LabStatusCard.css';
 
@@ -5,6 +6,12 @@ const SITUACAO_LABEL = Object.freeze({
   EM_AULA: 'Em aula',
   LIVRE: 'Livre',
   EM_MANUTENCAO: 'Em manutenção',
+});
+
+const SITUACAO_TONE = Object.freeze({
+  EM_AULA: 'danger',
+  LIVRE: 'success',
+  EM_MANUTENCAO: 'warning',
 });
 
 function Detalhes({ status }) {
@@ -50,10 +57,13 @@ export function LabStatusCard({ laboratorio }) {
         <span className="lab-status-card__area">
           {AREA_LABEL[laboratorio.area_codigo] ?? laboratorio.area_codigo}
         </span>
-        <span className="lab-status-card__badge">
-          {situacao === 'EM_AULA' && <span className="lab-status-card__dot" aria-hidden="true" />}
+        <Badge
+          tone={SITUACAO_TONE[situacao] ?? 'neutral'}
+          dot={situacao === 'EM_AULA'}
+          className="lab-status-card__badge"
+        >
           {SITUACAO_LABEL[situacao]}
-        </span>
+        </Badge>
       </header>
 
       <h3 className="lab-status-card__name">{laboratorio.nome}</h3>

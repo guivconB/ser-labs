@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PERFIL_LABEL, PERMISSOES, hasPermission, useSession } from '@/entities/user';
 import { ROUTES } from '@/shared/config/routes.js';
+import { IconButton } from '@/shared/ui/IconButton';
+import { Menu, Popover } from '@/shared/ui/Menu';
 import { useTrocas } from '../model/useTrocas.js';
 import { useNotificacoes } from '../model/useNotificacoes.js';
 import { NotificacoesLista } from './NotificacoesLista.jsx';
@@ -18,7 +20,6 @@ export function HeaderActions() {
   const { user, signOut, switchUnit } = useSession();
   const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState(null); // 'info' | 'mensagens' | 'notificacoes' | 'perfil' | null
-  const containerRef = useRef(null);
   // Pedidos de troca de horário entram no sino do Docente (a API de trocas é só dele)
   const ehDocente = user?.perfil === 'DOCENTE';
   const unidades = Array.isArray(user?.unidades) ? user.unidades : [];
@@ -30,12 +31,12 @@ export function HeaderActions() {
   const trocas = useTrocas(ehDocente, activeUnit?.id);
   const notificacoes = useNotificacoes(Boolean(user), activeUnit?.id);
 
-  const toggleMenu = (menuName) => {
-    if (menuName === 'notificacoes' && openMenu !== 'notificacoes') {
+  const handleMenuChange = (menuName, nextOpen) => {
+    if (menuName === 'notificacoes' && nextOpen) {
       if (ehDocente) trocas.recarregar();
       notificacoes.recarregar();
     }
-    setOpenMenu((prev) => (prev === menuName ? null : menuName));
+    setOpenMenu(nextOpen ? menuName : null);
   };
 
   async function handleSelecionarNotificacao(item) {
@@ -47,29 +48,6 @@ export function HeaderActions() {
       navigate(item.link);
     }
   }
-
-  useEffect(() => {
-    if (!openMenu) return undefined;
-
-    function handleClickOutside(event) {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpenMenu(null);
-      }
-    }
-
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        setOpenMenu(null);
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [openMenu]);
 
   if (!user) return null;
 
@@ -91,8 +69,15 @@ export function HeaderActions() {
         ? `Notificações (${totalNotificacoesBadge} não ${totalNotificacoesBadge === 1 ? 'lida' : 'lidas'})`
         : 'Notificações';
 
+  const profileMenuItems = [
+    ...(canVerConfiguracoes
+      ? [{ id: 'configuracoes', label: 'Configurações', onSelect: abrirMinhaConta }]
+      : []),
+    { id: 'sair', label: 'Sair da conta', danger: true, onSelect: signOut },
+  ];
+
   return (
-    <div className="app-shell__actions" ref={containerRef}>
+    <div className="app-shell__actions">
       {/* Seletor ou Indicador de Unidade */}
       {unidades.length > 1 ? (
         <div className="app-shell__unit-wrapper" data-tour="header-unidade">
@@ -124,191 +109,126 @@ export function HeaderActions() {
       ) : null}
 
       {/* Ícone de Informações */}
-      <div className="app-shell__action-wrapper">
-        <button
-          type="button"
-          className="app-shell__icon-btn"
-          aria-label="Informações"
-          aria-expanded={openMenu === 'info'}
-          aria-haspopup="dialog"
-          onClick={() => toggleMenu('info')}
-          title="Informações do sistema"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12.01" y2="8" />
-          </svg>
-        </button>
-
-        {openMenu === 'info' && (
-          <div className="app-shell__dropdown" role="dialog" aria-label="Informações do SERLabs">
-            <h3 className="app-shell__dropdown-title">Sobre os Agendamentos</h3>
-            <p className="app-shell__dropdown-text">
-              Antecedência mínima de <strong>72 horas</strong>. Na <strong>Saúde</strong>, máxima de{' '}
-              <strong>15 dias</strong>; em <strong>Tecnologia</strong> não há limite máximo.
-            </p>
-          </div>
+      <Popover
+        className="app-shell__action-wrapper"
+        panelClassName="app-shell__dropdown"
+        open={openMenu === 'info'}
+        onOpenChange={(nextOpen) => handleMenuChange('info', nextOpen)}
+        ariaLabel="Informações do SERLabs"
+        trigger={({ triggerProps }) => (
+          <IconButton
+            {...triggerProps}
+            icon="info"
+            className="app-shell__icon-btn"
+            aria-label="Informações"
+            title="Informações do sistema"
+          />
         )}
-      </div>
+      >
+        <h3 className="app-shell__dropdown-title">Sobre os Agendamentos</h3>
+        <p className="app-shell__dropdown-text">
+          Antecedência mínima de <strong>72 horas</strong>. Na <strong>Saúde</strong>, máxima de{' '}
+          <strong>15 dias</strong>; em <strong>Tecnologia</strong> não há limite máximo.
+        </p>
+      </Popover>
 
       {/* Ícone de Mensagens Internas */}
       {canVerMensagens && (
-        <div className="app-shell__action-wrapper">
-          <button
-            type="button"
-            className="app-shell__icon-btn"
-            aria-label="Mensagens"
-            aria-expanded={openMenu === 'mensagens'}
-            aria-haspopup="dialog"
-            onClick={() => toggleMenu('mensagens')}
-            title="Mensagens internas"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            </svg>
-          </button>
-
-          {openMenu === 'mensagens' && (
-            <div className="app-shell__dropdown" role="dialog" aria-label="Mensagens internas">
-              <h3 className="app-shell__dropdown-title">Mensagens internas</h3>
-              <p className="app-shell__dropdown-text">
-                Nenhuma mensagem no momento. Em breve você poderá conversar diretamente com a equipe
-                técnica por aqui.
-              </p>
-            </div>
+        <Popover
+          className="app-shell__action-wrapper"
+          panelClassName="app-shell__dropdown"
+          open={openMenu === 'mensagens'}
+          onOpenChange={(nextOpen) => handleMenuChange('mensagens', nextOpen)}
+          ariaLabel="Mensagens internas"
+          trigger={({ triggerProps }) => (
+            <IconButton
+              {...triggerProps}
+              icon="chat"
+              className="app-shell__icon-btn"
+              aria-label="Mensagens"
+              title="Mensagens internas"
+            />
           )}
-        </div>
+        >
+          <h3 className="app-shell__dropdown-title">Mensagens internas</h3>
+          <p className="app-shell__dropdown-text">
+            Nenhuma mensagem no momento. Em breve você poderá conversar diretamente com a equipe
+            técnica por aqui.
+          </p>
+        </Popover>
       )}
 
       {/* Ícone de Notificações */}
       {canVerNotificacoes && (
-        <div className="app-shell__action-wrapper">
-          <button
-            type="button"
-            data-tour="notificacoes-sino"
-            className="app-shell__icon-btn"
-            aria-label={bellAriaLabel}
-            aria-expanded={openMenu === 'notificacoes'}
-            aria-haspopup="dialog"
-            onClick={() => toggleMenu('notificacoes')}
-            title="Notificações"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-            {totalNotificacoesBadge > 0 && (
-              <span className="app-shell__badge" aria-hidden="true">
-                {totalNotificacoesBadge > 9 ? '9+' : totalNotificacoesBadge}
-              </span>
-            )}
-          </button>
-
-          {openMenu === 'notificacoes' && (
-            <div
-              className={`app-shell__dropdown${ehDocente ? ' app-shell__dropdown--trocas' : ''}`}
-              role="dialog"
-              aria-label="Notificações"
-            >
-              <h3 className="app-shell__dropdown-title">Notificações</h3>
-              {ehDocente && <TrocasNotificacoes trocas={trocas} />}
-              <NotificacoesLista
-                notificacoes={notificacoes.notificacoes}
-                carregando={notificacoes.carregando}
-                erro={notificacoes.erro}
-                naoLidas={notificacoes.naoLidas}
-                onRecarregar={notificacoes.recarregar}
-                onSelecionar={handleSelecionarNotificacao}
-                onMarcarTodas={notificacoes.marcarTodasComoLidas}
-              />
-            </div>
+        <Popover
+          className="app-shell__action-wrapper"
+          panelClassName={`app-shell__dropdown${ehDocente ? ' app-shell__dropdown--trocas' : ''}`}
+          open={openMenu === 'notificacoes'}
+          onOpenChange={(nextOpen) => handleMenuChange('notificacoes', nextOpen)}
+          ariaLabel="Notificações"
+          trigger={({ triggerProps }) => (
+            <IconButton
+              {...triggerProps}
+              icon="bell"
+              data-tour="notificacoes-sino"
+              className="app-shell__icon-btn"
+              aria-label={bellAriaLabel}
+              title="Notificações"
+              badge={
+                totalNotificacoesBadge > 0
+                  ? totalNotificacoesBadge > 9
+                    ? '9+'
+                    : totalNotificacoesBadge
+                  : undefined
+              }
+            />
           )}
-        </div>
+        >
+          <h3 className="app-shell__dropdown-title">Notificações</h3>
+          {ehDocente && <TrocasNotificacoes trocas={trocas} />}
+          <NotificacoesLista
+            notificacoes={notificacoes.notificacoes}
+            carregando={notificacoes.carregando}
+            erro={notificacoes.erro}
+            naoLidas={notificacoes.naoLidas}
+            onRecarregar={notificacoes.recarregar}
+            onSelecionar={handleSelecionarNotificacao}
+            onMarcarTodas={notificacoes.marcarTodasComoLidas}
+          />
+        </Popover>
       )}
 
       {/* Menu do Perfil */}
-      <div className="app-shell__action-wrapper">
-        <button
-          type="button"
-          className="app-shell__profile-btn"
-          aria-label="Menu do perfil"
-          aria-expanded={openMenu === 'perfil'}
-          aria-haspopup="menu"
-          onClick={() => toggleMenu('perfil')}
-        >
-          <span className="app-shell__avatar" aria-hidden="true">
-            {getInitials(user.nome)}
-          </span>
-          <span className="app-shell__profile-info">
-            <span className="app-shell__profile-name">{user.nome}</span>
-            <span className="app-shell__profile-role">{perfilLabel}</span>
-          </span>
-        </button>
-
-        {openMenu === 'perfil' && (
-          <div
-            className="app-shell__dropdown app-shell__dropdown--profile"
-            role="menu"
-            aria-label="Opções do perfil"
+      <Menu
+        className="app-shell__action-wrapper"
+        panelClassName="app-shell__dropdown app-shell__dropdown--profile"
+        open={openMenu === 'perfil'}
+        onOpenChange={(nextOpen) => handleMenuChange('perfil', nextOpen)}
+        ariaLabel="Opções do perfil"
+        header={
+          <>
+            <strong>{user.nome}</strong>
+            <span>{perfilLabel}</span>
+          </>
+        }
+        items={profileMenuItems}
+        trigger={({ triggerProps }) => (
+          <button
+            type="button"
+            className="app-shell__profile-btn"
+            aria-label="Menu do perfil"
+            {...triggerProps}
           >
-            <div className="app-shell__dropdown-header">
-              <strong>{user.nome}</strong>
-              <span>{perfilLabel}</span>
-            </div>
-
-            {canVerConfiguracoes && (
-              <button
-                type="button"
-                role="menuitem"
-                className="app-shell__menu-item"
-                onClick={abrirMinhaConta}
-              >
-                Configurações
-              </button>
-            )}
-
-            <button
-              type="button"
-              role="menuitem"
-              className="app-shell__menu-item app-shell__menu-item--danger"
-              onClick={signOut}
-            >
-              Sair da conta
-            </button>
-          </div>
+            <span className="app-shell__avatar" aria-hidden="true">
+              {getInitials(user.nome)}
+            </span>
+            <span className="app-shell__profile-info">
+              <span className="app-shell__profile-name">{user.nome}</span>
+              <span className="app-shell__profile-role">{perfilLabel}</span>
+            </span>
+          </button>
         )}
-      </div>
+      />
     </div>
   );
 }

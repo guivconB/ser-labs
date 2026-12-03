@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatRelativeDate } from '@/shared/lib';
+import { Badge } from '@/shared/ui/Badge';
+import { getAreaIllustration } from '../model/areaIllustrations.js';
 import { getAreaLabel, getStatusLabel, getStatusModifier } from '../model/labels.js';
 import './ReservaCard.css';
+
+const STATUS_BADGE_TONE = Object.freeze({
+  APROVADA: 'success',
+  PENDENTE: 'warning',
+  REJEITADA: 'danger',
+  CANCELADA: 'neutral',
+});
 
 async function copyToClipboard(text) {
   if (navigator.clipboard?.writeText) {
@@ -34,6 +43,7 @@ async function copyToClipboard(text) {
 export function ReservaCard({
   reserva,
   variant = 'proxima',
+  ilustracaoSrc,
   onVerDetalhes,
   onComecarAula,
   onFinalizarAula,
@@ -46,8 +56,11 @@ export function ReservaCard({
 
   const areaCodigo = reserva.laboratorio?.area_codigo;
   const areaNome = getAreaLabel(areaCodigo);
+  const areaTone = areaCodigo === 'SAUDE' ? 'saude' : areaCodigo === 'TI' ? 'ti' : 'neutral';
   const statusLabel = getStatusLabel(reserva.status);
+  const statusTone = STATUS_BADGE_TONE[reserva.status] ?? 'neutral';
   const statusClass = `reserva-card__status--${getStatusModifier(reserva.status)}`;
+  const illustration = ilustracaoSrc ?? getAreaIllustration(areaCodigo);
   const dataRelativa = formatRelativeDate(reserva.data);
   const isHoje = dataRelativa === 'Hoje';
   const podeGerenciarAula =
@@ -70,13 +83,21 @@ export function ReservaCard({
         'reserva-card',
         `reserva-card--${variant}`,
         areaCodigo ? `reserva-card--area-${areaCodigo.toLowerCase()}` : null,
+        illustration ? 'reserva-card--with-illustration' : null,
       ]
         .filter(Boolean)
         .join(' ')}
       aria-label={`Reserva ${reserva.disciplina} em ${reserva.laboratorio?.nome}`}
     >
+      {illustration && (
+        <div className="reserva-card__illustration" aria-hidden="true">
+          <img src={illustration} alt="" />
+        </div>
+      )}
+
       <header className="reserva-card__header">
-        <span
+        <Badge
+          tone={areaTone}
           className={[
             'reserva-card__area-chip',
             areaCodigo === 'SAUDE' && 'reserva-card__area-chip--saude',
@@ -86,9 +107,11 @@ export function ReservaCard({
             .join(' ')}
         >
           {areaNome}
-        </span>
+        </Badge>
 
-        <span className={`reserva-card__status ${statusClass}`}>{statusLabel}</span>
+        <Badge tone={statusTone} className={`reserva-card__status ${statusClass}`}>
+          {statusLabel}
+        </Badge>
       </header>
 
       <div className="reserva-card__lab-section">
