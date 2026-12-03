@@ -23,11 +23,15 @@ O objetivo principal é gerenciar a ocupação de laboratórios através de um s
   - Fluxo de aprovação (Coordenadores e Técnicos).
   - Inventário manual e descritivo das salas.
   - Painel ao vivo para Técnicos e Coordenação acompanharem todos os laboratórios (em aula ou livres).
+  - Troca de horário entre Docentes, notificações internas no sino do header e calendário de reservas.
+  - Várias instituições e unidades (campi) no mesmo sistema, cada unidade com o seu fuso horário.
+  - Tutoriais guiados por perfil, LGPD (consentimento e direitos do titular) e acessibilidade com VLibras.
   - _(Backlog, a confirmar com a equipe de inventário)_ Reporte de avarias, sem QR Code.
 
 - **Fora do Escopo:**
   - Acesso de alunos (o aluno não usa o sistema).
   - Leitura de QR Code.
+  - Mensagens internas (chat) e Metas do Docente (removidos em 25/11/2026).
   - Varredura automática de rede (ex: GLPI).
   - Aplicativo mobile nativo.
   - Clínicas externas de atendimento ao público.
@@ -64,7 +68,8 @@ Todos os perfis têm configurações e notificações.
 
 1. **Docente:** Solicita agendamentos de laboratório e vê o próprio histórico. Não possui permissão de aprovação.
 2. **Técnico de Laboratório:** Acompanha todos os laboratórios no painel ao vivo, avalia e aprova/rejeita reservas baseado no setup e alimenta manualmente os inventários.
-3. **Coordenação:** Tem **todos os privilégios do Técnico** e, além disso, extrai relatórios gerenciais de ocupação e gerencia usuários.
+3. **Coordenação:** Tem **todos os privilégios do Técnico** e, além disso, extrai relatórios gerenciais de ocupação, gerencia usuários e turmas (inclusive por importação de CSV) e os vínculos da própria unidade.
+4. **Admin (oculto):** Administrador do sistema. Atravessa todas as instituições e unidades, cria e edita unidades e instituições e tem os módulos de gestão, mas não solicita, aprova nem troca reservas. Não aparece para os outros perfis e só é criado pelo script `npm run admin:criar` no backend.
 
 > O **aluno não participa do sistema**: não tem cadastro nem acesso. Detalhes das decisões de produto e do frontend: [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
 
@@ -77,8 +82,9 @@ Todos os perfis têm configurações e notificações.
 - **Tempo de Setup (Buffer):** 5 minutos obrigatórios de intervalo técnico entre turmas contíguas e entre grupos da mesma turma.
 - **Bloqueio em Massa:** É expressamente proibido agendar um semestre inteiro em um único lote.
 - **Formulários Condicionais:**
-  - **Saúde:** Seleção da turma cadastrada (disciplina e alunos automáticos), fracionamento se exceder a lotação, anexo de arquivo PAP (Procedimento de Aula Prática: PDF, JPG ou PNG até 5 MB) opcional e código/título opcional.
-  - **TI:** Seleção da turma cadastrada, laboratório, data e horário (duração livre).
+  - **Saúde:** Seleção da turma cadastrada (disciplina e alunos automáticos) ou digitação manual de turma, curso, disciplina e quantidade de alunos, fracionamento se exceder a lotação, anexo de arquivo PAP (Procedimento de Aula Prática: PDF, JPG ou PNG até 5 MB) opcional e código/título opcional.
+  - **TI:** Seleção da turma cadastrada (ou digitação manual), laboratório, data e horário (duração livre).
+- **Um Docente por horário:** o mesmo Docente não pode ter reservas em dois laboratórios no mesmo horário.
 
 ## 🔄 Workflow, Cultura e Git
 

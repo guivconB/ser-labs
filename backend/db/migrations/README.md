@@ -1,17 +1,15 @@
 # Migrations
 
-Execute the SQL files in filename order against an existing SERLabs database after taking a backup.
-The reservation integration migration preserves existing rows, backfills `reservas.codigo` from the
-area/year/ID, and activates blocks for `PENDENTE` and `APROVADA` reservations so they remain occupied
-under the current contract. The migration is intended for databases created before the corresponding
-changes in `backend/db/schema.sql`; do not run it against a freshly recreated schema.
+Rode os arquivos SQL na ordem do nome sobre um banco do SERLabs que já existe, sempre depois de um backup.
+A migration de integração de reservas preserva as linhas existentes, preenche `reservas.codigo` a partir
+da área, do ano e do ID, e ativa os blocos das reservas `PENDENTE` e `APROVADA` para que continuem
+ocupando o horário. As migrations servem para bancos criados antes da mudança correspondente no
+`backend/db/schema.sql`: não rode num schema recriado do zero.
 
-`2026-11-12_corrige_acentos_dados_iniciais.sql` fixes the accents of the initial rows (`areas.nome`
-and the Coordenação account) in databases created before `SET NAMES utf8mb4` was added to
-`schema.sql`. It is safe to run more than once. On Windows/PowerShell, copy the file into the
-container and run it there (see "Dados de teste para o modo real" in `COMO_RODAR.md`).
-
-`2026-11-24_solicitacoes_troca.sql` creates the `solicitacoes_troca` table used by the schedule swap routes (`/api/trocas`). It only adds a table, so it is safe on any database created before it.
+`2026-11-12_corrige_acentos_dados_iniciais.sql` corrige os acentos das linhas iniciais (`areas.nome`
+e a conta da Coordenação) em bancos criados antes de o `schema.sql` ter `SET NAMES utf8mb4`. Pode
+rodar mais de uma vez. No Windows/PowerShell, copie o arquivo para dentro do container e rode lá (veja
+"Dados de teste para o modo real" no `COMO_RODAR.md`).
 
 ## Lista das migrations (em ordem)
 
@@ -33,3 +31,5 @@ Aplique somente as que o seu banco ainda não tem, sempre na ordem do nome e dep
 | `2026-11-25_object_storage_refs.sql`            | Adiciona as colunas de Object Storage em `laboratorios` e `paps`; as colunas `LONGBLOB` ficam para ler registros antigos.                    |
 | `2026-11-25_reservas_turma_id.sql`              | Adiciona `reservas.turma_id` (`NULL` nas reservas antigas).                                                                                  |
 | `2026-11-26_reservas_turma.sql`                 | Adiciona `reservas.turma` (`VARCHAR(60) NULL`) para reservas sem `turma_id` com turma digitada manualmente.                                  |
+| `2026-11-26_perfil_admin.sql`                   | Adiciona `'ADMIN'` ao `ENUM` de `perfil` em `usuarios` e `usuario_unidades` (tarefa #25).                                                    |
+| `2026-11-29_audit_logs.sql`                     | Cria `audit_logs`, a trilha de auditoria das ações administrativas (tarefa #23).                                                             |

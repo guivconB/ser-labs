@@ -4,10 +4,10 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 - [`PLANO_IMPLEMENTACAO_BACKEND.md`](./PLANO_IMPLEMENTACAO_BACKEND.md): setup inicial (MVC, Docker, Swagger, testes);
 - [`PLANO_SUBTASKS_TELAS.md`](./PLANO_SUBTASKS_TELAS.md): telas do frontend e o contrato de dados que cada uma espera;
-- [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md): lista numerada de tudo o que foi feito e do que falta, com os pedidos novos do cliente (tarefas #25 a #31);
+- [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md): lista numerada de tudo o que foi feito e do que falta, com os pedidos do cliente (tarefas #25 a #31) e as pendências levantadas em 02/12/2026 (tarefas #32 a #39);
 - [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md): como subir, recriar e migrar o banco.
 
-> Levantamento atualizado em **25/11/2026** sobre a `develop` (PR #99). O contrato exato de cada rota está no Swagger (`/api-docs`). Quando um item for resolvido, marque o checkbox e cite o PR.
+> Levantamento atualizado em **02/12/2026** sobre a `develop` (PR #107). O contrato exato de cada rota está no Swagger (`/api-docs`). Quando um item for resolvido, marque o checkbox e cite o PR.
 
 ---
 
@@ -55,19 +55,32 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 2. Pendências
 
-- [x] **`reservas.turma_id`.** Migration `2026-11-25_reservas_turma_id.sql` e `schema.sql` vinculam `reservas.turma_id` a `turmas(id)` (`NULL` para retrocompatibilidade). `POST /api/reservations` valida a turma ativa do docente/unidade e deriva `curso`, `disciplina` e `qtd_alunos` quando omitidos; consultas retornam `turma_id` e o Wizard envia `turma_id`.
+**Antes de produção**
+
 - [ ] **Cores fora da identidade (validar com a PO, tarefa #14).** O fundo usa degradê azul → verde-menta (`--color-bg-to: #c4e7da` em [`global.css`](./frontend/src/app/styles/global.css)) e o chip de Saúde é verde. As cores de status (livre, pendente, ocupado) são de significado e podem ficar.
+- [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição (tarefa #14).
+
+**Backend (levantadas em 02/12/2026, Frente 7 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md))**
+
+- [ ] **E-mail em `audit_logs` (tarefa #35).** A ação `CREATE_USER` grava o e-mail em `audit_logs.detalhes`, e a anonimização da LGPD não limpa essa tabela.
+- [ ] **Trilha de auditoria incompleta (tarefa #37).** Faltam a edição de usuário, unidades, instituições, vínculos, laboratórios e o cancelamento de reservas, além de uma rota de consulta (`GET /api/auditoria`).
+- [ ] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Remover; o `/api/health` cobre o teste de vida.
+- [ ] **`bancadas.qr_token` (tarefa #34, issue #37).** Remover a coluna com uma migration, já que o QR Code saiu do escopo.
+- [ ] **Swagger de `POST /api/turmas/import` (tarefa #39).** Falta documentar o `requestBody` e a resposta.
+- [ ] **`npm audit` reprovando o `verify` (tarefa #38).**
+
+**Já resolvido nesta seção (histórico)**
+
+- [x] **`reservas.turma_id`** (tarefa #10): migration `2026-11-25_reservas_turma_id.sql`; `POST /api/reservations` valida a turma ativa do docente/unidade e deriva `curso`, `disciplina` e `qtd_alunos` quando omitidos.
 - [x] **Trava para a última Coordenação na LGPD** (PR #93): `DELETE /api/lgpd/meus-dados` bloqueia com `409` a anonimização da única conta `COORDENACAO` ativa.
-- [ ] **Revisão jurídica dos textos** de `/termos` e `/privacidade` pela instituição, antes de produção (tarefa #14).
-- [x] **Perfil `ADMIN` oculto** (tarefa #25, branch `feat/perfil-admin`): `ENUM` de `perfil` em `usuarios` e `usuario_unidades` ampliado com `'ADMIN'` (`schema.sql` e migration `2026-11-26_perfil_admin.sql`); criação exclusiva via CLI (`npm run admin:criar`) com senha mascarada e troca obrigatória no primeiro acesso; oculto em listagens, busca por ID, CSV e `esqueci-senha`; atravessa unidades via `X-Unidade-Id`; acesso aos módulos de gestão/laboratórios/equipamentos/turmas/relatórios, sem solicitar/aprovar reservas ou trocas; trava do último `ADMIN` ativo na LGPD e desativação (`409`).
-- [x] **Gestão de unidades e instituições** (tarefa #26, branch `feat/painel-unidades`): CRUD de instituições (`/api/instituicoes`) exclusivo do `ADMIN`; criação/edição/desativação de unidades (`/api/unidades`) exclusiva do `ADMIN` com bloqueio `409` ao desativar unidade com reservas futuras ou vínculos ativos; `COORDENACAO` restrita às próprias unidades (`403` nas demais); gestão de vínculos (`/api/unidades/:id/vinculos`) para `ADMIN` e `COORDENACAO` da unidade (ocultando `ADMIN`); painel `GestaoUnidades` no frontend.
-- [ ] **Reservas sem `turma_id`** (tarefa #29): aceitar `curso`, `disciplina` e `qtd_alunos` digitados, além da turma pré-cadastrada.
-- [ ] **PAP opcional** (tarefa #30): hoje é obrigatório em Saúde em `reservationServices.js` e na cessão de troca.
-- [ ] **Gestão de unidades e instituições** (tarefa #26): as rotas `/api/unidades` existem só para a Coordenação e não há painel no frontend; o acesso total deve ser do `ADMIN`.
-- [x] **Reservas sem `turma_id`** (tarefa #29): `POST /api/reservations` aceita reservas sem `turma_id` com `turma` (nova coluna `VARCHAR(60) NULL` via migration `2026-11-26_reservas_turma.sql`), `curso`, `disciplina` e `qtd_alunos` digitados manualmente, mantendo validações e fracionamento.
-- [x] **PAP opcional** (tarefa #30): o anexo da PAP e o `pap_codigo` (inclusive na cessão de troca) são opcionais em todas as áreas, mantendo validação de tipo/conteúdo e tamanho (5 MB) quando houver arquivo.
-- [ ] **Cálculo do término dos blocos de 50 min** (tarefa #31), em parceria com o frontend.
-- [x] **Validação e normalização de e-mail institucional:** e-mails convertidos para minúsculas (`trim().toLowerCase()`) no login, cadastro, edição, redefinição de senha e importação, com validação de domínio configurável via `ALLOWED_EMAIL_DOMAINS` e `instituicoes.dominio_email`.
+- [x] **Perfil `ADMIN` oculto** (tarefa #25, PR #104): `ENUM` de `perfil` em `usuarios` e `usuario_unidades` ampliado com `'ADMIN'` (`schema.sql` e migration `2026-11-26_perfil_admin.sql`); criação exclusiva via CLI (`npm run admin:criar`) com senha mascarada e troca obrigatória no primeiro acesso; oculto em listagens, busca por ID, CSV e `esqueci-senha`; atravessa unidades via `X-Unidade-Id`; trava do último `ADMIN` ativo na LGPD e na desativação (`409`).
+- [x] **Gestão de unidades e instituições** (tarefa #26, PR #105): CRUD de instituições (`/api/instituicoes`) exclusivo do `ADMIN`; criação/edição/desativação de unidades exclusiva do `ADMIN`, com `409` ao desativar unidade com reservas futuras ou vínculos ativos; `COORDENACAO` restrita às próprias unidades; vínculos em `/api/unidades/:id/vinculos` (ocultando `ADMIN`); painel `GestaoUnidades` no frontend.
+- [x] **Reservas sem `turma_id`** (tarefa #29): `POST /api/reservations` aceita `turma` (coluna `VARCHAR(60) NULL`, migration `2026-11-26_reservas_turma.sql`), `curso`, `disciplina` e `qtd_alunos` digitados, mantendo validações e fracionamento.
+- [x] **PAP opcional** (tarefa #30, PR #101): anexo e `pap_codigo` (inclusive na cessão de troca) opcionais em todas as áreas, com validação de tipo/conteúdo e tamanho (5 MB) quando houver arquivo.
+- [x] **Término dos blocos de 50 min** (tarefa #31, PR #107): corrigido no cálculo de opções de término do Wizard (`features/agendar-lab/model/horarios.js`); o backend continua validando os blocos em `reservationServices.js`.
+- [x] **Governança** (tarefa #23, PR #107): `409 DOCENTE_TIME_CONFLICT` quando o docente já tem reserva no mesmo horário em outro laboratório; `PUT /api/users/me` para `nome`, `matricula`, `curso_vinculado`, `setor` e `turno` (a tela ainda não usa: tarefa #36); tabela `audit_logs` (migration `2026-11-29_audit_logs.sql`), gravada na criação, desativação, reativação e importação de usuários, na importação de turmas e na aprovação/rejeição de reservas.
+- [x] **Importação de turmas via CSV** (tarefa #18, PR #107): `POST /api/turmas/import` (`COORDENACAO` e `ADMIN`), aceitando `docente_id` ou `docente_email`, com resposta `{ criados, erros: [{ linha, motivo }] }`.
+- [x] **Validação e normalização de e-mail institucional** (tarefa #12): e-mails em minúsculas (`trim().toLowerCase()`) no login, cadastro, edição, redefinição de senha e importação, com domínio configurável via `ALLOWED_EMAIL_DOMAINS` e `instituicoes.dominio_email`.
 
 ---
 
@@ -87,7 +100,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 4. Depois do MVP (endpoints)
 
-Os endpoints novos já estão descritos nas tarefas #25, #26, #29 e #30 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md). Fora delas, nenhum endpoint está pendente.
+Os únicos endpoints novos previstos são o de consulta da auditoria (`GET /api/auditoria`, tarefa #37) e o reporte de avarias, que está em stand-by. Fora deles, nenhum endpoint está pendente.
 
 ---
 
@@ -99,18 +112,16 @@ Os endpoints novos já estão descritos nas tarefas #25, #26, #29 e #30 do [`PLA
 
 ## 6. Fora do escopo e em stand-by (decisão de 25/11/2026)
 
-| Item                                     | Situação                                                                                                |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Mensagens internas** (chat)            | **Removido do escopo.** Não será feito (era a tarefa #20). O dropdown do header deve sair da interface. |
-| **Metas do Docente** e barra do semestre | **Removido do escopo.** Não será feito (era a tarefa #24).                                              |
-| **Reporte de avarias** (sem QR Code)     | **Stand-by.** Depende de conversa com a equipe de inventário; a tabela `ocorrencias` já existe.         |
-| **Importação de turmas por CSV** (T4)    | Opcional (tarefa #18). Falta a rota de importação e a prévia no front.                                  |
+| Item                                     | Situação                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Mensagens internas** (chat)            | **Removido do escopo.** Não será feito (era a tarefa #20). O dropdown do header sai na tarefa #32. |
+| **Metas do Docente** e barra do semestre | **Removido do escopo.** Não será feito (era a tarefa #24).                                         |
+| **Reporte de avarias** (sem QR Code)     | **Stand-by.** Depende de conversa com a equipe de inventário; a tabela `ocorrencias` já existe.    |
 
 ---
 
 ## Ordem sugerida
 
-1. Perfil `ADMIN` oculto (#25) e, em seguida, o painel de unidades (#26).
-2. Ajustes pedidos pelo cliente no Wizard: PAP opcional (#30), digitação manual de turma e disciplina (#29) e cálculo do término dos blocos de 50 min (#31).
-3. Revisão de cores e dos textos legais (#14), antes de produção.
-4. Opcionais: importação de turmas por CSV (#18) e governança (#23).
+1. Revisão de cores e dos textos legais (#14), antes de produção.
+2. LGPD na auditoria (#35), depois a auditoria completa com consulta (#37).
+3. Limpezas pequenas: `/api/hello` (#33), `qr_token` (#34), Swagger da importação de turmas (#39) e `npm audit` (#38).

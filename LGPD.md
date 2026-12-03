@@ -42,6 +42,7 @@ Tudo acontece numa **única transação**: ou muda tudo, ou nada.
 - A senha é trocada por um hash que ninguém consegue usar, e a conta fica inativa (`ativo = FALSE`). A data fica em `usuarios.anonimizado_em`.
 - Os tokens de redefinição de senha da pessoa são apagados.
 - **Nada é apagado das reservas, aprovações e ocorrências:** elas continuam apontando para o mesmo ID, para não quebrar o histórico e a auditoria. Só deixa de existir quem a pessoa era.
+- **Trilha de auditoria (`audit_logs`):** os registros continuam apontando para o mesmo ID e não são alterados. Atenção: a ação `CREATE_USER` guarda hoje o **e-mail** do usuário criado em `detalhes`, e a anonimização não limpa esse campo. A correção está na tarefa #35 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md).
 
 Uma conta já anonimizada não pode ser anonimizada de novo.
 
@@ -50,7 +51,7 @@ Uma conta já anonimizada não pode ser anonimizada de novo.
 ## 4. Atenção
 
 - **Banco já existente:** aplique `backend/db/migrations/2026-11-12_lgpd_conformidade.sql` (veja a seção "Migrations" do [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md)). Num volume novo, o `schema.sql` já traz tudo.
-- **Não há trava para a última Coordenação.** Qualquer perfil pode anonimizar a própria conta, inclusive a única conta de Coordenação, e o sistema ficaria sem quem cadastre usuários. Vale decidir uma regra (por exemplo, exigir outra Coordenação ativa) antes de ir para produção.
+- **Travas da última conta de gestão.** A única conta `COORDENACAO` ativa (PR #93) e a única conta `ADMIN` ativa (tarefa #25) não podem se anonimizar: a rota responde `409`.
 - **Os textos de `/termos` e `/privacidade`** devem ser revisados pela instituição antes de produção. O código registra a **versão** aceita, então uma mudança de texto pede uma versão nova.
 
 ---

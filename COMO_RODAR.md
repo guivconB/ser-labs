@@ -11,7 +11,7 @@ Com base nos merges mais recentes da branch `develop` (incluindo o PR #3 de Mode
 | Camada             | Tecnologia                     | O que já está pronto                                                                                                                                                                                                                               |
 | :----------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Banco de Dados** | MySQL 8.0 (Docker)             | `backend/db/schema.sql` com 10 tabelas completas (`areas`, `usuarios`, `laboratorios`, `bancadas` com UUID para QR Code, `equipamentos`, `reservas`, `paps`, `reserva_blocos`, `aprovacoes`, `ocorrencias`) e carga automática via Docker Compose. |
-| **Backend**        | Node.js + Express (ES Modules) | Arquitetura MVC inicial, pool de conexões MySQL (`backend/src/config/db.js`), rota de teste `/api/hello`, Swagger interativo em `/api-docs` e validações de qualidade.                                                                             |
+| **Backend**        | Node.js + Express (ES Modules) | Arquitetura MVC inicial, pool de conexões MySQL (`backend/src/config/db.js`), healthcheck `/api/health` (testa a conexão com o MySQL), Swagger interativo em `/api-docs` e validações de qualidade.                                                |
 | **Frontend**       | React 19 + Vite 8              | Arquitetura FSD (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), rotas com `react-router-dom`, ambiente de testes unitários com Jest/Testing Library e auto-formatação.                                                              |
 | **Qualidade & CI** | Husky + ESLint + Prettier      | Trava de commit via `lint-staged` e scripts de varredura contra segredos (`scripts/verify.mjs`).                                                                                                                                                   |
 
@@ -64,7 +64,7 @@ O fuso horário vem da **unidade** (`unidades.timezone`); o `TZ` do ambiente (`A
 
 ### Instituição e unidade (multi-unidade)
 
-O sistema é multi-instituição e multi-unidade: toda conta, laboratório, turma e reserva pertence a uma **unidade**. O `schema.sql` e o seed criam a instituição `SER` e a unidade `AJU` (Aracaju). Quem tem vínculo com mais de uma unidade escolhe a ativa no seletor do header, e o frontend envia o cabeçalho `X-Unidade-Id` em todas as chamadas. Hoje não há tela para criar ou editar unidades: isso está planejado nas tarefas #25 (perfil `ADMIN`) e #26 (painel de unidades) do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md).
+O sistema é multi-instituição e multi-unidade: toda conta, laboratório, turma e reserva pertence a uma **unidade**. O `schema.sql` e o seed criam a instituição `SER` e a unidade `AJU` (Aracaju). Quem tem vínculo com mais de uma unidade escolhe a ativa no seletor do header, e o frontend envia o cabeçalho `X-Unidade-Id` em todas as chamadas. Unidades e instituições são criadas e editadas pelo perfil `ADMIN` na aba **Unidades** (tarefas #25 e #26 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md)); a Coordenação vê ali a própria unidade e gere os vínculos dela. Para criar a primeira conta `ADMIN`, rode `npm run admin:criar` em `backend/`.
 
 > **⚠️ Tem MySQL instalado no Windows?** Então a porta `3306` já está ocupada por ele. Antes de subir o banco, troque para `DB_PORT=3308` **nos dois arquivos** (`.env` e `backend/.env`). Não use `3307`, que é do banco de testes. Explicação completa no [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
 
@@ -177,7 +177,7 @@ npm run dev
   ```
 - **Teste no Navegador:**
   - Documentação Swagger: [http://localhost:3000/api-docs](http://localhost:3000/api-docs)
-  - Endpoint de teste: [http://localhost:3000/api/hello](http://localhost:3000/api/hello)
+  - Healthcheck: [http://localhost:3000/api/health](http://localhost:3000/api/health)
 
 > **👤 Usuário de Teste Padrão (Seed da Coordenação):**  
 > O banco de dados já inicializa com uma conta de Coordenação pré-cadastrada no `schema.sql` para testar autenticação e rotas com token JWT:
