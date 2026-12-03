@@ -21,6 +21,7 @@ export const PERMISSOES = Object.freeze({
 
   // Só Coordenação e Admin
   VER_RELATORIOS: 'ver_relatorios',
+  VER_AUDITORIA: 'ver_auditoria',
   GERENCIAR_TURMAS: 'gerenciar_turmas',
   GERENCIAR_USUARIOS: 'gerenciar_usuarios',
   EXCLUIR_LABORATORIO: 'excluir_laboratorio', // desativar e reativar laboratórios
@@ -41,6 +42,7 @@ export const PERMISSAO_LABEL = Object.freeze({
   [PERMISSOES.APROVAR_AGENDAMENTOS]: 'Aprovar ou rejeitar agendamentos',
   [PERMISSOES.GERENCIAR_LABORATORIOS]: 'Gerenciar laboratórios',
   [PERMISSOES.VER_RELATORIOS]: 'Relatórios gerenciais',
+  [PERMISSOES.VER_AUDITORIA]: 'Trilha de auditoria',
   [PERMISSOES.GERENCIAR_TURMAS]: 'Gerenciar turmas',
   [PERMISSOES.GERENCIAR_USUARIOS]: 'Gerenciar usuários',
   [PERMISSOES.EXCLUIR_LABORATORIO]: 'Desativar e reativar laboratórios',
@@ -62,6 +64,7 @@ const DO_TECNICO = [
 const DA_COORDENACAO = [
   ...DO_TECNICO,
   P.VER_RELATORIOS,
+  P.VER_AUDITORIA,
   P.GERENCIAR_TURMAS,
   P.GERENCIAR_USUARIOS,
   P.EXCLUIR_LABORATORIO,
@@ -76,6 +79,7 @@ const PERMISSOES_POR_PERFIL = Object.freeze({
     P.VER_PAINEL_AO_VIVO,
     P.GERENCIAR_LABORATORIOS,
     P.VER_RELATORIOS,
+    P.VER_AUDITORIA,
     P.GERENCIAR_TURMAS,
     P.GERENCIAR_USUARIOS,
     P.EXCLUIR_LABORATORIO,

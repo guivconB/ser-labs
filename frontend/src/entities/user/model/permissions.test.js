@@ -75,8 +75,17 @@ describe('permissões por perfil', () => {
     expect(hasPermission(ADMIN, P.GERENCIAR_UNIDADES)).toBe(true);
     expect(hasPermission(ADMIN, P.GERENCIAR_USUARIOS)).toBe(true);
     expect(hasPermission(ADMIN, P.VER_RELATORIOS)).toBe(true);
+    expect(hasPermission(ADMIN, P.VER_AUDITORIA)).toBe(true);
     expect(hasPermission(ADMIN, P.SOLICITAR_AGENDAMENTO)).toBe(false);
     expect(hasPermission(ADMIN, P.APROVAR_AGENDAMENTOS)).toBe(false);
     expect(hasPermission(COORDENACAO, P.GERENCIAR_UNIDADES)).toBe(false);
+  });
+
+  it('somente Coordenação e Admin têm permissão VER_AUDITORIA', () => {
+    expect(hasPermission(COORDENACAO, P.VER_AUDITORIA)).toBe(true);
+    expect(hasPermission(ADMIN, P.VER_AUDITORIA)).toBe(true);
+    expect(hasPermission(TECNICO, P.VER_AUDITORIA)).toBe(false);
+    expect(hasPermission(DOCENTE, P.VER_AUDITORIA)).toBe(false);
+    expect(PERMISSAO_LABEL[P.VER_AUDITORIA]).toBe('Trilha de auditoria');
   });
 });

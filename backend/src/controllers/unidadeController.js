@@ -1,5 +1,6 @@
 import * as unidadeService from '../services/unidadeServices.js';
 import * as userService from '../services/userServices.js';
+import { buildAuditDiff, recordAuditLog } from '../services/auditLogService.js';
 
 function parseId(req, res) {
   const id = Number(req.params.id);
@@ -93,6 +94,21 @@ export async function createUnidade(req, res, next) {
     }
 
     const unidade = await unidadeService.createUnidade(data);
+
+    await recordAuditLog({
+      unidadeId: unidade?.id ?? null,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'CREATE_UNIDADE',
+      entidade: 'unidades',
+      entidadeId: unidade?.id ?? null,
+      detalhes: {
+        instituicao_id: unidade?.instituicao_id ?? data.instituicao_id ?? 1,
+        codigo: unidade?.codigo ?? data.codigo,
+        timezone: unidade?.timezone ?? data.timezone,
+        ativo: Boolean(unidade?.ativo ?? true),
+      },
+    });
+
     return res.status(201).json({
       message: 'Unidade criada com sucesso',
       data: unidade,
@@ -112,10 +128,28 @@ export async function updateUnidade(req, res, next) {
       return res.status(400).json({ error });
     }
 
-    const unidade = await unidadeService.updateUnidade(id, data);
+    let beforeUnidade = null;
+    const unidade = await unidadeService.updateUnidade(id, data, {
+      onExisting: (existing) => {
+        beforeUnidade = existing;
+      },
+    });
     if (!unidade) {
       return res.status(404).json({ error: 'Unidade não encontrada' });
     }
+
+    const foiDesativada = Boolean(beforeUnidade?.ativo) && unidade.ativo === false;
+    await recordAuditLog({
+      unidadeId: id,
+      usuarioId: Number(req.user?.id) || null,
+      acao: foiDesativada ? 'DEACTIVATE_UNIDADE' : 'UPDATE_UNIDADE',
+      entidade: 'unidades',
+      entidadeId: id,
+      detalhes: buildAuditDiff(beforeUnidade, unidade, {
+        campos: ['codigo', 'nome', 'cidade', 'uf', 'timezone', 'ativo'],
+        camposComValor: ['timezone', 'ativo'],
+      }),
+    });
 
     return res.status(200).json({
       message: 'Unidade atualizada com sucesso',
@@ -187,7 +221,23 @@ export async function upsertVinculo(req, res, next) {
       return res.status(404).json({ error: 'Usuário não encontrado' });
     }
 
-    return res.status(usuarioIdParam !== undefined ? 200 : 201).json({
+    const isUpdate = usuarioIdParam !== undefined;
+    await recordAuditLog({
+      unidadeId: id,
+      usuarioId: Number(req.user?.id) || null,
+      acao: isUpdate ? 'UPDATE_VINCULO' : 'CREATE_VINCULO',
+      entidade: 'usuario_unidades',
+      entidadeId: data.usuario_id,
+      detalhes: {
+        usuario_vinculado_id: data.usuario_id,
+        perfil: data.perfil,
+        area_id: data.area_id,
+        padrao: Boolean(data.padrao),
+        ativo: Boolean(data.ativo),
+      },
+    });
+
+    return res.status(isUpdate ? 200 : 201).json({
       message: 'Vínculo salvo com sucesso',
       data: vinculo,
     });
@@ -223,6 +273,18 @@ export async function deleteVinculo(req, res) {
   if (!removed) {
     return res.status(404).json({ error: 'Vínculo não encontrado ou já desativado' });
   }
+
+  await recordAuditLog({
+    unidadeId: id,
+    usuarioId: Number(req.user?.id) || null,
+    acao: 'DELETE_VINCULO',
+    entidade: 'usuario_unidades',
+    entidadeId: usuarioId,
+    detalhes: {
+      usuario_vinculado_id: usuarioId,
+      alteracoes: { ativo: { antes: true, depois: false } },
+    },
+  });
 
   return res.status(200).json({ message: 'Vínculo desativado com sucesso' });
 }

@@ -1,5 +1,6 @@
 import { fromFormatInTimezone } from '../config/timezone.js';
 import * as laboratorioService from '../services/laboratorioServices.js';
+import { buildAuditDiff, recordAuditLog } from '../services/auditLogService.js';
 
 // Erros de constraint do MySQL que viram respostas de cliente (4xx)
 function respondWithConstraintError(res, error) {
@@ -42,6 +43,19 @@ export async function createLaboratorio(req, res, next) {
     const unidadeId = getScopedUnidadeId(req);
     const payload = unidadeId !== undefined ? { ...data, unidade_id: unidadeId } : data;
     const laboratorio = await laboratorioService.createLaboratorio(payload);
+
+    await recordAuditLog({
+      unidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'CREATE_LABORATORIO',
+      entidade: 'laboratorios',
+      entidadeId: laboratorio?.id ?? null,
+      detalhes: {
+        area_id: laboratorio?.area_id ?? data.area_id,
+        capacidade: laboratorio?.capacidade ?? data.capacidade,
+        ativo: Boolean(laboratorio?.ativo ?? true),
+      },
+    });
 
     return res.status(201).json({
       message: 'Laboratório criado com sucesso',
@@ -148,6 +162,18 @@ export async function updateLaboratorio(req, res, next) {
 
     const laboratorio = await laboratorioService.updateLaboratorio(id, data);
 
+    await recordAuditLog({
+      unidadeId,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'UPDATE_LABORATORIO',
+      entidade: 'laboratorios',
+      entidadeId: id,
+      detalhes: buildAuditDiff(existing, laboratorio, {
+        campos: ['nome', 'area_id', 'capacidade', 'localizacao', 'descricao', 'ativo'],
+        camposComValor: ['area_id', 'capacidade', 'ativo'],
+      }),
+    });
+
     return res.status(200).json({
       message: 'Laboratório atualizado com sucesso',
       data: laboratorio,
@@ -253,6 +279,15 @@ export async function deleteLaboratorio(req, res) {
     return res.status(404).json({ error: 'Laboratório não encontrado ou já desativado' });
   }
 
+  await recordAuditLog({
+    unidadeId,
+    usuarioId: Number(req.user?.id) || null,
+    acao: 'DEACTIVATE_LABORATORIO',
+    entidade: 'laboratorios',
+    entidadeId: id,
+    detalhes: { alteracoes: { ativo: { antes: true, depois: false } } },
+  });
+
   return res.status(200).json({ message: 'Laboratório desativado com sucesso' });
 }
 
@@ -272,6 +307,15 @@ export async function reactivateLaboratorio(req, res) {
   if (!laboratorio) {
     return res.status(404).json({ error: 'Laboratório não encontrado ou já ativo' });
   }
+
+  await recordAuditLog({
+    unidadeId,
+    usuarioId: Number(req.user?.id) || null,
+    acao: 'REACTIVATE_LABORATORIO',
+    entidade: 'laboratorios',
+    entidadeId: id,
+    detalhes: { alteracoes: { ativo: { antes: false, depois: true } } },
+  });
 
   return res.status(200).json({
     message: 'Laboratório reativado com sucesso',
