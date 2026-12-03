@@ -11,12 +11,13 @@ const { DOCENTE, TECNICO, COORDENACAO, ADMIN } = PERFIS;
 const P = PERMISSOES;
 
 describe('permissões por perfil', () => {
-  it('todos os perfis têm configurações, mensagens e notificações', () => {
+  it('todos os perfis têm configurações, notificações e calendário', () => {
     for (const perfil of [DOCENTE, TECNICO, COORDENACAO, ADMIN]) {
       expect(hasPermission(perfil, P.VER_CONFIGURACOES)).toBe(true);
-      expect(hasPermission(perfil, P.VER_MENSAGENS)).toBe(true);
       expect(hasPermission(perfil, P.VER_NOTIFICACOES)).toBe(true);
+      expect(hasPermission(perfil, P.VER_CALENDARIO)).toBe(true);
     }
+    expect(P.VER_MENSAGENS).toBeUndefined();
   });
 
   it('o docente só agenda e vê o próprio histórico', () => {

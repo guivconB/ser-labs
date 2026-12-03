@@ -121,13 +121,115 @@ router.post('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), createT
  * @openapi
  * /turmas/import:
  *   post:
- *     summary: Importar turmas em lote via CSV (Coordenação)
+ *     summary: Importar turmas em lote via CSV (Coordenação e Admin)
+ *     description: |
+ *       Recebe um arquivo CSV no campo `arquivo` (`multipart/form-data`), com até **2 MB** e extensão `.csv` (MIME `text/csv`, `application/csv`, `application/vnd.ms-excel` ou `text/plain`). Aceita delimitador `,` ou `;`, codificação UTF-8 (BOM opcional) e cabeçalhos insensíveis a maiúsculas/minúsculas.
+ *
+ *       Linhas inválidas são registradas em `erros` sem interromper a importação das demais linhas.
+ *
+ *       **Colunas obrigatórias:**
+ *       - `docente_id` **ou** `docente_email` (identifica um `DOCENTE` vinculado à unidade; quando ambos são informados, `docente_id` prevalece)
+ *       - `curso` (texto, até 120 caracteres)
+ *       - `turma` (texto, até 60 caracteres)
+ *       - `qtd_alunos` (inteiro positivo entre 1 e 65535)
+ *
+ *       **Colunas opcionais:**
+ *       - `disciplina` (até 120 caracteres)
+ *       - `periodo` (até 30 caracteres)
+ *       - `lider` (até 120 caracteres)
+ *       - `turno` (`MANHA`, `TARDE` ou `NOITE`)
+ *       - `modalidade` (até 60 caracteres)
+ *       - `horario` (até 120 caracteres)
+ *       - `dias_semana` (até 60 caracteres)
+ *
+ *       **Exemplo de CSV:**
+ *       ```csv
+ *       docente_email,curso,disciplina,periodo,turma,qtd_alunos,turno
+ *       docente@serlabs.edu.br,Enfermagem,Anatomia Humana,2026.2,ENF-1A,35,MANHA
+ *       ```
+ *       (Também é possível informar `docente_id` em vez de `docente_email`.)
  *     tags: [Turmas]
  *     security:
  *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [arquivo]
+ *             properties:
+ *               arquivo:
+ *                 type: string
+ *                 format: binary
+ *                 description: Arquivo CSV (.csv) de até 2 MB com as colunas das turmas.
  *     responses:
- *       '200': { description: Importação processada }
- *       '400': { description: Arquivo ausente, vazio ou malformado }
+ *       '200':
+ *         description: Importação processada (erros por linha são retornados na lista `erros`)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [message, criados, erros]
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Importação processada
+ *                 criados:
+ *                   type: integer
+ *                   example: 2
+ *                 erros:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     required: [linha, motivo]
+ *                     properties:
+ *                       linha:
+ *                         type: integer
+ *                         example: 4
+ *                       motivo:
+ *                         type: string
+ *                         example: Docente não encontrado para o e-mail inexistente@serlabs.edu.br
+ *             example:
+ *               message: Importação processada
+ *               criados: 2
+ *               erros:
+ *                 - linha: 4
+ *                   motivo: Docente não encontrado para o e-mail inexistente@serlabs.edu.br
+ *       '400':
+ *         description: Arquivo ausente, vazio, tipo/extensão inválido, campo inesperado ou CSV malformado/sem linhas de dados
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Erro'
+ *             example:
+ *               error: Arquivo CSV obrigatório
+ *       '401':
+ *         description: Não autenticado
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Erro'
+ *       '403':
+ *         description: Perfil sem permissão (exclusivo de COORDENACAO e ADMIN) ou troca de senha pendente
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Erro'
+ *       '413':
+ *         description: Arquivo excede o limite de 2 MB
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Erro'
+ *             example:
+ *               error: O arquivo CSV deve ter no máximo 2 MB
+ *       '500':
+ *         description: Erro interno ao processar a importação
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Erro'
  */
 router.post(
   '/import',
