@@ -12,6 +12,7 @@ const EMAILS = [
   'docente2@serlabs.edu.br',
   'tecnico@serlabs.edu.br',
   'tecnico.ti@serlabs.edu.br',
+  'administrador@serlabs.edu.br',
 ];
 const LABORATORIOS = [
   'Informática LAB 01',
@@ -71,7 +72,7 @@ describe('Integração: seed de homologação', () => {
       `SELECT email, perfil, must_change_password FROM usuarios WHERE email IN (${EMAILS.map(() => '?').join(', ')})`,
       EMAILS,
     );
-    expect(usuarios).toHaveLength(4);
+    expect(usuarios).toHaveLength(5);
     expect(usuarios.every((u) => Number(u.must_change_password) === 0)).toBe(true);
 
     const labs = await query(
@@ -152,6 +153,11 @@ describe('Integração: seed de homologação', () => {
 
     expect(perfilSaude.body.data).toMatchObject({ perfil: 'TECNICO', area_id: areaId.SAUDE });
     expect(perfilTi.body.data).toMatchObject({ perfil: 'TECNICO', area_id: areaId.TI });
+  });
+
+  it('o ADMIN padrão entra com admin123, sem troca de senha obrigatória', async () => {
+    const { user } = await login('administrador@serlabs.edu.br', 'admin123');
+    expect(user).toMatchObject({ perfil: 'ADMIN', must_change_password: false });
   });
 
   it('cria equipamentos operacionais e em manutenção para os laboratórios', async () => {

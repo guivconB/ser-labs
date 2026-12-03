@@ -8,12 +8,12 @@ Este documento é o guia definitivo para qualquer desenvolvedor rodar o ambiente
 
 Com base nos merges mais recentes da branch `develop` (incluindo o PR #3 de Modelagem de Banco), o repositório conta com:
 
-| Camada             | Tecnologia                     | O que já está pronto                                                                                                                                                                                                                               |
-| :----------------- | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Camada             | Tecnologia                     | O que já está pronto                                                                                                                                                                                                                                                         |
+| :----------------- | :----------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Banco de Dados** | MySQL 8.0 (Docker)             | `backend/db/schema.sql` com as tabelas do sistema (`areas`, `usuarios`, `laboratorios`, `bancadas`, `equipamentos`, `reservas`, `paps`, `reserva_blocos`, `aprovacoes`, `ocorrencias`, multi-unidade, notificações, LGPD e auditoria) e carga automática via Docker Compose. |
-| **Backend**        | Node.js + Express (ES Modules) | Arquitetura MVC inicial, pool de conexões MySQL (`backend/src/config/db.js`), healthcheck `/api/health` (testa a conexão com o MySQL), Swagger interativo em `/api-docs` e validações de qualidade.                                                |
-| **Frontend**       | React 19 + Vite 8              | Arquitetura FSD (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), rotas com `react-router-dom`, ambiente de testes unitários com Jest/Testing Library e auto-formatação.                                                              |
-| **Qualidade & CI** | Husky + ESLint + Prettier      | Trava de commit via `lint-staged` e scripts de varredura contra segredos (`scripts/verify.mjs`).                                                                                                                                                   |
+| **Backend**        | Node.js + Express (ES Modules) | Arquitetura MVC inicial, pool de conexões MySQL (`backend/src/config/db.js`), healthcheck `/api/health` (testa a conexão com o MySQL), Swagger interativo em `/api-docs` e validações de qualidade.                                                                          |
+| **Frontend**       | React 19 + Vite 8              | Arquitetura FSD (`app`, `pages`, `widgets`, `features`, `entities`, `shared`), rotas com `react-router-dom`, ambiente de testes unitários com Jest/Testing Library e auto-formatação.                                                                                        |
+| **Qualidade & CI** | Husky + ESLint + Prettier      | Trava de commit via `lint-staged` e scripts de varredura contra segredos (`scripts/verify.mjs`).                                                                                                                                                                             |
 
 ---
 
@@ -64,7 +64,7 @@ O fuso horário vem da **unidade** (`unidades.timezone`); o `TZ` do ambiente (`A
 
 ### Instituição e unidade (multi-unidade)
 
-O sistema é multi-instituição e multi-unidade: toda conta, laboratório, turma e reserva pertence a uma **unidade**. O `schema.sql` e o seed criam a instituição `SER` e a unidade `AJU` (Aracaju). Quem tem vínculo com mais de uma unidade escolhe a ativa no seletor do header, e o frontend envia o cabeçalho `X-Unidade-Id` em todas as chamadas. Unidades e instituições são criadas e editadas pelo perfil `ADMIN` na aba **Unidades** (tarefas #25 e #26 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md)); a Coordenação vê ali a própria unidade e gere os vínculos dela. Para criar a primeira conta `ADMIN`, rode `npm run admin:criar` em `backend/`.
+O sistema é multi-instituição e multi-unidade: toda conta, laboratório, turma e reserva pertence a uma **unidade**. O `schema.sql` e o seed criam a instituição `SER` e a unidade `AJU` (Aracaju). Quem tem vínculo com mais de uma unidade escolhe a ativa no seletor do header, e o frontend envia o cabeçalho `X-Unidade-Id` em todas as chamadas. Unidades e instituições são criadas e editadas pelo perfil `ADMIN` na aba **Unidades** (tarefas #25 e #26 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md)); a Coordenação vê ali a própria unidade e gere os vínculos dela. No ambiente local já existe a conta `ADMIN` `administrador@serlabs.edu.br` / `admin123` (veja "Conta ADMIN" abaixo); para criar outra, rode `npm run admin:criar` em `backend/`.
 
 > **⚠️ Tem MySQL instalado no Windows?** Então a porta `3306` já está ocupada por ele. Antes de subir o banco, troque para `DB_PORT=3308` **nos dois arquivos** (`.env` e `backend/.env`). Não use `3307`, que é do banco de testes. Explicação completa no [Guia do Banco de Dados e do Docker](./BANCO_DE_DADOS.md#-5-escolhendo-a-porta-do-banco).
 
@@ -131,12 +131,13 @@ npm run db:seed
 
 Ele cria, sem apagar nem duplicar nada (pode rodar quantas vezes quiser):
 
-| Conta                       | Senha        | Para quê                                                                |
-| --------------------------- | ------------ | ----------------------------------------------------------------------- |
-| `docente@serlabs.edu.br`    | `docente123` | Docente com 6 turmas ativas (Saúde e TI, de 30 a 71 alunos) e 1 inativa |
-| `docente2@serlabs.edu.br`   | `docente123` | Outro Docente, para testar o 403 ao abrir reserva alheia                |
-| `tecnico@serlabs.edu.br`    | `tecnico123` | Técnico de Saúde (só vê e decide reservas de Saúde)                     |
-| `tecnico.ti@serlabs.edu.br` | `tecnico123` | Técnico de TI                                                           |
+| Conta                          | Senha        | Para quê                                                                |
+| ------------------------------ | ------------ | ----------------------------------------------------------------------- |
+| `docente@serlabs.edu.br`       | `docente123` | Docente com 6 turmas ativas (Saúde e TI, de 30 a 71 alunos) e 1 inativa |
+| `docente2@serlabs.edu.br`      | `docente123` | Outro Docente, para testar o 403 ao abrir reserva alheia                |
+| `tecnico@serlabs.edu.br`       | `tecnico123` | Técnico de Saúde (só vê e decide reservas de Saúde)                     |
+| `tecnico.ti@serlabs.edu.br`    | `tecnico123` | Técnico de TI                                                           |
+| `administrador@serlabs.edu.br` | `admin123`   | Conta `ADMIN` padrão (também criada sozinha no `docker compose up`)     |
 
 Também cria 8 laboratórios (6 de Saúde e 2 de TI) com seus respectivos equipamentos (operacionais e em manutenção). O arquivo é [`backend/db/seeds/homologacao.sql`](./backend/db/seeds/homologacao.sql). **Não rode em produção** (o comando se recusa com `NODE_ENV=production`).
 
@@ -149,9 +150,16 @@ Também cria 8 laboratórios (6 de Saúde e 2 de TI) com seus respectivos equipa
 >
 > O mesmo comando serve para as outras migrations de `backend/db/migrations/`, trocando o nome do arquivo. Aplique **só as que ainda não rodaram no seu banco**, na ordem do nome, e veja o que cada uma faz no [`README` das migrations](./backend/db/migrations/README.md).
 
-#### 🛡️ Criar conta ADMIN oculta (opcional)
+#### 🛡️ Conta ADMIN
 
-Contas `ADMIN` não são criadas por API nem pelo seed. Para criar um administrador do sistema (com entrada mascarada de senha temporária e troca obrigatória no primeiro acesso):
+No ambiente local já existe uma conta `ADMIN` pronta, sem precisar digitar nada:
+
+- **E-mail:** `administrador@serlabs.edu.br`
+- **Senha:** `admin123`
+
+Ela é criada sozinha no `docker compose up` quando o volume do banco é novo (o `docker-compose.yml` roda o [`backend/db/seeds/admin-padrao.sql`](./backend/db/seeds/admin-padrao.sql) logo depois do `schema.sql`). Se o seu volume já existia, rode `npm run db:seed` em `backend/`, que também cria essa conta sem duplicar nada. A senha é pública, então essa conta **não vai para produção**: ela não está no `schema.sql`.
+
+Para criar outro administrador (por exemplo, em produção), com entrada mascarada de senha temporária e troca obrigatória no primeiro acesso:
 
 ```powershell
 cd backend
