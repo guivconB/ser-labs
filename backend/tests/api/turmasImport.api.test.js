@@ -31,6 +31,7 @@ jest.unstable_mockModule('../../src/models/turmaModel.js', () => ({
 const userModel = await import('../../src/models/userModel.js');
 const turmaModel = await import('../../src/models/turmaModel.js');
 const { default: app } = await import('../../src/app.js');
+const { default: swaggerSpec } = await import('../../src/docs/swaggerConfig.js');
 
 describe('POST /api/turmas/import', () => {
   function mockCoordAuth() {
@@ -116,5 +117,25 @@ describe('POST /api/turmas/import', () => {
         contentType: 'text/csv',
       });
     expect(muitoGrande.status).toBe(413);
+  });
+
+  it('documenta requestBody multipart/form-data, resposta e códigos de erro no Swagger', () => {
+    const op = swaggerSpec.paths['/turmas/import']?.post;
+    expect(op).toBeDefined();
+    expect(op.requestBody?.required).toBe(true);
+    expect(
+      op.requestBody?.content?.['multipart/form-data']?.schema?.properties?.arquivo,
+    ).toMatchObject({ type: 'string', format: 'binary' });
+    expect(op.responses['200']?.content?.['application/json']?.schema?.properties).toEqual(
+      expect.objectContaining({
+        criados: expect.any(Object),
+        erros: expect.any(Object),
+      }),
+    );
+    expect(op.responses).toHaveProperty('400');
+    expect(op.responses).toHaveProperty('401');
+    expect(op.responses).toHaveProperty('403');
+    expect(op.responses).toHaveProperty('413');
+    expect(op.responses).toHaveProperty('500');
   });
 });

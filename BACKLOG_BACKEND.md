@@ -66,7 +66,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [ ] **Trilha de auditoria incompleta (tarefa #37).** Faltam a edição de usuário, unidades, instituições, vínculos, laboratórios e o cancelamento de reservas, além de uma rota de consulta (`GET /api/auditoria`).
 - [x] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Removida (`hello.routes.js` e montagem em `app.js`); o `/api/health` cobre o teste de vida.
 - [x] **`bancadas.qr_token` (tarefa #34, issue #37).** Removida do `schema.sql` com a migration `2026-12-03_remove_bancadas_qr_token.sql`.
-- [ ] **Swagger de `POST /api/turmas/import` (tarefa #39).** Falta documentar o `requestBody` e a resposta.
+- [x] **Swagger de `POST /api/turmas/import` (tarefa #39).** Documentados o `requestBody` (`multipart/form-data`, campo `arquivo`, colunas obrigatórias/opcionais e exemplo de CSV), a resposta `{ message, criados, erros }` e os erros `400`, `401`, `403`, `413` e `500`.
 - [ ] **`npm audit` reprovando o `verify` (tarefa #38).**
 
 **Já resolvido nesta seção (histórico)**
@@ -124,4 +124,4 @@ Os únicos endpoints novos previstos são o de consulta da auditoria (`GET /api/
 
 1. Revisão de cores e dos textos legais (#14), antes de produção.
 2. LGPD na auditoria (#35), depois a auditoria completa com consulta (#37).
-3. Limpezas pequenas: `/api/hello` (#33), `qr_token` (#34), Swagger da importação de turmas (#39) e `npm audit` (#38).
+3. Limpezas pequenas: `npm audit` (#38). _(#33, #34 e #39 concluídas.)_

@@ -143,7 +143,7 @@ Em vez de manter dezenas de bancos/deploys separados (custo alto de manutenção
 | **#36** | **Edição dos próprios dados em `/minha-conta`**          | Frontend        |  P   |    #23     | O backend já tem `PUT /api/users/me` (`nome`, `matricula`, `curso_vinculado`, `setor`, `turno`), mas `MeusDados.jsx` continua só leitura. Criar o formulário, a função em `entities/user/api` e os testes.                                                                                                                                                              |
 | **#37** | **Completar a trilha de auditoria**                      | Backend + Front |  M   |    #23     | Hoje não são auditados: edição de usuário (`PUT /api/users/:id`), criação, edição e desativação de unidades, instituições, vínculos e laboratórios, e cancelamento de reservas. Também não há como consultar a trilha: criar `GET /api/auditoria` (`ADMIN` e `COORDENACAO` da unidade), com filtros por período, ação e usuário, e decidir com a PO se precisa de tela. |
 | **#38** | **Zerar o `npm audit` do `verify`**                      | Infra           |  P   |     —      | O `npm run verify` reprova no `npm audit` (em 02/12/2026: 1 crítica e 3 altas no frontend, 1 crítica no backend, quase todas em dependências de desenvolvimento como `jest`, `eslint`, `nodemon` e `swagger-jsdoc`). Atualizar as dependências sem `--force` e, se alguma não tiver correção, registrar a exceção.                                                      |
-| **#39** | **Completar o Swagger de `POST /api/turmas/import`**     | Backend         |  P   |    #18     | A rota não documenta o `requestBody` (`multipart/form-data`, campo do arquivo e colunas aceitas) nem o formato da resposta.                                                                                                                                                                                                                                             |
+| **#39** | ✅ **Completar o Swagger de `POST /api/turmas/import`**  | Backend         |  P   |    #18     | **(Concluído)** Documentados no OpenAPI de `backend/src/routes/turmaRoutes.js` o `requestBody` (`multipart/form-data`, campo `arquivo`, limite de 2 MB, colunas obrigatórias e opcionais com exemplo de CSV), a resposta de sucesso (`{ message, criados, erros }`) e os erros `400`, `401`, `403`, `413` e `500`. |
 
 ---
 
@@ -162,7 +162,7 @@ Em vez de manter dezenas de bancos/deploys separados (custo alto de manutenção
 As Frentes 1 a 6 estão entregues, exceto a #14 (validação externa) e a #22 (opcional). Para o que está em aberto, sem conflito de arquivos:
 
 - **Antes de produção (produto e jurídico):** **#14** (cores com a PO e textos de `/termos` e `/privacidade` com o jurídico). É o único bloqueio formal para produção.
-- **Pessoa 1 (backend e LGPD):** **#35** (e-mail na auditoria), depois **#37** (auditoria completa e consulta) e **#39** (Swagger da importação de turmas).
+- **Pessoa 1 (backend e LGPD):** **#35** (e-mail na auditoria) e **#37** (auditoria completa e consulta). _(#39 concluída.)_
 - **Pessoa 2 (frontend):** **#36** (edição dos próprios dados em `/minha-conta`). _(#32 concluída.)_
 - **Pessoa 3 (limpeza e infra):** **#38** (`npm audit`). _(#33 e #34 concluídas.)_
 - **Quando houver folga:** **#22** (Loading animado e peças de `shared/ui`).
