@@ -56,10 +56,10 @@ export function MinhaContaPage() {
           >
             {env.tutoriaisAtivos && (
               <>
-                <Button type="button" variant="secondary" onClick={handleAlternarTutorial}>
+                <Button type="button" variant="outline" onClick={handleAlternarTutorial}>
                   {tutorialDesativado ? 'Ativar tutoriais' : 'Desativar tutoriais'}
                 </Button>
-                <Button type="button" variant="secondary" onClick={handleRefazerTutorial}>
+                <Button type="button" variant="outline" onClick={handleRefazerTutorial}>
                   Refazer tutorial
                 </Button>
               </>

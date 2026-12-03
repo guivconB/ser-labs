@@ -17,9 +17,9 @@ const OPCOES_TURNO = Object.freeze([
 const SEM_VALOR = '—';
 
 const MAX_NOME = 120;
-const MAX_MATRICULA = 40;
+const MAX_MATRICULA = 30; // usuarios.matricula VARCHAR(30)
 const MAX_CURSO = 120;
-const MAX_SETOR = 120;
+const MAX_SETOR = 80; // usuarios.setor VARCHAR(80)
 const ORDEM_CAMPOS = ['nome', 'matricula', 'curso_vinculado', 'setor', 'turno'];
 
 // Campos que dependem do perfil: Docente tem curso, Técnico tem turno e área, Coordenação tem setor
@@ -446,7 +446,7 @@ export function MeusDados() {
       </dl>
       <p className="minha-conta__aviso">E-mail e perfil só podem ser alterados pela Coordenação.</p>
       <div className="minha-conta__acoes">
-        <Button ref={editarBtnRef} type="button" variant="secondary" onClick={iniciarEdicao}>
+        <Button ref={editarBtnRef} type="button" variant="outline" onClick={iniciarEdicao}>
           Editar dados
         </Button>
       </div>

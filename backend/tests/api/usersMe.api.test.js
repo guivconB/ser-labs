@@ -144,7 +144,39 @@ describe('PUT /api/users/me', () => {
     const longMat = await request(app)
       .put('/api/users/me')
       .set('Authorization', bearer({ id: 7, perfil: 'DOCENTE' }))
-      .send({ matricula: 'M'.repeat(41) });
+      .send({ matricula: 'M'.repeat(31) });
     expect(longMat.status).toBe(400);
+  });
+
+  it('respeita os limites das colunas: matricula VARCHAR(30) e setor VARCHAR(80)', async () => {
+    userModel.findActiveById.mockResolvedValue({
+      id: 7,
+      perfil: 'COORDENACAO',
+      unidade_id: 1,
+      ativo: 1,
+      must_change_password: 0,
+    });
+    userModel.findUserUnitLink.mockResolvedValue({
+      unidade_id: 1,
+      perfil: 'COORDENACAO',
+      ativo: 1,
+    });
+    userModel.updateOwnProfile.mockResolvedValue({ id: 7, nome: 'Coord', ativo: 1 });
+
+    const longSetor = await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'COORDENACAO' }))
+      .send({ setor: 'S'.repeat(81) });
+    expect(longSetor.status).toBe(400);
+    expect(userModel.updateOwnProfile).not.toHaveBeenCalled();
+
+    await request(app)
+      .put('/api/users/me')
+      .set('Authorization', bearer({ id: 7, perfil: 'COORDENACAO' }))
+      .send({ matricula: 'M'.repeat(30), setor: 'S'.repeat(80) });
+    expect(userModel.updateOwnProfile).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ matricula: 'M'.repeat(30), setor: 'S'.repeat(80) }),
+    );
   });
 });

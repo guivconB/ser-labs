@@ -327,15 +327,15 @@ describe('MinhaContaPage', () => {
       expect(within(cartao).getByText(/no máximo 120 caracteres/i)).toBeInTheDocument();
       expect(within(cartao).getByLabelText('Nome')).toHaveFocus();
 
-      // Matrícula acima de 40 caracteres (nome válido → foco vai para matrícula)
+      // Matrícula acima de 30 caracteres (limite da coluna usuarios.matricula) (nome válido → foco vai para matrícula)
       fireEvent.change(within(cartao).getByLabelText('Nome'), {
         target: { value: 'Prof. Diego Alves' },
       });
       fireEvent.change(within(cartao).getByLabelText('Matrícula'), {
-        target: { value: 'M'.repeat(41) },
+        target: { value: 'M'.repeat(31) },
       });
       fireEvent.click(within(cartao).getByRole('button', { name: 'Salvar' }));
-      expect(within(cartao).getByText(/no máximo 40 caracteres/i)).toBeInTheDocument();
+      expect(within(cartao).getByText(/no máximo 30 caracteres/i)).toBeInTheDocument();
       expect(within(cartao).getByLabelText('Matrícula')).toHaveAttribute('aria-invalid', 'true');
       expect(within(cartao).getByLabelText('Matrícula')).toHaveFocus();
 

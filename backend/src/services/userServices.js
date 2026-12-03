@@ -568,7 +568,7 @@ export async function updateOwnProfile(userId, payload = {}) {
   }
 
   if (Object.prototype.hasOwnProperty.call(payload, 'matricula')) {
-    updates.matricula = normalizeOptionalString(payload.matricula, 'matricula', 40);
+    updates.matricula = normalizeOptionalString(payload.matricula, 'matricula', 30);
   }
   if (Object.prototype.hasOwnProperty.call(payload, 'curso_vinculado')) {
     updates.curso_vinculado = normalizeOptionalString(
@@ -578,7 +578,7 @@ export async function updateOwnProfile(userId, payload = {}) {
     );
   }
   if (Object.prototype.hasOwnProperty.call(payload, 'setor')) {
-    updates.setor = normalizeOptionalString(payload.setor, 'setor', 120);
+    updates.setor = normalizeOptionalString(payload.setor, 'setor', 80);
   }
   if (Object.prototype.hasOwnProperty.call(payload, 'turno')) {
     if (payload.turno === null || payload.turno === '') {
