@@ -119,6 +119,7 @@ function createAuthMiddleware({ allowPendingPassword = false } = {}) {
       }
 
       req.unidadeId = activeUnitId;
+      req.hasUnidadeHeader = headerUnit.hasHeader;
       req.user = {
         ...decoded,
         id: Number(user.id),

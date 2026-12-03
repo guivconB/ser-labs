@@ -13,6 +13,7 @@ import { GestaoUsuarios } from '@/widgets/gestao-usuarios';
 import { GradeLaboratorios } from '@/widgets/grade-laboratorios';
 import { PainelAoVivo } from '@/widgets/painel-ao-vivo';
 import { RelatoriosOcupacao } from '@/widgets/relatorios-ocupacao';
+import { TrilhaAuditoria } from '@/widgets/trilha-auditoria';
 import './PainelTecnicoPage.css';
 
 const SUBABAS = {
@@ -60,6 +61,12 @@ const SUBABAS = {
         permissao: PERMISSOES.GERENCIAR_USUARIOS,
         Componente: GestaoUnidades,
       },
+      {
+        value: 'auditoria',
+        label: 'Auditoria',
+        permissao: PERMISSOES.VER_AUDITORIA,
+        Componente: TrilhaAuditoria,
+      },
     ],
   },
 };
@@ -71,6 +78,7 @@ const TAB_POR_SUBABA = {
   turmas: 'gestao',
   usuarios: 'gestao',
   unidades: 'gestao',
+  auditoria: 'gestao',
 };
 
 function getSubabasPermitidas(tabId, perfil) {

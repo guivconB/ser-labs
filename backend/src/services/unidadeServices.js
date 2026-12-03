@@ -126,9 +126,10 @@ export async function createUnidade(data) {
   return await unidadeModel.create(data);
 }
 
-export async function updateUnidade(id, data) {
+export async function updateUnidade(id, data, { onExisting } = {}) {
   const existing = await unidadeModel.findById(id);
   if (!existing) return null;
+  if (typeof onExisting === 'function') onExisting(existing);
 
   const nextAtivo = data.ativo ?? existing.ativo;
   if (existing.ativo && nextAtivo === false) {

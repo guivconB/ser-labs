@@ -1,4 +1,5 @@
 import * as instituicaoService from '../services/instituicaoServices.js';
+import { buildAuditDiff, recordAuditLog } from '../services/auditLogService.js';
 
 function parseId(req, res) {
   const id = Number(req.params.id);
@@ -57,6 +58,19 @@ export async function createInstituicao(req, res, next) {
     }
 
     const instituicao = await instituicaoService.createInstituicao(data);
+
+    await recordAuditLog({
+      unidadeId: req.unidadeId ?? req.user?.unidade_id ?? null,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'CREATE_INSTITUICAO',
+      entidade: 'instituicoes',
+      entidadeId: instituicao?.id ?? null,
+      detalhes: {
+        codigo: instituicao?.codigo ?? data.codigo,
+        ativo: Boolean(instituicao?.ativo ?? true),
+      },
+    });
+
     return res.status(201).json({
       message: 'Instituição criada com sucesso',
       data: instituicao,
@@ -76,10 +90,28 @@ export async function updateInstituicao(req, res, next) {
       return res.status(400).json({ error });
     }
 
-    const instituicao = await instituicaoService.updateInstituicao(id, data);
+    let beforeInstituicao = null;
+    const instituicao = await instituicaoService.updateInstituicao(id, data, {
+      onExisting: (existing) => {
+        beforeInstituicao = existing;
+      },
+    });
     if (!instituicao) {
       return res.status(404).json({ error: 'Instituição não encontrada' });
     }
+
+    const foiDesativada = Boolean(beforeInstituicao?.ativo) && instituicao.ativo === false;
+    await recordAuditLog({
+      unidadeId: req.unidadeId ?? req.user?.unidade_id ?? null,
+      usuarioId: Number(req.user?.id) || null,
+      acao: foiDesativada ? 'DEACTIVATE_INSTITUICAO' : 'UPDATE_INSTITUICAO',
+      entidade: 'instituicoes',
+      entidadeId: id,
+      detalhes: buildAuditDiff(beforeInstituicao, instituicao, {
+        campos: ['codigo', 'nome', 'cnpj', 'dominio_email', 'ativo'],
+        camposComValor: ['ativo'],
+      }),
+    });
 
     return res.status(200).json({
       message: 'Instituição atualizada com sucesso',

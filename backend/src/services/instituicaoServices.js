@@ -76,9 +76,10 @@ export async function createInstituicao(data) {
   return await instituicaoModel.create(data);
 }
 
-export async function updateInstituicao(id, data) {
+export async function updateInstituicao(id, data, { onExisting } = {}) {
   const existing = await instituicaoModel.findById(id);
   if (!existing) return null;
+  if (typeof onExisting === 'function') onExisting(existing);
 
   const nextAtivo = data.ativo ?? existing.ativo;
   if (existing.ativo && nextAtivo === false) {
