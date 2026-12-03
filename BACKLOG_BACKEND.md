@@ -65,7 +65,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [ ] **E-mail em `audit_logs` (tarefa #35).** A ação `CREATE_USER` grava o e-mail em `audit_logs.detalhes`, e a anonimização da LGPD não limpa essa tabela.
 - [ ] **Trilha de auditoria incompleta (tarefa #37).** Faltam a edição de usuário, unidades, instituições, vínculos, laboratórios e o cancelamento de reservas, além de uma rota de consulta (`GET /api/auditoria`).
 - [x] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Removida (`hello.routes.js` e montagem em `app.js`); o `/api/health` cobre o teste de vida.
-- [ ] **`bancadas.qr_token` (tarefa #34, issue #37).** Remover a coluna com uma migration, já que o QR Code saiu do escopo.
+- [x] **`bancadas.qr_token` (tarefa #34, issue #37).** Removida do `schema.sql` com a migration `2026-12-03_remove_bancadas_qr_token.sql`.
 - [ ] **Swagger de `POST /api/turmas/import` (tarefa #39).** Falta documentar o `requestBody` e a resposta.
 - [ ] **`npm audit` reprovando o `verify` (tarefa #38).**
 

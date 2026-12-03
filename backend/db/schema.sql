@@ -141,7 +141,6 @@ CREATE TABLE bancadas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   laboratorio_id INT UNSIGNED NOT NULL,
   codigo VARCHAR(30) NOT NULL,
-  qr_token CHAR(36) NOT NULL UNIQUE,                     -- UUID impresso no QR Code (identifica a bancada ao registrar ocorrência)
   UNIQUE (laboratorio_id, codigo),
   FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
 );

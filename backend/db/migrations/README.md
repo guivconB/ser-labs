@@ -33,3 +33,4 @@ Aplique somente as que o seu banco ainda não tem, sempre na ordem do nome e dep
 | `2026-11-26_reservas_turma.sql`                 | Adiciona `reservas.turma` (`VARCHAR(60) NULL`) para reservas sem `turma_id` com turma digitada manualmente.                                  |
 | `2026-11-26_perfil_admin.sql`                   | Adiciona `'ADMIN'` ao `ENUM` de `perfil` em `usuarios` e `usuario_unidades` (tarefa #25).                                                    |
 | `2026-11-29_audit_logs.sql`                     | Cria `audit_logs`, a trilha de auditoria das ações administrativas (tarefa #23).                                                             |
+| `2026-12-03_remove_bancadas_qr_token.sql`       | Remove o índice único e a coluna `bancadas.qr_token` (QR Code fora do escopo — tarefa #34, issue #37).                                       |
