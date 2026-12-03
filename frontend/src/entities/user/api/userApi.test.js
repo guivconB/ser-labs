@@ -10,6 +10,7 @@ import {
   getUser,
   listUsers,
   reactivateUser,
+  updateOwnProfile,
   updateUser,
 } from './userApi.js';
 
@@ -210,6 +211,68 @@ describe('userApi (HTTP backend)', () => {
     await expect(changeOwnPassword({ senha_atual: 'x', senha_nova: 'nova-senha-1' })).rejects.toBe(
       erro,
     );
+  });
+
+  describe('updateOwnProfile', () => {
+    it('chama put /api/users/me apenas com campos permitidos normalizados e normaliza ativo', async () => {
+      put.mockResolvedValue({
+        message: 'Perfil atualizado com sucesso',
+        data: {
+          id: 2,
+          nome: 'Prof. Diego Silva',
+          email: 'diego@serlabs.edu.br',
+          matricula: 'DOC-999',
+          curso_vinculado: 'Medicina',
+          ativo: 1,
+        },
+      });
+
+      const result = await updateOwnProfile({
+        nome: ' Prof. Diego Silva ',
+        matricula: ' DOC-999 ',
+        curso_vinculado: ' Medicina ',
+        email: 'hack@serlabs.edu.br',
+        perfil: 'ADMIN',
+      });
+
+      expect(put).toHaveBeenCalledWith(`${USERS_ENDPOINT}/me`, {
+        nome: 'Prof. Diego Silva',
+        matricula: 'DOC-999',
+        curso_vinculado: 'Medicina',
+      });
+      expect(result.data.ativo).toBe(true);
+      expect(result.data.nome).toBe('Prof. Diego Silva');
+    });
+
+    it('converte strings vazias opcionais em null ao limpar matricula, setor e turno', async () => {
+      put.mockResolvedValue({
+        message: 'Perfil atualizado com sucesso',
+        data: { id: 3, nome: 'Carla', matricula: null, setor: null, turno: null, ativo: 1 },
+      });
+
+      await updateOwnProfile({
+        nome: 'Carla',
+        matricula: '   ',
+        setor: '',
+        turno: '',
+      });
+
+      expect(put).toHaveBeenCalledWith(`${USERS_ENDPOINT}/me`, {
+        nome: 'Carla',
+        matricula: null,
+        setor: null,
+        turno: null,
+      });
+    });
+
+    it('repassa erro de validação (400/409) do backend sem engolir', async () => {
+      const erro = Object.assign(new Error('Matrícula já está em uso por outro usuário'), {
+        status: 409,
+      });
+      put.mockRejectedValue(erro);
+
+      await expect(updateOwnProfile({ matricula: 'DUP-1' })).rejects.toBe(erro);
+    });
   });
 
   describe('getMeuPerfil', () => {

@@ -13,7 +13,8 @@ import { MeusDados } from './MeusDados.jsx';
 import './MinhaContaPage.css';
 
 // "Minha conta" (item Configurações do menu do perfil): dados do usuário logado e troca de senha.
-// Vale para qualquer perfil. Os dados são só leitura: o PUT /api/users/:id é da Coordenação.
+// Vale para qualquer perfil. Dados não-sensíveis podem ser editados via PUT /api/users/me;
+// e-mail e perfil continuam somente leitura (geridos pela Coordenação).
 export function MinhaContaPage() {
   const navigate = useNavigate();
   const toast = useToast();

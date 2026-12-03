@@ -32,6 +32,24 @@ export function SessionProvider({ children }) {
     });
   }, []);
 
+  // Atualiza dados do usuário logado na sessão (ex.: edição de perfil em /minha-conta)
+  const updateSessionUser = useCallback((updates) => {
+    if (!updates || typeof updates !== 'object') return;
+
+    setSession((current) => {
+      if (!current?.user) return current;
+      const next = {
+        ...current,
+        user: {
+          ...current.user,
+          ...updates,
+        },
+      };
+      storeSession(next);
+      return next;
+    });
+  }, []);
+
   // Alterna a unidade ativa na sessão quando o usuário possui acesso a múltiplas unidades
   const switchUnit = useCallback((unidadeId) => {
     const parsedId = Number(unidadeId);
@@ -100,9 +118,18 @@ export function SessionProvider({ children }) {
       signIn,
       signOut,
       completePasswordChange,
+      updateSessionUser,
       switchUnit,
     }),
-    [session, sessionExpired, signIn, signOut, completePasswordChange, switchUnit],
+    [
+      session,
+      sessionExpired,
+      signIn,
+      signOut,
+      completePasswordChange,
+      updateSessionUser,
+      switchUnit,
+    ],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

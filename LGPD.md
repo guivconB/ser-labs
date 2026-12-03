@@ -26,12 +26,13 @@ Cada aceite fica registrado na tabela `consentimentos_lgpd`: tipo (`TERMOS_USO` 
 
 ## 3. Direitos do titular
 
-Ficam na página **Minha conta** (`DireitosLgpdCard`) e usam as rotas abaixo. Valem para qualquer perfil logado.
+Ficam na página **Minha conta** (`MeusDados` e `DireitosLgpdCard`) e usam as rotas abaixo. Valem para qualquer perfil logado.
 
-| Rota                          | O que faz                                                                                                                                            |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/lgpd/meus-dados`    | Devolve os dados do titular, o histórico de consentimentos, um resumo dos registros operacionais ligados a ele e a versão atual dos termos.          |
-| `DELETE /api/lgpd/meus-dados` | Exclui a conta por **anonimização**. Exige `senha_atual` e `confirmacao: true` no corpo; sem isso responde 400, e com a senha errada, erro de senha. |
+| Rota                          | O que faz                                                                                                                                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PUT /api/users/me`           | Atende o **direito de correção de dados incompletos, inexatos ou desatualizados** (Art. 18, III da LGPD) diretamente na seção **Meus dados** (`nome`, `matricula`, `curso_vinculado`, `setor` e `turno`). E-mail e perfil permanecem somente leitura, sob gestão da Coordenação. |
+| `GET /api/lgpd/meus-dados`    | Devolve os dados do titular, o histórico de consentimentos, um resumo dos registros operacionais ligados a ele e a versão atual dos termos.                                                                  |
+| `DELETE /api/lgpd/meus-dados` | Exclui a conta por **anonimização**. Exige `senha_atual` e `confirmacao: true` no corpo; sem isso responde 400, e com a senha errada, erro de senha.                                                         |
 
 ### O que a anonimização faz
 
@@ -59,4 +60,4 @@ Uma conta já anonimizada não pode ser anonimizada de novo.
 ## 5. Testes
 
 - Backend: `backend/tests/api/lgpd.api.test.js` e `backend/tests/unit/models/lgpdModel.test.js`.
-- Frontend: `CookieBanner.test.jsx` e `LegalPages.test.jsx`.
+- Frontend: `CookieBanner.test.jsx`, `LegalPages.test.jsx` e `MinhaContaPage.test.jsx`.
