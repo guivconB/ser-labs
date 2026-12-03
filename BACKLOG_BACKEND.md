@@ -62,12 +62,12 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 **Backend (levantadas em 02/12/2026, Frente 7 do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md))**
 
-- [ ] **E-mail em `audit_logs` (tarefa #35).** A ação `CREATE_USER` grava o e-mail em `audit_logs.detalhes`, e a anonimização da LGPD não limpa essa tabela.
-- [ ] **Trilha de auditoria incompleta (tarefa #37).** Faltam a edição de usuário, unidades, instituições, vínculos, laboratórios e o cancelamento de reservas, além de uma rota de consulta (`GET /api/auditoria`).
+- [x] **E-mail em `audit_logs` (tarefa #35).** `CREATE_USER` grava apenas `{ perfil }` em `detalhes` (com sanitização em `auditLogService.js`) e `DELETE /api/lgpd/meus-dados` limpa dados pessoais legados de `audit_logs.detalhes` do titular na mesma transação.
+- [x] **Trilha de auditoria completa e consulta (tarefa #37).** Passaram a ser auditadas: edição de usuário (`UPDATE_USER`), unidades (`CREATE_UNIDADE`, `UPDATE_UNIDADE`, `DEACTIVATE_UNIDADE`), instituições (`CREATE_INSTITUICAO`, `UPDATE_INSTITUICAO`, `DEACTIVATE_INSTITUICAO`), vínculos (`CREATE_VINCULO`, `UPDATE_VINCULO`, `DELETE_VINCULO`), laboratórios (`CREATE_LABORATORIO`, `UPDATE_LABORATORIO`, `DEACTIVATE_LABORATORIO`, `REACTIVATE_LABORATORIO`) e cancelamento de reservas (`CANCEL_RESERVATION`), sempre sem dados pessoais em `detalhes`. Criada `GET /api/auditoria` (`ADMIN` e `COORDENACAO` da unidade, com ocultação de `ADMIN`, paginação, filtros e índices na migration `2026-12-03_audit_logs_indexes.sql`) e aba **Auditoria** no frontend.
 - [ ] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Remover; o `/api/health` cobre o teste de vida.
 - [ ] **`bancadas.qr_token` (tarefa #34, issue #37).** Remover a coluna com uma migration, já que o QR Code saiu do escopo.
 - [ ] **Swagger de `POST /api/turmas/import` (tarefa #39).** Falta documentar o `requestBody` e a resposta.
-- [ ] **`npm audit` reprovando o `verify` (tarefa #38).**
+- [x] **`npm audit` reprovando o `verify` (tarefa #38).** Vulnerabilidades críticas e altas corrigidas via `npm audit fix` (sem `--force`) em `frontend/` e `backend/`, com `npm run verify` passando integralmente.
 
 **Já resolvido nesta seção (histórico)**
 
@@ -100,7 +100,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 ## 4. Depois do MVP (endpoints)
 
-Os únicos endpoints novos previstos são o de consulta da auditoria (`GET /api/auditoria`, tarefa #37) e o reporte de avarias, que está em stand-by. Fora deles, nenhum endpoint está pendente.
+O único endpoint novo ainda em aberto é o reporte de avarias, que está em stand-by (a consulta da auditoria `GET /api/auditoria` foi entregue na tarefa #37). Fora dele, nenhum endpoint está pendente.
 
 ---
 
@@ -123,5 +123,5 @@ Os únicos endpoints novos previstos são o de consulta da auditoria (`GET /api/
 ## Ordem sugerida
 
 1. Revisão de cores e dos textos legais (#14), antes de produção.
-2. LGPD na auditoria (#35), depois a auditoria completa com consulta (#37).
+2. LGPD na auditoria (#35) e auditoria completa com consulta (#37) — concluídas.
 3. Limpezas pequenas: `/api/hello` (#33), `qr_token` (#34), Swagger da importação de turmas (#39) e `npm audit` (#38).

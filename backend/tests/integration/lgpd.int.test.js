@@ -92,6 +92,7 @@ afterAll(async () => {
   }
   if (laboratorioId) await query('DELETE FROM laboratorios WHERE id = ?', [laboratorioId]);
   for (const id of [titularId, outroDocenteId].filter(Boolean)) {
+    await query("DELETE FROM audit_logs WHERE entidade = 'usuarios' AND entidade_id = ?", [id]);
     await query('DELETE FROM usuarios WHERE id = ?', [id]);
   }
   await pool.end();
@@ -180,6 +181,24 @@ describe('Integração: LGPD no MySQL', () => {
          VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR))`,
         [titularId, `${'a'.repeat(40)}${identificador}`.padEnd(64, '0').slice(0, 64)],
       );
+
+      // Simula registros legados em audit_logs contendo e-mail (antes da tarefa #35).
+      await query(
+        `INSERT INTO audit_logs (unidade_id, usuario_id, acao, entidade, entidade_id, detalhes)
+         VALUES (1, NULL, 'CREATE_USER', 'usuarios', ?, ?)`,
+        [titularId, JSON.stringify({ perfil: 'DOCENTE', email: emailTitular })],
+      );
+      await query(
+        `INSERT INTO audit_logs (unidade_id, usuario_id, acao, entidade, entidade_id, detalhes)
+         VALUES (1, NULL, 'CREATE_USER', 'usuarios', ?, ?)`,
+        [
+          outroDocenteId,
+          JSON.stringify({
+            perfil: 'DOCENTE',
+            email: `outro_lgpd_${identificador}@teste-lgpd.serlabs`,
+          }),
+        ],
+      );
     });
 
     it('recusa senha errada ou falta de confirmação sem mudar nada', async () => {
@@ -222,6 +241,34 @@ describe('Integração: LGPD no MySQL', () => {
         [titularId],
       );
       expect(Number(tokens)).toBe(0);
+
+      // Trilha de auditoria: mantém o registro do titular, mas limpa dados pessoais de detalhes;
+      // registros de outras pessoas permanecem intactos.
+      const [auditTitular] = await query(
+        "SELECT acao, entidade, entidade_id, detalhes, criado_em FROM audit_logs WHERE entidade = 'usuarios' AND entidade_id = ?",
+        [titularId],
+      );
+      expect(auditTitular).toBeDefined();
+      expect(auditTitular.acao).toBe('CREATE_USER');
+      expect(auditTitular.criado_em).not.toBeNull();
+      const detalhesTitular =
+        typeof auditTitular.detalhes === 'string'
+          ? JSON.parse(auditTitular.detalhes)
+          : auditTitular.detalhes;
+      expect(detalhesTitular).toEqual({ perfil: 'DOCENTE' });
+
+      const [auditOutro] = await query(
+        "SELECT detalhes FROM audit_logs WHERE entidade = 'usuarios' AND entidade_id = ?",
+        [outroDocenteId],
+      );
+      const detalhesOutro =
+        typeof auditOutro.detalhes === 'string'
+          ? JSON.parse(auditOutro.detalhes)
+          : auditOutro.detalhes;
+      expect(detalhesOutro).toEqual({
+        perfil: 'DOCENTE',
+        email: `outro_lgpd_${identificador}@teste-lgpd.serlabs`,
+      });
 
       // Reserva só com horários futuros: cancelada e sem nenhum bloco ocupando o laboratório.
       expect(await estado(soFutura)).toEqual({ status: 'CANCELADA', ativos: [false, false] });

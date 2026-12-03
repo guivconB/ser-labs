@@ -423,6 +423,15 @@ export async function cancelReservation(req, res, next) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
 
+    await recordAuditLog({
+      unidadeId: unidadeId ?? req.user?.unidade_id ?? null,
+      usuarioId: Number(req.user?.id) || null,
+      acao: 'CANCEL_RESERVATION',
+      entidade: 'reservas',
+      entidadeId: reservationId,
+      detalhes: { perfil_autor: req.user?.perfil ?? null },
+    });
+
     return res.status(200).json({ message: 'Reserva cancelada com sucesso' });
   } catch (error) {
     return respondWithReservationError(res, error) ?? next(error);
