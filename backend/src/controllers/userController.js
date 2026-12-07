@@ -18,6 +18,9 @@ function userSummary(user) {
     email: user.email,
     matricula: user.matricula ?? null,
     perfil: user.perfil,
+    curso_vinculado: user.curso_vinculado ?? null,
+    setor: user.setor ?? null,
+    turno: user.turno ?? null,
     area_id: user.area_id ?? null,
     ativo: Boolean(Number(user.ativo)),
     anonimizado: Boolean(user.anonimizado_em),
@@ -35,18 +38,7 @@ export async function createUser(req, res, next) {
       });
     }
 
-    if (!userService.PERFIS.includes(perfil)) {
-      return res.status(400).json({
-        error: `perfil inválido. Valores aceitos: ${userService.PERFIS.join(', ')}`,
-      });
-    }
-
-    if (turno != null && !userService.TURNOS.includes(turno)) {
-      return res.status(400).json({
-        error: `turno inválido. Valores aceitos: ${userService.TURNOS.join(', ')}`,
-      });
-    }
-
+    // perfil, turno, área e tamanhos são validados em userService.validateUser
     const scopedUnidadeId = getScopedUnidadeId(req);
     let targetUnidadeId = scopedUnidadeId;
 
@@ -94,8 +86,8 @@ export async function createUser(req, res, next) {
     const result = await userService.createUser(createPayload);
 
     await recordAuditLog({
+      req,
       unidadeId: targetUnidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'CREATE_USER',
       entidade: 'usuarios',
       entidadeId: result.user.id,
@@ -113,7 +105,7 @@ export async function createUser(req, res, next) {
       tempPassword: result.tempPassword,
     });
   } catch (error) {
-    if (error.code === 'INVALID_EMAIL') {
+    if (error.code === 'INVALID_EMAIL' || error.code === 'INVALID_USER_DATA') {
       return res.status(400).json({ error: error.message });
     }
 
@@ -148,6 +140,16 @@ export async function loginUser(req, res, next) {
       senha,
     });
 
+    await recordAuditLog({
+      unidadeId: result.user?.unidade_id ?? null,
+      usuarioId: Number(result.user?.id) || null,
+      perfil: result.user?.perfil ?? null,
+      acao: 'LOGIN_SUCCESS',
+      resultado: 'SUCESSO',
+      entidade: 'autenticacao',
+      entidadeId: Number(result.user?.id) || null,
+    });
+
     return res.status(200).json({
       message: 'Login realizado com sucesso',
       token: result.token,
@@ -155,9 +157,38 @@ export async function loginUser(req, res, next) {
     });
   } catch (error) {
     if (error.message === 'Email ou senha inválidos') {
+      const ctx = error.auditContext ?? {};
+      await recordAuditLog({
+        unidadeId: ctx.unidadeId ?? null,
+        usuarioId: ctx.usuarioId ?? null,
+        perfil: ctx.perfil ?? null,
+        acao: 'LOGIN_FAILED',
+        resultado: 'FALHA',
+        entidade: 'autenticacao',
+        entidadeId: ctx.usuarioId ?? null,
+        detalhes: { motivo: ctx.motivo ?? 'CREDENCIAIS_INVALIDAS' },
+      });
       return res.status(401).json({ error: error.message });
     }
 
+    return next(error);
+  }
+}
+
+export async function logoutUser(req, res, next) {
+  try {
+    const usuarioId = Number(req.user?.id) || null;
+    await recordAuditLog({
+      req,
+      unidadeId: getScopedUnidadeId(req),
+      usuarioId,
+      acao: 'LOGOUT',
+      resultado: 'SUCESSO',
+      entidade: 'autenticacao',
+      entidadeId: usuarioId,
+    });
+    return res.status(200).json({ message: 'Logout registrado com sucesso' });
+  } catch (error) {
     return next(error);
   }
 }
@@ -178,11 +209,35 @@ export async function changeOwnPassword(req, res, next) {
       });
     }
 
-    await userService.changePassword(Number(req.user.id), { senha_atual, senha_nova });
+    const userId = Number(req.user.id);
+    await userService.changePassword(userId, { senha_atual, senha_nova });
+
+    await recordAuditLog({
+      req,
+      unidadeId: getScopedUnidadeId(req),
+      usuarioId: userId,
+      acao: 'CHANGE_PASSWORD',
+      resultado: 'SUCESSO',
+      entidade: 'usuarios',
+      entidadeId: userId,
+    });
 
     return res.status(200).json({ message: 'Senha alterada com sucesso' });
   } catch (error) {
     if (error instanceof userService.SenhaInvalidaError) {
+      const userId = Number(req.user?.id) || null;
+      await recordAuditLog({
+        req,
+        unidadeId: getScopedUnidadeId(req),
+        usuarioId: userId,
+        acao: 'CHANGE_PASSWORD',
+        resultado: 'FALHA',
+        entidade: 'usuarios',
+        entidadeId: userId,
+        detalhes: {
+          motivo: error.message.includes('diferente') ? 'SENHA_IGUAL_ATUAL' : 'SENHA_INCORRETA',
+        },
+      });
       return res.status(400).json({ error: error.message });
     }
 
@@ -198,7 +253,25 @@ export async function forgotPassword(req, res) {
     return res.status(400).json({ error: 'email é obrigatório' });
   }
 
-  await userService.requestPasswordReset(email.trim());
+  let info = null;
+  await userService.requestPasswordReset(email.trim(), {
+    onAudit: (ctx) => {
+      info = ctx;
+    },
+  });
+
+  await recordAuditLog({
+    unidadeId: info?.unidadeId ?? null,
+    usuarioId: info?.usuarioId ?? null,
+    perfil: info?.perfil ?? null,
+    acao: 'REQUEST_PASSWORD_RESET',
+    resultado: 'SUCESSO',
+    entidade: 'usuarios',
+    entidadeId: info?.usuarioId ?? null,
+    detalhes: info
+      ? { enviado: Boolean(info.enviado), ...(info.motivo ? { motivo: info.motivo } : {}) }
+      : null,
+  });
 
   return res.status(200).json({
     message: 'Se o email estiver cadastrado, enviaremos um link para redefinir a senha',
@@ -224,11 +297,27 @@ export async function resetPassword(req, res, next) {
       });
     }
 
-    await userService.resetPassword({ token: token.trim(), novaSenha: senha_nova });
+    const info = await userService.resetPassword({ token: token.trim(), novaSenha: senha_nova });
+
+    await recordAuditLog({
+      unidadeId: info?.unidadeId ?? null,
+      usuarioId: info?.usuarioId ?? null,
+      perfil: info?.perfil ?? null,
+      acao: 'RESET_PASSWORD',
+      resultado: 'SUCESSO',
+      entidade: 'usuarios',
+      entidadeId: info?.usuarioId ?? null,
+    });
 
     return res.status(200).json({ message: 'Senha redefinida com sucesso' });
   } catch (error) {
     if (error.code === 'INVALID_RESET_TOKEN') {
+      await recordAuditLog({
+        acao: 'RESET_PASSWORD',
+        resultado: 'FALHA',
+        entidade: 'usuarios',
+        detalhes: { motivo: 'TOKEN_INVALIDO_OU_EXPIRADO' },
+      });
       return res.status(400).json({ error: error.message });
     }
 
@@ -302,7 +391,8 @@ export async function updateUser(req, res, next) {
       });
     }
 
-    const { nome, email, perfil } = req.body ?? {};
+    const { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id } =
+      req.body ?? {};
 
     if (perfil !== undefined && String(perfil).trim().toUpperCase() === 'ADMIN') {
       return res.status(403).json({
@@ -337,24 +427,35 @@ export async function updateUser(req, res, next) {
 
     const user = await userService.updateUser(
       userId,
+      { nome, email, perfil, matricula, curso_vinculado, setor, turno, area_id },
       {
-        nome,
-        email,
+        unidade_id: unidadeId,
+        editorId: Number(req.user?.id) || null,
+        timezone: req.user?.timezone,
       },
-      { unidade_id: unidadeId },
     );
 
     user.ativo = Boolean(Number(user.ativo));
 
+    // Nome, e-mail e matrícula são dados pessoais: só entra que mudaram, sem o valor (LGPD).
     await recordAuditLog({
+      req,
       unidadeId: user.unidade_id ?? existingUser.unidade_id ?? unidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'UPDATE_USER',
       entidade: 'usuarios',
       entidadeId: userId,
       detalhes: buildAuditDiff(existingUser, user, {
-        campos: ['nome', 'email'],
-        camposComValor: [],
+        campos: [
+          'nome',
+          'email',
+          'matricula',
+          'perfil',
+          'curso_vinculado',
+          'setor',
+          'turno',
+          'area_id',
+        ],
+        camposComValor: ['perfil', 'curso_vinculado', 'setor', 'turno', 'area_id'],
       }),
     });
 
@@ -363,7 +464,7 @@ export async function updateUser(req, res, next) {
       data: user,
     });
   } catch (error) {
-    if (error.code === 'INVALID_EMAIL') {
+    if (error.code === 'INVALID_EMAIL' || error.code === 'INVALID_USER_DATA') {
       return res.status(400).json({ error: error.message });
     }
 
@@ -371,9 +472,26 @@ export async function updateUser(req, res, next) {
       return res.status(409).json({ error: error.message });
     }
 
-    if (error.code === 'ER_DUP_ENTRY') {
+    if (error instanceof userService.EdicaoUsuarioConflitoError) {
       return res.status(409).json({
-        error: 'Já existe um usuário com este email',
+        error: error.message,
+        code: error.code,
+        ...(error.detalhes ? { detalhes: error.detalhes } : {}),
+      });
+    }
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      const duplicouMatricula = /matricula/i.test(error.message ?? '');
+      return res.status(409).json({
+        error: duplicouMatricula
+          ? 'Já existe um usuário com esta matrícula'
+          : 'Já existe um usuário com este email',
+      });
+    }
+
+    if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+      return res.status(400).json({
+        error: 'area_id não corresponde a nenhuma área cadastrada',
       });
     }
 
@@ -430,8 +548,8 @@ export async function deleteUser(req, res, next) {
     }
 
     await recordAuditLog({
+      req,
       unidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'DEACTIVATE_USER',
       entidade: 'usuarios',
       entidadeId: userId,
@@ -472,8 +590,8 @@ export async function reactivateUser(req, res, next) {
     }
 
     await recordAuditLog({
+      req,
       unidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'REACTIVATE_USER',
       entidade: 'usuarios',
       entidadeId: userId,
@@ -506,8 +624,8 @@ export async function importUsers(req, res, next) {
     });
 
     await recordAuditLog({
+      req,
       unidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'IMPORT_USERS',
       entidade: 'usuarios',
       detalhes: { criados: result.criados, erros: result.erros.length },
@@ -529,11 +647,27 @@ export async function importUsers(req, res, next) {
 
 export async function updateOwnProfile(req, res, next) {
   try {
-    const user = await userService.updateOwnProfile(Number(req.user.id), req.body ?? {});
+    const body = req.body ?? {};
+    const userId = Number(req.user.id);
+    const user = await userService.updateOwnProfile(userId, body);
     if (!user) {
       return res.status(404).json({ error: 'Usuário não encontrado' });
     }
     user.ativo = Boolean(Number(user.ativo));
+
+    const camposPermitidos = ['nome', 'matricula', 'curso_vinculado', 'setor', 'turno'];
+    const camposAlterados = camposPermitidos.filter((campo) => Object.hasOwn(body, campo));
+
+    await recordAuditLog({
+      req,
+      unidadeId: getScopedUnidadeId(req),
+      usuarioId: userId,
+      acao: 'UPDATE_OWN_PROFILE',
+      entidade: 'usuarios',
+      entidadeId: userId,
+      detalhes: { campos_alterados: camposAlterados },
+    });
+
     return res.status(200).json({
       message: 'Perfil atualizado com sucesso',
       data: user,

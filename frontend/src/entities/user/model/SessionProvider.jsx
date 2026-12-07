@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SESSION_EXPIRED_EVENT } from '@/shared/api';
+import { logoutUser } from '../api/userApi.js';
 import { SessionContext } from './SessionContext.js';
 import {
   clearStoredSession,
@@ -17,10 +18,19 @@ export function SessionProvider({ children }) {
   // true quando o backend recusou o token (expirado ou conta inativada)
   const [sessionExpired, setSessionExpired] = useState(false);
 
-  const signOut = useCallback(() => {
+  const clearLocalSession = useCallback(() => {
     clearStoredSession();
     setSession(null);
   }, []);
+
+  const signOut = useCallback(() => {
+    // Registra o logout no histórico de atividades antes de limpar o token local.
+    // É best-effort: nunca impede o encerramento da sessão no navegador.
+    if (typeof fetch === 'function' && readStoredSession()?.token) {
+      Promise.resolve(logoutUser()).catch(() => {});
+    }
+    clearLocalSession();
+  }, [clearLocalSession]);
 
   // Depois de trocar a senha temporária, libera o acesso ao restante do app
   const completePasswordChange = useCallback(() => {
@@ -92,11 +102,11 @@ export function SessionProvider({ children }) {
     if (!session) return undefined;
 
     const timeoutId = setTimeout(
-      signOut,
+      clearLocalSession,
       Math.min(Math.max(session.expiresAt - Date.now(), 0), MAX_TIMEOUT_MS),
     );
     return () => clearTimeout(timeoutId);
-  }, [session, signOut]);
+  }, [session, clearLocalSession]);
 
   // O cliente HTTP já limpou o armazenamento; aqui zera a sessão em memória
   useEffect(() => {

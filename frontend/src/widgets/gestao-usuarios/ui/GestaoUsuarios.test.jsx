@@ -376,7 +376,9 @@ describe('GestaoUsuarios Widget', () => {
     const dialog = screen.getByRole('dialog', { name: 'Editar usuário' });
     expect(dialog).toBeInTheDocument();
 
-    const perfilBadge = within(dialog).getByText('Coordenação');
+    const perfilBadge = within(dialog).getByText('Coordenação', {
+      selector: '.gestao-usuarios__chip--perfil',
+    });
     expect(perfilBadge).toBeInTheDocument();
     expect(within(dialog).queryByText('COORDENACAO')).not.toBeInTheDocument();
   });
@@ -630,6 +632,11 @@ describe('GestaoUsuarios Widget', () => {
       expect(updateUser).toHaveBeenCalledWith(1, {
         nome: 'Coordenação Nova',
         email: 'coord.nova@serlabs.edu.br',
+        perfil: 'COORDENACAO',
+        matricula: 'COORD-001',
+        curso_vinculado: null,
+        setor: 'Coordenação Acadêmica',
+        turno: null,
       });
       expect(saveSessionSpy).toHaveBeenCalledWith({
         token: 'mock-jwt-token',
@@ -640,6 +647,105 @@ describe('GestaoUsuarios Widget', () => {
         }),
       });
     });
+  });
+});
+
+describe('GestaoUsuarios: edição completa (issue #30)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    listUsers.mockResolvedValue({ data: MOCK_USUARIOS });
+    getAreas.mockResolvedValue(AREAS);
+    jest.spyOn(sessionLib, 'getUser').mockReturnValue({ id: 1, perfil: 'COORDENACAO' });
+  });
+
+  async function abrirEdicao(nome) {
+    renderWidget();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getAllByRole('button', { name: `Editar ${nome}` })[0]);
+    return screen.getByRole('dialog', { name: 'Editar usuário' });
+  }
+
+  it('abre a edição com os dados do perfil preenchidos', async () => {
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    expect(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' })).toHaveValue(
+      'DOCENTE',
+    );
+    expect(within(dialog).getByPlaceholderText('Matrícula (opcional)')).toHaveValue('DOC-002');
+    expect(within(dialog).getByPlaceholderText('Curso vinculado (ex.: Engenharia)')).toHaveValue(
+      'Engenharia de Software',
+    );
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('muda um Docente para Técnico enviando turno e área', async () => {
+    updateUser.mockResolvedValueOnce({ data: { id: 2 } });
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'TECNICO' },
+    });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Turno' }), {
+      target: { value: 'NOITE' },
+    });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Área de atuação' }), {
+      target: { value: '2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() =>
+      expect(updateUser).toHaveBeenCalledWith(2, {
+        nome: 'Prof. Diego',
+        email: 'docente@serlabs.edu.br',
+        perfil: 'TECNICO',
+        matricula: 'DOC-002',
+        curso_vinculado: null,
+        setor: null,
+        turno: 'NOITE',
+        area_id: 2,
+      }),
+    );
+  });
+
+  it('exige a área ao mudar para Técnico', async () => {
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'TECNICO' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(
+      await within(dialog).findByText('Selecione a área de atuação do técnico.'),
+    ).toBeInTheDocument();
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('trava o perfil na própria conta e explica o motivo', async () => {
+    const dialog = await abrirEdicao('Coordenação Geral');
+
+    const perfil = within(dialog).getByRole('combobox', { name: 'Perfil de acesso' });
+    expect(perfil).toBeDisabled();
+    expect(perfil).toHaveAccessibleDescription(/não pode alterar o seu próprio perfil/i);
+  });
+
+  it('mostra no modal o conflito do backend (Docente com turmas)', async () => {
+    updateUser.mockRejectedValueOnce(
+      new ApiError(
+        'O docente ainda tem 1 turma(s) ativa(s) e 0 reserva(s) futura(s) nesta unidade. Transfira ou cancele antes de mudar o perfil.',
+        409,
+      ),
+    );
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'COORDENACAO' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    const alerta = await within(dialog).findByRole('alert');
+    expect(alerta).toHaveTextContent(/1 turma\(s\) ativa\(s\)/);
+    expect(alerta).toHaveFocus();
   });
 });
 

@@ -45,8 +45,8 @@ export async function createLaboratorio(req, res, next) {
     const laboratorio = await laboratorioService.createLaboratorio(payload);
 
     await recordAuditLog({
+      req,
       unidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'CREATE_LABORATORIO',
       entidade: 'laboratorios',
       entidadeId: laboratorio?.id ?? null,
@@ -163,8 +163,8 @@ export async function updateLaboratorio(req, res, next) {
     const laboratorio = await laboratorioService.updateLaboratorio(id, data);
 
     await recordAuditLog({
+      req,
       unidadeId,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'UPDATE_LABORATORIO',
       entidade: 'laboratorios',
       entidadeId: id,
@@ -280,8 +280,8 @@ export async function deleteLaboratorio(req, res) {
   }
 
   await recordAuditLog({
+    req,
     unidadeId,
-    usuarioId: Number(req.user?.id) || null,
     acao: 'DEACTIVATE_LABORATORIO',
     entidade: 'laboratorios',
     entidadeId: id,
@@ -309,8 +309,8 @@ export async function reactivateLaboratorio(req, res) {
   }
 
   await recordAuditLog({
+    req,
     unidadeId,
-    usuarioId: Number(req.user?.id) || null,
     acao: 'REACTIVATE_LABORATORIO',
     entidade: 'laboratorios',
     entidadeId: id,

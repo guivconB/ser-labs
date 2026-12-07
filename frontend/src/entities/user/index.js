@@ -13,6 +13,7 @@ export {
   importUsersCsv,
   listMinhasUnidades,
   listUsers,
+  logoutUser,
   reactivateUser,
   registrarConsentimentoLgpd,
   updateOwnProfile,

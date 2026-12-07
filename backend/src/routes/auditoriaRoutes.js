@@ -1,5 +1,5 @@
 import express from 'express';
-import { listAuditoria } from '../controllers/auditoriaController.js';
+import { exportAuditoria, listAuditoria } from '../controllers/auditoriaController.js';
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
 
@@ -27,6 +27,10 @@ const router = express.Router();
  *           type: string
  *           nullable: true
  *           example: Unidade Aracaju
+ *         unidade_timezone:
+ *           type: string
+ *           nullable: true
+ *           example: America/Maceio
  *         usuario_id:
  *           type: integer
  *           nullable: true
@@ -36,9 +40,19 @@ const router = express.Router();
  *           nullable: true
  *           description: Nome do autor da ação ou "Usuário anonimizado" quando a conta foi anonimizada pela LGPD.
  *           example: Coordenação Geral
+ *         usuario_perfil:
+ *           type: string
+ *           nullable: true
+ *           enum: [DOCENTE, TECNICO, COORDENACAO, ADMIN]
+ *           description: Perfil do autor no momento da ação.
+ *           example: COORDENACAO
  *         acao:
  *           type: string
  *           example: UPDATE_USER
+ *         resultado:
+ *           type: string
+ *           enum: [SUCESSO, FALHA]
+ *           example: SUCESSO
  *         entidade:
  *           type: string
  *           example: usuarios
@@ -46,6 +60,11 @@ const router = express.Router();
  *           type: integer
  *           nullable: true
  *           example: 15
+ *         entidade_codigo:
+ *           type: string
+ *           nullable: true
+ *           description: Código legível da entidade quando aplicável (ex. código da reserva SAU-2026-00042).
+ *           example: SAU-2026-00042
  *         detalhes:
  *           type: object
  *           nullable: true
@@ -56,6 +75,11 @@ const router = express.Router();
  *           type: string
  *           format: date-time
  *           example: '2026-12-03T14:20:00.000Z'
+ *         criado_em_local:
+ *           type: string
+ *           nullable: true
+ *           description: Data e hora formatadas no fuso horário da unidade (dd/MM/yyyy HH:mm).
+ *           example: '03/12/2026 11:20'
  *     AuditLogPagination:
  *       type: object
  *       properties:
@@ -77,16 +101,17 @@ const router = express.Router();
  * @openapi
  * /auditoria:
  *   get:
- *     summary: Consultar a trilha de auditoria (Admin e Coordenação)
+ *     summary: Consultar o histórico de atividades / trilha de auditoria (Admin e Coordenação)
  *     description: |
- *       Retorna os registros de auditoria ordenados da ação mais recente para a mais antiga, com paginação e filtros.
+ *       Retorna os registros de atividades do sistema ordenados da ação mais recente para a mais antiga, com paginação e filtros.
+ *       Os registros são imutáveis (não existem rotas de edição nem de exclusão).
  *
  *       **Regras de acesso e sigilo:**
  *       - `ADMIN` visualiza todas as unidades; quando o header `X-Unidade-Id` (ou o filtro `unidade_id`) é informado, o resultado é filtrado para a unidade solicitada.
  *       - `COORDENACAO` visualiza somente as próprias unidades vinculadas como Coordenação (retorna `403` para outras unidades) e **nunca** visualiza registros cujo autor ou alvo seja `ADMIN`.
  *       - Demais perfis recebem `403`.
  *       - Autores anonimizados pela LGPD aparecem com `usuario_nome: "Usuário anonimizado"`.
- *       - `detalhes` nunca contém valores de campos pessoais.
+ *       - `detalhes` nunca contém dados pessoais ou senhas.
  *     tags: [Auditoria]
  *     security:
  *       - bearerAuth: []
@@ -110,14 +135,21 @@ const router = express.Router();
  *         name: acao
  *         schema:
  *           type: string
- *           example: UPDATE_USER
- *         description: Filtra pelo código da ação (ex. CREATE_USER, UPDATE_USER, CANCEL_RESERVATION).
+ *           example: CANCEL_RESERVATION
+ *         description: Filtra pelo código da ação (ex. LOGIN_SUCCESS, LOGIN_FAILED, CREATE_RESERVATION, CANCEL_RESERVATION).
  *       - in: query
  *         name: entidade
  *         schema:
  *           type: string
- *           example: usuarios
- *         description: Filtra pela entidade auditada (ex. usuarios, unidades, instituicoes, usuario_unidades, laboratorios, reservas, turmas).
+ *           example: reservas
+ *         description: Filtra pela entidade auditada (ex. autenticacao, usuarios, reservas, solicitacoes_troca, uso_laboratorio, feedbacks, lgpd, relatorios, laboratorios, equipamentos, turmas, unidades, instituicoes, usuario_unidades, auditoria).
+ *       - in: query
+ *         name: resultado
+ *         schema:
+ *           type: string
+ *           enum: [SUCESSO, FALHA]
+ *           example: SUCESSO
+ *         description: Filtra pelo resultado da ação (SUCESSO ou FALHA).
  *       - in: query
  *         name: usuario_id
  *         schema:
@@ -149,7 +181,7 @@ const router = express.Router();
  *         description: Quantidade de itens por página (teto de 100).
  *     responses:
  *       '200':
- *         description: Trilha de auditoria retornada com sucesso
+ *         description: Histórico de atividades retornado com sucesso
  *         content:
  *           application/json:
  *             schema:
@@ -164,26 +196,6 @@ const router = express.Router();
  *                     $ref: '#/components/schemas/AuditLogItem'
  *                 pagination:
  *                   $ref: '#/components/schemas/AuditLogPagination'
- *             example:
- *               message: Trilha de auditoria retornada com sucesso
- *               data:
- *                 - id: 42
- *                   unidade_id: 1
- *                   unidade_codigo: AJU
- *                   unidade_nome: Unidade Aracaju
- *                   usuario_id: 1
- *                   usuario_nome: Coordenação Geral
- *                   acao: UPDATE_USER
- *                   entidade: usuarios
- *                   entidade_id: 15
- *                   detalhes:
- *                     campos_alterados: [nome]
- *                   criado_em: '2026-12-03T14:20:00.000Z'
- *               pagination:
- *                 page: 1
- *                 limit: 20
- *                 total: 1
- *                 total_pages: 1
  *       '400':
  *         description: Parâmetro de filtro ou paginação inválido
  *         content:
@@ -210,5 +222,80 @@ const router = express.Router();
  *               $ref: '#/components/schemas/Erro'
  */
 router.get('/', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), listAuditoria);
+
+/**
+ * @openapi
+ * /auditoria/export:
+ *   get:
+ *     summary: Exportar o histórico de atividades em CSV (Admin e Coordenação)
+ *     description: |
+ *       Exporta os registros filtrados em formato CSV UTF-8 (delimitador `;`), respeitando o mesmo escopo de unidade, ocultação de `ADMIN` para Coordenação e teto de 5.000 linhas por exportação (sinalizado no cabeçalho `X-Audit-Export-Truncated`).
+ *     tags: [Auditoria]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/UnidadeHeader'
+ *       - in: query
+ *         name: de
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Data inicial (AAAA-MM-DD).
+ *       - in: query
+ *         name: ate
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Data final (AAAA-MM-DD).
+ *       - in: query
+ *         name: acao
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: entidade
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: resultado
+ *         schema:
+ *           type: string
+ *           enum: [SUCESSO, FALHA]
+ *       - in: query
+ *         name: usuario_id
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *       - in: query
+ *         name: unidade_id
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       '200':
+ *         description: Arquivo CSV gerado com sucesso
+ *         headers:
+ *           Content-Disposition:
+ *             schema:
+ *               type: string
+ *             description: attachment; filename="historico-atividades-AAAA-MM-DD.csv"
+ *           X-Audit-Export-Truncated:
+ *             schema:
+ *               type: string
+ *               enum: ['true', 'false']
+ *             description: Indica se o total de registros excedeu o teto de 5.000 linhas.
+ *         content:
+ *           text/csv:
+ *             schema:
+ *               type: string
+ *       '400':
+ *         description: Parâmetro de filtro inválido
+ *       '401':
+ *         description: Não autenticado
+ *       '403':
+ *         description: Perfil sem permissão ou unidade fora do escopo da Coordenação
+ *       '500':
+ *         description: Erro interno ao exportar auditoria
+ */
+router.get('/export', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), exportAuditoria);
 
 export default router;

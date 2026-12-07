@@ -4,12 +4,15 @@ import { buildUser, buildUserRow } from '../../helpers/factories.js';
 // Aqui só a função `query` é falsa. O objetivo é checar o que o model envia ao banco
 // (parâmetros, colunas expostas) e como ele trata o retorno. Se o SQL funciona de verdade
 // no MySQL é responsabilidade dos testes de integração.
+const executeMock = jest.fn();
+
 jest.unstable_mockModule('../../../src/config/db.js', () => ({
   query: jest.fn(),
+  withTransaction: jest.fn(async (work) => work({ execute: executeMock })),
   default: {},
 }));
 
-const { query } = await import('../../../src/config/db.js');
+const { query, withTransaction } = await import('../../../src/config/db.js');
 const userModel = await import('../../../src/models/userModel.js');
 
 const sqlDaChamada = (n = 0) => query.mock.calls[n][0];
@@ -155,9 +158,9 @@ describe('userModel', () => {
       query.mockResolvedValue([]);
       await userModel.findAll();
       expect(sqlDaChamada()).toMatch(
-        /SELECT id, unidade_id, nome, email, matricula, perfil, area_id, ativo, anonimizado_em FROM usuarios/,
+        /SELECT id, unidade_id, nome, email, matricula, perfil, curso_vinculado, setor, turno, area_id, ativo, anonimizado_em FROM usuarios/,
       );
-      expect(sqlDaChamada()).not.toMatch(/senha_hash|curso_vinculado|setor|turno|criado_em/i);
+      expect(sqlDaChamada()).not.toMatch(/senha_hash|criado_em/i);
     });
   });
 
@@ -242,14 +245,104 @@ describe('userModel', () => {
     expect(paramsDaChamada()).toEqual([3]);
   });
 
-  it('updateById atualiza nome e email e devolve o usuário atualizado', async () => {
-    const updated = buildUser({ id: 3, nome: 'Novo' });
-    query.mockResolvedValueOnce({ affectedRows: 1 }).mockResolvedValueOnce([updated]);
+  describe('updateById', () => {
+    const sqlExecute = (n) => executeMock.mock.calls[n][0];
+    const paramsExecute = (n) => executeMock.mock.calls[n][1];
 
-    const result = await userModel.updateById(3, { nome: 'Novo', email: 'novo@x.com' });
+    beforeEach(() => {
+      executeMock.mockReset();
+      withTransaction.mockImplementation(async (work) => work({ execute: executeMock }));
+    });
 
-    expect(paramsDaChamada(0)).toEqual(['Novo', 'novo@x.com', 3]);
-    expect(result).toBe(updated);
+    it('atualiza só as colunas enviadas e devolve o usuário atualizado', async () => {
+      const updated = buildUser({ id: 3, nome: 'Novo' });
+      executeMock.mockResolvedValueOnce([[{ unidade_id: 1 }]]).mockResolvedValueOnce([{}]);
+      query.mockResolvedValueOnce([updated]);
+
+      const result = await userModel.updateById(3, { nome: 'Novo', email: 'novo@x.com' });
+
+      expect(sqlExecute(1)).toMatch(/UPDATE usuarios SET nome = \?, email = \? WHERE id = \?/);
+      expect(paramsExecute(1)).toEqual(['Novo', 'novo@x.com', 3]);
+      expect(executeMock).toHaveBeenCalledTimes(2);
+      expect(result).toBe(updated);
+    });
+
+    it('na unidade padrão grava perfil e área em usuarios e no vínculo da unidade', async () => {
+      executeMock
+        .mockResolvedValueOnce([[{ unidade_id: 1 }]])
+        .mockResolvedValueOnce([{}])
+        .mockResolvedValueOnce([{}]);
+      query.mockResolvedValueOnce([buildUser({ id: 3 })]);
+
+      await userModel.updateById(
+        3,
+        { nome: 'N', email: 'n@x.com', perfil: 'TECNICO', turno: 'MANHA', area_id: 2 },
+        { unidade_id: 1 },
+      );
+
+      expect(sqlExecute(1)).toMatch(/perfil = \?/);
+      expect(paramsExecute(1)).toEqual(['N', 'n@x.com', 'TECNICO', 'MANHA', 2, 3]);
+      expect(sqlExecute(2)).toMatch(/UPDATE usuario_unidades SET perfil = \?, area_id = \?/);
+      expect(paramsExecute(2)).toEqual(['TECNICO', 2, 3, 1]);
+    });
+
+    it('em outra unidade muda perfil e área só no vínculo daquela unidade', async () => {
+      executeMock
+        .mockResolvedValueOnce([[{ unidade_id: 1 }]])
+        .mockResolvedValueOnce([{}])
+        .mockResolvedValueOnce([{}]);
+      query.mockResolvedValueOnce([buildUser({ id: 3 })]);
+
+      await userModel.updateById(
+        3,
+        { nome: 'N', email: 'n@x.com', perfil: 'COORDENACAO' },
+        { unidade_id: 2 },
+      );
+
+      expect(sqlExecute(1)).not.toMatch(/perfil/);
+      expect(paramsExecute(2)).toEqual(['COORDENACAO', 3, 2]);
+    });
+
+    it('não altera nada quando a conta não existe ou foi anonimizada', async () => {
+      executeMock.mockResolvedValueOnce([[]]);
+      query.mockResolvedValueOnce([]);
+
+      await expect(
+        userModel.updateById(3, { nome: 'N', email: 'n@x.com' }, { unidade_id: 1 }),
+      ).resolves.toBeNull();
+      expect(executeMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('findUnitProfile prioriza o vínculo da unidade', async () => {
+    query.mockResolvedValueOnce([{ id: 3, perfil: 'TECNICO', area_id: 2 }]);
+
+    await expect(userModel.findUnitProfile(3, 1)).resolves.toEqual({
+      id: 3,
+      perfil: 'TECNICO',
+      area_id: 2,
+    });
+    expect(sqlDaChamada()).toMatch(/COALESCE\(uu\.perfil, u\.perfil\)/);
+    expect(paramsDaChamada()).toEqual([1, 3]);
+  });
+
+  it('countOtherActiveCoordenacoes conta outras Coordenações ativas da unidade', async () => {
+    query.mockResolvedValueOnce([{ total: 2 }]);
+
+    await expect(userModel.countOtherActiveCoordenacoes(1, 5)).resolves.toBe(2);
+    expect(paramsDaChamada()).toEqual([1, 5, 1, 1]);
+  });
+
+  it('countDocentePendencias soma turmas ativas e reservas futuras do docente', async () => {
+    query.mockResolvedValueOnce([{ total: 1 }]).mockResolvedValueOnce([{ total: 3 }]);
+
+    await expect(userModel.countDocentePendencias(7, 1, '2026-12-03')).resolves.toEqual({
+      turmas: 1,
+      reservas: 3,
+    });
+    expect(paramsDaChamada(0)).toEqual([7, 1]);
+    expect(sqlDaChamada(1)).toMatch(/status IN \('PENDENTE', 'APROVADA'\)/);
+    expect(paramsDaChamada(1)).toEqual([7, 1, '2026-12-03']);
   });
 
   describe('deactivateById', () => {

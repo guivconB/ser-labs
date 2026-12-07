@@ -63,7 +63,7 @@ const SUBABAS = {
       },
       {
         value: 'auditoria',
-        label: 'Auditoria',
+        label: 'Histórico de atividades',
         permissao: PERMISSOES.VER_AUDITORIA,
         Componente: TrilhaAuditoria,
       },

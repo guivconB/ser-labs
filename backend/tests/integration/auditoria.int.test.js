@@ -42,14 +42,25 @@ async function criarUsuario(nome, perfil, { anonimizado = false } = {}) {
 async function registrar({
   unidadeId = 1,
   usuarioId,
+  perfil = null,
+  resultado = 'SUCESSO',
   tag,
   entidade = 'auditint',
   entidadeId = null,
 }) {
   await query(
-    `INSERT INTO audit_logs (unidade_id, usuario_id, acao, entidade, entidade_id, detalhes)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [unidadeId, usuarioId, acao(tag), entidade, entidadeId, JSON.stringify({ perfil: 'DOCENTE' })],
+    `INSERT INTO audit_logs (unidade_id, usuario_id, perfil, acao, resultado, entidade, entidade_id, detalhes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      unidadeId,
+      usuarioId,
+      perfil,
+      acao(tag),
+      resultado,
+      entidade,
+      entidadeId,
+      JSON.stringify({ perfil: 'DOCENTE' }),
+    ],
   );
 }
 
@@ -84,18 +95,31 @@ beforeAll(async () => {
   anonimizadoId = await criarUsuario('Anonimizado Auditoria', 'DOCENTE', { anonimizado: true });
   adminId = await criarUsuario('Admin Auditoria', 'ADMIN');
 
-  await registrar({ usuarioId: coordId, tag: 'PROPRIA' });
-  await registrar({ unidadeId: unidadeOutraId, usuarioId: coordId, tag: 'OUTRA' });
-  await registrar({ usuarioId: adminId, tag: 'AUTOR_ADMIN' });
+  await registrar({ usuarioId: coordId, perfil: 'COORDENACAO', tag: 'PROPRIA' });
+  await registrar({
+    unidadeId: unidadeOutraId,
+    usuarioId: coordId,
+    perfil: 'COORDENACAO',
+    tag: 'OUTRA',
+  });
+  await registrar({ usuarioId: adminId, perfil: 'ADMIN', tag: 'AUTOR_ADMIN' });
   await registrar({
     usuarioId: coordId,
+    perfil: 'COORDENACAO',
     tag: 'ALVO_ADMIN',
     entidade: 'usuarios',
     entidadeId: adminId,
   });
-  await registrar({ usuarioId: anonimizadoId, tag: 'ANONIMO' });
+  await registrar({ usuarioId: anonimizadoId, perfil: 'DOCENTE', tag: 'ANONIMO' });
+  await registrar({
+    usuarioId: docenteId,
+    perfil: 'DOCENTE',
+    resultado: 'FALHA',
+    tag: 'FALHA_DOC',
+    entidade: 'autenticacao',
+  });
   for (let i = 0; i < 3; i += 1) {
-    await registrar({ usuarioId: docenteId, tag: 'PAGINA' });
+    await registrar({ usuarioId: docenteId, perfil: 'DOCENTE', tag: 'PAGINA' });
   }
 });
 
@@ -185,5 +209,39 @@ describe('Integração: GET /api/auditoria (#37)', () => {
       usuario_id: coordId,
     });
     expect(outroUsuario.body.data).toHaveLength(0);
+  });
+
+  it('filtra por resultado, devolve perfil e criado_em_local e exporta CSV (#40)', async () => {
+    const falha = await consultar(coordId, 'COORDENACAO', {
+      acao: acao('FALHA_DOC'),
+      resultado: 'FALHA',
+    });
+    expect(falha.status).toBe(200);
+    expect(falha.body.data).toHaveLength(1);
+    expect(falha.body.data[0]).toMatchObject({
+      usuario_perfil: 'DOCENTE',
+      resultado: 'FALHA',
+    });
+    expect(typeof falha.body.data[0].criado_em_local).toBe('string');
+
+    const sucesso = await consultar(coordId, 'COORDENACAO', {
+      acao: acao('FALHA_DOC'),
+      resultado: 'SUCESSO',
+    });
+    expect(sucesso.body.data).toHaveLength(0);
+
+    const csvRes = await request(app)
+      .get('/api/auditoria/export')
+      .query({ acao: acao('FALHA_DOC'), resultado: 'FALHA' })
+      .set('Authorization', `Bearer ${tokenFor({ id: coordId, perfil: 'COORDENACAO' })}`);
+    expect(csvRes.status).toBe(200);
+    expect(csvRes.headers['content-type']).toMatch(/text\/csv/);
+    expect(csvRes.text).toContain('Docente Auditoria');
+    expect(csvRes.text).toContain('FALHA');
+
+    await query('DELETE FROM audit_logs WHERE usuario_id = ? AND acao = ?', [
+      coordId,
+      'EXPORT_AUDITORIA_CSV',
+    ]);
   });
 });
