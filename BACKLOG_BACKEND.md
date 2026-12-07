@@ -22,9 +22,10 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Migrations.** A pasta `backend/db/migrations/` é aplicada em ordem sobre um banco já existente (leia o `README.md` dela e faça backup antes). Veja a seção "Migrations" do [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md).
 - [x] **Fuso horário.** O `backend/src/config/env.js` fixa `TZ=America/Maceio` por padrão e o `docker-compose.yml` faz o mesmo no MySQL. O utilitário `backend/src/config/timezone.js` resolve dinamicamente o fuso horário da unidade ativa (`unidade.timezone`), com fallback para `process.env.TZ || 'America/Maceio'`.
 - [x] **Arquitetura Multi-Instituição e Multi-Unidade (Frente 1 — Tarefas #1 a #5):** tabelas `instituicoes`, `unidades` e `usuario_unidades`, escopo `unidade_id` em `usuarios`, `laboratorios`, `turmas` e `reservas` (migration `2026-11-23_multi_unidade_instituicao.sql`), suporte ao header `X-Unidade-Id`, rotas `GET /api/unidades/minhas` e `GET/POST/PUT /api/unidades`, healthcheck `GET /api/health`, `CORS_ORIGIN` e flag `RUN_NOTIFICATIONS_WORKER`.
-- [x] **Seed de homologação** (PR #70): `npm run db:seed` em `backend/`.
-- [x] **Reativar usuário desativado** (PR #93): `PATCH /api/users/:id/reativar` (somente `COORDENACAO`), bloqueando contas anonimizadas pela LGPD (`409`), com ação na gestão de usuários.
-- [x] **Importação de usuários via CSV** (`POST /api/users/import`, somente `COORDENACAO`): upload em memória (`multer` + `csv-parse`), normalização e validação de e-mail institucional, senha temporária com `must_change_password = TRUE`, resposta `{ criados, erros: [{ linha, motivo }] }` e modal de importação na gestão de usuários.
+- [x] **Seed de homologação** (PR #70): `npm run db:seed` em `backend/` aplica `backend/db/seeds/homologacao.sql` (2 Docentes, 2 Técnicos, 9 turmas, 8 laboratórios com equipamentos) e `backend/db/seeds/admin-padrao.sql`, sem duplicar nada e recusando `NODE_ENV=production`. As contas estão no [`COMO_RODAR.md`](./COMO_RODAR.md).
+- [x] **Conta `ADMIN` padrão do ambiente local** (branch `feat/admin-padrao`): `administrador@serlabs.edu.br` / `admin123`, criada no `docker compose up` com volume novo (montada como `02-admin-padrao.sql`) e no `npm run db:seed`. Fica fora do `schema.sql` porque a senha é pública.
+- [x] **Reativar usuário desativado** (PR #93): `PATCH /api/users/:id/reativar` (`COORDENACAO` e `ADMIN`), bloqueando contas anonimizadas pela LGPD (`409`), com ação na gestão de usuários.
+- [x] **Importação de usuários via CSV** (`POST /api/users/import`, `COORDENACAO` e `ADMIN`): upload em memória (`multer` + `csv-parse`), normalização e validação de e-mail institucional, senha temporária com `must_change_password = TRUE`, resposta `{ criados, erros: [{ linha, motivo }] }` e modal de importação na gestão de usuários.
 
 **Reservas**
 
@@ -95,7 +96,7 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - **Feedback:** só depois de a aula estar finalizada, nota de 1 a 5, comentário opcional e um feedback por usuário e por bloco.
 - **Perfil `ADMIN` (decisões da tarefa #25):**
   - `ADMIN` atravessa todas as instituições e unidades (não depende de vínculo em `usuario_unidades`) e tem acesso total aos módulos de gestão (`Usuários`, `Unidades`, `Instituições`, `Laboratórios`, `Equipamentos`, `Turmas`, `Relatórios`, leitura de `Reservas`), **mas não solicita, aprova, rejeita, cancela reservas nem participa de trocas de horário**.
-  - Nenhuma rota HTTP cria ou promove alguém a `ADMIN`; contas `ADMIN` são criadas exclusivamente pelo script `npm run admin:criar` (com entrada de senha mascarada no terminal e `must_change_password = TRUE`).
+  - Nenhuma rota HTTP cria ou promove alguém a `ADMIN`; contas `ADMIN` são criadas pelo script `npm run admin:criar` (com entrada de senha mascarada no terminal e `must_change_password = TRUE`). A única exceção é a conta padrão do ambiente local (`backend/db/seeds/admin-padrao.sql`), que nunca vai para produção.
   - `ADMIN` é oculto para os demais perfis (`GET /api/users` filtra `ADMIN`, e `GET/PUT/DELETE/PATCH /api/users/:id` respondem `404` quando o alvo é `ADMIN`).
   - A última conta `ADMIN` ativa não pode ser desativada nem anonimizada via LGPD (`409`).
 

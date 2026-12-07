@@ -9,7 +9,7 @@ ocupando o horário. As migrations servem para bancos criados antes da mudança 
 `2026-11-12_corrige_acentos_dados_iniciais.sql` corrige os acentos das linhas iniciais (`areas.nome`
 e a conta da Coordenação) em bancos criados antes de o `schema.sql` ter `SET NAMES utf8mb4`. Pode
 rodar mais de uma vez. No Windows/PowerShell, copie o arquivo para dentro do container e rode lá (veja
-"Dados de teste para o modo real" no `COMO_RODAR.md`).
+"Contas padrão e dados de teste" no `COMO_RODAR.md`).
 
 ## Lista das migrations (em ordem)
 
