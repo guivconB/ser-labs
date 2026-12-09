@@ -17,6 +17,8 @@ services:
       - mysql_data:/var/lib/mysql
       # Executado apenas na primeira criação do volume
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      # Conta ADMIN padrão do ambiente local (administrador@serlabs.edu.br / admin123)
+      - ./backend/db/seeds/admin-padrao.sql:/docker-entrypoint-initdb.d/02-admin-padrao.sql:ro
 
   # Banco exclusivo dos testes de integração (backend: npm run test:integration).
   # - Só sobe com o profile "test": `docker compose up -d` continua subindo apenas o `db`.
