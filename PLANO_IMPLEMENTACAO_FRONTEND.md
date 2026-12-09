@@ -144,7 +144,7 @@ Estado das branches e PRs em 12/11/2026:
 | Desativar e reativar laboratórios            |    —    |    —    |     ✅      |  ✅   | `EXCLUIR_LABORATORIO`    |
 | Gerenciar unidades e instituições            |    —    |    —    |      —      |  ✅   | `GERENCIAR_UNIDADES`     |
 
-O `ADMIN` é oculto para os outros perfis e só é criado pelo script `npm run admin:criar` no backend (veja o [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md), seção 3). A aba **Unidades** aparece para quem tem `GERENCIAR_USUARIOS` (Coordenação e Admin): a Coordenação vê a própria unidade e gere os vínculos dela, e só o Admin cria, edita e desativa unidades e instituições (o `GestaoUnidades` decide pelo perfil; a permissão `GERENCIAR_UNIDADES` existe no mapa, mas ainda não é usada na tela).
+O `ADMIN` é oculto para os outros perfis e nenhuma rota o cria: no ambiente local existe a conta padrão `administrador@serlabs.edu.br` / `admin123`, e as outras são criadas pelo script `npm run admin:criar` no backend (veja o [`BACKLOG_BACKEND.md`](./BACKLOG_BACKEND.md), seção 3). A aba **Unidades** aparece para quem tem `GERENCIAR_USUARIOS` (Coordenação e Admin): a Coordenação vê a própria unidade e gere os vínculos dela, e só o Admin cria, edita e desativa unidades e instituições (o `GestaoUnidades` decide pelo perfil; a permissão `GERENCIAR_UNIDADES` existe no mapa, mas ainda não é usada na tela).
 
 O mapa fica em `frontend/src/entities/user/model/permissions.js`. A checagem no front é **só visual**; quem garante o acesso é o backend (`roleMiddleware`). O JWT do login traz `id`, `perfil` e `exp`.
 
@@ -230,15 +230,16 @@ Tamanhos: P (até meio dia), M (1 a 2 dias), G (3 dias ou mais). Subtasks integr
 - Todo dado mockado, flag `VITE_USE_MOCKS` e arquivos `*.mock.js` foram **definitivamente eliminados**.
 - O frontend opera em modo único conectado ao backend real via `npm run dev` (que sobe o Vite na porta 5173 e direciona as chamadas para a API em `http://localhost:3000`).
 - O frontend não é utilizável sem o backend no ar e o seed do banco de dados executado (`npm run db:seed`). Quando o backend estiver offline, as telas exibirão estado de erro amigável com opção de "Tentar de novo", nunca exibindo dados simulados.
-- As credenciais de acesso para homologação e desenvolvimento local vêm diretamente do seed do banco (`backend/db/seed.sql`):
+- As credenciais de acesso para homologação e desenvolvimento local vêm do `schema.sql` (Coordenação), do `backend/db/seeds/admin-padrao.sql` (Admin) e do seed de homologação `backend/db/seeds/homologacao.sql` (`npm run db:seed`). Detalhes no [`COMO_RODAR.md`](./COMO_RODAR.md):
 
-  | Perfil      | Email                        | Senha            |
-  | ----------- | ---------------------------- | ---------------- |
-  | Coordenação | `coordenacao@serlabs.edu.br` | `coordenacao123` |
-  | Docente     | `docente@serlabs.edu.br`     | `docente123`     |
-  | Docente 2   | `docente2@serlabs.edu.br`    | `docente123`     |
-  | Técnico     | `tecnico@serlabs.edu.br`     | `tecnico123`     |
-  | Técnico TI  | `tecnico.ti@serlabs.edu.br`  | `tecnico123`     |
+  | Perfil      | Email                          | Senha            |
+  | ----------- | ------------------------------ | ---------------- |
+  | Coordenação | `coordenacao@serlabs.edu.br`   | `coordenacao123` |
+  | Admin       | `administrador@serlabs.edu.br` | `admin123`       |
+  | Docente     | `docente@serlabs.edu.br`       | `docente123`     |
+  | Docente 2   | `docente2@serlabs.edu.br`      | `docente123`     |
+  | Técnico     | `tecnico@serlabs.edu.br`       | `tecnico123`     |
+  | Técnico TI  | `tecnico.ti@serlabs.edu.br`    | `tecnico123`     |
 
 - Nos testes (Jest), funções de API e requisições HTTP são simuladas pontualmente dentro dos próprios arquivos de teste (`jest.mock` ou fetch simulado), sem importar ou depender de mocks no código de produção.
 

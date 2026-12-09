@@ -1,17 +1,18 @@
--- Seed de homologação do SERLabs: dados para testar o sistema de ponta a ponta no modo real
--- (frontend com `npm run dev:real`). Rode com `npm run db:seed` dentro de backend/.
+-- Seed de homologação do SERLabs: dados para testar o sistema de ponta a ponta com o backend
+-- real. Rode com `npm run db:seed` dentro de backend/ (o comando aplica também o admin-padrao.sql).
 --
 -- NÃO use em produção: as senhas abaixo são públicas.
 --
 -- Pode rodar mais de uma vez: nada é duplicado e nada que já existe é sobrescrito
 -- (INSERT IGNORE nas tabelas com chave única e NOT EXISTS nas turmas).
 --
--- Contas criadas (as mesmas do modo mock, para os dois modos terem o mesmo login):
+-- Contas criadas (lista completa, com os outros perfis, no COMO_RODAR.md):
 --   docente@serlabs.edu.br    / docente123  (Docente com as turmas abaixo)
 --   docente2@serlabs.edu.br   / docente123  (outro Docente, para testar o 403 em reserva alheia)
 --   tecnico@serlabs.edu.br    / tecnico123  (Técnico de Saúde)
 --   tecnico.ti@serlabs.edu.br / tecnico123  (Técnico de TI)
--- A Coordenação (coordenacao@serlabs.edu.br / coordenacao123) já vem do schema.sql.
+-- A Coordenação (coordenacao@serlabs.edu.br / coordenacao123) já vem do schema.sql, e o ADMIN
+-- (administrador@serlabs.edu.br / admin123) vem do admin-padrao.sql.
 
 -- Instituição e Unidade padrão ----------------------------------------------------------
 

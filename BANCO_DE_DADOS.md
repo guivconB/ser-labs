@@ -382,9 +382,11 @@ O backend usa o `backend/.env`. Com `DB_PORT=3308` lá, nada mais precisa mudar.
 
 ## 🌱 8. O `schema.sql` e o volume de dados
 
-O arquivo `backend/db/schema.sql` cria as tabelas do sistema (usuários, laboratórios, reservas, tokens de redefinição de senha, fila de notificações etc.; a lista completa está no próprio arquivo) e insere os dados iniciais (áreas e o usuário da Coordenação).
+O arquivo `backend/db/schema.sql` cria as tabelas do sistema (usuários, laboratórios, reservas, tokens de redefinição de senha, fila de notificações etc.; a lista completa está no próprio arquivo) e insere os dados iniciais (instituição `SER`, unidade `AJU`, áreas e o usuário da Coordenação).
 
-Ele é montado no container em `/docker-entrypoint-initdb.d/01-schema.sql`. A imagem oficial do MySQL executa os arquivos dessa pasta **uma única vez: quando o volume de dados está vazio**, ou seja, na primeira inicialização.
+Ele é montado no container em `/docker-entrypoint-initdb.d/01-schema.sql`, e logo depois vem o `backend/db/seeds/admin-padrao.sql`, montado como `02-admin-padrao.sql`, que cria a conta `ADMIN` padrão do ambiente local. A imagem oficial do MySQL executa os arquivos dessa pasta, em ordem de nome, **uma única vez: quando o volume de dados está vazio**, ou seja, na primeira inicialização.
+
+As outras contas de teste (Docentes e Técnicos), as turmas e os laboratórios **não** entram por aqui: vêm do `npm run db:seed` no `backend/`, que pode rodar a qualquer momento sem duplicar nada (lista de contas no [`COMO_RODAR.md`](./COMO_RODAR.md)).
 
 Consequências:
 
@@ -402,7 +404,7 @@ O esperado é a lista das tabelas definidas no `schema.sql`.
 
 ### Se falta só uma tabela nova (ex.: `tokens_redefinicao_senha`)
 
-Quando o `schema.sql` muda e o seu banco local já existia, a mudança não aparece sozinha. Sem apagar nada, rode os arquivos de `backend/db/migrations/` que você ainda não aplicou, pelo Workbench/DBeaver (seção 7). Existem várias migrations (a lista completa e o que cada uma faz está no [`README` das migrations](./backend/db/migrations/README.md)). Alguns exemplos do que acontece **sem** elas: sem `2026-11-11_tokens_redefinicao_senha.sql` as rotas de "esqueci a senha" respondem 500; sem `2026-11-11_notification_outbox.sql`, criar, aprovar, rejeitar e cancelar reserva respondem 500; sem `2026-11-23_multi_unidade_instituicao.sql`, o login e as consultas por unidade falham; sem `2026-11-24_solicitacoes_troca.sql`, as rotas `/api/trocas` falham; sem `2026-11-25_notificacoes.sql`, o sino do header não carrega; sem `2026-11-26_perfil_admin.sql`, o `npm run admin:criar` falha; sem `2026-11-29_audit_logs.sql`, as rotas continuam funcionando, mas a trilha de auditoria deixa de ser gravada sem nenhum aviso (o erro é ignorado de propósito); `2026-12-03_audit_logs_indexes.sql` adiciona índices complementares para os filtros de `GET /api/auditoria`; `2026-12-03_remove_bancadas_qr_token.sql` remove a coluna obsoleta `bancadas.qr_token` (QR Code fora do escopo).
+Quando o `schema.sql` muda e o seu banco local já existia, a mudança não aparece sozinha. Sem apagar nada, rode os arquivos de `backend/db/migrations/` que você ainda não aplicou, pelo Workbench/DBeaver (seção 7). Existem várias migrations (a lista completa e o que cada uma faz está no [`README` das migrations](./backend/db/migrations/README.md)). Alguns exemplos do que acontece **sem** elas: sem `2026-11-11_tokens_redefinicao_senha.sql` as rotas de "esqueci a senha" respondem 500; sem `2026-11-11_notification_outbox.sql`, criar, aprovar, rejeitar e cancelar reserva respondem 500; sem `2026-11-23_multi_unidade_instituicao.sql`, o login e as consultas por unidade falham; sem `2026-11-24_solicitacoes_troca.sql`, as rotas `/api/trocas` falham; sem `2026-11-25_notificacoes.sql`, o sino do header não carrega; sem `2026-11-26_perfil_admin.sql`, o `npm run admin:criar` falha; sem `2026-11-29_audit_logs.sql`, as rotas continuam funcionando, mas a trilha de auditoria deixa de ser gravada sem nenhum aviso (o erro é ignorado de propósito); `2026-12-03_audit_logs_indexes.sql` adiciona índices complementares para os filtros de `GET /api/auditoria`; `2026-12-03_remove_bancadas_qr_token.sql` remove a coluna obsoleta `bancadas.qr_token` (QR Code fora do escopo); sem `2026-12-03_audit_logs_historico_atividades.sql`, a tela **Histórico de atividades** falha ao ler as colunas `perfil` e `resultado`, e as ações novas deixam de entrar na trilha sem aviso.
 
 ### Se o `serlabs_db` existe mas está vazio (sem tabelas)
 
@@ -420,7 +422,8 @@ Use só se você **não se importa** em perder os dados do seu banco local:
 
 ```powershell
 docker compose down -v    # remove container + volume (APAGA OS DADOS)
-docker compose up -d      # cria volume novo e roda o schema.sql
+docker compose up -d      # cria volume novo e roda o schema.sql e o admin-padrao.sql
+cd backend; npm run db:seed   # recria as contas e os dados de teste
 ```
 
 O MySQL leva alguns segundos para rodar o script na primeira subida. Acompanhe com `docker compose logs db -f` até ver `ready for connections`.
@@ -540,6 +543,7 @@ Mensagens que importam:
 | :--- | :--- |
 | `ready for connections` | O MySQL está pronto. 🎉 |
 | `Entrypoint script ... running /docker-entrypoint-initdb.d/01-schema.sql` | O `schema.sql` está rodando (só na primeira vez). |
+| `Entrypoint script ... running /docker-entrypoint-initdb.d/02-admin-padrao.sql` | A conta `ADMIN` padrão está sendo criada (só na primeira vez). |
 | `ERROR ... at line N` | Erro no `schema.sql`. A primeira inicialização fica incompleta. |
 | `Bind for 0.0.0.0:3306 failed: port is already allocated` | A porta do PC está ocupada (aparece no `docker compose up`). |
 | `mysqld: Can't create/write to file` / `No space left on device` | Problema no disco ou no volume. |

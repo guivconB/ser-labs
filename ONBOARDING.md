@@ -105,13 +105,13 @@ import { LoginData } from "@/pages/Login";
 
 Se você vai fazer uma funcionalidade nova, siga este passo a passo:
 
-1. **Atualize sua máquina:** Vá para a branch `develop` (ou `main`) e puxe as atualizações:
+1. **Atualize sua máquina:** Vá para a branch `develop` (é dela que toda tarefa sai) e puxe as atualizações:
    ```bash
    git pull origin develop
    ```
-2. **Crie sua Branch:** Nunca trabalhe direto na branch principal. Crie uma branch referenciando o card da tarefa:
+2. **Crie sua Branch:** Nunca trabalhe direto na `develop` nem na `main`. Crie uma branch com o número da tarefa do [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md):
    ```bash
-   git checkout -b feat/T12-criar-botao-login
+   git checkout -b feat/41-editar-dados-usuario
    ```
 3. **Pense em "Componentes":** Antes de codar, olhe para o protótipo. O que é um botão repetido? O que é um título? Crie pequenos componentes na pasta `shared/ui` primeiro.
 4. **Codifique e Salve:** Vá construindo e aperte `Ctrl + S`. Veja a tela formatando sozinha.
@@ -136,7 +136,8 @@ Se você vai fazer uma funcionalidade nova, siga este passo a passo:
   git merge origin/develop
   ```
   O rebase reescreve o histórico e o revisor perde o que já conferiu. Uma branch nova de refatoração sai da `develop` atualizada, **não** da branch de um PR anterior, para não carregar os commits dele.
-- **Mexeu no `backend/db/schema.sql`?** O MySQL só roda esse arquivo na primeira vez que o volume é criado. Avise no PR e no grupo que quem já tem o banco precisa recriá-lo (apaga os dados locais): `docker compose down -v` e `docker compose up -d`. Detalhes no [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md).
+- **Mexeu no `backend/db/schema.sql`?** O MySQL só roda esse arquivo na primeira vez que o volume é criado. Crie no mesmo PR a migration em `backend/db/migrations/` (e a linha dela no [`README` das migrations](./backend/db/migrations/README.md)), para quem já tem o banco atualizar sem perder dados. Avise no PR e no grupo. Detalhes no [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md).
+- **Mexeu num seed (`backend/db/seeds/`)?** Mantenha o seed idempotente (`INSERT IGNORE` ou `NOT EXISTS`, sem sobrescrever o que já existe), atualize a tabela de contas do [`COMO_RODAR.md`](./COMO_RODAR.md) e o teste `backend/tests/integration/seedHomologacao.int.test.js`. Senha de seed é pública: nunca coloque conta de seed no `schema.sql` além da Coordenação que já está lá.
 - **Várias pessoas ou IAs trabalhando ao mesmo tempo?** Cada uma na sua pasta, com `git worktree`, e ninguém faz `checkout` na pasta principal:
   ```bash
   git worktree add ../ser-labs-minha-tarefa -b feat/minha-tarefa origin/develop
@@ -148,7 +149,8 @@ Se você vai fazer uma funcionalidade nova, siga este passo a passo:
 ### Onde achar as tarefas e o contexto de produto
 
 - **O que fazer:** a lista numerada de tarefas, feitas e em aberto, está no [`PLANO_DE_TAREFAS.md`](./PLANO_DE_TAREFAS.md). Pegue uma, abra a branch e cite o número (`#25`, `#29`...) no PR.
-- **Perfis do sistema:** `DOCENTE`, `TECNICO`, `COORDENACAO` e `ADMIN` (perfil oculto de administrador do sistema, criado apenas via `npm run admin:criar` no backend, que atravessa unidades e não solicita/aprova reservas).
+- **Perfis do sistema:** `DOCENTE`, `TECNICO`, `COORDENACAO` e `ADMIN` (perfil oculto de administrador do sistema, que atravessa unidades e não solicita nem aprova reservas). Nenhuma rota da API cria `ADMIN`: no ambiente local existe a conta padrão `administrador@serlabs.edu.br`, e as outras saem do `npm run admin:criar` no backend.
+- **Contas para testar:** depois de subir o banco, rode `npm run db:seed` em `backend/` e use as contas de cada perfil listadas no [`COMO_RODAR.md`](./COMO_RODAR.md) (seção "Contas padrão e dados de teste"). Usuários novos são criados pela Coordenação em **Gestão → Usuários**, não existe cadastro público.
 - **Multi-unidade:** toda conta, laboratório, turma e reserva pertence a uma unidade, e o frontend manda o cabeçalho `X-Unidade-Id`. Ao criar uma consulta nova no backend, filtre por `unidade_id`.
 - **Fora do escopo:** mensagens internas (chat) e Metas foram removidas; o reporte de avarias está em stand-by. Não comece essas frentes sem alinhar com a liderança.
 
