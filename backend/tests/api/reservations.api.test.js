@@ -20,6 +20,7 @@ jest.unstable_mockModule('../../src/models/reservationModel.js', () => ({
   cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
+  findByCodigo: jest.fn(),
   findById: jest.fn(),
   findNotificationDataById: jest.fn(),
   findPapFile: jest.fn(),
@@ -31,8 +32,13 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../src/models/turmaModel.js', () => ({
+  findById: jest.fn(),
+}));
+
 const db = await import('../../src/config/db.js');
 const reservationModel = await import('../../src/models/reservationModel.js');
+const turmaModel = await import('../../src/models/turmaModel.js');
 const userModel = await import('../../src/models/userModel.js');
 const { default: app } = await import('../../src/app.js');
 
@@ -64,19 +70,10 @@ const tecnico = { id: 4, perfil: 'TECNICO', area_id: 1 };
 const coordenacao = { id: 5, perfil: 'COORDENACAO' };
 
 function blocoFuturo() {
-  const inicio = new Date();
-  inicio.setDate(inicio.getDate() + 8);
-  inicio.setHours(8, 0, 0, 0);
-  const fim = new Date(inicio.getTime() + 50 * 60 * 1000);
-  const formatarData = (date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  const formatarHora = (date) =>
-    `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`;
-
   return {
-    data: formatarData(inicio),
-    hora_inicio: formatarHora(inicio),
-    hora_fim: formatarHora(fim),
+    data: '2026-11-18',
+    hora_inicio: '08:00:00',
+    hora_fim: '08:50:00',
   };
 }
 
@@ -86,6 +83,10 @@ function silenciarLogDeErro() {
 
 describe('API /api/reservations', () => {
   beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-11-10T10:00:00-03:00'),
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout'],
+    });
     db.withTransaction.mockImplementation((callback) => callback(connection));
     reservationModel.getLaboratoryRules.mockResolvedValue(rules);
     userModel.findActiveById.mockImplementation(async (id) => {
@@ -97,6 +98,10 @@ describe('API /api/reservations', () => {
       }[id];
       return usuario ? { ...usuario, ativo: 1 } : null;
     });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   describe('POST /', () => {
@@ -241,7 +246,6 @@ describe('API /api/reservations', () => {
       ['sem laboratório', { ...dadosValidos, laboratorio_id: undefined }],
       ['sem curso em Saúde', { ...dadosValidos, curso: '' }],
       ['sem disciplina em Saúde', { ...dadosValidos, disciplina: '' }],
-      ['sem PAP em Saúde', { ...dadosValidos, pap: undefined }],
       ['com quantidade inválida', { ...dadosValidos, qtd_alunos: 0 }],
       ['com quantidade booleana', { ...dadosValidos, qtd_alunos: true }],
       ['sem horários', { ...dadosValidos, horarios: undefined }],
@@ -251,10 +255,124 @@ describe('API /api/reservations', () => {
       expect(reservationModel.create).not.toHaveBeenCalled();
     });
 
+    it('cria reserva em Saúde sem PAP (201)', async () => {
+      reservationModel.create.mockResolvedValue(reserva);
+
+      await criar({ ...dadosValidos, pap: undefined }).expect(201);
+
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ pap: null }),
+      );
+    });
+
     it('responde 400 quando uma referência não existe', async () => {
       reservationModel.create.mockRejectedValue(mysqlError('ER_NO_REFERENCED_ROW_2'));
 
       await criar(dadosValidos).expect(400);
+    });
+
+    it('cria reserva com turma_id válido derivando curso, disciplina e qtd_alunos', async () => {
+      turmaModel.findById.mockResolvedValue({
+        id: 12,
+        unidade_id: 1,
+        docente_id: docente.id,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 25,
+        ativo: 1,
+      });
+      reservationModel.create.mockResolvedValue({ ...reserva, turma_id: 12 });
+
+      const res = await criar({
+        laboratorio_id: 7,
+        turma_id: 12,
+        pap: { codigo: 'PAP-1' },
+        horarios: [blocoFuturo()],
+      }).expect(201);
+
+      expect(res.body.data.turma_id).toBe(12);
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        connection,
+        expect.objectContaining({
+          turma_id: 12,
+          curso: 'Enfermagem',
+          disciplina: 'Anatomia',
+          qtd_alunos: 25,
+        }),
+      );
+    });
+
+    it('cria reserva sem turma_id com turma, curso, disciplina e qtd_alunos digitados e fraciona grupos', async () => {
+      reservationModel.create.mockResolvedValue({ ...reserva, turma_id: null, turma: 'ENF-6A' });
+
+      const inicio1 = blocoFuturo();
+      const inicio2 = {
+        ...inicio1,
+        hora_inicio: '11:00',
+        hora_fim: '12:40',
+      };
+
+      const res = await criar({
+        laboratorio_id: 7,
+        turma: 'ENF-6A',
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 70,
+        horarios: [inicio1, inicio2],
+      }).expect(201);
+
+      expect(res.body.data.turma).toBe('ENF-6A');
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        connection,
+        expect.objectContaining({
+          turma: 'ENF-6A',
+          curso: 'Enfermagem',
+          disciplina: 'Anatomia',
+          qtd_alunos: 70,
+          horarios: expect.arrayContaining([
+            expect.objectContaining({ grupo: 1, qtd_alunos: 35 }),
+            expect.objectContaining({ grupo: 2, qtd_alunos: 35 }),
+          ]),
+        }),
+      );
+      expect(reservationModel.create.mock.calls[0][1].turma_id).toBeUndefined();
+    });
+
+    it('retorna 400 quando turma > 60 ou curso/disciplina > 120 caracteres', async () => {
+      await criar({ ...dadosValidos, turma: 'T'.repeat(61) }).expect(400);
+      await criar({ ...dadosValidos, curso: 'C'.repeat(121) }).expect(400);
+      await criar({ ...dadosValidos, disciplina: 'D'.repeat(121) }).expect(400);
+      expect(reservationModel.create).not.toHaveBeenCalled();
+    });
+
+    it('retorna 400 para turma_id inválido, 404 para inexistente, 409 para inativa e 403 para outro docente', async () => {
+      await criar({ ...dadosValidos, turma_id: 'abc' }).expect(400);
+
+      turmaModel.findById.mockResolvedValueOnce(null);
+      await criar({ ...dadosValidos, turma_id: 999 }).expect(404);
+
+      turmaModel.findById.mockResolvedValueOnce({
+        id: 12,
+        unidade_id: 1,
+        docente_id: docente.id,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 25,
+        ativo: 0,
+      });
+      await criar({ ...dadosValidos, turma_id: 12 }).expect(409);
+
+      turmaModel.findById.mockResolvedValueOnce({
+        id: 12,
+        unidade_id: 1,
+        docente_id: 99,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 25,
+        ativo: 1,
+      });
+      await criar({ ...dadosValidos, turma_id: 12 }).expect(403);
     });
 
     it('responde 404 quando o laboratório não existe', async () => {
@@ -317,7 +435,7 @@ describe('API /api/reservations', () => {
 
       expect(response.body.data).toEqual(reserva);
       expect(response.body.data.area).toBe('SAUDE');
-      expect(reservationModel.findById).toHaveBeenCalledWith(21);
+      expect(reservationModel.findById).toHaveBeenCalledWith(21, 1);
     });
 
     it('permite consulta por Técnico e Coordenação', async () => {
@@ -377,6 +495,7 @@ describe('API /api/reservations', () => {
       expect(reservationModel.cancelById).toHaveBeenCalledWith(expect.any(Object), 21, {
         usuarioId: docente.id,
         perfil: docente.perfil,
+        unidadeId: 1,
       });
     });
 
@@ -442,6 +561,7 @@ describe('API /api/reservations', () => {
         tecnico.id,
         'Documentação conferida',
         tecnico.area_id,
+        1,
       );
     });
 
@@ -515,6 +635,8 @@ describe('API /api/reservations', () => {
         21,
         coordenacao.id,
         'Falta autorização',
+        null,
+        1,
       );
     });
 
@@ -659,6 +781,101 @@ describe('API /api/reservations', () => {
         .expect(400);
 
       expect(reservationModel.rejectById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/reservations/codigo/:codigo', () => {
+    const reservaComCodigo = { ...reserva, codigo: 'SAU-2026-00021' };
+
+    it('permite ao docente dono consultar a própria reserva com normalização case-insensitive', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      const response = await request(app)
+        .get('/api/reservations/codigo/sau-2026-00021')
+        .set('Authorization', bearer(docente))
+        .expect(200);
+
+      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021', 1);
+      expect(response.body.data).toEqual(reservaComCodigo);
+    });
+
+    it('bloqueia acesso cross-tenant retornando 404 quando a reserva pertence a outra unidade', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce({ ...reservaComCodigo, unidade_id: 2 });
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(coordenacao))
+        .expect(404);
+    });
+
+    it('bloqueia com 403 quando docente tenta consultar reserva de outro docente', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer({ id: 99, perfil: 'DOCENTE' }))
+        .expect(403);
+    });
+
+    it('permite Técnico da mesma área e bloqueia Técnico de outra área com 403', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(tecnico))
+        .expect(200);
+
+      reservationModel.findByCodigo.mockResolvedValueOnce({ ...reservaComCodigo, area_id: 2 });
+
+      await request(app)
+        .get('/api/reservations/codigo/TI-2026-00021')
+        .set('Authorization', bearer(tecnico))
+        .expect(403);
+    });
+
+    it('permite Coordenação consultar qualquer reserva', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(reservaComCodigo);
+
+      const response = await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(coordenacao))
+        .expect(200);
+
+      expect(response.body.data.codigo).toBe('SAU-2026-00021');
+    });
+
+    it('retorna 404 quando a reserva não existe', async () => {
+      reservationModel.findByCodigo.mockResolvedValueOnce(null);
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-99999')
+        .set('Authorization', bearer(coordenacao))
+        .expect(404);
+    });
+
+    it('retorna 400 quando o código excede o tamanho máximo', async () => {
+      await request(app)
+        .get(`/api/reservations/codigo/${'A'.repeat(33)}`)
+        .set('Authorization', bearer(coordenacao))
+        .expect(400);
+
+      expect(reservationModel.findByCodigo).not.toHaveBeenCalled();
+    });
+
+    it('retorna 403 quando Técnico não tem área atribuída', async () => {
+      userModel.findActiveById.mockResolvedValueOnce({
+        id: 4,
+        perfil: 'TECNICO',
+        area_id: null,
+        ativo: 1,
+      });
+
+      await request(app)
+        .get('/api/reservations/codigo/SAU-2026-00021')
+        .set('Authorization', bearer(tecnico))
+        .expect(403);
+
+      expect(reservationModel.findByCodigo).not.toHaveBeenCalled();
     });
   });
 });

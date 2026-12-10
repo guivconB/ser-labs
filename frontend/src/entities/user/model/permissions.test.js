@@ -7,16 +7,17 @@ import {
   hasPermission,
 } from './permissions.js';
 
-const { DOCENTE, TECNICO, COORDENACAO } = PERFIS;
+const { DOCENTE, TECNICO, COORDENACAO, ADMIN } = PERFIS;
 const P = PERMISSOES;
 
 describe('permissões por perfil', () => {
-  it('todos os perfis têm configurações, mensagens e notificações', () => {
-    for (const perfil of [DOCENTE, TECNICO, COORDENACAO]) {
+  it('todos os perfis têm configurações, notificações e calendário', () => {
+    for (const perfil of [DOCENTE, TECNICO, COORDENACAO, ADMIN]) {
       expect(hasPermission(perfil, P.VER_CONFIGURACOES)).toBe(true);
-      expect(hasPermission(perfil, P.VER_MENSAGENS)).toBe(true);
       expect(hasPermission(perfil, P.VER_NOTIFICACOES)).toBe(true);
+      expect(hasPermission(perfil, P.VER_CALENDARIO)).toBe(true);
     }
+    expect(P.VER_MENSAGENS).toBeUndefined();
   });
 
   it('o docente só agenda e vê o próprio histórico', () => {
@@ -31,7 +32,7 @@ describe('permissões por perfil', () => {
   it('o técnico vê o painel ao vivo e aprova, mas não tem as áreas da coordenação', () => {
     expect(hasPermission(TECNICO, P.VER_PAINEL_AO_VIVO)).toBe(true);
     expect(hasPermission(TECNICO, P.APROVAR_AGENDAMENTOS)).toBe(true);
-    expect(hasPermission(TECNICO, P.SOLICITAR_AGENDAMENTO)).toBe(false);
+    expect(hasPermission(TECNICO, P.SOLICITAR_AGENDAMENTO)).toBe(true);
     expect(hasPermission(TECNICO, P.VER_RELATORIOS)).toBe(false);
     expect(hasPermission(TECNICO, P.GERENCIAR_TURMAS)).toBe(false);
     expect(hasPermission(TECNICO, P.GERENCIAR_USUARIOS)).toBe(false);
@@ -68,5 +69,24 @@ describe('permissões por perfil', () => {
     expect(getHomePath(DOCENTE)).toBe('/painel/docente');
     expect(getHomePath(TECNICO)).toBe('/painel/tecnico');
     expect(getHomePath(COORDENACAO)).toBe('/painel/tecnico');
+    expect(getHomePath(ADMIN)).toBe('/painel/tecnico');
+  });
+
+  it('o ADMIN gerencia unidades e módulos sem solicitar nem aprovar reservas', () => {
+    expect(hasPermission(ADMIN, P.GERENCIAR_UNIDADES)).toBe(true);
+    expect(hasPermission(ADMIN, P.GERENCIAR_USUARIOS)).toBe(true);
+    expect(hasPermission(ADMIN, P.VER_RELATORIOS)).toBe(true);
+    expect(hasPermission(ADMIN, P.VER_AUDITORIA)).toBe(true);
+    expect(hasPermission(ADMIN, P.SOLICITAR_AGENDAMENTO)).toBe(false);
+    expect(hasPermission(ADMIN, P.APROVAR_AGENDAMENTOS)).toBe(false);
+    expect(hasPermission(COORDENACAO, P.GERENCIAR_UNIDADES)).toBe(false);
+  });
+
+  it('somente Coordenação e Admin têm permissão VER_AUDITORIA', () => {
+    expect(hasPermission(COORDENACAO, P.VER_AUDITORIA)).toBe(true);
+    expect(hasPermission(ADMIN, P.VER_AUDITORIA)).toBe(true);
+    expect(hasPermission(TECNICO, P.VER_AUDITORIA)).toBe(false);
+    expect(hasPermission(DOCENTE, P.VER_AUDITORIA)).toBe(false);
+    expect(PERMISSAO_LABEL[P.VER_AUDITORIA]).toBe('Trilha de auditoria');
   });
 });

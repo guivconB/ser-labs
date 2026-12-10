@@ -14,7 +14,12 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findById: jest.fn(),
   findActiveById: jest.fn(),
   updateById: jest.fn(),
+  findUnitProfile: jest.fn(),
+  countOtherActiveCoordenacoes: jest.fn(),
+  countDocentePendencias: jest.fn(),
   deactivateById: jest.fn(),
+  findStatusById: jest.fn(),
+  reactivateById: jest.fn(),
   findPasswordHashById: jest.fn(),
   updatePasswordById: jest.fn(),
 }));
@@ -25,8 +30,14 @@ jest.unstable_mockModule('../../src/models/passwordResetModel.js', () => ({
   resetPasswordWithToken: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../src/models/auditLogModel.js', () => ({
+  create: jest.fn(),
+  findAll: jest.fn(),
+}));
+
 const userModel = await import('../../src/models/userModel.js');
 const passwordResetModel = await import('../../src/models/passwordResetModel.js');
+const auditLogModel = await import('../../src/models/auditLogModel.js');
 const { default: app } = await import('../../src/app.js');
 
 const COORDENACAO = { id: 1, perfil: 'COORDENACAO' };
@@ -38,8 +49,12 @@ const resumo = (user) => ({
   email: user.email,
   matricula: user.matricula ?? null,
   perfil: user.perfil,
+  curso_vinculado: user.curso_vinculado ?? null,
+  setor: user.setor ?? null,
+  turno: user.turno ?? null,
   area_id: user.area_id ?? null,
   ativo: Boolean(Number(user.ativo)),
+  anonimizado: Boolean(user.anonimizado_em),
 });
 const perfilCompleto = (user) => ({
   id: user.id,
@@ -156,6 +171,20 @@ describe('API /api/users', () => {
       const [gravado] = userModel.create.mock.calls[0];
       expect(gravado).toMatchObject({ ...novoUsuario, curso_vinculado: 'Enfermagem' });
       await expect(bcrypt.compare(res.body.tempPassword, gravado.senha_hash)).resolves.toBe(true);
+
+      // Auditoria de CREATE_USER grava apenas dados não pessoais (perfil), sem e-mail (LGPD).
+      expect(auditLogModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'CREATE_USER',
+          entidade: 'usuarios',
+          entidade_id: 20,
+          detalhes: { perfil: 'DOCENTE' },
+        }),
+      );
+      const [auditPayload] = auditLogModel.create.mock.calls[0];
+      expect(auditPayload.detalhes).not.toHaveProperty('email');
+      expect(auditPayload.detalhes).not.toHaveProperty('nome');
+      expect(auditPayload.detalhes).not.toHaveProperty('matricula');
     });
 
     it('responde 401 sem token', async () => {
@@ -175,10 +204,28 @@ describe('API /api/users', () => {
       ['sem perfil', { nome: 'A', email: 'a@b.com' }, /obrigatórios/],
       ['com perfil inexistente', { ...novoUsuario, perfil: 'ADMIN' }, /perfil inválido/],
       ['com turno inexistente', { ...novoUsuario, turno: 'MADRUGADA' }, /turno inválido/],
+      [
+        'com unidade_id inválido (texto)',
+        { ...novoUsuario, unidade_id: 'abc' },
+        /unidade_id inválido/,
+      ],
+      ['com unidade_id inválido (zero)', { ...novoUsuario, unidade_id: 0 }, /unidade_id inválido/],
+      [
+        'com unidade_id inválido (booleano)',
+        { ...novoUsuario, unidade_id: true },
+        /unidade_id inválido/,
+      ],
     ])('responde 400 %s', async (_caso, body, mensagem) => {
       const res = await cadastrar(body).expect(400);
 
       expect(res.body.error).toMatch(mensagem);
+      expect(userModel.create).not.toHaveBeenCalled();
+    });
+
+    it('responde 403 quando Coordenação tenta criar usuário em outra unidade sem vínculo', async () => {
+      const res = await cadastrar({ ...novoUsuario, unidade_id: 2 }).expect(403);
+
+      expect(res.body.error).toMatch(/vínculo de Coordenação com a unidade/i);
       expect(userModel.create).not.toHaveBeenCalled();
     });
 
@@ -324,18 +371,148 @@ describe('API /api/users', () => {
 
       expect(res.body.data).toEqual(perfilCompleto(atualizado));
       expect(res.body.data).not.toHaveProperty('senha_hash');
-      expect(userModel.updateById).toHaveBeenCalledWith(9, dados);
+      expect(userModel.updateById).toHaveBeenCalledWith(9, dados, { unidade_id: 1 });
     });
 
     it('ignora campos que não podem ser editados por esta rota', async () => {
       userModel.findById.mockResolvedValue(buildUser({ id: 9 }));
       userModel.updateById.mockResolvedValue(buildUser({ id: 9 }));
 
-      await editar(9, { ...dados, perfil: 'COORDENACAO', ativo: true, senha_hash: 'x' }).expect(
-        200,
-      );
+      await editar(9, { ...dados, ativo: true, senha_hash: 'x', criado_em: 'x' }).expect(200);
 
-      expect(userModel.updateById).toHaveBeenCalledWith(9, dados);
+      expect(userModel.updateById).toHaveBeenCalledWith(9, dados, { unidade_id: 1 });
+    });
+
+    describe('edição completa (issue #30)', () => {
+      const docente = buildUser({ id: 9, perfil: 'DOCENTE', curso_vinculado: 'Enfermagem' });
+
+      beforeEach(() => {
+        userModel.findById.mockResolvedValue(docente);
+        userModel.findStatusById.mockResolvedValue({ id: 9, ativo: 1, anonimizado_em: null });
+        userModel.findUnitProfile.mockResolvedValue({ id: 9, perfil: 'DOCENTE', area_id: null });
+        userModel.countOtherActiveCoordenacoes.mockResolvedValue(1);
+        userModel.countDocentePendencias.mockResolvedValue({ turmas: 0, reservas: 0 });
+        userModel.updateById.mockImplementation(async (id, campos) =>
+          buildUser({ ...docente, ...campos, id }),
+        );
+        auditLogModel.create.mockResolvedValue({ id: 1 });
+      });
+
+      it('Coordenação muda o perfil de um Docente para Técnico', async () => {
+        const res = await editar(9, {
+          ...dados,
+          perfil: 'TECNICO',
+          turno: 'NOITE',
+          area_id: 2,
+          matricula: 'T-001',
+        }).expect(200);
+
+        expect(res.body.data).toMatchObject({
+          perfil: 'TECNICO',
+          turno: 'NOITE',
+          area_id: 2,
+          curso_vinculado: null,
+          matricula: 'T-001',
+        });
+        expect(userModel.updateById).toHaveBeenCalledWith(
+          9,
+          expect.objectContaining({ perfil: 'TECNICO', area_id: 2, curso_vinculado: null }),
+          { unidade_id: 1 },
+        );
+      });
+
+      it('registra na auditoria os campos alterados, sem valores pessoais', async () => {
+        await editar(9, {
+          ...dados,
+          perfil: 'TECNICO',
+          turno: 'NOITE',
+          area_id: 2,
+          matricula: 'T-001',
+        }).expect(200);
+
+        const registro = auditLogModel.create.mock.calls.at(-1)[0];
+        const detalhes = JSON.stringify(registro.detalhes ?? registro);
+        expect(detalhes).toContain('perfil');
+        expect(detalhes).toContain('matricula');
+        expect(detalhes).not.toContain('T-001');
+        expect(detalhes).not.toContain(dados.email);
+      });
+
+      it.each([
+        ['perfil inválido', { perfil: 'ALUNO' }, /perfil inválido/],
+        ['turno inválido', { turno: 'MADRUGADA' }, /turno inválido/],
+        ['setor longo', { setor: 's'.repeat(81) }, /no máximo 80/],
+        ['Técnico sem área', { perfil: 'TECNICO' }, /área de atuação/],
+      ])('responde 400 com %s', async (_caso, extra, mensagem) => {
+        const res = await editar(9, { ...dados, ...extra }).expect(400);
+
+        expect(res.body.error).toMatch(mensagem);
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 400 quando area_id não existe', async () => {
+        userModel.updateById.mockRejectedValue(mysqlError('ER_NO_REFERENCED_ROW_2'));
+
+        const res = await editar(9, { ...dados, perfil: 'TECNICO', area_id: 99 }).expect(400);
+
+        expect(res.body.error).toMatch(/area_id/);
+      });
+
+      it('responde 403 ao tentar atribuir ADMIN', async () => {
+        await editar(9, { ...dados, perfil: 'ADMIN' }).expect(403);
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 409 quando a Coordenação tenta mudar o próprio perfil', async () => {
+        userModel.findById.mockResolvedValue(buildUser({ id: 1, perfil: 'COORDENACAO' }));
+        userModel.findUnitProfile.mockResolvedValue({
+          id: 1,
+          perfil: 'COORDENACAO',
+          area_id: null,
+        });
+
+        const res = await editar(1, { ...dados, perfil: 'DOCENTE' }).expect(409);
+
+        expect(res.body.code).toBe('PROPRIO_PERFIL');
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 409 ao tirar o perfil da última Coordenação da unidade', async () => {
+        userModel.findUnitProfile.mockResolvedValue({
+          id: 9,
+          perfil: 'COORDENACAO',
+          area_id: null,
+        });
+        userModel.countOtherActiveCoordenacoes.mockResolvedValue(0);
+
+        const res = await editar(9, { ...dados, perfil: 'DOCENTE' }).expect(409);
+
+        expect(res.body.code).toBe('ULTIMA_COORDENACAO');
+      });
+
+      it('responde 409 com as quantidades quando o Docente tem turmas ou reservas futuras', async () => {
+        userModel.countDocentePendencias.mockResolvedValue({ turmas: 1, reservas: 2 });
+
+        const res = await editar(9, { ...dados, perfil: 'COORDENACAO' }).expect(409);
+
+        expect(res.body).toMatchObject({
+          code: 'DOCENTE_COM_PENDENCIAS',
+          detalhes: { turmas_ativas: 1, reservas_futuras: 2 },
+        });
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 409 quando a matrícula já pertence a outro usuário', async () => {
+        userModel.updateById.mockRejectedValue(
+          Object.assign(mysqlError('ER_DUP_ENTRY'), {
+            message: "Duplicate entry 'T-001' for key 'usuarios.matricula'",
+          }),
+        );
+
+        const res = await editar(9, { ...dados, matricula: 'T-001' }).expect(409);
+
+        expect(res.body.error).toMatch(/matrícula/);
+      });
     });
 
     it.each([DOCENTE, TECNICO])('responde 403 para o perfil $perfil', async (claims) => {
@@ -362,6 +539,17 @@ describe('API /api/users', () => {
       userModel.findById.mockResolvedValue(null);
 
       await editar(999).expect(404);
+      expect(userModel.updateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 409 quando a conta está anonimizada pela LGPD', async () => {
+      userModel.findById.mockResolvedValue(
+        buildUser({ id: 9, anonimizado_em: '2026-11-12 10:00:00' }),
+      );
+
+      const res = await editar(9).expect(409);
+
+      expect(res.body.error).toMatch(/anonimizada pela LGPD/i);
       expect(userModel.updateById).not.toHaveBeenCalled();
     });
 
@@ -604,6 +792,216 @@ describe('API /api/users', () => {
       const res = await redefinir(valido).expect(500);
 
       expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
+    });
+  });
+
+  describe('PATCH /:id/reativar', () => {
+    it('reativa usuário desativado como COORDENACAO e devolve dados sem senha_hash', async () => {
+      const user = buildUser({ id: 8, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 8, ativo: 0, anonimizado_em: null });
+      userModel.reactivateById.mockResolvedValueOnce(user);
+      userModel.findById.mockResolvedValueOnce(user);
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(200);
+
+      expect(userModel.findStatusById).toHaveBeenCalledWith(8, 1);
+      expect(res.body.message).toBe('Usuário reativado com sucesso');
+      expect(res.body.data).toEqual(perfilCompleto(user));
+      expect(res.body.data).not.toHaveProperty('senha_hash');
+    });
+
+    it('bloqueia reativação cross-tenant retornando 404 quando usuário pertence a outra unidade', async () => {
+      userModel.findActiveById.mockResolvedValueOnce({
+        id: 1,
+        perfil: 'COORDENACAO',
+        unidade_id: 2,
+        ativo: 1,
+      });
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer({ id: 1, perfil: 'COORDENACAO', unidade_id: 2 }))
+        .expect(404);
+
+      expect(userModel.findStatusById).toHaveBeenCalledWith(8, 2);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('é idempotente quando o usuário já está ativo', async () => {
+      const user = buildUser({ id: 8, ativo: 1 });
+      userModel.findStatusById.mockResolvedValueOnce({ id: 8, ativo: 1, anonimizado_em: null });
+      userModel.findById.mockResolvedValueOnce(user);
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(200);
+
+      expect(res.body.data.ativo).toBe(true);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 409 quando a conta foi anonimizada pela LGPD', async () => {
+      userModel.findStatusById.mockResolvedValueOnce({
+        id: 8,
+        ativo: 0,
+        anonimizado_em: '2026-11-12 10:00:00',
+      });
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(409);
+
+      expect(res.body.error).toMatch(/anonimizada pela LGPD/i);
+      expect(userModel.reactivateById).not.toHaveBeenCalled();
+    });
+
+    it('responde 404 quando o usuário não existe', async () => {
+      userModel.findStatusById.mockResolvedValueOnce(null);
+
+      await request(app)
+        .patch('/api/users/999/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(404);
+    });
+
+    it('responde 400 com ID inválido', async () => {
+      await request(app)
+        .patch('/api/users/abc/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(400);
+
+      expect(userModel.findStatusById).not.toHaveBeenCalled();
+    });
+
+    it.each([TECNICO, DOCENTE])('responde 403 para perfil %o', async (usuario) => {
+      await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(usuario))
+        .expect(403);
+    });
+
+    it('responde 500 genérico quando o banco falha', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      userModel.findStatusById.mockRejectedValueOnce(new Error('falha no banco'));
+
+      const res = await request(app)
+        .patch('/api/users/8/reativar')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(500);
+
+      expect(res.body).toEqual({ error: 'Erro interno no servidor.' });
+    });
+  });
+
+  describe('POST /import e normalização de e-mail', () => {
+    it('normaliza e-mail no login e rejeita domínio não institucional no cadastro', async () => {
+      userModel.findByEmail.mockResolvedValueOnce(null);
+      await request(app)
+        .post('/api/users/login')
+        .send({ email: '  COORD@SERLABS.EDU.BR  ', senha: '123' })
+        .expect(401);
+      expect(userModel.findByEmail).toHaveBeenCalledWith('coord@serlabs.edu.br');
+
+      const res = await request(app)
+        .post('/api/users')
+        .set('Authorization', bearer(COORDENACAO))
+        .send({ nome: 'Teste', email: 'teste@gmail.com', perfil: 'DOCENTE' })
+        .expect(400);
+      expect(res.body.error).toMatch(/institucional/i);
+    });
+
+    it('importa lote misto via CSV e retorna { criados, erros } sem vazar senha_hash', async () => {
+      userModel.create.mockResolvedValueOnce(
+        buildUser({ id: 20, nome: 'Maria', email: 'maria@serlabs.edu.br' }),
+      );
+
+      const csv = [
+        'nome,email,perfil,matricula,curso_vinculado',
+        'Maria Silva,MARIA@SERLABS.EDU.BR,DOCENTE,DOC-20,Enfermagem',
+        ',semnome@serlabs.edu.br,DOCENTE,DOC-21,TI',
+      ].join('\n');
+
+      const res = await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach('arquivo', Buffer.from(csv, 'utf8'), {
+          filename: 'usuarios.csv',
+          contentType: 'text/csv',
+        })
+        .expect(200);
+
+      expect(res.body).toEqual({
+        message: 'Importação processada',
+        criados: 1,
+        erros: [{ linha: 3, motivo: 'nome é obrigatório (até 120 caracteres)' }],
+      });
+      expect(JSON.stringify(res.body)).not.toContain('senha_hash');
+
+      expect(auditLogModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'IMPORT_USERS',
+          entidade: 'usuarios',
+          detalhes: { criados: 1, erros: 1 },
+        }),
+      );
+      expect(JSON.stringify(auditLogModel.create.mock.calls[0][0].detalhes)).not.toContain(
+        'maria@serlabs.edu.br',
+      );
+    });
+
+    it('retorna 400 quando arquivo CSV está ausente ou vazio e 403 para não-COORDENACAO', async () => {
+      await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(400);
+
+      await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach('arquivo', Buffer.from('', 'utf8'), {
+          filename: 'vazio.csv',
+          contentType: 'text/csv',
+        })
+        .expect(400);
+
+      await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(DOCENTE))
+        .expect(403);
+
+      const invalidType = await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach('arquivo', Buffer.from('pdf', 'utf8'), {
+          filename: 'usuarios.pdf',
+          contentType: 'application/pdf',
+        })
+        .expect(400);
+      expect(invalidType.body.error).toBe('O arquivo deve estar no formato CSV (.csv)');
+
+      const matriculaLonga = 'M'.repeat(31);
+      const resMatricula = await request(app)
+        .post('/api/users/import')
+        .set('Authorization', bearer(COORDENACAO))
+        .attach(
+          'arquivo',
+          Buffer.from(
+            `nome,email,perfil,matricula\nAna,ana@serlabs.edu.br,DOCENTE,${matriculaLonga}`,
+            'utf8',
+          ),
+          { filename: 'matricula.csv', contentType: 'text/csv' },
+        )
+        .expect(200);
+      expect(resMatricula.body.criados).toBe(0);
+      expect(resMatricula.body.erros).toEqual([
+        { linha: 2, motivo: 'matricula deve ter até 30 caracteres' },
+      ]);
     });
   });
 });

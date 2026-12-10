@@ -1,15 +1,16 @@
 import { useId } from 'react';
 import './Field.css';
 
-// O rótulo fica oculto visualmente (o design usa só o placeholder), mas continua acessível.
-export function TextField({ label, error, id, ...inputProps }) {
+// Por padrão o rótulo fica oculto visualmente (o design usa só o placeholder), mas continua acessível.
+// Passe `showLabel` para exibir o rótulo acima do campo (útil em formulários de edição pré-preenchidos).
+export function TextField({ label, error, id, showLabel = false, ...inputProps }) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   const errorId = `${fieldId}-error`;
 
   return (
     <div className="ui-field">
-      <label htmlFor={fieldId} className="sr-only">
+      <label htmlFor={fieldId} className={showLabel ? 'ui-field__label' : 'sr-only'}>
         {label}
       </label>
       <input

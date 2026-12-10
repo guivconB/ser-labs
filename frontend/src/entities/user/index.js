@@ -1,6 +1,7 @@
 export {
   LGPD_ENDPOINT,
   TERMOS_VERSAO_ATUAL,
+  UNIDADES_ENDPOINT,
   USERS_ENDPOINT,
   changeOwnPassword,
   createUser,
@@ -9,12 +10,17 @@ export {
   getMeuPerfil,
   getMeusDadosLgpd,
   getUser,
+  importUsersCsv,
+  listMinhasUnidades,
   listUsers,
+  logoutUser,
+  reactivateUser,
   registrarConsentimentoLgpd,
+  updateOwnProfile,
   updateUser,
 } from './api/index.js';
 export { normalizeUser } from './model/normalizeUser.js';
-export { PERFIS, PERFIL_LABEL } from './model/perfis.js';
+export { PERFIS, PERFIS_GERENCIAVEIS, PERFIL_LABEL } from './model/perfis.js';
 export {
   PERMISSAO_LABEL,
   PERMISSOES,

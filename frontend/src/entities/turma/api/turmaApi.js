@@ -181,3 +181,14 @@ export async function reativarTurma(id, dadosAtuais = {}) {
   const turma = res?.data ?? res;
   return adaptarTurma(turma);
 }
+
+// POST /api/turmas/import
+// Importação em lote de turmas via CSV (somente Coordenação)
+export async function importTurmasCsv(file) {
+  if (!file) {
+    throw new ApiError('Selecione um arquivo CSV para importar', 400);
+  }
+  const formData = new FormData();
+  formData.append('arquivo', file);
+  return post(`${TURMAS_ENDPOINT}/import`, formData);
+}

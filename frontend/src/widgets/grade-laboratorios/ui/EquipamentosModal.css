@@ -1,0 +1,104 @@
+.equip-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.equip-modal__topo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.equip-modal__subtitulo {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+}
+
+.equip-modal__form {
+  background: var(--color-surface-alt, var(--color-bg-subtle));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.equip-modal__form-titulo {
+  margin: 0;
+  font-size: calc(15px * var(--a11y-font-scale, 1));
+  color: var(--color-text);
+}
+
+.equip-modal__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.equip-modal__form-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.equip-modal__tabela-wrap {
+  overflow-x: auto;
+}
+
+.equip-modal__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+}
+
+.equip-modal__tabela th,
+.equip-modal__tabela td {
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.equip-modal__tabela th {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.equip-modal__desc {
+  margin: 0.2rem 0 0;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  color: var(--color-text-muted);
+}
+
+.equip-modal__badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: calc(12px * var(--a11y-font-scale, 1));
+  font-weight: 600;
+}
+
+.equip-modal__badge--operacional {
+  background: var(--color-success-bg, #dcfce7);
+  color: var(--color-success-text, #166534);
+}
+
+.equip-modal__badge--manutencao {
+  background: var(--color-warning-bg, #fef3c7);
+  color: var(--color-warning-text, #92400e);
+}
+
+.equip-modal__badge--inativo {
+  background: var(--color-bg-subtle, #f1f5f9);
+  color: var(--color-text-muted);
+}
+
+.equip-modal__acoes {
+  display: flex;
+  gap: 0.4rem;
+}

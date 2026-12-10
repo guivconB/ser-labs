@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
+import { SessionProvider } from '@/entities/user';
 import { isoDateFromToday } from '@/shared/lib/date.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { RASCUNHO_INICIAL } from '../model/rascunho.js';
@@ -86,7 +87,9 @@ function renderModal(props = {}) {
   return {
     ...render(
       <ToastProvider>
-        <AgendarLabModal {...defaultProps} />
+        <SessionProvider>
+          <AgendarLabModal {...defaultProps} />
+        </SessionProvider>
       </ToastProvider>,
     ),
     onClose: defaultProps.onClose,
@@ -94,17 +97,35 @@ function renderModal(props = {}) {
   };
 }
 
+const SO_DATA = [
+  'nextTick',
+  'setImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'performance',
+  'hrtime',
+];
+
 describe('AgendarLabModal (W1, W8)', () => {
   const originalCreateObjectURL = URL.createObjectURL;
   const originalRevokeObjectURL = URL.revokeObjectURL;
 
   beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 10, 10, 0, 0), doNotFake: SO_DATA });
     jest.restoreAllMocks();
     URL.createObjectURL = jest.fn(() => 'blob:http://localhost/pap-preview-123');
     URL.revokeObjectURL = jest.fn();
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
   });

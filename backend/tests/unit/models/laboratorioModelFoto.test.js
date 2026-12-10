@@ -27,12 +27,14 @@ describe('laboratorioModel: foto', () => {
 
       expect(query).toHaveBeenCalledTimes(2);
       expect(query.mock.calls[0][0]).toMatch(
-        /UPDATE laboratorios SET foto_url = \?, foto_blob = \?, foto_mime = \?/,
+        /UPDATE laboratorios SET foto_url = \?, foto_blob = \?, foto_mime = \?, foto_storage_key = \?, foto_storage_provider = \?/,
       );
       expect(query.mock.calls[0][1]).toEqual([
         '/api/laboratorios/5/foto?v=1',
         bytes,
         'image/png',
+        null,
+        null,
         5,
       ]);
       expect(result).toMatchObject({ id: 5, ativo: true });
@@ -47,7 +49,7 @@ describe('laboratorioModel: foto', () => {
       const result = await laboratorioModel.findFoto(5);
 
       expect(query.mock.calls[0][0]).toMatch(
-        /SELECT foto_blob, foto_mime FROM laboratorios WHERE id = \?/,
+        /SELECT foto_blob, foto_mime, foto_storage_key, foto_storage_provider FROM laboratorios WHERE id = \?/,
       );
       expect(query.mock.calls[0][1]).toEqual([5]);
       expect(result).toEqual(linha);
@@ -69,7 +71,7 @@ describe('laboratorioModel: foto', () => {
       const result = await laboratorioModel.removeFoto(5);
 
       expect(query.mock.calls[0][0]).toMatch(
-        /foto_url = NULL, foto_blob = NULL, foto_mime = NULL WHERE id = \?/,
+        /foto_url = NULL, foto_blob = NULL, foto_mime = NULL, foto_storage_key = NULL, foto_storage_provider = NULL WHERE id = \?/,
       );
       expect(query.mock.calls[0][1]).toEqual([5]);
       expect(result).toMatchObject({ id: 5, ativo: true });

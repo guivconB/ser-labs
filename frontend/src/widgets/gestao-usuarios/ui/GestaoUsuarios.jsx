@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAreas } from '@/entities/area';
-import { deactivateUser, listUsers, PERFIL_LABEL, useSession } from '@/entities/user';
+import {
+  deactivateUser,
+  listUsers,
+  PERFIL_LABEL,
+  reactivateUser,
+  useSession,
+} from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { SectionHeader } from '@/shared/ui/SectionHeader';
@@ -8,6 +14,7 @@ import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/State';
 import { useToast } from '@/shared/ui/Toast';
 import { criarLookupAreas } from './areas.js';
+import { ImportarUsuariosModal } from './ImportarUsuariosModal.jsx';
 import { SenhaTemporariaModal } from './SenhaTemporariaModal.jsx';
 import { UsuarioModal } from './UsuarioModal.jsx';
 import './GestaoUsuarios.css';
@@ -52,6 +59,7 @@ export function GestaoUsuarios() {
 
   // Modais
   const [modalUsuarioAberto, setModalUsuarioAberto] = useState(false);
+  const [modalImportarAberto, setModalImportarAberto] = useState(false);
   const [usuarioEmEdicao, setUsuarioEmEdicao] = useState(null);
 
   const [tempPasswordModal, setTempPasswordModal] = useState({
@@ -62,6 +70,8 @@ export function GestaoUsuarios() {
 
   const [usuarioParaDesativar, setUsuarioParaDesativar] = useState(null);
   const [desativando, setDesativando] = useState(false);
+  const [usuarioParaReativar, setUsuarioParaReativar] = useState(null);
+  const [reativando, setReativando] = useState(false);
   const [focoAposDesativar, setFocoAposDesativar] = useState(null);
 
   const buscaInputRef = useRef(null);
@@ -264,6 +274,31 @@ export function GestaoUsuarios() {
     }
   }
 
+  async function handleConfirmarReativacao() {
+    if (!usuarioParaReativar) return;
+
+    const idReativado = usuarioParaReativar.id;
+
+    setReativando(true);
+    try {
+      await reactivateUser(idReativado);
+      toast.success('Usuário reativado com sucesso!');
+
+      setUsuarios((prev) =>
+        prev ? prev.map((u) => (u.id === idReativado ? { ...u, ativo: true } : u)) : prev,
+      );
+
+      setUsuarioParaReativar(null);
+      setFocoAposDesativar(idReativado);
+
+      recarregar();
+    } catch (error) {
+      toast.error(error?.message || 'Não foi possível reativar o usuário.');
+    } finally {
+      setReativando(false);
+    }
+  }
+
   return (
     <section className="gestao-usuarios" aria-labelledby="titulo-gestao-usuarios">
       <SectionHeader
@@ -271,9 +306,14 @@ export function GestaoUsuarios() {
         title="Usuários"
         subtitle="Cadastre novos membros e acompanhe as permissões de acesso"
       >
-        <Button variant="primary" onClick={handleNovoUsuario}>
-          + Novo usuário
-        </Button>
+        <div className="gestao-usuarios__acoes-header">
+          <Button variant="secondary" onClick={() => setModalImportarAberto(true)}>
+            Importar CSV
+          </Button>
+          <Button variant="primary" onClick={handleNovoUsuario}>
+            + Novo usuário
+          </Button>
+        </div>
       </SectionHeader>
 
       <div className="gestao-usuarios__filtros">
@@ -373,6 +413,9 @@ export function GestaoUsuarios() {
                 {usuariosFiltrados.map((u) => {
                   const isCurrent = currentUser?.id === u.id;
                   const isInactive = !u.ativo;
+                  const isAnonymized = Boolean(
+                    u.anonimizado || u.anonimizado_em || u.email?.endsWith('@anon.serlabs.local'),
+                  );
 
                   return (
                     <tr
@@ -420,33 +463,59 @@ export function GestaoUsuarios() {
                             }}
                             variant="outline"
                             size="sm"
+                            disabled={isAnonymized}
                             onClick={() => handleEditar(u)}
-                            aria-label={`Editar ${u.nome}`}
+                            title={
+                              isAnonymized
+                                ? 'Conta anonimizada pela LGPD não pode ser editada'
+                                : `Editar ${u.nome}`
+                            }
+                            aria-label={
+                              isAnonymized
+                                ? `Conta anonimizada pela LGPD não pode ser editada: ${u.nome}`
+                                : `Editar ${u.nome}`
+                            }
                           >
                             Editar
                           </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            disabled={isCurrent || isInactive}
-                            onClick={() => setUsuarioParaDesativar(u)}
-                            title={
-                              isCurrent
-                                ? 'Você não pode desativar a própria conta'
-                                : isInactive
-                                  ? 'Usuário já está desativado'
-                                  : `Desativar ${u.nome}`
-                            }
-                            aria-label={
-                              isCurrent
-                                ? 'Você não pode desativar a própria conta'
-                                : isInactive
-                                  ? `Usuário já está desativado: ${u.nome}`
-                                  : `Desativar ${u.nome}`
-                            }
-                          >
-                            Desativar
-                          </Button>
+                          {isInactive && !isAnonymized ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setUsuarioParaReativar(u)}
+                              title={`Reativar ${u.nome}`}
+                              aria-label={`Reativar ${u.nome}`}
+                            >
+                              Reativar
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              disabled={isCurrent || isInactive}
+                              onClick={() => setUsuarioParaDesativar(u)}
+                              title={
+                                isCurrent
+                                  ? 'Você não pode desativar a própria conta'
+                                  : isAnonymized
+                                    ? 'Conta anonimizada pela LGPD não pode ser reativada'
+                                    : isInactive
+                                      ? 'Usuário já está desativado'
+                                      : `Desativar ${u.nome}`
+                              }
+                              aria-label={
+                                isCurrent
+                                  ? 'Você não pode desativar a própria conta'
+                                  : isAnonymized
+                                    ? `Conta anonimizada pela LGPD: ${u.nome}`
+                                    : isInactive
+                                      ? `Usuário já está desativado: ${u.nome}`
+                                      : `Desativar ${u.nome}`
+                              }
+                            >
+                              Desativar
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -461,6 +530,9 @@ export function GestaoUsuarios() {
             {usuariosFiltrados.map((u) => {
               const isCurrent = currentUser?.id === u.id;
               const isInactive = !u.ativo;
+              const isAnonymized = Boolean(
+                u.anonimizado || u.anonimizado_em || u.email?.endsWith('@anon.serlabs.local'),
+              );
 
               return (
                 <article
@@ -510,33 +582,59 @@ export function GestaoUsuarios() {
                       }}
                       variant="outline"
                       size="sm"
+                      disabled={isAnonymized}
                       onClick={() => handleEditar(u)}
-                      aria-label={`Editar ${u.nome}`}
+                      title={
+                        isAnonymized
+                          ? 'Conta anonimizada pela LGPD não pode ser editada'
+                          : `Editar ${u.nome}`
+                      }
+                      aria-label={
+                        isAnonymized
+                          ? `Conta anonimizada pela LGPD não pode ser editada: ${u.nome}`
+                          : `Editar ${u.nome}`
+                      }
                     >
                       Editar
                     </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      disabled={isCurrent || isInactive}
-                      onClick={() => setUsuarioParaDesativar(u)}
-                      title={
-                        isCurrent
-                          ? 'Você não pode desativar a própria conta'
-                          : isInactive
-                            ? 'Usuário já está desativado'
-                            : `Desativar ${u.nome}`
-                      }
-                      aria-label={
-                        isCurrent
-                          ? 'Você não pode desativar a própria conta'
-                          : isInactive
-                            ? `Usuário já está desativado: ${u.nome}`
-                            : `Desativar ${u.nome}`
-                      }
-                    >
-                      Desativar
-                    </Button>
+                    {isInactive && !isAnonymized ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setUsuarioParaReativar(u)}
+                        title={`Reativar ${u.nome}`}
+                        aria-label={`Reativar ${u.nome}`}
+                      >
+                        Reativar
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={isCurrent || isInactive}
+                        onClick={() => setUsuarioParaDesativar(u)}
+                        title={
+                          isCurrent
+                            ? 'Você não pode desativar a própria conta'
+                            : isAnonymized
+                              ? 'Conta anonimizada pela LGPD não pode ser reativada'
+                              : isInactive
+                                ? 'Usuário já está desativado'
+                                : `Desativar ${u.nome}`
+                        }
+                        aria-label={
+                          isCurrent
+                            ? 'Você não pode desativar a própria conta'
+                            : isAnonymized
+                              ? `Conta anonimizada pela LGPD: ${u.nome}`
+                              : isInactive
+                                ? `Usuário já está desativado: ${u.nome}`
+                                : `Desativar ${u.nome}`
+                        }
+                      >
+                        Desativar
+                      </Button>
+                    )}
                   </div>
                 </article>
               );
@@ -563,6 +661,13 @@ export function GestaoUsuarios() {
         email={tempPasswordModal.email}
       />
 
+      {/* Modal Importar CSV */}
+      <ImportarUsuariosModal
+        open={modalImportarAberto}
+        onClose={() => setModalImportarAberto(false)}
+        onSuccess={() => recarregar()}
+      />
+
       {/* Dialog Desativar */}
       <ConfirmDialog
         open={Boolean(usuarioParaDesativar)}
@@ -578,6 +683,22 @@ export function GestaoUsuarios() {
         loading={desativando}
         onConfirm={handleConfirmarDesativacao}
         onCancel={() => setUsuarioParaDesativar(null)}
+      />
+
+      {/* Dialog Reativar */}
+      <ConfirmDialog
+        open={Boolean(usuarioParaReativar)}
+        title="Reativar usuário"
+        message={
+          usuarioParaReativar
+            ? `Tem certeza que deseja reativar o usuário "${usuarioParaReativar.nome}" (${usuarioParaReativar.email})? Ele voltará a ter acesso ao sistema.`
+            : ''
+        }
+        confirmLabel="Reativar"
+        cancelLabel="Cancelar"
+        loading={reativando}
+        onConfirm={handleConfirmarReativacao}
+        onCancel={() => setUsuarioParaReativar(null)}
       />
     </section>
   );

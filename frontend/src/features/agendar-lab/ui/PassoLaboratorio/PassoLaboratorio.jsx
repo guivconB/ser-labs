@@ -247,7 +247,7 @@ export function PassoLaboratorio({ rascunho, onChange, dispatch, erros }) {
         <div className="passo-lab__pap-section">
           <div className="passo-lab__field-group">
             <FileUpload
-              label="PAP (Procedimento de Aula Prática) *"
+              label="PAP (Procedimento de Aula Prática) (opcional)"
               maxSizeBytes={5 * 1024 * 1024}
               value={arquivoPapAtual}
               onChange={handlePapChange}

@@ -5,6 +5,12 @@ import { getToken, saveSession } from '@/shared/lib';
 import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { AppShell } from './AppShell.jsx';
 
+jest.mock('@/entities/troca', () => ({
+  ...jest.requireActual('@/entities/troca/model/labels.js'),
+  getTrocas: jest.fn().mockResolvedValue([]),
+  responderTroca: jest.fn(),
+}));
+
 const USERS = {
   DOCENTE: { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' },
   TECNICO: { id: 3, nome: 'Carla Técnica', perfil: 'TECNICO' },
@@ -57,30 +63,22 @@ describe('AppShell (Bloco B)', () => {
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('exibe as abas do Técnico sem Relatórios ou Usuários', () => {
+  it('exibe as abas do Técnico condensadas (Painel ao vivo, Agendamentos e Gestão)', () => {
     renderShellWithPerfil('TECNICO');
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      'Painel ao vivo',
-      'Laboratórios',
-      'Aprovações',
-      'Calendário',
-    ]);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Painel ao vivo', 'Agendamentos', 'Gestão']);
   });
 
-  it('exibe todas as abas do Técnico mais Relatórios, Turmas e Usuários para a Coordenação', () => {
+  it('exibe as abas do Técnico mais Relatórios para a Coordenação', () => {
     renderShellWithPerfil('COORDENACAO');
 
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual([
       'Painel ao vivo',
-      'Laboratórios',
-      'Aprovações',
-      'Calendário',
+      'Agendamentos',
+      'Gestão',
       'Relatórios',
-      'Turmas',
-      'Usuários',
     ]);
   });
 
@@ -104,14 +102,14 @@ describe('AppShell (Bloco B)', () => {
     expect(tabMeusLabs).toHaveFocus();
   });
 
-  it('abre dropdowns de informações, mensagens, notificações e perfil e fecha com Escape', () => {
+  it('abre dropdowns de informações e notificações e fecha com Escape', () => {
     renderShellWithPerfil('DOCENTE');
 
     fireEvent.click(screen.getByRole('button', { name: 'Informações' }));
     expect(screen.getByRole('dialog', { name: /Informações do SERLabs/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mensagens' }));
-    expect(screen.getByRole('dialog', { name: /Mensagens internas/i })).toBeInTheDocument();
+    // Mensagens internas saíram do escopo (tarefa #32)
+    expect(screen.queryByRole('button', { name: 'Mensagens' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Notificações' }));
     expect(screen.getByRole('dialog', { name: /Notificações/i })).toBeInTheDocument();
@@ -143,4 +141,35 @@ describe('AppShell (Bloco B)', () => {
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     },
   );
+
+  it('exibe seletor de unidade ativa quando o usuário tem acesso a múltiplas unidades e permite alternar', () => {
+    const userMulti = {
+      id: 2,
+      nome: 'Prof. Diego',
+      perfil: 'DOCENTE',
+      unidade_id: 1,
+      unidade: { id: 1, codigo: 'AJU', nome: 'Unidade Aracaju' },
+      unidades: [
+        { id: 1, codigo: 'AJU', nome: 'Unidade Aracaju', perfil: 'DOCENTE' },
+        { id: 2, codigo: 'MAO', nome: 'Unidade Manaus', perfil: 'DOCENTE' },
+      ],
+    };
+    saveSession({ token: makeToken({ id: 2, perfil: 'DOCENTE', unidade_id: 1 }), user: userMulti });
+
+    render(
+      <SessionProvider>
+        <MemoryRouter initialEntries={['/painel/docente']}>
+          <AppShell titulo="Painel Multi-Unidade">
+            {({ activeTab }) => <div data-testid="active-tab">{activeTab}</div>}
+          </AppShell>
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+
+    const select = screen.getByRole('combobox', { name: 'Unidade ativa' });
+    expect(select).toHaveValue('1');
+
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(select).toHaveValue('2');
+  });
 });

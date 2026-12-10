@@ -68,6 +68,7 @@ describe('API /api/relatorios', () => {
         .expect(200);
 
       expect(res.body).toEqual({
+        periodo: { inicio: '2026-11', fim: '2026-11', meses: 1 },
         ocupacaoGeral: { percentual: 50, saude: 50, tecnologia: 50 },
         horasReservadas: 160,
         docentesTop: [
@@ -82,7 +83,32 @@ describe('API /api/relatorios', () => {
       expect(relatorioModel.getDocentesTop).toHaveBeenCalledWith({
         area_codigo: 'SAUDE',
         mes_ano: '2026-11',
+        meses: 1,
+        unidade_id: 1,
       });
+    });
+
+    it('aceita periodo_meses e recusa valores fora de 1, 3 e 6', async () => {
+      relatorioModel.getHorasPorArea.mockResolvedValue([]);
+      relatorioModel.getDocentesTop.mockResolvedValue([]);
+      relatorioModel.getHorariosPico.mockResolvedValue([]);
+
+      const res = await request(app)
+        .get('/api/relatorios/ocupacao')
+        .query({ mes_ano: '2026-11', periodo_meses: 6 })
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(200);
+
+      expect(res.body.periodo).toEqual({ inicio: '2026-06', fim: '2026-11', meses: 6 });
+      expect(relatorioModel.getHorariosPico).toHaveBeenCalledWith(
+        expect.objectContaining({ mes_ano: '2026-11', meses: 6 }),
+      );
+
+      await request(app)
+        .get('/api/relatorios/ocupacao')
+        .query({ periodo_meses: 2 })
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(400);
     });
 
     it('responde 400 para area_codigo ou mes_ano inválidos', async () => {
@@ -169,6 +195,20 @@ describe('API /api/relatorios', () => {
       );
       expect(res.text).toContain(
         'SAU-2026-00010;2026-11-15;18:30;20:10;Anatomia 1;SAUDE;Profa. Marina Costa;Enfermagem;Anatomia Humana;30;APROVADA;2026-11-01 10:00:00;APROVADA;Horário disponível',
+      );
+    });
+
+    it('nomeia o CSV com a faixa de meses quando o período é maior que 1', async () => {
+      relatorioModel.getDadosExportacao.mockResolvedValue([]);
+
+      const res = await request(app)
+        .get('/api/relatorios/exportar')
+        .query({ mes_ano: '2026-11', periodo_meses: 3 })
+        .set('Authorization', bearer(COORDENACAO))
+        .expect(200);
+
+      expect(res.headers['content-disposition']).toBe(
+        'attachment; filename="relatorio-reservas-2026-09-a-2026-11.csv"',
       );
     });
   });

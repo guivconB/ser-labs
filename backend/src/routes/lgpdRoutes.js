@@ -95,6 +95,8 @@ router.post('/consentimentos', authMiddlewareAllowPendingPassword, registrarCons
  *         description: Não autenticado
  *       '404':
  *         description: Conta não encontrada ou já anonimizada
+ *       '409':
+ *         description: Não é possível anonimizar a única conta de Coordenação ativa do sistema
  */
 router.get('/meus-dados', authMiddleware, obterMeusDados);
 router.delete('/meus-dados', authMiddleware, solicitarExclusao);

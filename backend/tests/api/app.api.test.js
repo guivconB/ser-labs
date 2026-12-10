@@ -1,24 +1,53 @@
 import { jest } from '@jest/globals';
 import request from 'supertest';
 
+jest.unstable_mockModule('../../src/config/db.js', () => ({
+  query: jest.fn(),
+  withTransaction: jest.fn(),
+  default: {},
+}));
+
 jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findActiveById: jest.fn(),
 }));
 
+const db = await import('../../src/config/db.js');
 const { default: app } = await import('../../src/app.js');
 const { default: swaggerSpec } = await import('../../src/docs/swaggerConfig.js');
 
 describe('API: rotas gerais', () => {
-  it('GET /api/hello responde que a API está no ar', async () => {
-    const res = await request(app).get('/api/hello').expect(200);
-
-    expect(res.body).toEqual({ message: 'Hello SERLabs!' });
+  afterEach(() => {
+    delete process.env.CORS_ORIGIN;
   });
 
-  it('libera CORS para o frontend', async () => {
-    const res = await request(app).get('/api/hello').set('Origin', 'http://localhost:5173');
+  it('GET /api/hello não existe mais (retorna 404 e não aparece no Swagger)', async () => {
+    const res = await request(app).get('/api/hello').expect(404);
 
+    expect(res.body).toEqual({ error: 'Rota não encontrada.' });
+    expect(swaggerSpec.paths).not.toHaveProperty('/hello');
+  });
+
+  it('GET /api/health responde 200 quando MySQL responde a SELECT 1 e 503 em falha', async () => {
+    db.query.mockResolvedValueOnce([{ 1: 1 }]);
+    const ok = await request(app).get('/api/health').expect(200);
+    expect(ok.body).toEqual({ status: 'ok', database: 'ok' });
+    expect(db.query).toHaveBeenCalledWith('SELECT 1');
+
+    db.query.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    const fail = await request(app).get('/api/health').expect(503);
+    expect(fail.body).toEqual({ status: 'error', database: 'error' });
+  });
+
+  it('libera CORS para o frontend e respeita CORS_ORIGIN quando configurado', async () => {
+    db.query.mockResolvedValue([{ 1: 1 }]);
+    const res = await request(app).get('/api/health').set('Origin', 'http://localhost:5173');
     expect(res.headers['access-control-allow-origin']).toBe('*');
+
+    process.env.CORS_ORIGIN = 'https://app.serlabs.edu.br';
+    const restrito = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://app.serlabs.edu.br');
+    expect(restrito.headers['access-control-allow-origin']).toBe('https://app.serlabs.edu.br');
   });
 
   it('serve a interface do Swagger em /api-docs', async () => {

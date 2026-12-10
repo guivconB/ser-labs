@@ -7,22 +7,26 @@ const TURNOS_TIMELINE = [
   { chave: 'NOITE', nome: 'Noite', inicio: '18:30', fim: '22:00' },
 ];
 
-export function TimelineDia({ ocupados = [], gruposSelecionados = [] }) {
+// onPedirTroca e podePedirTroca vêm do passo: o botão ↻ só aparece nos horários confirmados de
+// outros professores, que o Docente pode pedir em troca.
+export function TimelineDia({
+  ocupados = [],
+  gruposSelecionados = [],
+  onPedirTroca,
+  podePedirTroca = () => false,
+}) {
+  const trocaHabilitada = typeof onPedirTroca === 'function';
+
   return (
     <div className="timeline-dia" aria-label="Linha do tempo de ocupação do dia">
       <div className="timeline-dia__header">
         <h5 className="timeline-dia__title">Ocupação do laboratório no dia</h5>
-        <div className="timeline-dia__action-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled
-            title="Em breve"
-            className="timeline-dia__swap-btn"
-          >
-            ↻ Solicitar troca
-          </Button>
-        </div>
+        {trocaHabilitada && (
+          <p className="timeline-dia__swap-hint">
+            Horário ocupado? Use <span aria-hidden="true">↻</span> <strong>Pedir troca</strong> no
+            horário confirmado de outro professor.
+          </p>
+        )}
       </div>
 
       <div className="timeline-dia__turnos">
@@ -106,11 +110,24 @@ export function TimelineDia({ ocupados = [], gruposSelecionados = [] }) {
                           {oc.hora_inicio || oc.inicio} – {oc.hora_fim || oc.fim}
                         </span>
                       </div>
-                      <div
-                        className="timeline-dia__buffer-hint"
-                        title="Intervalo de segurança técnico de 5 min"
-                      >
-                        +5 min buffer
+                      <div className="timeline-dia__slot-side">
+                        <div
+                          className="timeline-dia__buffer-hint"
+                          title="Intervalo de segurança técnico de 5 min"
+                        >
+                          +5 min buffer
+                        </div>
+                        {trocaHabilitada && podePedirTroca(oc) && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="timeline-dia__swap-btn"
+                            onClick={() => onPedirTroca(oc)}
+                            aria-label={`Pedir troca do horário ${oc.hora_inicio || oc.inicio} de ${oc.docente_nome || 'outro professor'}`}
+                          >
+                            <span aria-hidden="true">↻</span> Pedir troca
+                          </Button>
+                        )}
                       </div>
                     </div>
                   );

@@ -1,0 +1,125 @@
+.ui-icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.ui-icon-button--round {
+  border-radius: var(--radius-pill);
+}
+
+.ui-icon-button--square {
+  border-radius: var(--radius-sm);
+}
+
+.ui-icon-button--sm {
+  width: 32px;
+  height: 32px;
+}
+
+.ui-icon-button--md {
+  width: 40px;
+  height: 40px;
+}
+
+.ui-icon-button--lg {
+  width: 46px;
+  height: 46px;
+}
+
+.ui-icon-button--default:hover:not(:disabled) {
+  background: var(--color-chip);
+  border-color: var(--color-primary);
+}
+
+.ui-icon-button--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text);
+}
+
+.ui-icon-button--ghost:hover:not(:disabled) {
+  background: var(--color-chip);
+}
+
+.ui-icon-button--outline {
+  background: transparent;
+  border-color: var(--color-brand-deep);
+  color: var(--color-brand-deep);
+}
+
+.ui-icon-button--outline:hover:not(:disabled) {
+  background: var(--color-chip);
+  border-color: var(--color-brand-deep-hover);
+  color: var(--color-brand-deep-hover);
+}
+
+.ui-icon-button--primary {
+  background: var(--color-brand-deep);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.ui-icon-button--primary:hover:not(:disabled) {
+  background: var(--color-brand-deep-hover);
+}
+
+.ui-icon-button--danger {
+  background: transparent;
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.ui-icon-button--danger:hover:not(:disabled) {
+  background: var(--color-status-busy-bg);
+}
+
+.ui-icon-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ui-icon-button__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-icon-button__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-deep);
+  color: var(--color-surface);
+  font-size: calc(11px * var(--a11y-font-scale, 1));
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+html[data-high-contrast='true'] .ui-icon-button--primary,
+html[data-high-contrast='true'] .ui-icon-button__badge {
+  color: #000000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-icon-button {
+    transition: none;
+  }
+}

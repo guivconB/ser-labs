@@ -1,8 +1,14 @@
-import { del, get, post, put } from '@/shared/api';
+import { del, get, patch, post, put } from '@/shared/api';
 import { normalizeUser } from '../model/normalizeUser.js';
 import { readStoredSession } from '../model/session.js';
 
 export const USERS_ENDPOINT = '/api/users';
+export const UNIDADES_ENDPOINT = '/api/unidades';
+
+export async function listMinhasUnidades() {
+  const response = await get(`${UNIDADES_ENDPOINT}/minhas`);
+  return Array.isArray(response?.data) ? response.data : Array.isArray(response) ? response : [];
+}
 
 export async function listUsers() {
   const response = await get(USERS_ENDPOINT);
@@ -83,8 +89,73 @@ export async function deactivateUser(id) {
   return del(`${USERS_ENDPOINT}/${id}`);
 }
 
+export async function reactivateUser(id) {
+  const response = await patch(`${USERS_ENDPOINT}/${id}/reativar`);
+
+  if (response?.data) {
+    return {
+      ...response,
+      data: normalizeUser(response.data),
+    };
+  }
+
+  return response;
+}
+
 // PUT /api/users/me/password: troca a própria senha (a temporária, no primeiro acesso).
 // Erros de senha voltam como 400, para não acionar o logout global do 401.
 export async function changeOwnPassword({ senha_atual, senha_nova }) {
   return put(`${USERS_ENDPOINT}/me/password`, { senha_atual, senha_nova });
+}
+
+// PUT /api/users/me: atualiza dados não-sensíveis do próprio usuário (/minha-conta).
+export async function updateOwnProfile(profileData = {}) {
+  const payload = {};
+
+  if (Object.prototype.hasOwnProperty.call(profileData, 'nome')) {
+    payload.nome =
+      typeof profileData.nome === 'string' ? profileData.nome.trim() : profileData.nome;
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'matricula')) {
+    payload.matricula =
+      typeof profileData.matricula === 'string'
+        ? profileData.matricula.trim() || null
+        : (profileData.matricula ?? null);
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'curso_vinculado')) {
+    payload.curso_vinculado =
+      typeof profileData.curso_vinculado === 'string'
+        ? profileData.curso_vinculado.trim() || null
+        : (profileData.curso_vinculado ?? null);
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'setor')) {
+    payload.setor =
+      typeof profileData.setor === 'string'
+        ? profileData.setor.trim() || null
+        : (profileData.setor ?? null);
+  }
+  if (Object.prototype.hasOwnProperty.call(profileData, 'turno')) {
+    payload.turno = profileData.turno || null;
+  }
+
+  const response = await put(`${USERS_ENDPOINT}/me`, payload);
+
+  if (response?.data) {
+    return {
+      ...response,
+      data: normalizeUser(response.data),
+    };
+  }
+
+  return response;
+}
+
+export async function importUsersCsv(file) {
+  const formData = new FormData();
+  formData.append('arquivo', file);
+  return post(`${USERS_ENDPOINT}/import`, formData);
+}
+
+export async function logoutUser() {
+  return post(`${USERS_ENDPOINT}/logout`);
 }

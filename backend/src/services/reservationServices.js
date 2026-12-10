@@ -1,7 +1,11 @@
-import { DateTime } from 'luxon';
+import { randomUUID } from 'node:crypto';
 import { withTransaction } from '../config/db.js';
+import { fromFormatInTimezone, nowInTimezone } from '../config/timezone.js';
 import * as notificationOutboxModel from '../models/notificationOutboxModel.js';
 import * as reservationModel from '../models/reservationModel.js';
+import * as turmaModel from '../models/turmaModel.js';
+import * as notificacaoService from './notificacaoService.js';
+import * as storageService from './storageService.js';
 
 // Cada mudança de estado da reserva grava um evento na outbox, na mesma transação. Quem envia
 // o email é o notificationService, que lê a outbox depois do commit.
@@ -21,7 +25,7 @@ function invalidReservation(message) {
   return error;
 }
 
-function parseLocalDateTime(date, time) {
+function parseLocalDateTime(date, time, timezone = null) {
   if (
     typeof date !== 'string' ||
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -32,9 +36,7 @@ function parseLocalDateTime(date, time) {
   }
 
   const normalizedTime = time.length === 5 ? `${time}:00` : time;
-  const value = DateTime.fromFormat(`${date} ${normalizedTime}`, 'yyyy-MM-dd HH:mm:ss', {
-    zone: 'America/Maceio',
-  });
+  const value = fromFormatInTimezone(`${date} ${normalizedTime}`, 'yyyy-MM-dd HH:mm:ss', timezone);
 
   return value.isValid ? value : null;
 }
@@ -61,6 +63,9 @@ function normalizePap(pap, required) {
     throw invalidReservation('Informe o arquivo ou codigo do PAP');
   if (required && pap.require_arquivo && !pap.conteudo) {
     throw invalidReservation('Informe o arquivo do PAP');
+  }
+  if (!required && !pap.conteudo && !codigo && !pap.descricao?.trim()) {
+    return null;
   }
   if (
     pap.conteudo &&
@@ -93,12 +98,13 @@ function normalizePap(pap, required) {
   };
 }
 
-function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules) {
+function validateReservationFields({ turma, curso, disciplina, qtd_alunos, pap }, rules) {
   if (!Number.isSafeInteger(qtd_alunos) || qtd_alunos < 1 || qtd_alunos > 65_535) {
     throw invalidReservation('qtd_alunos deve ser um inteiro entre 1 e 65535');
   }
 
   const isHealth = rules.codigo === 'SAUDE';
+  const normalizedTurma = validateOptionalText(turma, 'turma', 60);
   const normalizedCurso = validateOptionalText(curso, 'curso', 120);
   const normalizedDisciplina = validateOptionalText(disciplina, 'disciplina', 120);
 
@@ -110,18 +116,19 @@ function validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules
   }
 
   return {
+    turma: normalizedTurma,
     curso: normalizedCurso,
     disciplina: normalizedDisciplina,
-    pap: normalizePap(pap, isHealth),
+    pap: normalizePap(pap, false),
   };
 }
 
-export function validateReservationTimes(horarios, rules, now = new Date()) {
+export function validateReservationTimes(horarios, rules, now = new Date(), timezone = null) {
   if (!Array.isArray(horarios) || horarios.length === 0) {
     throw invalidReservation('Informe ao menos um horário para a reserva');
   }
 
-  const referenceNow = DateTime.fromJSDate(now).setZone('America/Maceio');
+  const referenceNow = nowInTimezone(timezone, now);
   const minimumNoticeHours = Number(rules.antecedencia_min_horas);
   const minimumStart = referenceNow.plus({ hours: minimumNoticeHours });
   const today = referenceNow.startOf('day');
@@ -138,8 +145,8 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
       throw invalidReservation(`Horário ${index + 1} inválido`);
     }
 
-    const start = parseLocalDateTime(horario.data, horario.hora_inicio);
-    const end = parseLocalDateTime(horario.data, horario.hora_fim);
+    const start = parseLocalDateTime(horario.data, horario.hora_inicio, timezone);
+    const end = parseLocalDateTime(horario.data, horario.hora_fim, timezone);
 
     if (!start || !end || end <= start) {
       throw invalidReservation(
@@ -198,7 +205,7 @@ export function validateReservationTimes(horarios, rules, now = new Date()) {
   }
 }
 
-function createReservationBlocks(horarios, rules, qtdAlunos) {
+function createReservationBlocks(horarios, rules, qtdAlunos, timezone = null) {
   const capacity = rules.lotacao_padrao == null ? null : Number(rules.lotacao_padrao);
   if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1)) {
     throw invalidReservation('A lotação padrão da área está inválida');
@@ -245,8 +252,8 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
     const bufferSeconds = bufferMinutes * 60;
 
     blocks = horarios.flatMap((horario) => {
-      const start = parseLocalDateTime(horario.data, horario.hora_inicio);
-      const end = parseLocalDateTime(horario.data, horario.hora_fim);
+      const start = parseLocalDateTime(horario.data, horario.hora_inicio, timezone);
+      const end = parseLocalDateTime(horario.data, horario.hora_fim, timezone);
       const durationSeconds = end.diff(start, 'seconds').seconds;
       const useSeconds = horario.hora_inicio.length > 5 || horario.hora_fim.length > 5;
 
@@ -285,10 +292,12 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
       const previousEnd = parseLocalDateTime(
         dateBlocks[index - 1].data,
         dateBlocks[index - 1].hora_fim,
+        timezone,
       );
       const currentStart = parseLocalDateTime(
         dateBlocks[index].data,
         dateBlocks[index].hora_inicio,
+        timezone,
       );
       if (currentStart < previousEnd.plus({ seconds: bufferSeconds })) {
         throw invalidReservation(
@@ -302,17 +311,30 @@ function createReservationBlocks(horarios, rules, qtdAlunos) {
 }
 
 export async function createReservation({
+  unidade_id,
   docente_id,
   laboratorio_id,
+  turma_id = null,
+  turma: turmaNome = null,
   curso,
   disciplina,
   qtd_alunos,
   observacao,
   pap,
   horarios,
+  timezone,
 }) {
-  const rules = await reservationModel.getLaboratoryRules(laboratorio_id);
-  if (!rules) {
+  const rules =
+    unidade_id !== undefined
+      ? await reservationModel.getLaboratoryRules(laboratorio_id, unidade_id)
+      : await reservationModel.getLaboratoryRules(laboratorio_id);
+  if (
+    !rules ||
+    (unidade_id !== undefined &&
+      unidade_id !== null &&
+      rules.unidade_id != null &&
+      Number(rules.unidade_id) !== Number(unidade_id))
+  ) {
     const error = new Error('Laboratório não encontrado');
     error.code = 'LABORATORY_NOT_FOUND';
     throw error;
@@ -323,37 +345,139 @@ export async function createReservation({
     throw error;
   }
 
-  const fields = validateReservationFields({ curso, disciplina, qtd_alunos, pap }, rules);
-  validateReservationTimes(horarios, rules);
+  let turma = null;
+  if (turma_id != null) {
+    turma =
+      unidade_id !== undefined
+        ? await turmaModel.findById(turma_id, unidade_id)
+        : await turmaModel.findById(turma_id);
+    if (
+      !turma ||
+      (unidade_id !== undefined &&
+        unidade_id !== null &&
+        turma.unidade_id != null &&
+        Number(turma.unidade_id) !== Number(unidade_id))
+    ) {
+      const error = new Error('Turma não encontrada');
+      error.code = 'TURMA_NOT_FOUND';
+      throw error;
+    }
+    if (Number(turma.ativo) !== 1) {
+      const error = new Error('A turma está inativa');
+      error.code = 'TURMA_INACTIVE';
+      throw error;
+    }
+    if (Number(turma.docente_id) !== Number(docente_id)) {
+      const error = new Error('A turma informada não pertence ao docente');
+      error.code = 'RESERVATION_FORBIDDEN';
+      throw error;
+    }
+  }
 
-  return await withTransaction(async (connection) => {
-    const reservation = await reservationModel.create(connection, {
-      docente_id,
-      laboratorio_id,
-      ...fields,
-      qtd_alunos,
-      observacao: observacao ?? null,
-      horarios: createReservationBlocks(horarios, rules, qtd_alunos),
+  const resolvedTurma =
+    turmaNome != null && String(turmaNome).trim() !== '' ? turmaNome : turma?.turma;
+  const resolvedCurso = curso != null && String(curso).trim() !== '' ? curso : turma?.curso;
+  const resolvedDisciplina =
+    disciplina != null && String(disciplina).trim() !== '' ? disciplina : turma?.disciplina;
+  const resolvedQtdAlunos = Number.isSafeInteger(qtd_alunos)
+    ? qtd_alunos
+    : turma
+      ? Number(turma.qtd_alunos)
+      : qtd_alunos;
+
+  const fields = validateReservationFields(
+    {
+      turma: resolvedTurma,
+      curso: resolvedCurso,
+      disciplina: resolvedDisciplina,
+      qtd_alunos: resolvedQtdAlunos,
+      pap,
+    },
+    rules,
+  );
+  validateReservationTimes(horarios, rules, new Date(), timezone);
+
+  let uploadedStorageKey = null;
+  if (fields.pap?.conteudo) {
+    const ext =
+      fields.pap.mime_type === 'application/pdf'
+        ? 'pdf'
+        : fields.pap.mime_type === 'image/png'
+          ? 'png'
+          : 'jpg';
+    const key = `paps/${docente_id}/${Date.now()}-${randomUUID()}.${ext}`;
+    const stored = await storageService.uploadFile({
+      key,
+      buffer: fields.pap.conteudo,
+      contentType: fields.pap.mime_type,
     });
+    uploadedStorageKey = stored.key;
+    fields.pap = {
+      ...fields.pap,
+      storage_key: stored.key,
+      storage_provider: stored.provider,
+      conteudo: stored.buffer,
+    };
+  }
 
-    await notificationOutboxModel.insert(
-      connection,
-      reservationEvent('RESERVATION_REQUESTED', reservation.id, docente_id),
-    );
+  try {
+    return await withTransaction(async (connection) => {
+      const targetUnidadeId = rules.unidade_id ?? unidade_id;
+      const payload = {
+        docente_id,
+        laboratorio_id,
+        ...fields,
+        qtd_alunos: resolvedQtdAlunos,
+        observacao: observacao ?? null,
+        horarios: createReservationBlocks(horarios, rules, resolvedQtdAlunos, timezone),
+      };
+      if (turma_id != null) payload.turma_id = turma_id;
+      if (targetUnidadeId !== undefined) payload.unidade_id = targetUnidadeId;
+      if (timezone) payload.timezone = timezone;
 
-    return reservation;
-  });
+      const reservation = await reservationModel.create(connection, payload);
+
+      await notificationOutboxModel.insert(
+        connection,
+        reservationEvent('RESERVATION_REQUESTED', reservation.id, docente_id),
+      );
+      await notificacaoService.notificarReservaSolicitada(connection, {
+        reservation,
+        area_id: rules.area_id,
+        unidade_id: targetUnidadeId,
+      });
+
+      return reservation;
+    });
+  } catch (error) {
+    if (uploadedStorageKey) {
+      await storageService.deleteFile(uploadedStorageKey).catch(() => {});
+    }
+    throw error;
+  }
 }
 
 export async function getReservations(filters = {}) {
   return await reservationModel.findAll(filters);
 }
 
-export async function getReservationById(id) {
-  return await reservationModel.findById(id);
+export async function getReservationById(id, unidadeId = undefined) {
+  return unidadeId !== undefined
+    ? await reservationModel.findById(id, unidadeId)
+    : await reservationModel.findById(id);
 }
 
-export async function approveReservation(id, user, justification = null) {
+export async function getReservationByCodigo(codigo, unidadeId = undefined) {
+  const normalized = typeof codigo === 'string' ? codigo.trim().toUpperCase() : '';
+  if (!normalized) {
+    return null;
+  }
+  return unidadeId !== undefined
+    ? await reservationModel.findByCodigo(normalized, unidadeId)
+    : await reservationModel.findByCodigo(normalized);
+}
+
+export async function approveReservation(id, user, justification = null, unidadeId = undefined) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
     error.code = 'RESERVATION_FORBIDDEN';
@@ -363,6 +487,8 @@ export async function approveReservation(id, user, justification = null) {
   return await withTransaction(async (connection) => {
     const args = [connection, id, actorId, justification];
     if (user.perfil === 'TECNICO') args.push(user.area_id);
+    else if (unidadeId !== undefined) args.push(null);
+    if (unidadeId !== undefined) args.push(unidadeId);
     const approved = await reservationModel.approveById(...args);
 
     if (approved) {
@@ -370,13 +496,17 @@ export async function approveReservation(id, user, justification = null) {
         connection,
         reservationEvent('RESERVATION_APPROVED', id, actorId),
       );
+      await notificacaoService.notificarStatusReserva(connection, {
+        reservationId: id,
+        status: 'APROVADA',
+      });
     }
 
     return approved;
   });
 }
 
-export async function rejectReservation(id, user, justification = null) {
+export async function rejectReservation(id, user, justification = null, unidadeId = undefined) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
     error.code = 'RESERVATION_FORBIDDEN';
@@ -399,6 +529,8 @@ export async function rejectReservation(id, user, justification = null) {
   return await withTransaction(async (connection) => {
     const args = [connection, id, actorId, trimmed];
     if (user.perfil === 'TECNICO') args.push(user.area_id);
+    else if (unidadeId !== undefined) args.push(null);
+    if (unidadeId !== undefined) args.push(unidadeId);
     const rejected = await reservationModel.rejectById(...args);
 
     if (rejected) {
@@ -406,13 +538,18 @@ export async function rejectReservation(id, user, justification = null) {
         connection,
         reservationEvent('RESERVATION_REJECTED', id, actorId, { justification: trimmed }),
       );
+      await notificacaoService.notificarStatusReserva(connection, {
+        reservationId: id,
+        status: 'REJEITADA',
+        justificativa: trimmed,
+      });
     }
 
     return rejected;
   });
 }
 
-export async function cancelReservation(id, user, now = null) {
+export async function cancelReservation(id, user, now = null, unidadeId = undefined) {
   if (user.perfil === 'TECNICO' && user.area_id == null) {
     const error = new Error('Técnico sem área atribuída');
     error.code = 'RESERVATION_FORBIDDEN';
@@ -423,6 +560,8 @@ export async function cancelReservation(id, user, now = null) {
     perfil: user.perfil,
   };
   if (user.perfil === 'TECNICO') options.areaId = user.area_id;
+  if (unidadeId !== undefined) options.unidadeId = unidadeId;
+  if (user.timezone) options.timezone = user.timezone;
   if (now != null) options.now = now;
   const actorId = Number(user.id);
   return await withTransaction(async (connection) => {
@@ -433,23 +572,45 @@ export async function cancelReservation(id, user, now = null) {
         connection,
         reservationEvent('RESERVATION_CANCELLED', id, actorId),
       );
+      await notificacaoService.notificarStatusReserva(connection, {
+        reservationId: id,
+        status: 'CANCELADA',
+      });
     }
 
     return cancelled;
   });
 }
 
-export async function getMine(docenteId, periodo = 'proximas', now = null) {
+export async function getMine(docenteId, periodo = 'proximas', now = null, options = undefined) {
   if (!['proximas', 'historico'].includes(periodo)) {
     const error = new Error('periodo deve ser proximas ou historico');
     error.code = 'INVALID_RESERVATION';
     throw error;
   }
-  return await reservationModel.findMine(
-    docenteId,
-    periodo,
-    now ?? DateTime.now().setZone('America/Maceio'),
-  );
+  const timezone = options?.timezone ?? null;
+  if (options !== undefined) {
+    return await reservationModel.findMine(
+      docenteId,
+      periodo,
+      now ?? nowInTimezone(timezone),
+      options,
+    );
+  }
+  return await reservationModel.findMine(docenteId, periodo, now ?? nowInTimezone(timezone));
 }
 
-export const getPapFile = (id) => reservationModel.findPapFile(id);
+export async function getPapFile(id, unidadeId = undefined) {
+  const pap =
+    unidadeId !== undefined
+      ? await reservationModel.findPapFile(id, unidadeId)
+      : await reservationModel.findPapFile(id);
+  if (!pap) return null;
+  if (pap.conteudo) return pap;
+  if (pap.storage_key) {
+    const buffer = await storageService.getFile(pap.storage_key);
+    if (!buffer) return null;
+    return { ...pap, conteudo: buffer };
+  }
+  return null;
+}

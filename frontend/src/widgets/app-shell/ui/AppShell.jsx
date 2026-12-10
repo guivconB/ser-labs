@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSession } from '@/entities/user';
+import { TutorialGuiado } from '@/features/tutorial-guiado';
 import logoInstituicao from '@/shared/assets/brand/logo-uninassau.svg';
 import { Footer } from '@/shared/ui/Footer';
 import { Logo } from '@/shared/ui/Logo';
@@ -9,6 +10,7 @@ import './AppShell.css';
 
 export function AppShell({ titulo, activeTab, onTabChange, children }) {
   const { user } = useSession();
+  const activeUnitKey = user?.unidade_id ?? user?.unidade?.id ?? 'default';
   const tabs = getTabsForPerfil(user?.perfil);
   const [internalTab, setInternalTab] = useState(() => tabs[0]?.id ?? '');
 
@@ -89,12 +91,15 @@ export function AppShell({ titulo, activeTab, onTabChange, children }) {
 
       <main id="main-content" className="app-shell__main" tabIndex={-1}>
         {titulo && <h1 className="sr-only">{titulo}</h1>}
-        {typeof children === 'function'
-          ? children({ activeTab: currentTab, setActiveTab: handleSelectTab, tabs })
-          : children}
+        <div key={`unit-scope-${activeUnitKey}`} className="app-shell__unit-content">
+          {typeof children === 'function'
+            ? children({ activeTab: currentTab, setActiveTab: handleSelectTab, tabs })
+            : children}
+        </div>
       </main>
 
       <Footer />
+      <TutorialGuiado />
     </div>
   );
 }

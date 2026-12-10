@@ -4,6 +4,7 @@ import {
   cancelReservation,
   createReservation,
   getReservation,
+  getReservationByCodigo,
   listMine,
   listReservations,
   downloadPap,
@@ -57,6 +58,7 @@ const router = express.Router();
  *                       codigo: { type: string, example: 'SAU-2026-00042' }
  *                       status: { type: string, enum: [PENDENTE, APROVADA, REJEITADA, CANCELADA] }
  *                       docente_id: { type: integer }
+ *                       turma_id: { type: integer, nullable: true }
  *                       curso: { type: string, nullable: true }
  *                       disciplina: { type: string, nullable: true }
  *                       qtd_alunos: { type: integer, description: 'Qtd total de alunos da reserva' }
@@ -95,6 +97,9 @@ const router = express.Router();
  *           type: integer
  *         laboratorio_id:
  *           type: integer
+ *         turma_id:
+ *           type: integer
+ *           nullable: true
  *         area:
  *           type: string
  *           enum: [SAUDE, TI]
@@ -148,7 +153,7 @@ const router = express.Router();
  * /reservations:
  *   post:
  *     summary: Criar reserva
- *     description: Cria a solicitação com status PENDENTE. Reservas pendentes e aprovadas ocupam o horário; curso e quantidade são obrigatórios para todas as áreas, e disciplina e PAP são obrigatórios para Saúde.
+ *     description: Cria a solicitação com status PENDENTE. Reservas pendentes e aprovadas ocupam o horário; curso e quantidade são obrigatórios para todas as áreas, disciplina é obrigatória para Saúde e o anexo do PAP é opcional.
  *     tags:
  *       - Reservas
  *     requestBody:
@@ -161,6 +166,14 @@ const router = express.Router();
  *             properties:
  *               laboratorio_id:
  *                 type: integer
+ *               turma_id:
+ *                 type: integer
+ *                 nullable: true
+ *                 description: ID da turma do docente; quando informado, preenche turma, curso, disciplina e qtd_alunos automaticamente se omitidos
+ *               turma:
+ *                 type: string
+ *                 maxLength: 60
+ *                 description: Nome ou código da turma (obrigatório ou preenchido pela turma_id quando informada)
  *               curso:
  *                 type: string
  *               disciplina:
@@ -196,9 +209,11 @@ const router = express.Router();
  *         multipart/form-data:
  *           schema:
  *             type: object
- *             required: [laboratorio_id, curso, qtd_alunos, horarios]
+ *             required: [laboratorio_id, horarios]
  *             properties:
  *               laboratorio_id: { type: integer }
+ *               turma_id: { type: integer, nullable: true }
+ *               turma: { type: string, maxLength: 60 }
  *               curso: { type: string }
  *               disciplina: { type: string }
  *               qtd_alunos: { type: integer }
@@ -257,8 +272,53 @@ router.post(
   papUpload.single('pap_arquivo'),
   createReservation,
 );
-router.get('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), listReservations);
+router.get(
+  '/',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  listReservations,
+);
 router.get('/mine', authMiddleware, roleMiddleware('DOCENTE'), listMine);
+
+/**
+ * @openapi
+ * /reservations/codigo/{codigo}:
+ *   parameters:
+ *     - in: path
+ *       name: codigo
+ *       required: true
+ *       schema:
+ *         type: string
+ *         example: SAU-2026-00042
+ *   get:
+ *     summary: Buscar reserva por código
+ *     description: Busca uma reserva pelo código legível (case-insensitive). Docente só pode visualizar as próprias reservas; Técnico apenas as da sua área; Coordenação visualiza todas.
+ *     tags:
+ *       - Reservas
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       '200':
+ *         description: Reserva encontrada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message: { type: string }
+ *                 data:
+ *                   $ref: '#/components/schemas/Reserva'
+ *       '400':
+ *         description: Código da reserva inválido
+ *       '401':
+ *         description: Usuário não autenticado
+ *       '403':
+ *         description: Sem permissão para visualizar esta reserva ou área
+ *       '404':
+ *         description: Reserva não encontrada
+ */
+router.get('/codigo/:codigo', authMiddleware, getReservationByCodigo);
+
 router.get('/:id/pap', authMiddleware, downloadPap);
 
 /**

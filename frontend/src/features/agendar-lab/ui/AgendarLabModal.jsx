@@ -106,6 +106,7 @@ export function AgendarLabModal({
   const [ocupados, setOcupados] = useState([]);
   const [erroOcupados, setErroOcupados] = useState(null);
   const [carregandoOcupados, setCarregandoOcupados] = useState(false);
+  const [reloadOcupadosTick, setReloadOcupadosTick] = useState(0);
 
   const tituloPassoRef = useRef(null);
   const prevOpenRef = useRef(open);
@@ -123,6 +124,13 @@ export function AgendarLabModal({
     return open && labId && dataRascunho ? ocupados : [];
   }, [open, labId, dataRascunho, ocupados]);
   const erroOcupadosAtual = open && labId && dataRascunho ? erroOcupados : null;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleTrocaAceita = () => setReloadOcupadosTick((prev) => prev + 1);
+    window.addEventListener('serlabs:troca-aceita', handleTrocaAceita);
+    return () => window.removeEventListener('serlabs:troca-aceita', handleTrocaAceita);
+  }, [open]);
 
   // Busca ocupação do laboratório no dia selecionado
   useEffect(() => {
@@ -148,7 +156,7 @@ export function AgendarLabModal({
     return () => {
       ativo = false;
     };
-  }, [open, labId, dataRascunho]);
+  }, [open, labId, dataRascunho, reloadOcupadosTick]);
 
   // Ao abrir o modal, recalcula `agora`
   useEffect(() => {
@@ -349,7 +357,7 @@ export function AgendarLabModal({
     try {
       const dadosReserva = {
         laboratorio_id: rascunho.laboratorio?.id,
-        turma_id: rascunho.turma?.id,
+        turma_id: rascunho.turma?.id ?? null,
         turma: rascunho.turma,
         laboratorio: rascunho.laboratorio,
         area: rascunho.area,
@@ -399,6 +407,13 @@ export function AgendarLabModal({
 
   const handleChangeRascunho = useCallback((alteracoes) => {
     if (!alteracoes || typeof alteracoes !== 'object') return;
+    if ('modoTurmaManual' in alteracoes) {
+      dispatch({
+        type: 'DEFINIR_MODO_TURMA',
+        payload: alteracoes.modoTurmaManual,
+        modoTurmaManual: alteracoes.modoTurmaManual,
+      });
+    }
     if ('turma' in alteracoes) {
       dispatch({ type: 'DEFINIR_TURMA', payload: alteracoes.turma, turma: alteracoes.turma });
     }

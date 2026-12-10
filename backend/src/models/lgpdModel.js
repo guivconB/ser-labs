@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon';
+import { nowInTimezone } from '../config/timezone.js';
 import { query, withTransaction } from '../config/db.js';
 
 export async function createConsentimento({
@@ -61,12 +61,119 @@ export async function findResumoTratamentoByUsuario(usuario_id) {
 // aprovações e ocorrências vinculadas ao ID histórico, conforme Art. 18, VI da LGPD.
 // Os horários que ainda não começaram são liberados, para a conta apagada não continuar
 // segurando laboratório; reservas que ficam sem nenhum horário passam a CANCELADA.
-export async function anonymizeUsuarioById(usuario_id, senha_hash_inutilizavel, agora = null) {
-  const agoraSql = (agora ?? DateTime.now().setZone('America/Maceio')).toFormat(
-    'yyyy-MM-dd HH:mm:ss',
-  );
+export async function anonymizeUsuarioById(
+  usuario_id,
+  senha_hash_inutilizavel,
+  agora = null,
+  timezone = null,
+) {
+  const agoraSql = nowInTimezone(timezone, agora).toFormat('yyyy-MM-dd HH:mm:ss');
 
   return await withTransaction(async (connection) => {
+    const [targetRows] = await connection.execute(
+      `SELECT id, unidade_id, perfil, ativo, anonimizado_em
+       FROM usuarios
+       WHERE id = ?
+       FOR UPDATE`,
+      [usuario_id],
+    );
+    const targetUser = targetRows[0];
+
+    if (!targetUser || targetUser.anonimizado_em != null) {
+      return false;
+    }
+
+    if (targetUser.perfil === 'ADMIN' && Number(targetUser.ativo) === 1) {
+      const [otherAdmins] = await connection.execute(
+        `SELECT id
+         FROM usuarios
+         WHERE id <> ?
+           AND perfil = 'ADMIN'
+           AND ativo = TRUE
+           AND anonimizado_em IS NULL
+         LIMIT 1
+         FOR UPDATE`,
+        [usuario_id],
+      );
+
+      if (otherAdmins.length === 0) {
+        const error = new Error(
+          'Não é possível anonimizar a única conta ADMIN ativa do sistema. É necessário haver outra conta ADMIN ativa.',
+        );
+        error.code = 'ULTIMO_ADMIN';
+        throw error;
+      }
+    }
+
+    const [coordUnits] = await connection.execute(
+      `SELECT uu.unidade_id
+       FROM usuario_unidades uu
+       JOIN unidades un ON un.id = uu.unidade_id
+       WHERE uu.usuario_id = ?
+         AND uu.perfil = 'COORDENACAO'
+         AND uu.ativo = TRUE
+         AND un.ativo = TRUE
+       FOR UPDATE`,
+      [usuario_id],
+    );
+
+    const unidadeIdsParaValidar = coordUnits.map((row) => Number(row.unidade_id));
+
+    if (
+      unidadeIdsParaValidar.length === 0 &&
+      targetUser.perfil === 'COORDENACAO' &&
+      Number(targetUser.ativo) === 1 &&
+      targetUser.unidade_id != null
+    ) {
+      const [anyLinkRows] = await connection.execute(
+        'SELECT id FROM usuario_unidades WHERE usuario_id = ? LIMIT 1',
+        [usuario_id],
+      );
+      if (anyLinkRows.length === 0) {
+        const [activeUnitRows] = await connection.execute(
+          'SELECT id FROM unidades WHERE id = ? AND ativo = TRUE LIMIT 1',
+          [targetUser.unidade_id],
+        );
+        if (activeUnitRows.length > 0) {
+          unidadeIdsParaValidar.push(Number(targetUser.unidade_id));
+        }
+      }
+    }
+
+    for (const unidadeId of unidadeIdsParaValidar) {
+      const [otherCoords] = await connection.execute(
+        `SELECT u.id
+         FROM usuarios u
+         LEFT JOIN usuario_unidades uu
+           ON uu.usuario_id = u.id AND uu.unidade_id = ?
+         WHERE u.id <> ?
+           AND u.ativo = TRUE
+           AND u.anonimizado_em IS NULL
+           AND (
+             (uu.unidade_id = ? AND uu.ativo = TRUE AND uu.perfil = 'COORDENACAO')
+             OR (
+               uu.id IS NULL
+               AND u.unidade_id = ?
+               AND u.perfil = 'COORDENACAO'
+               AND NOT EXISTS (
+                 SELECT 1 FROM usuario_unidades uu2 WHERE uu2.usuario_id = u.id
+               )
+             )
+           )
+         LIMIT 1
+         FOR UPDATE`,
+        [unidadeId, usuario_id, unidadeId, unidadeId],
+      );
+
+      if (otherCoords.length === 0) {
+        const error = new Error(
+          'Não é possível anonimizar a única conta de Coordenação ativa da unidade. É necessário haver outra conta de Coordenação ativa.',
+        );
+        error.code = 'ULTIMA_COORDENACAO';
+        throw error;
+      }
+    }
+
     const [updateResult] = await connection.execute(
       `UPDATE usuarios
        SET
@@ -91,6 +198,25 @@ export async function anonymizeUsuarioById(usuario_id, senha_hash_inutilizavel, 
     await connection.execute('DELETE FROM tokens_redefinicao_senha WHERE usuario_id = ?', [
       usuario_id,
     ]);
+
+    // Remove eventuais dados pessoais legados de `audit_logs.detalhes` referentes ao titular,
+    // preservando `acao`, datas, IDs e metadados não pessoais para manter a trilha de auditoria.
+    await connection.execute(
+      `UPDATE audit_logs
+       SET detalhes = JSON_REMOVE(
+         detalhes,
+         '$.email',
+         '$.nome',
+         '$.matricula',
+         '$.curso_vinculado',
+         '$.setor',
+         '$.turno'
+       )
+       WHERE entidade = 'usuarios'
+         AND entidade_id = ?
+         AND detalhes IS NOT NULL`,
+      [usuario_id],
+    );
 
     await connection.execute(
       `UPDATE reserva_blocos rb

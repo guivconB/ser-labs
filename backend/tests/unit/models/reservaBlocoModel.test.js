@@ -95,12 +95,15 @@ describe('reservaBlocoModel (unit)', () => {
   });
 
   describe('findBlocoById', () => {
-    it('retorna bloco encontrado ou null', async () => {
-      query.mockResolvedValueOnce([{ id: 10 }]);
+    it('retorna bloco encontrado ou null, com ou sem unidadeId', async () => {
+      query
+        .mockResolvedValueOnce([{ id: 10 }])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: 10, unidade_id: 2 }]);
       await expect(model.findBlocoById(10)).resolves.toEqual({ id: 10 });
-
-      query.mockResolvedValueOnce([]);
       await expect(model.findBlocoById(99)).resolves.toBeNull();
+      await expect(model.findBlocoById(10, 2)).resolves.toEqual({ id: 10, unidade_id: 2 });
+      expect(query.mock.calls[2][1]).toEqual([10, 2]);
     });
   });
 

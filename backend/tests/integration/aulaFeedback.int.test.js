@@ -96,10 +96,10 @@ describe('Integração: ciclo de início/fim de aula e feedbacks no MySQL', () =
     const reservaId = resInsert.insertId;
     reservationIds.push(reservaId);
 
-    // Bloco 1: HOJE, horário largo cobrindo o dia (07:00 às 23:00)
+    // Bloco 1: HOJE, horário largo cobrindo o dia (07:00 às 23:59)
     const blocoHojeInsert = await query(
       `INSERT INTO reserva_blocos (reserva_id, laboratorio_id, data, hora_inicio, hora_fim, grupo, qtd_alunos, ativo)
-       VALUES (?, ?, ?, '07:00:00', '23:00:00', 1, 25, TRUE)`,
+       VALUES (?, ?, ?, '07:00:00', '23:59:59', 1, 25, TRUE)`,
       [reservaId, laboratorioId, hoje],
     );
     const blocoHojeId = blocoHojeInsert.insertId;

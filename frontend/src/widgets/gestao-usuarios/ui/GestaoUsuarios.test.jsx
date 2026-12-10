@@ -1,6 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { getAreas } from '@/entities/area';
-import { createUser, deactivateUser, listUsers, updateUser } from '@/entities/user';
+import {
+  createUser,
+  deactivateUser,
+  importUsersCsv,
+  listUsers,
+  reactivateUser,
+  updateUser,
+} from '@/entities/user';
 import { ApiError } from '@/shared/api';
 import * as sessionLib from '@/shared/lib/session.js';
 import { ToastProvider } from '@/shared/ui/Toast';
@@ -20,6 +27,8 @@ jest.mock('@/entities/user', () => ({
   createUser: jest.fn(),
   updateUser: jest.fn(),
   deactivateUser: jest.fn(),
+  reactivateUser: jest.fn(),
+  importUsersCsv: jest.fn(),
   useSession: jest.fn(() => ({
     user: {
       id: 1,
@@ -367,7 +376,9 @@ describe('GestaoUsuarios Widget', () => {
     const dialog = screen.getByRole('dialog', { name: 'Editar usuário' });
     expect(dialog).toBeInTheDocument();
 
-    const perfilBadge = within(dialog).getByText('Coordenação');
+    const perfilBadge = within(dialog).getByText('Coordenação', {
+      selector: '.gestao-usuarios__chip--perfil',
+    });
     expect(perfilBadge).toBeInTheDocument();
     expect(within(dialog).queryByText('COORDENACAO')).not.toBeInTheDocument();
   });
@@ -505,7 +516,7 @@ describe('GestaoUsuarios Widget', () => {
     });
   });
 
-  it('impede que a Coordenação desative a própria conta e exibe aria-label correto em inativos', async () => {
+  it('impede que a Coordenação desative a própria conta e exibe botão Reativar em inativos não anonimizados', async () => {
     renderWidget();
     await screen.findByRole('table');
 
@@ -518,12 +529,73 @@ describe('GestaoUsuarios Widget', () => {
     const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
     fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Todos' }));
 
-    // Botão de usuário inativo
-    const inativoButtons = screen.getAllByRole('button', {
-      name: 'Usuário já está desativado: Marcos Inativo',
+    // Botão Reativar para usuário inativo não anonimizado
+    const reativarButtons = screen.getAllByRole('button', {
+      name: 'Reativar Marcos Inativo',
     });
-    expect(inativoButtons[0]).toBeDisabled();
-    expect(inativoButtons[0]).toHaveAttribute('title', 'Usuário já está desativado');
+    expect(reativarButtons[0]).toBeEnabled();
+  });
+
+  it('reativa usuário inativo após confirmação no ConfirmDialog e exibe feedback', async () => {
+    reactivateUser.mockResolvedValueOnce({
+      message: 'Usuário reativado com sucesso',
+      data: { ...MOCK_USUARIOS[3], ativo: true },
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
+    fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Inativos' }));
+
+    const reativarBtn = screen.getAllByRole('button', { name: 'Reativar Marcos Inativo' })[0];
+    fireEvent.click(reativarBtn);
+
+    const dialog = screen.getByRole('dialog', { name: 'Reativar usuário' });
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Reativar' }));
+
+    await waitFor(() => {
+      expect(reactivateUser).toHaveBeenCalledWith(4);
+    });
+    expect(await screen.findByText('Usuário reativado com sucesso!')).toBeInTheDocument();
+  });
+
+  it('não exibe botão Reativar para usuário anonimizado pela LGPD', async () => {
+    listUsers.mockResolvedValueOnce({
+      data: [
+        ...MOCK_USUARIOS,
+        {
+          id: 6,
+          nome: 'Usuário Anonimizado #6',
+          email: 'anonimizado-6@anon.serlabs.local',
+          matricula: null,
+          perfil: 'DOCENTE',
+          area_id: null,
+          ativo: false,
+          anonimizado: true,
+        },
+      ],
+    });
+
+    renderWidget();
+    await screen.findByRole('table');
+
+    const situacaoGroup = screen.getByRole('radiogroup', { name: 'Filtrar por situação' });
+    fireEvent.click(within(situacaoGroup).getByRole('radio', { name: 'Inativos' }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Reativar Usuário Anonimizado #6' }),
+    ).not.toBeInTheDocument();
+    const anonBtn = screen.getAllByRole('button', {
+      name: 'Conta anonimizada pela LGPD: Usuário Anonimizado #6',
+    })[0];
+    expect(anonBtn).toBeDisabled();
+    const editAnonBtn = screen.getAllByRole('button', {
+      name: 'Conta anonimizada pela LGPD não pode ser editada: Usuário Anonimizado #6',
+    })[0];
+    expect(editAnonBtn).toBeDisabled();
   });
 
   it('editar o próprio e-mail atualiza a sessão salva no storage', async () => {
@@ -560,6 +632,11 @@ describe('GestaoUsuarios Widget', () => {
       expect(updateUser).toHaveBeenCalledWith(1, {
         nome: 'Coordenação Nova',
         email: 'coord.nova@serlabs.edu.br',
+        perfil: 'COORDENACAO',
+        matricula: 'COORD-001',
+        curso_vinculado: null,
+        setor: 'Coordenação Acadêmica',
+        turno: null,
       });
       expect(saveSessionSpy).toHaveBeenCalledWith({
         token: 'mock-jwt-token',
@@ -570,6 +647,105 @@ describe('GestaoUsuarios Widget', () => {
         }),
       });
     });
+  });
+});
+
+describe('GestaoUsuarios: edição completa (issue #30)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    listUsers.mockResolvedValue({ data: MOCK_USUARIOS });
+    getAreas.mockResolvedValue(AREAS);
+    jest.spyOn(sessionLib, 'getUser').mockReturnValue({ id: 1, perfil: 'COORDENACAO' });
+  });
+
+  async function abrirEdicao(nome) {
+    renderWidget();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getAllByRole('button', { name: `Editar ${nome}` })[0]);
+    return screen.getByRole('dialog', { name: 'Editar usuário' });
+  }
+
+  it('abre a edição com os dados do perfil preenchidos', async () => {
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    expect(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' })).toHaveValue(
+      'DOCENTE',
+    );
+    expect(within(dialog).getByPlaceholderText('Matrícula (opcional)')).toHaveValue('DOC-002');
+    expect(within(dialog).getByPlaceholderText('Curso vinculado (ex.: Engenharia)')).toHaveValue(
+      'Engenharia de Software',
+    );
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('muda um Docente para Técnico enviando turno e área', async () => {
+    updateUser.mockResolvedValueOnce({ data: { id: 2 } });
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'TECNICO' },
+    });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Turno' }), {
+      target: { value: 'NOITE' },
+    });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Área de atuação' }), {
+      target: { value: '2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() =>
+      expect(updateUser).toHaveBeenCalledWith(2, {
+        nome: 'Prof. Diego',
+        email: 'docente@serlabs.edu.br',
+        perfil: 'TECNICO',
+        matricula: 'DOC-002',
+        curso_vinculado: null,
+        setor: null,
+        turno: 'NOITE',
+        area_id: 2,
+      }),
+    );
+  });
+
+  it('exige a área ao mudar para Técnico', async () => {
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'TECNICO' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(
+      await within(dialog).findByText('Selecione a área de atuação do técnico.'),
+    ).toBeInTheDocument();
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('trava o perfil na própria conta e explica o motivo', async () => {
+    const dialog = await abrirEdicao('Coordenação Geral');
+
+    const perfil = within(dialog).getByRole('combobox', { name: 'Perfil de acesso' });
+    expect(perfil).toBeDisabled();
+    expect(perfil).toHaveAccessibleDescription(/não pode alterar o seu próprio perfil/i);
+  });
+
+  it('mostra no modal o conflito do backend (Docente com turmas)', async () => {
+    updateUser.mockRejectedValueOnce(
+      new ApiError(
+        'O docente ainda tem 1 turma(s) ativa(s) e 0 reserva(s) futura(s) nesta unidade. Transfira ou cancele antes de mudar o perfil.',
+        409,
+      ),
+    );
+    const dialog = await abrirEdicao('Prof. Diego');
+
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Perfil de acesso' }), {
+      target: { value: 'COORDENACAO' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    const alerta = await within(dialog).findByRole('alert');
+    expect(alerta).toHaveTextContent(/1 turma\(s\) ativa\(s\)/);
+    expect(alerta).toHaveFocus();
   });
 });
 
@@ -619,5 +795,42 @@ describe('SenhaTemporariaModal', () => {
       jest.runOnlyPendingTimers();
     });
     expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+describe('ImportarUsuariosModal em GestaoUsuarios', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    getAreas.mockResolvedValue(AREAS);
+    listUsers.mockResolvedValue({ data: MOCK_USUARIOS });
+  });
+
+  it('abre o modal de importação CSV, envia arquivo e exibe resumo de criados e erros', async () => {
+    importUsersCsv.mockResolvedValue({
+      criados: 2,
+      erros: [{ linha: 4, motivo: 'E-mail ou matrícula já cadastrado' }],
+    });
+
+    renderWidget();
+    await screen.findAllByText('Coordenação Geral');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Importar CSV' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Importar usuários via CSV' });
+
+    const fileInput = within(dialog).getByLabelText('Arquivo CSV');
+    const csvFile = new File(['nome,email,perfil\nAna,ana@serlabs.edu.br,DOCENTE'], 'users.csv', {
+      type: 'text/csv',
+    });
+    fireEvent.change(fileInput, { target: { files: [csvFile] } });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Importar' }));
+
+    await waitFor(() => {
+      expect(importUsersCsv).toHaveBeenCalledWith(csvFile);
+    });
+
+    expect(await within(dialog).findByText(/usuário\(s\) criado\(s\)/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Linha 4:/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/E-mail ou matrícula já cadastrado/)).toBeInTheDocument();
   });
 });

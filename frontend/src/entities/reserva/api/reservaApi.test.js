@@ -8,6 +8,7 @@ import {
   getHistorico,
   getMinhasReservas,
   getReserva,
+  getReservaPorCodigo,
   getReservas,
   getReservasPendentes,
   iniciarAula,
@@ -55,6 +56,7 @@ describe('reservaApi (backend real)', () => {
           method: 'POST',
           body: JSON.stringify({
             laboratorio_id: 4,
+            turma_id: 2,
             curso: 'Enfermagem',
             disciplina: 'Semiologia e Semiotécnica',
             qtd_alunos: 35,
@@ -117,6 +119,7 @@ describe('reservaApi (backend real)', () => {
       const chamadas = globalThis.fetch.mock.calls;
       const body = chamadas[0][1].body;
       expect(body instanceof FormData).toBe(true);
+      expect(body.get('turma_id')).toBe('2');
       expect(body.get('pap_arquivo')).toBe(fakeFile);
       expect(body.get('pap_codigo')).toBe('procedimento_pratico_semiologi'.slice(0, 30));
       expect(body.get('curso')).toBe('Enfermagem');
@@ -204,6 +207,35 @@ describe('reservaApi (backend real)', () => {
       const bodyEnviado = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
       expect(bodyEnviado.pap).toBeNull();
       expect(bodyEnviado.qtd_alunos).toBe(35);
+    });
+
+    it('envia reserva manual sem turma_id com turma, curso, disciplina e qtd_alunos', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: async () => ({ data: { id: 1000 } }),
+      });
+
+      await criarReserva({
+        laboratorio_id: 7,
+        area: AREA_TI_REAL,
+        turma: {
+          id: null,
+          manual: true,
+          turma: 'ADS-3B',
+          curso: 'Análise e Desenvolvimento de Sistemas',
+          disciplina: 'Estrutura de Dados',
+          qtd_alunos: 40,
+        },
+        horarios: [{ data: '2026-11-20', hora_inicio: '19:00', hora_fim: '20:30' }],
+      });
+
+      const bodyEnviado = JSON.parse(globalThis.fetch.mock.calls[0][1].body);
+      expect(bodyEnviado.turma_id).toBeUndefined();
+      expect(bodyEnviado.turma).toBe('ADS-3B');
+      expect(bodyEnviado.curso).toBe('Análise e Desenvolvimento de Sistemas');
+      expect(bodyEnviado.disciplina).toBe('Estrutura de Dados');
+      expect(bodyEnviado.qtd_alunos).toBe(40);
     });
   });
 
@@ -373,6 +405,39 @@ describe('reservaApi (backend real)', () => {
         expect.any(Object),
       );
       expect(res.laboratorio.nome).toBe('Anatomia');
+    });
+
+    it('getReservaPorCodigo busca em /api/reservations/codigo/:codigo e adapta a reserva', async () => {
+      globalThis.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            id: 42,
+            codigo: 'SAU-2026-00042',
+            laboratorio_id: 3,
+            laboratorio_nome: 'Anatomia',
+            area: 'SAUDE',
+            horarios: [{ data: '2026-11-20', hora_inicio: '14:00', hora_fim: '15:40', grupo: 1 }],
+          },
+        }),
+      });
+
+      const res = await getReservaPorCodigo('  SAU-2026-00042  ');
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reservations/codigo/SAU-2026-00042'),
+        expect.any(Object),
+      );
+      expect(res.codigo).toBe('SAU-2026-00042');
+      expect(res.laboratorio.nome).toBe('Anatomia');
+      expect(res.data).toBe('2026-11-20');
+    });
+
+    it('getReservaPorCodigo recusa código vazio sem chamar o backend', async () => {
+      globalThis.fetch = jest.fn();
+
+      await expect(getReservaPorCodigo('   ')).rejects.toMatchObject({ status: 400 });
+      expect(globalThis.fetch).not.toHaveBeenCalled();
     });
 
     it('aprovarReserva dispara PATCH em /api/reservations/:id/approve', async () => {

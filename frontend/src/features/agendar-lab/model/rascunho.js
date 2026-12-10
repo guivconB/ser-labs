@@ -1,7 +1,8 @@
 import { fracionar } from '@/entities/reserva';
 
 export const RASCUNHO_INICIAL = {
-  turma: null, // { id, curso, disciplina, periodo, codigo, qtd_alunos, lider, turno, modalidade, dias_semana, ... }
+  modoTurmaManual: false,
+  turma: null, // { id, curso, disciplina, periodo, codigo, turma, qtd_alunos, ... }
   laboratorio: null, // { id, nome, capacidade, descricao, localizacao, equipamentos, foto_url }
   area: null, // { id, nome, codigo: 'SAUDE'|'TI', antecedencia_min_horas, antecedencia_max_dias, duracao_bloco_min, buffer_min }
   pap: null, // File instance (obrigatório se Saúde)
@@ -29,6 +30,7 @@ export function criarGruposIniciais(turma, area) {
 export function rascunhoTemDados(rascunho) {
   if (!rascunho || typeof rascunho !== 'object') return false;
   return Boolean(
+    rascunho.modoTurmaManual ||
     rascunho.turma !== null ||
     rascunho.laboratorio !== null ||
     rascunho.area !== null ||
@@ -79,6 +81,17 @@ function resolverArea(action, laboratorio) {
 
 export function rascunhoReducer(state = RASCUNHO_INICIAL, action = {}) {
   switch (action.type) {
+    case 'DEFINIR_MODO_TURMA': {
+      const modoTurmaManual = Boolean(extrairCampo(action, 'modoTurmaManual'));
+      if (modoTurmaManual === state.modoTurmaManual) return state;
+      return {
+        ...state,
+        modoTurmaManual,
+        turma: null,
+        grupos: [],
+      };
+    }
+
     case 'DEFINIR_TURMA': {
       const turma = extrairCampo(action, 'turma') ?? null;
       const grupos =

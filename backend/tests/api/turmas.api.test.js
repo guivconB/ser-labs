@@ -61,7 +61,7 @@ describe('API /api/turmas', () => {
         .expect(200);
 
       expect(res.body).toEqual({ data: [{ id: 1, docente_id: 3 }] });
-      expect(turmaModel.findMine).toHaveBeenCalledWith(3);
+      expect(turmaModel.findMine).toHaveBeenCalledWith(3, 1);
     });
   });
 
@@ -174,7 +174,7 @@ describe('API /api/turmas', () => {
       turmaModel.remove.mockResolvedValue(true);
 
       await comoCoordenacao(request(app).delete('/api/turmas/5')).expect(200);
-      expect(turmaModel.remove).toHaveBeenCalledWith(5);
+      expect(turmaModel.remove).toHaveBeenCalledWith(5, 1);
     });
 
     it('responde 404 quando a turma não existe', async () => {

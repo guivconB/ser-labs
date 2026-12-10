@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import * as reservaApi from '@/entities/reserva/api/reservaApi.js';
@@ -10,6 +10,28 @@ import { makeToken } from '@/shared/lib/testing/makeToken.js';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { PainelDocentePage } from './PainelDocentePage.jsx';
 
+const SO_DATA = [
+  'nextTick',
+  'setImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'performance',
+  'hrtime',
+];
+
+jest.mock('@/entities/troca', () => ({
+  ...jest.requireActual('@/entities/troca/model/labels.js'),
+  getTrocas: jest.fn().mockResolvedValue([]),
+  responderTroca: jest.fn(),
+}));
+
 const DOCENTE = { id: 2, nome: 'Prof. Diego', perfil: 'DOCENTE' };
 
 const RESERVAS_PROXIMAS_DEFAULT = [
@@ -20,7 +42,7 @@ const RESERVAS_PROXIMAS_DEFAULT = [
     status: 'APROVADA',
     situacao_aula: 'NAO_INICIADA',
     laboratorio: { id: 6, nome: 'Farmacotécnica', area_codigo: 'SAUDE' },
-    data: isoDateFromToday(0),
+    data: '2026-11-10',
     hora_inicio: '14:30',
     hora_fim: '15:20',
     disciplina: 'Banco de Dados',
@@ -72,6 +94,7 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
   const originalPasso0Componente = PASSOS[0].Componente;
 
   beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 10, 10, 0, 0), doNotFake: SO_DATA });
     window.localStorage.clear();
     PASSOS[0].Componente = originalPasso0Componente;
     jest.restoreAllMocks();
@@ -93,6 +116,7 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     PASSOS[0].Componente = originalPasso0Componente;
   });
 
@@ -429,7 +453,7 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
         status: 'APROVADA',
         situacao_aula: 'EM_ANDAMENTO',
         laboratorio: { id: 6, nome: 'Farmacotécnica', area_codigo: 'SAUDE' },
-        data: isoDateFromToday(0),
+        data: '2026-11-10',
         hora_inicio: '14:30',
         hora_fim: '15:20',
         disciplina: 'Banco de Dados',
@@ -446,6 +470,21 @@ describe('PainelDocentePage (Bloco C3, C4, C5 e W1/W8)', () => {
     await waitFor(() => {
       expect(screen.getByText('Esta aula já foi finalizada.')).toBeInTheDocument();
       expect(spyGetMinhas).toHaveBeenCalled();
+    });
+  });
+
+  it('recarrega agendamentos ao receber o evento serlabs:troca-aceita', async () => {
+    const spyGetMinhas = jest.spyOn(reservaApi, 'getMinhasReservas');
+    renderPainelDocente();
+    await screen.findByRole('heading', { name: 'Meus Laboratórios' });
+    const chamadasIniciais = spyGetMinhas.mock.calls.length;
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('serlabs:troca-aceita'));
+    });
+
+    await waitFor(() => {
+      expect(spyGetMinhas.mock.calls.length).toBeGreaterThan(chamadasIniciais);
     });
   });
 });

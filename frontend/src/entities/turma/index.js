@@ -6,6 +6,7 @@ export {
   deactivateTurma,
   desadaptarTurma,
   getMinhasTurmas,
+  importTurmasCsv,
   listTurmas,
   reativarTurma,
   updateTurma,

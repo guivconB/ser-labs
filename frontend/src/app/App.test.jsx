@@ -31,9 +31,9 @@ function loginAs(perfil) {
   saveSession({ token: makeToken({ id: user.id, perfil }), user });
 }
 
-function renderAt(path) {
+function renderAt(path, props) {
   window.history.pushState({}, '', path);
-  return render(<App />);
+  return render(<App {...props} />);
 }
 
 describe('App (rotas)', () => {
@@ -57,25 +57,35 @@ describe('App (rotas)', () => {
     });
   });
 
-  it('renderiza a Intro em "/"', () => {
-    renderAt('/');
-    expect(screen.getByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
-  it('não existe cadastro público: "/registrar" cai na página 404', () => {
+  it('renderiza a Intro em "/" via rota lazy', async () => {
+    renderAt('/');
+    expect(await screen.findByRole('heading', { name: 'SERLABS' })).toBeInTheDocument();
+  });
+
+  it('não existe cadastro público: "/registrar" cai na página 404', async () => {
     renderAt('/registrar');
-    expect(screen.getByRole('heading', { name: /404/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /404/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir para o início' })).toHaveAttribute('href', '/');
   });
 
-  it('mostra o aviso de sessão expirada em "/login?expirado=true"', () => {
+  it('mostra o aviso de sessão expirada em "/login?expirado=true"', async () => {
     renderAt('/login?expirado=true');
-    expect(screen.getByText(/sessão expirou ou a conta foi inativada/)).toBeInTheDocument();
+    expect(await screen.findByText(/sessão expirou ou a conta foi inativada/)).toBeInTheDocument();
   });
 
-  it('um 401 numa rota protegida encerra a sessão e volta ao login com aviso', () => {
+  // A rota lazy do painel pode levar alguns segundos com a máquina carregada. O limite do teste
+  // (15 s) precisa ficar acima do timeout do findByRole (5 s); com os dois em 5 s, o Jest encerra
+  // o teste antes de o findByRole terminar de esperar.
+  it('um 401 numa rota protegida encerra a sessão e volta ao login com aviso', async () => {
     loginAs('COORDENACAO');
     renderAt('/painel/tecnico');
+    expect(
+      await screen.findByRole('heading', { name: 'Painel do Técnico' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(getToken()).not.toBeNull();
 
     act(() => {
@@ -83,41 +93,41 @@ describe('App (rotas)', () => {
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     });
 
-    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe('/login?expirado=true');
     expect(screen.getByText(/Faça login novamente/)).toBeInTheDocument();
-  });
+  }, 15000);
 
-  it('renderiza a página de login em "/login"', () => {
+  it('renderiza a página de login em "/login"', async () => {
     renderAt('/login');
-    expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
   });
 
-  it('renderiza a página de senha esquecida em "/esqueci-senha"', () => {
+  it('renderiza a página de senha esquecida em "/esqueci-senha"', async () => {
     renderAt('/esqueci-senha');
-    expect(screen.getByRole('heading', { name: 'Esqueci a senha' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Esqueci a senha' })).toBeInTheDocument();
   });
 
-  it('abre a tela de nova senha pelo link do email, em "/redefinir-senha?token=..."', () => {
+  it('abre a tela de nova senha pelo link do email, em "/redefinir-senha?token=..."', async () => {
     renderAt('/redefinir-senha?token=abc123');
-    expect(screen.getByRole('heading', { name: 'Criar nova senha' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Criar nova senha' })).toBeInTheDocument();
   });
 
-  it('o link de nova senha abre mesmo com alguém logado', () => {
+  it('o link de nova senha abre mesmo com alguém logado', async () => {
     loginAs('DOCENTE');
     renderAt('/redefinir-senha?token=abc123');
-    expect(screen.getByRole('heading', { name: 'Criar nova senha' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Criar nova senha' })).toBeInTheDocument();
   });
 
-  it('avisa que o link é inválido quando "/redefinir-senha" vem sem token', () => {
+  it('avisa que o link é inválido quando "/redefinir-senha" vem sem token', async () => {
     renderAt('/redefinir-senha');
-    expect(screen.getByRole('heading', { name: 'Link inválido' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Link inválido' })).toBeInTheDocument();
   });
 
-  it('renderiza a página 404 em rotas inexistentes', () => {
+  it('renderiza a página 404 em rotas inexistentes', async () => {
     loginAs('COORDENACAO');
     renderAt('/rota-que-nao-existe');
-    expect(screen.getByRole('heading', { name: /404/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /404/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir para o início' })).toHaveAttribute(
       'href',
       '/painel',
@@ -130,18 +140,18 @@ describe('App (rotas)', () => {
       saveSession({ token: makeToken({ id: user.id, perfil: user.perfil }), user });
     }
 
-    it('manda quem tem senha temporária para "/trocar-senha", mesmo pedindo o painel', () => {
+    it('manda quem tem senha temporária para "/trocar-senha", mesmo pedindo o painel', async () => {
       loginComSenhaTemporaria();
       renderAt('/painel/tecnico');
 
-      expect(screen.getByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/trocar-senha');
     });
 
-    it('quem já trocou a senha ainda pode abrir a tela de troca voluntariamente', () => {
+    it('quem já trocou a senha ainda pode abrir a tela de troca voluntariamente', async () => {
       loginAs('TECNICO');
       renderAt('/trocar-senha');
-      expect(screen.getByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
     });
 
     it('depois de trocar a senha, vai para o painel do perfil', async () => {
@@ -149,7 +159,7 @@ describe('App (rotas)', () => {
       loginComSenhaTemporaria();
       renderAt('/trocar-senha');
 
-      fireEvent.change(screen.getByLabelText('Senha temporária'), {
+      fireEvent.change(await screen.findByLabelText('Senha temporária'), {
         target: { value: 'temp-123' },
       });
       fireEvent.change(screen.getByLabelText('Nova senha'), {
@@ -165,14 +175,14 @@ describe('App (rotas)', () => {
       expect(getUser().must_change_password).toBe(false);
     });
 
-    it('Sair encerra a sessão e volta ao login', () => {
+    it('Sair encerra a sessão e volta ao login', async () => {
       loginComSenhaTemporaria();
       renderAt('/trocar-senha');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
 
       expect(getToken()).toBeNull();
-      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
     });
 
     it('no login com senha temporária, vai para a troca de senha', async () => {
@@ -182,7 +192,7 @@ describe('App (rotas)', () => {
       });
       renderAt('/login');
 
-      fireEvent.change(screen.getByLabelText('Email'), {
+      fireEvent.change(await screen.findByLabelText('Email'), {
         target: { value: 'carla@serlabs.edu.br' },
       });
       fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'temp-123' } });
@@ -193,56 +203,60 @@ describe('App (rotas)', () => {
   });
 
   describe('painel', () => {
-    it('sem login, manda para o login', () => {
+    it('sem login, manda para o login', async () => {
       renderAt('/painel/docente');
-      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/login');
     });
 
-    it('"/painel" leva o docente para o painel do docente', () => {
+    it('"/painel" leva o docente para o painel do docente', async () => {
       loginAs('DOCENTE');
       renderAt('/painel');
-      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/painel/docente');
     });
 
-    it('"/painel" leva técnico e coordenação para o painel do técnico', () => {
+    it('"/painel" leva técnico e coordenação para o painel do técnico', async () => {
       loginAs('TECNICO');
       renderAt('/painel');
-      expect(screen.getByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
     });
 
-    it('o docente não abre o painel do técnico e vê página 403', () => {
+    it('o docente não abre o painel do técnico e vê página 403', async () => {
       loginAs('DOCENTE');
       renderAt('/painel/tecnico');
-      expect(screen.getByRole('heading', { name: /403/i })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /403/i })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Ir para o painel' })).toHaveAttribute(
         'href',
         '/painel',
       );
     });
 
-    it('técnico e coordenação não abrem o painel do docente e vêem página 403', () => {
+    it('técnico e coordenação não abrem o painel do docente e vêem página 403', async () => {
       loginAs('COORDENACAO');
       renderAt('/painel/docente');
-      expect(screen.getByRole('heading', { name: /403/i })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /403/i })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Ir para o painel' })).toHaveAttribute(
         'href',
         '/painel',
       );
     });
 
-    it('só a coordenação vê as abas extras (Relatórios e Usuários)', () => {
+    it('só a coordenação vê as abas extras (Relatórios e sub-aba Usuários em Gestão)', async () => {
       loginAs('TECNICO');
       const { unmount } = renderAt('/painel/tecnico');
+      await screen.findByRole('heading', { name: 'Painel do Técnico' });
       expect(screen.queryByRole('tab', { name: 'Relatórios' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Usuários' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
+      expect(screen.queryByRole('radio', { name: 'Usuários' })).not.toBeInTheDocument();
       unmount();
 
       loginAs('COORDENACAO');
       renderAt('/painel/tecnico');
+      await screen.findByRole('heading', { name: 'Painel do Técnico' });
       expect(screen.getByRole('tab', { name: 'Relatórios' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Usuários' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
+      expect(screen.getByRole('radio', { name: 'Usuários' })).toBeInTheDocument();
     });
 
     it('o técnico abre o dashboard de um laboratório', async () => {
@@ -255,35 +269,36 @@ describe('App (rotas)', () => {
       expect(screen.getByRole('link', { name: '← Voltar para Laboratórios' })).toBeInTheDocument();
     });
 
-    it('o docente não abre o dashboard de um laboratório e vê página 403', () => {
+    it('o docente não abre o dashboard de um laboratório e vê página 403', async () => {
       loginAs('DOCENTE');
       renderAt('/painel/tecnico/laboratorios/1');
 
-      expect(screen.getByRole('heading', { name: /403/i })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /403/i })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Ir para o painel' })).toHaveAttribute(
         'href',
         '/painel',
       );
     });
 
-    it('quem já está logado e abre "/" vai para o painel', () => {
+    it('quem já está logado e abre "/" vai para o painel', async () => {
       loginAs('DOCENTE');
       renderAt('/');
-      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
     });
 
-    it('quem já está logado e abre o login vai para o painel', () => {
+    it('quem já está logado e abre o login vai para o painel', async () => {
       loginAs('DOCENTE');
       renderAt('/login');
-      expect(screen.getByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Painel do Docente' })).toBeInTheDocument();
     });
 
-    it('Sair encerra a sessão e volta para o login', () => {
+    it('Sair encerra a sessão e volta para o login', async () => {
       loginAs('DOCENTE');
       renderAt('/painel/docente');
+      await screen.findByRole('heading', { name: 'Painel do Docente' });
       fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'Sair da conta' }));
-      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
       expect(getToken()).toBeNull();
     });
 
@@ -294,7 +309,7 @@ describe('App (rotas)', () => {
       });
       renderAt('/login');
 
-      fireEvent.change(screen.getByLabelText('Email'), {
+      fireEvent.change(await screen.findByLabelText('Email'), {
         target: { value: 'tecnico@serlabs.edu.br' },
       });
       fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'tecnico123' } });
@@ -312,18 +327,18 @@ describe('App (rotas)', () => {
       getMeuPerfil.mockImplementation(() => Promise.resolve({ ...currentUser, ativo: true }));
     });
 
-    it('sem login, manda para o login', () => {
+    it('sem login, manda para o login', async () => {
       renderAt('/minha-conta');
-      expect(screen.getByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/login');
     });
 
-    it('com senha temporária, manda para a troca de senha do primeiro acesso', () => {
+    it('com senha temporária, manda para a troca de senha do primeiro acesso', async () => {
       const user = { ...USERS.DOCENTE, must_change_password: true };
       saveSession({ token: makeToken({ id: user.id, perfil: user.perfil }), user });
       renderAt('/minha-conta');
 
-      expect(screen.getByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'Defina sua senha' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/trocar-senha');
     });
 
@@ -334,11 +349,14 @@ describe('App (rotas)', () => {
         loginAs(perfil);
         renderAt('/painel');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Menu do perfil' }));
+        const profileMenuBtn = await screen.findByRole('button', { name: 'Menu do perfil' });
+        fireEvent.click(profileMenuBtn);
         fireEvent.click(screen.getByRole('menuitem', { name: 'Configurações' }));
 
+        expect(
+          await screen.findByRole('heading', { level: 1, name: 'Minha conta' }),
+        ).toBeInTheDocument();
         expect(window.location.pathname).toBe('/minha-conta');
-        expect(screen.getByRole('heading', { level: 1, name: 'Minha conta' })).toBeInTheDocument();
         expect(await screen.findByText('conta@serlabs.edu.br')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Alterar senha' })).toBeInTheDocument();
       },
@@ -350,14 +368,11 @@ describe('App (rotas)', () => {
       renderAt('/minha-conta');
       await screen.findByText('coord@serlabs.edu.br');
 
-      fireEvent.click(screen.getByRole('tab', { name: 'Laboratórios' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Gestão' }));
 
+      expect(await screen.findByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/painel/tecnico');
-      expect(screen.getByRole('heading', { name: 'Painel do Técnico' })).toBeInTheDocument();
-      expect(screen.getByRole('tab', { name: 'Laboratórios' })).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
+      expect(screen.getByRole('tab', { name: 'Gestão' })).toHaveAttribute('aria-selected', 'true');
     });
   });
 });

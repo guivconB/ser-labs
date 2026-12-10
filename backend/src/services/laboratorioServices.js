@@ -1,5 +1,6 @@
-import { DateTime } from 'luxon';
+import { nowInTimezone } from '../config/timezone.js';
 import * as laboratorioModel from '../models/laboratorioModel.js';
+import * as storageService from './storageService.js';
 
 // Limites das colunas em laboratorios (schema.sql)
 const MAX_AREA_ID = 255; // TINYINT UNSIGNED: acima disso o MySQL dá erro de faixa (500)
@@ -121,8 +122,10 @@ export async function getLaboratorios(filtros) {
   return await laboratorioModel.findAll(filtros);
 }
 
-export async function getLaboratorioById(id) {
-  return await laboratorioModel.findById(id);
+export async function getLaboratorioById(id, unidadeId = undefined) {
+  return unidadeId !== undefined
+    ? await laboratorioModel.findById(id, unidadeId)
+    : await laboratorioModel.findById(id);
 }
 
 export async function getEquipamentosDoLaboratorio(id) {
@@ -133,37 +136,90 @@ export async function updateLaboratorio(id, data) {
   return await laboratorioModel.updateById(id, data);
 }
 
+function mimeToExtension(mimetype) {
+  if (mimetype === 'image/png') return 'png';
+  if (mimetype === 'image/webp') return 'webp';
+  return 'jpg';
+}
+
 export async function uploadFotoLaboratorio(id, file) {
-  const fotoUrl = `/api/laboratorios/${id}/foto?v=${Date.now()}`;
-  return await laboratorioModel.saveFoto(id, {
-    foto_url: fotoUrl,
-    foto_blob: file.buffer,
-    foto_mime: file.mimetype,
+  const anterior = await laboratorioModel.findFoto(id);
+  const ext = mimeToExtension(file.mimetype);
+  const key = `laboratorios/${id}/foto-${Date.now()}.${ext}`;
+  const stored = await storageService.uploadFile({
+    key,
+    buffer: file.buffer,
+    contentType: file.mimetype,
   });
+
+  const fotoUrl = `/api/laboratorios/${id}/foto?v=${Date.now()}`;
+  let updated;
+  try {
+    updated = await laboratorioModel.saveFoto(id, {
+      foto_url: fotoUrl,
+      foto_blob: stored.buffer,
+      foto_mime: file.mimetype,
+      foto_storage_key: stored.key,
+      foto_storage_provider: stored.provider,
+    });
+  } catch (error) {
+    if (stored.key) {
+      await storageService.deleteFile(stored.key).catch(() => {});
+    }
+    throw error;
+  }
+
+  if (anterior?.foto_storage_key && anterior.foto_storage_key !== stored.key) {
+    await storageService.deleteFile(anterior.foto_storage_key).catch(() => {});
+  }
+
+  return updated;
 }
 
 export async function getFotoLaboratorio(id) {
-  return await laboratorioModel.findFoto(id);
+  const foto = await laboratorioModel.findFoto(id);
+  if (!foto) return null;
+  if (foto.foto_blob) return foto;
+  if (foto.foto_storage_key) {
+    const buffer = await storageService.getFile(foto.foto_storage_key);
+    if (!buffer) return null;
+    return { ...foto, foto_blob: buffer };
+  }
+  return foto;
 }
 
 export async function removerFotoLaboratorio(id) {
+  const foto = await laboratorioModel.findFoto(id);
+  if (foto?.foto_storage_key) {
+    await storageService.deleteFile(foto.foto_storage_key).catch(() => {});
+  }
   return await laboratorioModel.removeFoto(id);
 }
 
-export async function deactivateLaboratorio(id) {
-  return await laboratorioModel.deactivateById(id);
+export async function deactivateLaboratorio(id, unidadeId = undefined) {
+  return unidadeId !== undefined
+    ? await laboratorioModel.deactivateById(id, unidadeId)
+    : await laboratorioModel.deactivateById(id);
 }
 
 // Reativa e devolve o laboratório atualizado, ou null se ele não existe ou já está ativo.
-export async function reactivateLaboratorio(id) {
-  const reactivated = await laboratorioModel.reactivateById(id);
+export async function reactivateLaboratorio(id, unidadeId = undefined) {
+  const reactivated =
+    unidadeId !== undefined
+      ? await laboratorioModel.reactivateById(id, unidadeId)
+      : await laboratorioModel.reactivateById(id);
   if (!reactivated) return null;
 
-  return await laboratorioModel.findById(id);
+  return unidadeId !== undefined
+    ? await laboratorioModel.findById(id, unidadeId)
+    : await laboratorioModel.findById(id);
 }
 
-export async function getDisponibilidade(id, filtros) {
-  const laboratorio = await laboratorioModel.findById(id);
+export async function getDisponibilidade(id, filtros, unidadeId = undefined) {
+  const laboratorio =
+    unidadeId !== undefined
+      ? await laboratorioModel.findById(id, unidadeId)
+      : await laboratorioModel.findById(id);
   if (!laboratorio) return null;
   return await laboratorioModel.availability(id, filtros);
 }
@@ -185,8 +241,8 @@ export function parsePeriodoDashboard(periodo) {
   return { periodo: normalizado };
 }
 
-export function calcularIntervaloPeriodo(periodo = 'SEMANA', now = null) {
-  const referencia = (now ?? DateTime.now()).setZone('America/Maceio');
+export function calcularIntervaloPeriodo(periodo = 'SEMANA', now = null, timezone = null) {
+  const referencia = nowInTimezone(timezone, now);
   const inicioSemanaDt = referencia.startOf('week');
   const fimSemanaDt = inicioSemanaDt.plus({ days: 5 });
 
@@ -215,8 +271,11 @@ export function calcularIntervaloPeriodo(periodo = 'SEMANA', now = null) {
   };
 }
 
-export async function getStatusAoVivo() {
-  const rows = await laboratorioModel.findLiveStatus();
+export async function getStatusAoVivo(unidadeId = undefined) {
+  const rows =
+    unidadeId !== undefined
+      ? await laboratorioModel.findLiveStatus(unidadeId)
+      : await laboratorioModel.findLiveStatus();
 
   return rows.map((row) => {
     const emAula = Boolean(row.hora_inicio && row.hora_fim);
@@ -232,11 +291,19 @@ export async function getStatusAoVivo() {
   });
 }
 
-export async function getDashboardLaboratorio(id, periodo = 'SEMANA', now = null) {
-  const laboratorio = await laboratorioModel.findById(id);
+export async function getDashboardLaboratorio(
+  id,
+  periodo = 'SEMANA',
+  now = null,
+  { unidadeId, timezone } = {},
+) {
+  const laboratorio =
+    unidadeId !== undefined
+      ? await laboratorioModel.findById(id, unidadeId)
+      : await laboratorioModel.findById(id);
   if (!laboratorio) return null;
 
-  const { inicio, fim, inicioSemana, fimSemana } = calcularIntervaloPeriodo(periodo, now);
+  const { inicio, fim, inicioSemana, fimSemana } = calcularIntervaloPeriodo(periodo, now, timezone);
 
   const [totalAgendamentos, professoresRows, horariosRows, semanaRows] = await Promise.all([
     laboratorioModel.countAgendamentosPeriodo(id, { inicio, fim }),

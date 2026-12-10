@@ -116,8 +116,25 @@ function renderFluxo(props = {}) {
   );
 }
 
+const SO_DATA = [
+  'nextTick',
+  'setImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'performance',
+  'hrtime',
+];
+
 describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
   beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 10, 10, 10, 0, 0), doNotFake: SO_DATA });
     window.localStorage.clear();
     jest.restoreAllMocks();
 
@@ -133,8 +150,11 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
       if (Number(id) === LAB_SAUDE.id) return LAB_SAUDE;
       return null;
     });
-    jest.spyOn(dispApi, 'getDisponibilidadeMes').mockResolvedValue([]);
     jest.spyOn(dispApi, 'getDisponibilidadeDia').mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('Cenário 1: Fluxo feliz TI (seleciona turma -> escolhe lab TI -> sem PAP -> escolhe data e horário -> confere na revisão -> envia com sucesso -> exibe PedidoEnviado)', async () => {
@@ -202,8 +222,13 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
     await waitFor(() => {
       expect(document.querySelector(`[data-iso="${dataValida}"]`)).toBeInTheDocument();
     });
-    const diaCell = document.querySelector(`[data-iso="${dataValida}"]`);
-    fireEvent.click(diaCell);
+    if (!document.querySelector(`button[data-iso="${dataValida}"]`)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    }
+    await waitFor(() => {
+      expect(document.querySelector(`button[data-iso="${dataValida}"]`)).toBeInTheDocument();
+    });
+    fireEvent.click(document.querySelector(`button[data-iso="${dataValida}"]`));
 
     // Abre o TimeRangePicker para definir horário
     const chipHorario = await screen.findByRole('button', { name: /Horário do Grupo 1/i });
@@ -285,18 +310,11 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
       await screen.findByText(/Sua turma será dividida em 2 grupos de até 35 alunos/i),
     ).toBeInTheDocument();
 
-    // Campo de PAP é exibido
-    const uploadInput = screen.getByLabelText(/PAP \(Procedimento de Aula Prática\) \*/i);
+    // Campo de PAP é exibido como opcional
+    const uploadInput = screen.getByLabelText(/PAP \(Procedimento de Aula Prática\) \(opcional\)/i);
     expect(uploadInput).toBeInTheDocument();
 
-    // Tentar avançar sem PAP deve ser bloqueado pela validação
-    fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
-    const errosPap = await screen.findAllByText(
-      /O anexo da PAP é obrigatório para laboratórios de Saúde/i,
-    );
-    expect(errosPap.length).toBeGreaterThan(0);
-
-    // Anexa arquivo PAP
+    // Anexa arquivo PAP (opcional)
     const file = new File(['conteudo fake pdf'], 'roteiro-semiologia.pdf', {
       type: 'application/pdf',
     });
@@ -315,8 +333,13 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
     await waitFor(() => {
       expect(document.querySelector(`[data-iso="${dataValida}"]`)).toBeInTheDocument();
     });
-    const diaCell = document.querySelector(`[data-iso="${dataValida}"]`);
-    fireEvent.click(diaCell);
+    if (!document.querySelector(`button[data-iso="${dataValida}"]`)) {
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    }
+    await waitFor(() => {
+      expect(document.querySelector(`button[data-iso="${dataValida}"]`)).toBeInTheDocument();
+    });
+    fireEvent.click(document.querySelector(`button[data-iso="${dataValida}"]`));
 
     // Abre TimeRangePicker do Grupo 1: 13:00 - 14:40
     const chipGrupo1 = await screen.findByRole('button', { name: /Horário do Grupo 1/i });
@@ -380,7 +403,9 @@ describe('AgendarLabFluxo - Integração Completa do Fluxo (W9)', () => {
       expect(screen.getByText('Lab de Enfermagem 1')).toBeInTheDocument();
     });
 
-    const uploadInput = await screen.findByLabelText(/PAP \(Procedimento de Aula Prática\) \*/i);
+    const uploadInput = await screen.findByLabelText(
+      /PAP \(Procedimento de Aula Prática\) \(opcional\)/i,
+    );
     const file = new File(['conteudo fake pdf'], 'pap-original.pdf', {
       type: 'application/pdf',
     });

@@ -6,6 +6,90 @@
   box-sizing: border-box;
 }
 
+.gestao-usuarios__acoes-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.importar-usuarios {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.importar-usuarios__instrucao {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  line-height: 1.5;
+}
+
+.importar-usuarios__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.importar-usuarios__label {
+  font-weight: 600;
+  color: var(--color-text);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+}
+
+.importar-usuarios__input {
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+}
+
+.importar-usuarios__input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.importar-usuarios__erro {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-danger);
+  background: var(--color-surface-subtle);
+  color: var(--color-danger);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+}
+
+.importar-usuarios__resumo {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.importar-usuarios__resumo-titulo {
+  margin: 0 0 8px;
+  color: var(--color-text);
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+}
+
+.importar-usuarios__lista-erros {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--color-danger);
+  font-size: calc(13px * var(--a11y-font-scale, 1));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.importar-usuarios__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
 .gestao-usuarios__filtros {
   display: flex;
   flex-wrap: wrap;
@@ -328,6 +412,12 @@
   gap: 8px;
   padding: 8px 0 12px;
   border-bottom: 1px solid var(--color-border);
+}
+
+.gestao-usuarios__form-hint {
+  margin: -4px 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
 }
 
 .gestao-usuarios__modal-actions {

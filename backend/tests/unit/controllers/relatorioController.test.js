@@ -3,9 +3,12 @@ import { createRes } from '../../helpers/factories.js';
 
 jest.unstable_mockModule('../../../src/services/relatorioServices.js', () => ({
   parseFiltrosRelatorio: jest.fn(),
+  nomeArquivoCsv: jest.fn(),
   getRelatorioOcupacao: jest.fn(),
   getMetricas: jest.fn(),
   gerarCsvRelatorio: jest.fn(),
+  getRelatorioCompleto: jest.fn(),
+  gerarPdfRelatorio: jest.fn(),
 }));
 
 const relatorioService = await import('../../../src/services/relatorioServices.js');
@@ -13,8 +16,11 @@ const relatorioController = await import('../../../src/controllers/relatorioCont
 
 describe('relatorioController', () => {
   beforeEach(() => {
+    relatorioService.nomeArquivoCsv.mockImplementation(
+      (mes, meses) => `arquivo-${mes}-${meses}.csv`,
+    );
     relatorioService.parseFiltrosRelatorio.mockReturnValue({
-      filtros: { area_codigo: null, mes_ano: '2026-11' },
+      filtros: { area_codigo: null, mes_ano: '2026-11', meses: 1 },
     });
   });
 
@@ -91,7 +97,7 @@ describe('relatorioController', () => {
       expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'text/csv; charset=utf-8');
       expect(res.setHeader).toHaveBeenCalledWith(
         'Content-Disposition',
-        'attachment; filename="relatorio-reservas-2026-11.csv"',
+        'attachment; filename="arquivo-2026-11-1.csv"',
       );
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.send).toHaveBeenCalledWith('\uFEFFCodigo;Data\n');
@@ -107,6 +113,37 @@ describe('relatorioController', () => {
 
       expect(res.status).toHaveBeenCalledWith(400);
       expect(relatorioService.gerarCsvRelatorio).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getCompleto e exportarRelatorioPdf', () => {
+    it('responde 200 com o relatório completo de BI', async () => {
+      const payload = { ocupacaoPorLaboratorio: [], cursosTop: [] };
+      relatorioService.getRelatorioCompleto.mockResolvedValue(payload);
+      const res = createRes();
+
+      await relatorioController.getCompleto({ query: { mes_ano: '2026-11' } }, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(payload);
+    });
+
+    it('define headers application/pdf e responde 200 com o buffer PDF', async () => {
+      const pdf = Buffer.from('%PDF-1.3');
+      relatorioService.gerarPdfRelatorio.mockResolvedValue(pdf);
+      const res = createRes();
+      res.setHeader = jest.fn();
+      res.send = jest.fn(() => res);
+
+      await relatorioController.exportarRelatorioPdf({ query: { mes_ano: '2026-11' } }, res);
+
+      expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'application/pdf');
+      expect(res.setHeader).toHaveBeenCalledWith(
+        'Content-Disposition',
+        'attachment; filename="relatorio-bi-2026-11.pdf"',
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.send).toHaveBeenCalledWith(pdf);
     });
   });
 });

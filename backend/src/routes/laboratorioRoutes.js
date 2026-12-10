@@ -18,6 +18,10 @@ import {
 
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { roleMiddleware } from '../middlewares/roleMiddleware.js';
+import {
+  createEquipamento,
+  listEquipamentosByLaboratorio,
+} from '../controllers/equipamentoController.js';
 
 const FOTO_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -287,7 +291,12 @@ const router = express.Router();
  *       '403':
  *         description: Docente tentando listar laboratórios inativos
  */
-router.post('/', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), createLaboratorio);
+router.post(
+  '/',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  createLaboratorio,
+);
 router.get('/', authMiddleware, listLaboratorios);
 
 /**
@@ -328,7 +337,7 @@ router.get('/', authMiddleware, listLaboratorios);
 router.get(
   '/status-ao-vivo',
   authMiddleware,
-  roleMiddleware('TECNICO', 'COORDENACAO'),
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
   getStatusAoVivo,
 );
 
@@ -458,11 +467,16 @@ router.get('/:id/disponibilidade', authMiddleware, getDisponibilidade);
 router.get(
   '/:id/dashboard',
   authMiddleware,
-  roleMiddleware('TECNICO', 'COORDENACAO'),
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
   getDashboard,
 );
-router.put('/:id', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), updateLaboratorio);
-router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLaboratorio);
+router.put(
+  '/:id',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  updateLaboratorio,
+);
+router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO', 'ADMIN'), deleteLaboratorio);
 
 /**
  * @openapi
@@ -499,7 +513,12 @@ router.delete('/:id', authMiddleware, roleMiddleware('COORDENACAO'), deleteLabor
  *       '404':
  *         description: Laboratório não encontrado ou já ativo
  */
-router.patch('/:id/reativar', authMiddleware, roleMiddleware('COORDENACAO'), reactivateLaboratorio);
+router.patch(
+  '/:id/reativar',
+  authMiddleware,
+  roleMiddleware('COORDENACAO', 'ADMIN'),
+  reactivateLaboratorio,
+);
 /**
  * @openapi
  * /laboratorios/{id}/foto:
@@ -600,10 +619,61 @@ router.get('/:id/foto', getFoto);
 router.post(
   '/:id/foto',
   authMiddleware,
-  roleMiddleware('TECNICO', 'COORDENACAO'),
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
   receberFoto,
   uploadFoto,
 );
-router.delete('/:id/foto', authMiddleware, roleMiddleware('TECNICO', 'COORDENACAO'), deleteFoto);
+router.delete(
+  '/:id/foto',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  deleteFoto,
+);
+
+/**
+ * @openapi
+ * /laboratorios/{id}/equipamentos:
+ *   get:
+ *     summary: Listar equipamentos de um laboratório
+ *     tags: [Equipamentos]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       '200': { description: Lista de equipamentos do laboratório }
+ *       '404': { description: Laboratório não encontrado }
+ *   post:
+ *     summary: Cadastrar equipamento em um laboratório (Técnico e Coordenação)
+ *     tags: [Equipamentos]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: '#/components/schemas/Equipamento' }
+ *     responses:
+ *       '201': { description: Equipamento cadastrado }
+ *       '400': { description: Dados inválidos }
+ *       '403': { description: Técnico fora da própria área }
+ *       '404': { description: Laboratório não encontrado }
+ *       '409': { description: Patrimônio duplicado }
+ */
+router.get('/:id/equipamentos', authMiddleware, listEquipamentosByLaboratorio);
+router.post(
+  '/:id/equipamentos',
+  authMiddleware,
+  roleMiddleware('TECNICO', 'COORDENACAO', 'ADMIN'),
+  createEquipamento,
+);
 
 export default router;

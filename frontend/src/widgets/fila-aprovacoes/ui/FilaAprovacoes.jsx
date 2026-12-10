@@ -3,6 +3,7 @@ import {
   aprovarReserva,
   cancelarReserva,
   downloadPap,
+  getReservaPorCodigo,
   getReservas,
   rejeitarReserva,
 } from '@/entities/reserva';
@@ -28,6 +29,7 @@ const OPCOES_FILTRO_STATUS = [
 ];
 
 const FILTRO_TODOS_LABS = 'TODOS';
+const PADRAO_CODIGO_RESERVA = /^(SAU|TI)-\d{4}-\d+$/i;
 
 const OPCOES_FILTRO_AREA = [
   { value: 'TODAS', label: 'Todas as áreas' },
@@ -69,6 +71,8 @@ export function FilaAprovacoes() {
   const [areaFiltro, setAreaFiltro] = useState('TODAS');
   const [busca, setBusca] = useState('');
   const [labFiltro, setLabFiltro] = useState(FILTRO_TODOS_LABS);
+  const [reservaPorCodigo, setReservaPorCodigo] = useState(null);
+  const [buscandoCodigo, setBuscandoCodigo] = useState(false);
 
   // Cancelamento de reserva já aprovada
   const [reservaParaCancelar, setReservaParaCancelar] = useState(null);
@@ -119,20 +123,40 @@ export function FilaAprovacoes() {
 
   const handleTentarDeNovo = () => {
     setReservas(null);
+    setReservaPorCodigo(null);
     setErro(null);
     setTentativa((t) => t + 1);
   };
 
   const handleStatusChange = (novoStatus) => {
     setReservas(null);
+    setReservaPorCodigo(null);
     setLabFiltro(FILTRO_TODOS_LABS);
     setStatusFiltro(novoStatus);
   };
 
   const handleAreaChange = (novaArea) => {
     setReservas(null);
+    setReservaPorCodigo(null);
     setLabFiltro(FILTRO_TODOS_LABS);
     setAreaFiltro(novaArea);
+  };
+
+  const buscaEhCodigo = PADRAO_CODIGO_RESERVA.test(busca.trim());
+
+  const handleBuscarPorCodigo = async () => {
+    const codigo = busca.trim();
+    if (!codigo) return;
+    setBuscandoCodigo(true);
+    try {
+      const encontrada = await getReservaPorCodigo(codigo);
+      setReservaPorCodigo(encontrada);
+    } catch (error) {
+      setReservaPorCodigo(null);
+      toast.error(error?.message || `Nenhuma reserva encontrada com o código "${codigo}".`);
+    } finally {
+      setBuscandoCodigo(false);
+    }
   };
 
   const handleAbrirCancelamento = (reserva, event) => {
@@ -153,11 +177,13 @@ export function FilaAprovacoes() {
       await cancelarReserva(reservaParaCancelar.id);
       toast.success('Reserva cancelada com sucesso.');
       setReservaParaCancelar(null);
+      setReservaPorCodigo(null);
       setTentativa((t) => t + 1);
     } catch (error) {
       // 404 (não existe mais) e 409 (já mudou de status) chegam com a mensagem do backend
       toast.error(error?.message || 'Não foi possível cancelar a reserva.');
       setReservaParaCancelar(null);
+      setReservaPorCodigo(null);
       setTentativa((t) => t + 1);
     } finally {
       setCancelando(false);
@@ -200,6 +226,7 @@ export function FilaAprovacoes() {
       }
 
       setModalDecisao({ open: false, tipo: 'APROVAR', reserva: null });
+      setReservaPorCodigo(null);
       setTentativa((t) => t + 1);
       if (ultimoFocoRef.current) {
         ultimoFocoRef.current.focus();
@@ -271,6 +298,8 @@ export function FilaAprovacoes() {
     });
   }, [reservas, busca, labFiltro]);
 
+  const reservasExibidas = reservaPorCodigo ? [reservaPorCodigo] : reservasFiltradas;
+
   const pendentesCount = useMemo(() => {
     if (!reservas) return null;
     return reservas.filter((r) => r.status === 'PENDENTE').length;
@@ -314,7 +343,16 @@ export function FilaAprovacoes() {
             className="fila-aprovacoes__busca-input"
             placeholder="Buscar por código, laboratório, professor ou disciplina..."
             value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+            onChange={(e) => {
+              setBusca(e.target.value);
+              if (reservaPorCodigo) setReservaPorCodigo(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && buscaEhCodigo && reservasFiltradas.length === 0) {
+                e.preventDefault();
+                handleBuscarPorCodigo();
+              }
+            }}
             aria-label="Buscar agendamentos na fila"
           />
         </div>
@@ -336,8 +374,8 @@ export function FilaAprovacoes() {
         {reservas && (
           <div className="fila-aprovacoes__contador" aria-live="polite">
             <span className="fila-aprovacoes__badge-contador">
-              {reservasFiltradas.length}{' '}
-              {reservasFiltradas.length === 1 ? 'solicitação' : 'solicitações'}
+              {reservasExibidas.length}{' '}
+              {reservasExibidas.length === 1 ? 'solicitação' : 'solicitações'}
             </span>
           </div>
         )}
@@ -348,8 +386,22 @@ export function FilaAprovacoes() {
 
       {!erro && !reservas && <LoadingState label="Carregando pedidos de reserva..." count={4} />}
 
-      {!erro && reservas && reservasFiltradas.length === 0 && (
-        <EmptyState title="Nenhum pedido encontrado">
+      {!erro && reservas && reservasExibidas.length === 0 && (
+        <EmptyState
+          title="Nenhum pedido encontrado"
+          action={
+            buscaEhCodigo ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleBuscarPorCodigo}
+                disabled={buscandoCodigo}
+              >
+                {buscandoCodigo ? 'Buscando...' : 'Buscar código em todos os status'}
+              </Button>
+            ) : null
+          }
+        >
           {busca
             ? `Nenhum agendamento corresponde ao termo "${busca}".`
             : statusFiltro === 'PENDENTE'
@@ -359,13 +411,14 @@ export function FilaAprovacoes() {
       )}
 
       {/* Lista de Cards */}
-      {!erro && reservas && reservasFiltradas.length > 0 && (
+      {!erro && reservas && reservasExibidas.length > 0 && (
         <div className="fila-aprovacoes__grid">
-          {reservasFiltradas.map((reserva) => {
+          {reservasExibidas.map((reserva) => {
             const areaCodigo =
               reserva.laboratorio?.area_codigo || reserva.area_codigo || reserva.area || 'SAUDE';
             const ehSaude = areaCodigo === 'SAUDE';
-            const temPap = (reserva.pap_codigo || reserva.pap) && ehSaude;
+            const temArquivoPap = Boolean(reserva.pap?.nome_arquivo || reserva.pap?.tamanho_bytes);
+            const temPap = Boolean(reserva.pap_codigo || reserva.pap);
             const dataRelativa = reserva.data
               ? formatRelativeDate(reserva.data)
               : 'Data não informada';
@@ -426,11 +479,15 @@ export function FilaAprovacoes() {
                       <dd>{reserva.qtd_alunos} alunos</dd>
                     </div>
 
-                    {temPap && (
-                      <div className="fila-card__detalhe-item fila-card__detalhe-item--pap">
-                        <dt>PAP</dt>
-                        <dd className="fila-card__pap-info">
-                          <span>{reserva.pap_codigo || reserva.pap?.codigo || 'Anexada'}</span>
+                    <div className="fila-card__detalhe-item fila-card__detalhe-item--pap">
+                      <dt>PAP</dt>
+                      <dd className="fila-card__pap-info">
+                        <span>
+                          {temPap
+                            ? reserva.pap_codigo || reserva.pap?.codigo || 'Anexada'
+                            : 'Sem PAP'}
+                        </span>
+                        {temArquivoPap && (
                           <button
                             type="button"
                             className="fila-card__btn-pap"
@@ -444,9 +501,9 @@ export function FilaAprovacoes() {
                               {downloadingPapId === reserva.id ? 'Baixando...' : 'Baixar PAP'}
                             </span>
                           </button>
-                        </dd>
-                      </div>
-                    )}
+                        )}
+                      </dd>
+                    </div>
                   </dl>
 
                   {horarios.length > 1 && (

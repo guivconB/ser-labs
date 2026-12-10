@@ -10,4 +10,8 @@ app.listen(PORT, () => {
 });
 
 // Envia os emails das reservas que estão na fila (outbox).
-iniciarNotificacoes();
+// Em múltiplas réplicas HTTP, RUN_NOTIFICATIONS_WORKER=false desliga o worker na API.
+const runWorker = process.env.RUN_NOTIFICATIONS_WORKER;
+if (runWorker === undefined || !['false', '0'].includes(String(runWorker).trim().toLowerCase())) {
+  iniciarNotificacoes();
+}

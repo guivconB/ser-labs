@@ -183,8 +183,47 @@ describe('Integração: relatórios no MySQL', () => {
     }
   });
 
+  it('a janela de 3 meses soma o mês seguinte e a CSV traz os dois meses', async () => {
+    const ocupacao = await comoCoordenacao(
+      request(app).get('/api/relatorios/ocupacao?area_codigo=TI&mes_ano=2031-08&periodo_meses=3'),
+    ).expect(200);
+
+    // 3 h em julho + 4 h em agosto
+    expect(ocupacao.body.periodo).toEqual({ inicio: '2031-06', fim: '2031-08', meses: 3 });
+    const docente = ocupacao.body.docentesTop.find((item) => item.nome === nomeDocente);
+    expect(docente?.horas).toBe(7);
+
+    const soAgosto = await comoCoordenacao(
+      request(app).get('/api/relatorios/ocupacao?area_codigo=TI&mes_ano=2031-08'),
+    ).expect(200);
+    expect(soAgosto.body.docentesTop.find((item) => item.nome === nomeDocente)?.horas).toBe(4);
+
+    const csv = await comoCoordenacao(
+      request(app).get('/api/relatorios/exportar?area_codigo=TI&mes_ano=2031-08&periodo_meses=3'),
+    ).expect(200);
+    expect(csv.headers['content-disposition']).toBe(
+      'attachment; filename="relatorio-reservas-2031-06-a-2031-08.csv"',
+    );
+    expect(csv.text).toContain(`${MES}-10`);
+    expect(csv.text).toContain('2031-08-05');
+  });
+
+  it('métricas com periodo_meses=3 agregam os meses da janela', async () => {
+    const res = await comoCoordenacao(
+      request(app).get('/api/relatorios/metricas?area_codigo=TI&mes_ano=2031-08&periodo_meses=3'),
+    ).expect(200);
+
+    expect(res.body).toEqual({
+      porStatus: { APROVADA: 2, PENDENTE: 1, REJEITADA: 1, CANCELADA: 1 },
+      taxaAprovacao: 40,
+      taxaRejeicao: 20,
+      tempoMedioAprovacaoHoras: 3,
+    });
+  });
+
   it('recusa filtros inválidos com 400', async () => {
     await comoCoordenacao(request(app).get('/api/relatorios/metricas?mes_ano=2031-13')).expect(400);
     await comoCoordenacao(request(app).get('/api/relatorios/metricas?area_codigo=XYZ')).expect(400);
+    await comoCoordenacao(request(app).get('/api/relatorios/metricas?periodo_meses=4')).expect(400);
   });
 });

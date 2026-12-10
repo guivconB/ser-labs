@@ -67,14 +67,105 @@ describe('reservationModel', () => {
     expect(query.mock.calls[0][1]).toEqual([3, '2026-11-11 12:00:00']);
   });
 
-  it('busca regras da área pelo laboratório', async () => {
-    query.mockResolvedValue([rules]);
+  it('busca regras da área pelo laboratório, com ou sem unidade_id', async () => {
+    query.mockResolvedValueOnce([rules]).mockResolvedValueOnce([rules]);
 
     await expect(reservationModel.getLaboratoryRules(7)).resolves.toEqual(rules);
     expect(query.mock.calls[0][0]).toMatch(/JOIN areas a ON a\.id = l\.area_id/);
     // Sem este campo a validação dos blocos de 50 min de Saúde não roda
     expect(query.mock.calls[0][0]).toMatch(/a\.duracao_bloco_min/);
     expect(query).toHaveBeenCalledWith(expect.stringContaining('WHERE l.id = ?'), [7]);
+
+    await expect(reservationModel.getLaboratoryRules(7, 2)).resolves.toEqual(rules);
+    expect(query.mock.calls[1][1]).toEqual([7, 2]);
+  });
+
+  it('filtra e valida unidade_id em create, findWithFilters, findById, findMine, findPapFile, approveById, rejectById e cancelById', async () => {
+    // create rejeita laboratório de outra unidade
+    connection.execute.mockResolvedValueOnce([[{ ...rules, unidade_id: 1 }], []]);
+    await expect(
+      reservationModel.create(connection, {
+        unidade_id: 2,
+        docente_id: 3,
+        laboratorio_id: 7,
+        horarios: [{ data: '2026-12-01', hora_inicio: '10:00', hora_fim: '10:50' }],
+      }),
+    ).rejects.toMatchObject({ code: 'LABORATORY_NOT_FOUND' });
+
+    // findWithFilters com unidade_id
+    query.mockResolvedValueOnce([]);
+    await reservationModel.findWithFilters({ unidade_id: 2, status: 'PENDENTE' });
+    expect(query.mock.calls[0][1]).toEqual([2, 'PENDENTE']);
+
+    // findById com unidadeId
+    query.mockResolvedValueOnce([]);
+    await expect(reservationModel.findById(8, 2)).resolves.toBeNull();
+    expect(query.mock.calls[1][1]).toEqual([8, 2]);
+
+    // findMine com unidade_id
+    query.mockResolvedValueOnce([]);
+    await reservationModel.findMine(
+      3,
+      'proximas',
+      DateTime.fromISO('2026-11-11T12:00:00', { zone: 'America/Manaus' }),
+      { unidade_id: 2, timezone: 'America/Manaus' },
+    );
+    expect(query.mock.calls[2][1]).toEqual([3, 2, '2026-11-11 12:00:00']);
+
+    // findPapFile com unidadeId
+    query.mockResolvedValueOnce([]);
+    await expect(reservationModel.findPapFile(8, 2)).resolves.toBeNull();
+    expect(query.mock.calls[3][1]).toEqual([8, 2]);
+
+    // approveById e cancelById retornam false se reserva for de outra unidade
+    connection.execute.mockResolvedValueOnce([
+      [{ id: 8, unidade_id: 1, status: 'PENDENTE', laboratorio_id: 7, laboratorio_ativo: 1 }],
+      [],
+    ]);
+    await expect(reservationModel.approveById(connection, 8, 4, null, null, 2)).resolves.toBe(
+      false,
+    );
+
+    connection.execute.mockResolvedValueOnce([
+      [{ id: 8, unidade_id: 1, docente_id: 3, status: 'PENDENTE' }],
+      [],
+    ]);
+    await expect(
+      reservationModel.cancelById(connection, 8, {
+        usuarioId: 3,
+        perfil: 'DOCENTE',
+        unidadeId: 2,
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it('impede reserva simultânea do mesmo docente em outro laboratório no mesmo horário', async () => {
+    const horarios = [
+      {
+        data: '2026-12-01',
+        hora_inicio: '10:00',
+        hora_fim: '10:50',
+        grupo: 1,
+        qtd_alunos: 35,
+      },
+    ];
+    connection.execute
+      .mockResolvedValueOnce([[rules], []])
+      .mockResolvedValueOnce([[], []])
+      .mockResolvedValueOnce([[{ id: 44 }], []]);
+
+    await expect(
+      reservationModel.create(connection, {
+        docente_id: 3,
+        laboratorio_id: 7,
+        curso: 'Enfermagem',
+        disciplina: 'Anatomia',
+        qtd_alunos: 35,
+        horarios,
+      }),
+    ).rejects.toMatchObject({
+      code: 'DOCENTE_TIME_CONFLICT',
+    });
   });
 
   it('cria reserva pendente com blocos ativos para reservar o horário imediatamente', async () => {
@@ -90,6 +181,7 @@ describe('reservationModel', () => {
     ];
     connection.execute
       .mockResolvedValueOnce([[rules], []])
+      .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([[], []])
       .mockResolvedValueOnce([{ insertId: 8 }, []])
       .mockResolvedValueOnce([{}, []])
@@ -120,16 +212,19 @@ describe('reservationModel', () => {
       '10:00',
       5,
     ]);
-    expect(connection.execute.mock.calls[2]).toEqual([
-      expect.stringContaining('INSERT INTO reservas'),
-      [3, 7, 'Enfermagem', 'Anatomia', 35, null],
-    ]);
+    expect(connection.execute.mock.calls[2][0]).toMatch(
+      /r\.docente_id = \? AND rb\.laboratorio_id <> \?/,
+    );
     expect(connection.execute.mock.calls[3]).toEqual([
+      expect.stringContaining('INSERT INTO reservas'),
+      [3, 7, null, null, 'Enfermagem', 'Anatomia', 35, null],
+    ]);
+    expect(connection.execute.mock.calls[4]).toEqual([
       'INSERT INTO paps (reserva_id, codigo, descricao) VALUES (?, ?, ?)',
       [8, 'PAP-1', null],
     ]);
-    expect(connection.execute.mock.calls[4][0]).toMatch(/ativo\)/);
-    expect(connection.execute.mock.calls[4][1]).toEqual([
+    expect(connection.execute.mock.calls[5][0]).toMatch(/ativo\)/);
+    expect(connection.execute.mock.calls[5][1]).toEqual([
       8,
       7,
       '2026-12-01',
@@ -139,11 +234,11 @@ describe('reservationModel', () => {
       35,
       true,
     ]);
-    expect(connection.execute).toHaveBeenCalledTimes(7);
-    expect(connection.execute.mock.calls[5][0]).toMatch(/a\.codigo AS area/);
-    expect(connection.execute.mock.calls[5][0]).toMatch(/WHERE r\.id = \?/);
-    expect(connection.execute.mock.calls[5][1]).toEqual([8]);
-    expect(connection.execute.mock.calls[6][0]).toMatch(/UPDATE reservas SET codigo/);
+    expect(connection.execute).toHaveBeenCalledTimes(8);
+    expect(connection.execute.mock.calls[6][0]).toMatch(/a\.codigo AS area/);
+    expect(connection.execute.mock.calls[6][0]).toMatch(/WHERE r\.id = \?/);
+    expect(connection.execute.mock.calls[6][1]).toEqual([8]);
+    expect(connection.execute.mock.calls[7][0]).toMatch(/UPDATE reservas SET codigo/);
     expect(connection.commit).not.toHaveBeenCalled();
     expect(connection.release).not.toHaveBeenCalled();
   });
@@ -514,6 +609,44 @@ describe('reservationModel', () => {
       situacao_aula: 'FINALIZADA',
       iniciado_em: '2026-11-12 14:00:00',
       encerrado_em: '2026-11-12 15:30:00',
+    });
+  });
+
+  describe('findByCodigo', () => {
+    it('busca a reserva por código exato (normalizado) e hidrata horários', async () => {
+      const reservationRow = {
+        id: 21,
+        codigo: 'SAU-2026-00021',
+        docente_id: 3,
+        area_id: 1,
+        area: 'SAUDE',
+        pap_codigo: null,
+        pap_nome_arquivo: null,
+        pap_mime_type: null,
+        pap_tamanho_bytes: null,
+      };
+      query.mockResolvedValueOnce([reservationRow]).mockResolvedValueOnce([]);
+
+      const res = await reservationModel.findByCodigo('SAU-2026-00021');
+
+      expect(query.mock.calls[0][0]).toMatch(/WHERE r\.codigo = \?/);
+      expect(query.mock.calls[0][1]).toEqual(['SAU-2026-00021']);
+      expect(res.codigo).toBe('SAU-2026-00021');
+      expect(res.horarios).toEqual([]);
+    });
+
+    it('filtra por r.unidade_id quando unidadeId é informado', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(reservationModel.findByCodigo('SAU-2026-00021', 2)).resolves.toBeNull();
+      expect(query.mock.calls[0][0]).toMatch(/WHERE r\.codigo = \? AND r\.unidade_id = \?/);
+      expect(query.mock.calls[0][1]).toEqual(['SAU-2026-00021', 2]);
+    });
+
+    it('retorna null quando nenhuma reserva possui o código', async () => {
+      query.mockResolvedValueOnce([]);
+
+      await expect(reservationModel.findByCodigo('SAU-2026-99999')).resolves.toBeNull();
     });
   });
 });

@@ -4,6 +4,7 @@ import { DateTime } from 'luxon';
 const connection = {};
 
 jest.unstable_mockModule('../../../src/config/db.js', () => ({
+  query: jest.fn(),
   withTransaction: jest.fn(),
 }));
 
@@ -16,6 +17,7 @@ jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
   cancelById: jest.fn(),
   create: jest.fn(),
   findAll: jest.fn(),
+  findByCodigo: jest.fn(),
   findById: jest.fn(),
   findMine: jest.fn(),
   findNotificationDataById: jest.fn(),
@@ -23,9 +25,14 @@ jest.unstable_mockModule('../../../src/models/reservationModel.js', () => ({
   rejectById: jest.fn(),
 }));
 
+jest.unstable_mockModule('../../../src/models/turmaModel.js', () => ({
+  findById: jest.fn(),
+}));
+
 const db = await import('../../../src/config/db.js');
 const notificationOutboxModel = await import('../../../src/models/notificationOutboxModel.js');
 const reservationModel = await import('../../../src/models/reservationModel.js');
+const turmaModel = await import('../../../src/models/turmaModel.js');
 const reservationService = await import('../../../src/services/reservationServices.js');
 
 const HEALTH_RULES = {
@@ -71,12 +78,20 @@ function createData(overrides = {}) {
 
 describe('reservationServices', () => {
   beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-11-10T10:00:00-03:00'),
+      doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'clearTimeout'],
+    });
     db.withTransaction.mockImplementation((callback) => callback(connection));
     reservationModel.getLaboratoryRules.mockResolvedValue(HEALTH_RULES);
     reservationModel.create.mockResolvedValue({ id: 8 });
     reservationModel.approveById.mockResolvedValue(true);
     reservationModel.rejectById.mockResolvedValue(true);
     reservationModel.cancelById.mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   describe('validateReservationTimes', () => {
@@ -356,19 +371,30 @@ describe('reservationServices', () => {
     expect(reservationModel.create).not.toHaveBeenCalled();
   });
 
-  it('exige curso, disciplina e PAP para Saúde', async () => {
-    for (const data of [
-      createData({ curso: undefined }),
-      createData({ disciplina: undefined }),
-      createData({ pap: undefined }),
-      createData({ pap: { descricao: 'sem código' } }),
-    ]) {
+  it('exige curso e disciplina para Saúde, mas mantém PAP opcional', async () => {
+    for (const data of [createData({ curso: undefined }), createData({ disciplina: undefined })]) {
       await expect(reservationService.createReservation(data)).rejects.toMatchObject({
         code: 'INVALID_RESERVATION',
       });
     }
 
     expect(reservationModel.create).not.toHaveBeenCalled();
+
+    await expect(
+      reservationService.createReservation(createData({ pap: undefined })),
+    ).resolves.toMatchObject({ id: expect.any(Number) });
+    expect(reservationModel.create).toHaveBeenLastCalledWith(
+      connection,
+      expect.objectContaining({ pap: null }),
+    );
+
+    await expect(
+      reservationService.createReservation(createData({ pap: {} })),
+    ).resolves.toMatchObject({ id: expect.any(Number) });
+    expect(reservationModel.create).toHaveBeenLastCalledWith(
+      connection,
+      expect.objectContaining({ pap: null }),
+    );
   });
 
   it('repassa o agora injetado para cancelamento e minhas reservas', async () => {
@@ -472,10 +498,8 @@ describe('reservationServices', () => {
 
   it('cobre validações de PAP, horários e período', async () => {
     await expect(
-      reservationService.createReservation(
-        createData({ pap: { require_arquivo: true, codigo: 'PAP' } }),
-      ),
-    ).rejects.toThrow('arquivo do PAP');
+      reservationService.createReservation(createData({ pap: 'invalido' })),
+    ).rejects.toThrow('dados do PAP');
 
     await expect(
       reservationService.createReservation(createData({ pap: { codigo: 'PAP', descricao: 3 } })),
@@ -585,6 +609,95 @@ describe('reservationServices', () => {
         user.id,
         'motivo com espaços',
       );
+    });
+  });
+
+  describe('getReservationByCodigo', () => {
+    it('normaliza espaços e maiúsculas antes de consultar o model', async () => {
+      const reserva = { id: 21, codigo: 'SAU-2026-00021' };
+      reservationModel.findByCodigo.mockResolvedValueOnce(reserva);
+
+      const resultado = await reservationService.getReservationByCodigo('  sau-2026-00021  ');
+
+      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021');
+      expect(resultado).toBe(reserva);
+    });
+
+    it('repassa unidadeId ao model quando informado', async () => {
+      const reserva = { id: 21, codigo: 'SAU-2026-00021', unidade_id: 2 };
+      reservationModel.findByCodigo.mockResolvedValueOnce(reserva);
+
+      const resultado = await reservationService.getReservationByCodigo('  sau-2026-00021  ', 2);
+
+      expect(reservationModel.findByCodigo).toHaveBeenCalledWith('SAU-2026-00021', 2);
+      expect(resultado).toBe(reserva);
+    });
+
+    it('retorna null sem chamar o model quando código é vazio ou inválido', async () => {
+      await expect(reservationService.getReservationByCodigo('   ')).resolves.toBeNull();
+      await expect(reservationService.getReservationByCodigo(null)).resolves.toBeNull();
+      expect(reservationModel.findByCodigo).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createReservation com turma_id', () => {
+    const turmaValida = {
+      id: 12,
+      unidade_id: 1,
+      docente_id: 3,
+      curso: 'Enfermagem',
+      disciplina: 'Semiologia',
+      qtd_alunos: 28,
+      ativo: 1,
+    };
+
+    it('deriva curso, disciplina e qtd_alunos da turma quando omitidos', async () => {
+      turmaModel.findById.mockResolvedValue(turmaValida);
+
+      await reservationService.createReservation(
+        createData({
+          turma_id: 12,
+          unidade_id: 1,
+          curso: undefined,
+          disciplina: undefined,
+          qtd_alunos: NaN,
+        }),
+      );
+
+      expect(turmaModel.findById).toHaveBeenCalledWith(12, 1);
+      expect(reservationModel.create).toHaveBeenCalledWith(
+        connection,
+        expect.objectContaining({
+          turma_id: 12,
+          curso: 'Enfermagem',
+          disciplina: 'Semiologia',
+          qtd_alunos: 28,
+        }),
+      );
+    });
+
+    it('rejeita turma inexistente com TURMA_NOT_FOUND', async () => {
+      turmaModel.findById.mockResolvedValue(null);
+
+      await expect(
+        reservationService.createReservation(createData({ turma_id: 999 })),
+      ).rejects.toMatchObject({ code: 'TURMA_NOT_FOUND' });
+    });
+
+    it('rejeita turma inativa com TURMA_INACTIVE', async () => {
+      turmaModel.findById.mockResolvedValue({ ...turmaValida, ativo: 0 });
+
+      await expect(
+        reservationService.createReservation(createData({ turma_id: 12 })),
+      ).rejects.toMatchObject({ code: 'TURMA_INACTIVE' });
+    });
+
+    it('rejeita turma de outro docente com RESERVATION_FORBIDDEN', async () => {
+      turmaModel.findById.mockResolvedValue({ ...turmaValida, docente_id: 99 });
+
+      await expect(
+        reservationService.createReservation(createData({ turma_id: 12 })),
+      ).rejects.toMatchObject({ code: 'RESERVATION_FORBIDDEN' });
     });
   });
 });

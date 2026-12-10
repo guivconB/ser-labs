@@ -5,6 +5,37 @@
 -- Sem esta linha, os acentos dos dados iniciais ("Saúde", "Coordenação") ficam corrompidos.
 SET NAMES utf8mb4;
 
+CREATE TABLE instituicoes (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  codigo VARCHAR(30) NOT NULL UNIQUE,
+  nome VARCHAR(120) NOT NULL,
+  cnpj VARCHAR(18) NULL UNIQUE,
+  dominio_email VARCHAR(120) NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO instituicoes (id, codigo, nome, dominio_email) VALUES
+  (1, 'SER', 'Ser Educacional / UNINASSAU', 'serlabs.edu.br');
+
+CREATE TABLE unidades (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  instituicao_id INT UNSIGNED NOT NULL DEFAULT 1,
+  codigo VARCHAR(30) NOT NULL,
+  nome VARCHAR(120) NOT NULL,
+  cidade VARCHAR(80) NOT NULL,
+  uf CHAR(2) NOT NULL,
+  timezone VARCHAR(64) NOT NULL DEFAULT 'America/Maceio',
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (instituicao_id, codigo),
+  INDEX idx_unidades_instituicao (instituicao_id, ativo),
+  FOREIGN KEY (instituicao_id) REFERENCES instituicoes(id)
+);
+
+INSERT INTO unidades (id, instituicao_id, codigo, nome, cidade, uf, timezone) VALUES
+  (1, 1, 'AJU', 'Unidade Aracaju', 'Aracaju', 'SE', 'America/Maceio');
+
 CREATE TABLE areas (
   id TINYINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   codigo ENUM('SAUDE','TI') NOT NULL UNIQUE,
@@ -23,11 +54,12 @@ INSERT INTO areas (codigo, nome, antecedencia_max_dias, lotacao_padrao, duracao_
 
 CREATE TABLE usuarios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
   nome VARCHAR(120) NOT NULL,
   email VARCHAR(160) NOT NULL UNIQUE,
   senha_hash VARCHAR(255) NOT NULL,
   matricula VARCHAR(30) NULL UNIQUE,
-  perfil ENUM('DOCENTE','TECNICO','COORDENACAO') NOT NULL,
+  perfil ENUM('DOCENTE','TECNICO','COORDENACAO','ADMIN') NOT NULL,
   curso_vinculado VARCHAR(120) NULL,                     -- Docente
   setor VARCHAR(80) NULL,                                -- Coordenação
   turno ENUM('MANHA','TARDE','NOITE') NULL,              -- Técnico
@@ -36,6 +68,24 @@ CREATE TABLE usuarios (
   must_change_password BOOLEAN NOT NULL DEFAULT FALSE,   -- TRUE enquanto a senha for a temporária
   anonimizado_em DATETIME NULL,                          -- preenchido quando o titular solicita exclusão/anonimização (LGPD)
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_usuarios_unidade (unidade_id, ativo),
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
+  FOREIGN KEY (area_id) REFERENCES areas(id)
+);
+
+CREATE TABLE usuario_unidades (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  unidade_id INT UNSIGNED NOT NULL,
+  perfil ENUM('DOCENTE','TECNICO','COORDENACAO','ADMIN') NOT NULL,
+  area_id TINYINT UNSIGNED NULL,
+  padrao BOOLEAN NOT NULL DEFAULT FALSE,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (usuario_id, unidade_id),
+  INDEX idx_usuario_unidades_unidade (unidade_id, ativo),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (area_id) REFERENCES areas(id)
 );
 
@@ -68,6 +118,7 @@ CREATE TABLE tokens_redefinicao_senha (
 
 CREATE TABLE laboratorios (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
   area_id TINYINT UNSIGNED NOT NULL,
   nome VARCHAR(100) NOT NULL,
   localizacao VARCHAR(120) NULL,
@@ -76,8 +127,13 @@ CREATE TABLE laboratorios (
   foto_url VARCHAR(500) NULL,
   foto_blob LONGBLOB NULL,
   foto_mime VARCHAR(50) NULL,
+  foto_storage_key VARCHAR(255) NULL,
+  foto_storage_provider VARCHAR(32) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
-  UNIQUE (area_id, nome),
+  UNIQUE KEY uq_laboratorios_unidade_area_nome (unidade_id, area_id, nome),
+  INDEX idx_laboratorios_unidade (unidade_id, area_id, ativo),
+  INDEX idx_laboratorios_area (area_id),
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (area_id) REFERENCES areas(id)
 );
 
@@ -85,7 +141,6 @@ CREATE TABLE bancadas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   laboratorio_id INT UNSIGNED NOT NULL,
   codigo VARCHAR(30) NOT NULL,
-  qr_token CHAR(36) NOT NULL UNIQUE,                     -- UUID impresso no QR Code (identifica a bancada ao registrar ocorrência)
   UNIQUE (laboratorio_id, codigo),
   FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
 );
@@ -106,12 +161,37 @@ CREATE TABLE equipamentos (
   FOREIGN KEY (atualizado_por) REFERENCES usuarios(id)
 );
 
+CREATE TABLE turmas (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
+  docente_id INT UNSIGNED NOT NULL,
+  curso VARCHAR(120) NOT NULL,
+  disciplina VARCHAR(120) NULL,
+  periodo VARCHAR(30) NULL,
+  turma VARCHAR(60) NOT NULL,
+  qtd_alunos SMALLINT UNSIGNED NOT NULL,
+  lider VARCHAR(120) NULL,
+  turno ENUM('MANHA','TARDE','NOITE') NULL,
+  modalidade VARCHAR(60) NULL,
+  horario VARCHAR(120) NULL,
+  dias_semana VARCHAR(60) NULL,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
+  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
+  INDEX idx_turmas_docente (docente_id, ativo),
+  INDEX idx_turmas_unidade (unidade_id, docente_id, ativo)
+);
+
 -- Reserva do docente: um laboratório, várias datas (ver reserva_blocos)
 CREATE TABLE reservas (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  codigo VARCHAR(20) NULL UNIQUE,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
+  codigo VARCHAR(32) NULL UNIQUE,
   docente_id INT UNSIGNED NOT NULL,
   laboratorio_id INT UNSIGNED NOT NULL,
+  turma_id INT UNSIGNED NULL,
+  turma VARCHAR(60) NULL,
   status ENUM('PENDENTE','APROVADA','REJEITADA','CANCELADA') NOT NULL DEFAULT 'PENDENTE',
   -- curso é obrigatório para todas as áreas; disciplina é obrigatória para Saúde (validação da aplicação)
   curso VARCHAR(120) NULL,
@@ -120,8 +200,12 @@ CREATE TABLE reservas (
   observacao TEXT NULL,
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_status (status, criado_em),
+  INDEX idx_reservas_unidade (unidade_id, status, criado_em),
+  INDEX idx_reservas_turma (turma_id),
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
   FOREIGN KEY (docente_id) REFERENCES usuarios(id),
-  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id)
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id),
+  FOREIGN KEY (turma_id) REFERENCES turmas(id)
 );
 
 -- Eventos persistidos junto com a mutação de domínio e processados após o commit.
@@ -156,28 +240,11 @@ CREATE TABLE paps (
   nome_arquivo VARCHAR(255) NULL,
   mime_type VARCHAR(100) NULL,
   tamanho_bytes INT UNSIGNED NULL,
-  conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API
+  storage_key VARCHAR(255) NULL,
+  storage_provider VARCHAR(32) NULL,
+  conteudo LONGBLOB NULL,                              -- Upload em memória, limitado a 5 MB pela API (legado / fallback db)
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (reserva_id) REFERENCES reservas(id) ON DELETE CASCADE
-);
-
-CREATE TABLE turmas (
-  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
-  docente_id INT UNSIGNED NOT NULL,
-  curso VARCHAR(120) NOT NULL,
-  disciplina VARCHAR(120) NULL,
-  periodo VARCHAR(30) NULL,
-  turma VARCHAR(60) NOT NULL,
-  qtd_alunos SMALLINT UNSIGNED NOT NULL,
-  lider VARCHAR(120) NULL,
-  turno ENUM('MANHA','TARDE','NOITE') NULL,
-  modalidade VARCHAR(60) NULL,
-  horario VARCHAR(120) NULL,
-  dias_semana VARCHAR(60) NULL,
-  ativo BOOLEAN NOT NULL DEFAULT TRUE,
-  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (docente_id) REFERENCES usuarios(id),
-  INDEX idx_turmas_docente (docente_id, ativo)
 );
 
 -- Cada linha = um grupo em uma data/horário. PENDENTE e APROVADA ocupam horário.
@@ -238,6 +305,54 @@ CREATE TABLE feedbacks (
   FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
+-- Troca de horário entre Docentes (decisão de 24/11/2026). O Docente pede o bloco aprovado de
+-- outro professor e, opcionalmente, oferece um bloco aprovado dele no mesmo laboratório (MUTUA).
+-- Sem oferta (CESSAO), quem pede informa curso, disciplina, alunos e código da PAP e, se aceita,
+-- o bloco passa para uma reserva nova, já aprovada. A troca vale quando o outro professor aceita
+-- (sem aval do Técnico) e só enquanto os dois horários estiverem fora da antecedência mínima da
+-- área (72 h); depois disso o pedido expira. Data e hora dos blocos ficam copiadas no pedido para
+-- o histórico continuar certo depois que a troca troca os horários.
+CREATE TABLE solicitacoes_troca (
+  id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  unidade_id INT UNSIGNED NOT NULL DEFAULT 1,
+  tipo ENUM('MUTUA','CESSAO') NOT NULL,
+  status ENUM('PENDENTE','ACEITA','RECUSADA','CANCELADA','EXPIRADA') NOT NULL DEFAULT 'PENDENTE',
+  solicitante_id INT UNSIGNED NOT NULL,
+  destinatario_id INT UNSIGNED NOT NULL,
+  laboratorio_id INT UNSIGNED NOT NULL,
+  reserva_alvo_id INT UNSIGNED NULL,
+  bloco_alvo_id INT UNSIGNED NOT NULL,
+  alvo_data DATE NOT NULL,
+  alvo_hora_inicio TIME NOT NULL,
+  alvo_hora_fim TIME NOT NULL,
+  bloco_oferecido_id INT UNSIGNED NULL,
+  oferecido_data DATE NULL,
+  oferecido_hora_inicio TIME NULL,
+  oferecido_hora_fim TIME NULL,
+  curso VARCHAR(120) NULL,                               -- só CESSAO: dados da reserva nova
+  disciplina VARCHAR(120) NULL,
+  qtd_alunos SMALLINT UNSIGNED NULL,
+  pap_codigo VARCHAR(30) NULL,
+  mensagem VARCHAR(500) NULL,
+  resposta VARCHAR(500) NULL,
+  reserva_criada_id INT UNSIGNED NULL,                   -- CESSAO aceita
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  respondido_em DATETIME NULL,
+  INDEX idx_trocas_destinatario (destinatario_id, status, criado_em),
+  INDEX idx_trocas_solicitante (solicitante_id, status, criado_em),
+  INDEX idx_trocas_alvo (bloco_alvo_id, status),
+  INDEX idx_trocas_oferecido (bloco_oferecido_id, status),
+  INDEX idx_solicitacoes_troca_unidade_status (unidade_id, status),
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id),
+  FOREIGN KEY (solicitante_id) REFERENCES usuarios(id),
+  FOREIGN KEY (destinatario_id) REFERENCES usuarios(id),
+  FOREIGN KEY (laboratorio_id) REFERENCES laboratorios(id),
+  FOREIGN KEY (reserva_alvo_id) REFERENCES reservas(id) ON DELETE SET NULL,
+  FOREIGN KEY (bloco_alvo_id) REFERENCES reserva_blocos(id) ON DELETE CASCADE,
+  FOREIGN KEY (bloco_oferecido_id) REFERENCES reserva_blocos(id) ON DELETE CASCADE,
+  FOREIGN KEY (reserva_criada_id) REFERENCES reservas(id) ON DELETE SET NULL
+);
+
 CREATE TABLE ocorrencias (
   id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   bancada_id INT UNSIGNED NOT NULL,
@@ -254,7 +369,52 @@ CREATE TABLE ocorrencias (
   FOREIGN KEY (tratado_por) REFERENCES usuarios(id)
 );
 
+CREATE TABLE notificacoes (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  usuario_id INT UNSIGNED NOT NULL,
+  unidade_id INT UNSIGNED NULL,
+  tipo VARCHAR(64) NOT NULL,
+  titulo VARCHAR(160) NOT NULL,
+  mensagem VARCHAR(500) NOT NULL,
+  link VARCHAR(255) NULL,
+  lida BOOLEAN NOT NULL DEFAULT FALSE,
+  lida_em DATETIME NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notificacoes_usuario_unidade (usuario_id, unidade_id, lida, criado_em),
+  INDEX idx_notificacoes_criado (criado_em),
+  FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+  FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON DELETE SET NULL
+);
+
 -- Usuário inicial da Coordenação para permitir o primeiro login e cadastro dos demais
 -- Senha de teste: coordenacao123 (gerada com bcrypt hash)
-INSERT INTO usuarios (nome, email, senha_hash, perfil, setor) VALUES
-  ('Coordenação Geral', 'coordenacao@serlabs.edu.br', '$2b$10$OxCoMmGcobY1EYQEH5HROudVIhKzqBM4boWlDe4tlOBHqN37CPBOi', 'COORDENACAO', 'Administração Geral');
+INSERT INTO usuarios (unidade_id, nome, email, senha_hash, perfil, setor) VALUES
+  (1, 'Coordenação Geral', 'coordenacao@serlabs.edu.br', '$2b$10$OxCoMmGcobY1EYQEH5HROudVIhKzqBM4boWlDe4tlOBHqN37CPBOi', 'COORDENACAO', 'Administração Geral');
+
+INSERT INTO usuario_unidades (usuario_id, unidade_id, perfil, area_id, padrao, ativo)
+SELECT id, unidade_id, perfil, area_id, TRUE, TRUE
+FROM usuarios
+WHERE email = 'coordenacao@serlabs.edu.br';
+
+-- Trilha de auditoria e histórico de atividades do sistema (Tarefas #23, #37 e #40)
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  unidade_id INT UNSIGNED NULL,
+  usuario_id INT UNSIGNED NULL,
+  perfil VARCHAR(20) NULL,
+  acao VARCHAR(60) NOT NULL,
+  resultado ENUM('SUCESSO','FALHA') NOT NULL DEFAULT 'SUCESSO',
+  entidade VARCHAR(60) NOT NULL,
+  entidade_id INT UNSIGNED NULL,
+  detalhes JSON NULL,
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_audit_logs_unidade_data (unidade_id, criado_em),
+  INDEX idx_audit_logs_entidade (entidade, entidade_id),
+  INDEX idx_audit_logs_usuario (usuario_id, criado_em),
+  INDEX idx_audit_logs_acao_data (acao, criado_em),
+  INDEX idx_audit_logs_resultado_data (resultado, criado_em),
+  INDEX idx_audit_logs_entidade_data (entidade, criado_em),
+  INDEX idx_audit_logs_criado_em (criado_em),
+  CONSTRAINT fk_audit_logs_unidade FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON DELETE SET NULL,
+  CONSTRAINT fk_audit_logs_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB;

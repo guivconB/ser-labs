@@ -73,6 +73,44 @@
   color: var(--color-text);
 }
 
+.minha-conta__edicao {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.minha-conta__dados--somente-leitura {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.minha-conta__dados--somente-leitura .minha-conta__dado:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.minha-conta__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.minha-conta__erro {
+  margin: 0;
+  font-size: calc(14px * var(--a11y-font-scale, 1));
+  line-height: 1.4;
+  color: var(--color-error);
+}
+
+.minha-conta__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
 @media (max-width: 900px) {
   .minha-conta__colunas {
     grid-template-columns: minmax(0, 1fr);
