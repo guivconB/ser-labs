@@ -23,6 +23,8 @@ O widget oficial do governo está no `frontend/index.html`: os elementos `vw`, `
 
 - Ele **carrega de um servidor externo**, então precisa de internet. Sem ela, o resto do sistema funciona normalmente e só o botão de Libras não aparece.
 - O mesmo arquivo declara o idioma da página: `<html lang="pt-BR">`, para o leitor de tela usar a pronúncia certa.
+- **Player que não carrega:** o botão de fechar oficial do VLibras fica no cabeçalho do player, que o widget esconde enquanto o player carrega ou quando ele falha (rede que bloqueia o servidor do governo, por exemplo). Para o painel não ficar preso na tela, o `VLibrasCloseButton` (`frontend/src/shared/ui/VLibrasCloseButton`) põe um X no canto do painel só nesse estado, com as cores do `global.css`. Ele fecha pelo mesmo caminho do widget (atributo `data-active` do `#vlibras-app-root`), o VLibras guarda que o painel está fechado e o foco volta para o botão de Libras. Nesse mesmo estado, Esc com o foco dentro do painel também fecha. Quando o player carrega, o X some e vale o do próprio VLibras.
+- O VLibras desenha tudo num shadow DOM e muda a estrutura entre versões. Ao atualizar o widget, abra o painel no navegador com o player bloqueado (DevTools → Network → bloquear `*app/unity/*`) e confira se o X ainda aparece.
 
 ---
 
