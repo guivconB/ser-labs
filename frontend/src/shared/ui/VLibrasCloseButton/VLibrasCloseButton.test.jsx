@@ -24,9 +24,28 @@ function montarVLibras({ carregado = false, inert = false } = {}) {
 // Os MutationObserver avisam numa microtask.
 const flush = () => act(() => Promise.resolve());
 
+// Botão de Libras falso. O jsdom não calcula layout, então a visibilidade é controlada à mão.
+function montarBotaoLibras() {
+  const libras = document.createElement('button');
+  libras.id = 'teste-botao-libras';
+  document.body.appendChild(libras);
+  const estado = { visivel: false };
+  libras.getClientRects = () => (estado.visivel ? [{}] : []);
+  window.VLibrasWidget = { initBtn: libras };
+  return { libras, estado };
+}
+
+const pressionarEsc = (alvo) =>
+  act(() => {
+    alvo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+
 describe('VLibrasCloseButton', () => {
+  // A limpeza fica aqui para não vazar para os outros testes se uma asserção falhar no meio.
   afterEach(() => {
+    jest.useRealTimers();
     document.getElementById(VLIBRAS_ROOT_ID)?.remove();
+    document.getElementById('teste-botao-libras')?.remove();
     delete window.VLibrasWidget;
   });
 
@@ -77,12 +96,8 @@ describe('VLibrasCloseButton', () => {
 
   it('ao clicar, fecha o painel pelo data-active e devolve o foco ao botão de Libras quando ele reaparece', async () => {
     jest.useFakeTimers();
-    const libras = document.createElement('button');
-    document.body.appendChild(libras);
-    // O jsdom não calcula layout: o botão começa escondido e "reaparece" depois de 100 ms.
-    let visivel = false;
-    libras.getClientRects = () => (visivel ? [{}] : []);
-    window.VLibrasWidget = { initBtn: libras };
+    // O botão de Libras começa escondido e "reaparece" depois de 100 ms.
+    const { libras, estado } = montarBotaoLibras();
 
     render(<VLibrasCloseButton />);
     const { root, shadow } = montarVLibras();
@@ -92,12 +107,41 @@ describe('VLibrasCloseButton', () => {
     expect(root).toHaveAttribute('data-active', 'false');
     expect(libras).not.toHaveFocus();
 
-    visivel = true;
+    estado.visivel = true;
     act(() => jest.advanceTimersByTime(100));
     expect(libras).toHaveFocus();
+  });
 
-    libras.remove();
-    jest.useRealTimers();
+  it('Esc com o foco no painel fecha enquanto o player não carrega', async () => {
+    render(<VLibrasCloseButton />);
+    const { root, content } = montarVLibras();
+    await flush();
+
+    pressionarEsc(content);
+    expect(root).toHaveAttribute('data-active', 'false');
+  });
+
+  it('Esc não faz nada quando o player carregou e vale o X oficial', async () => {
+    render(<VLibrasCloseButton />);
+    const { root, content } = montarVLibras({ carregado: true });
+    await flush();
+
+    pressionarEsc(content);
+    expect(root).toHaveAttribute('data-active', 'true');
+  });
+
+  it('ao desmontar, cancela a espera para devolver o foco', async () => {
+    jest.useFakeTimers();
+    const { libras, estado } = montarBotaoLibras();
+    const { unmount } = render(<VLibrasCloseButton />);
+    const { shadow } = montarVLibras();
+    await flush();
+
+    act(() => shadow.getElementById(VLIBRAS_CLOSE_BUTTON_ID).click());
+    unmount();
+    estado.visivel = true;
+    act(() => jest.advanceTimersByTime(1000));
+    expect(libras).not.toHaveFocus();
   });
 
   it('remove o botão ao desmontar', async () => {

@@ -52,9 +52,20 @@ const CLOSE_ICON_SVG =
 const FOCO_INTERVALO_MS = 50;
 const FOCO_TENTATIVAS = 20;
 
+// Só uma espera de foco por vez: um novo fechamento ou a desmontagem cancelam a anterior.
+let focoTimer = null;
+
+export function cancelarFocoPendente() {
+  if (focoTimer !== null) {
+    window.clearTimeout(focoTimer);
+    focoTimer = null;
+  }
+}
+
 // Com o painel aberto, o VLibras esconde o botão de Libras e só o mostra de novo depois de
 // processar o fechamento. Espera o botão aparecer (até 1 s) para devolver o foco a ele.
 function focarBotaoLibras(tentativa = 0) {
+  focoTimer = null;
   const button = window.VLibrasWidget?.initBtn;
   if (!button?.focus) return;
   if (button.getClientRects().length > 0) {
@@ -62,7 +73,7 @@ function focarBotaoLibras(tentativa = 0) {
     return;
   }
   if (tentativa < FOCO_TENTATIVAS) {
-    window.setTimeout(() => focarBotaoLibras(tentativa + 1), FOCO_INTERVALO_MS);
+    focoTimer = window.setTimeout(() => focarBotaoLibras(tentativa + 1), FOCO_INTERVALO_MS);
   }
 }
 
@@ -70,6 +81,7 @@ function focarBotaoLibras(tentativa = 0) {
 export function fecharVLibras(root = document.getElementById(VLIBRAS_ROOT_ID)) {
   if (!root) return false;
   root.setAttribute('data-active', 'false');
+  cancelarFocoPendente();
   focarBotaoLibras();
   return true;
 }
@@ -78,7 +90,7 @@ export function fecharVLibras(root = document.getElementById(VLIBRAS_ROOT_ID)) {
 // transparente enquanto o player carrega ou quando ele falha (o caso do localhost). Só
 // nesse estado o nosso X aparece. Com `inert`, o widget está em outra tela dele (dicionário,
 // ajustes), que tem navegação própria.
-function cabecalhoOficialEscondido(shadow) {
+export function cabecalhoOficialEscondido(shadow) {
   const content = shadow.getElementById('vlibras-app-content');
   if (!content) return false;
   return content.classList.contains('opacity-0') && !content.hasAttribute('inert');
