@@ -116,8 +116,7 @@ html[data-high-contrast='true'] .ui-calendar__day--selected:hover,
 html[data-high-contrast='true'] .a11y-widget__trigger,
 html[data-high-contrast='true'] .ui-button--primary,
 html[data-high-contrast='true'] .ui-button--danger,
-html[data-high-contrast='true'] .ui-segmented__input:checked + .ui-segmented__label,
-html[data-high-contrast='true'] .skip-link {
+html[data-high-contrast='true'] .ui-segmented__input:checked + .ui-segmented__label {
   color: #000000;
 }
 
