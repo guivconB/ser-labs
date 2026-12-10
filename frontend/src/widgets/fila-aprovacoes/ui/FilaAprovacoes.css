@@ -89,6 +89,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
   padding: 20px;
   border-radius: var(--radius-lg, 12px);
   border: 1px solid var(--color-border, #e5e5e5);
@@ -353,14 +354,19 @@
 
 .fila-card__acoes {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: flex-end;
   padding-top: 14px;
   border-top: 1px solid var(--color-border, #f0f0f0);
 }
 
+/* O .ui-button tem min-width de 194px, e dois deles não cabem no card (vazavam para fora).
+   Aqui os botões dividem a largura do card e, se não couberem lado a lado (tela estreita ou
+   fonte ampliada pelo widget de acessibilidade), um vai para baixo do outro. */
 .fila-card__acoes .ui-button {
-  flex: 1;
+  flex: 1 1 8rem;
+  min-width: 0;
 }
 
 .fila-card__btn-rejeitar {
