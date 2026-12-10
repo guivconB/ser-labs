@@ -36,3 +36,4 @@ Aplique somente as que o seu banco ainda não tem, sempre na ordem do nome e dep
 | `2026-12-03_audit_logs_indexes.sql`             | Adiciona índices de consulta (`acao`, `entidade`, `criado_em`) em `audit_logs` para `GET /api/auditoria` (tarefa #37).                       |
 | `2026-12-03_remove_bancadas_qr_token.sql`       | Remove o índice único e a coluna `bancadas.qr_token` (QR Code fora do escopo — tarefa #34, issue #37).                                       |
 | `2026-12-03_audit_logs_historico_atividades.sql` | Adiciona `perfil`, `resultado` (`SUCESSO`/`FALHA`) e índice `idx_audit_logs_resultado_data` em `audit_logs` (tarefa #40).                    |
+| `2026-12-09_laboratorios_nome_indice_unico.sql` | Renomeia o índice único `unidade_id` de `laboratorios` para `uq_laboratorios_unidade_area_nome` em bancos criados pelo `schema.sql` antigo. Pode rodar mais de uma vez. |

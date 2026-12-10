@@ -130,7 +130,7 @@ CREATE TABLE laboratorios (
   foto_storage_key VARCHAR(255) NULL,
   foto_storage_provider VARCHAR(32) NULL,
   ativo BOOLEAN NOT NULL DEFAULT TRUE,
-  UNIQUE (unidade_id, area_id, nome),
+  UNIQUE KEY uq_laboratorios_unidade_area_nome (unidade_id, area_id, nome),
   INDEX idx_laboratorios_unidade (unidade_id, area_id, ativo),
   INDEX idx_laboratorios_area (area_id),
   FOREIGN KEY (unidade_id) REFERENCES unidades(id),

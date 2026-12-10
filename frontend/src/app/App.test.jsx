@@ -77,6 +77,9 @@ describe('App (rotas)', () => {
     expect(await screen.findByText(/sessão expirou ou a conta foi inativada/)).toBeInTheDocument();
   });
 
+  // A rota lazy do painel pode levar alguns segundos com a máquina carregada. O limite do teste
+  // (15 s) precisa ficar acima do timeout do findByRole (5 s); com os dois em 5 s, o Jest encerra
+  // o teste antes de o findByRole terminar de esperar.
   it('um 401 numa rota protegida encerra a sessão e volta ao login com aviso', async () => {
     loginAs('COORDENACAO');
     renderAt('/painel/tecnico');
@@ -93,7 +96,7 @@ describe('App (rotas)', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe('/login?expirado=true');
     expect(screen.getByText(/Faça login novamente/)).toBeInTheDocument();
-  });
+  }, 15000);
 
   it('renderiza a página de login em "/login"', async () => {
     renderAt('/login');
