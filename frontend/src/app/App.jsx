@@ -5,6 +5,7 @@ import { ROUTES } from '@/shared/config/routes.js';
 import { AccessibilityWidget } from '@/shared/ui/AccessibilityWidget';
 import { DEFAULT_LOADING_DELAY_MS, DelayedLoadingScreen } from '@/shared/ui/LoadingScreen';
 import { ToastProvider } from '@/shared/ui/Toast';
+import { VLibrasCloseButton } from '@/shared/ui/VLibrasCloseButton';
 import { CookieBanner } from '@/widgets/cookie-banner';
 import { BootSplash, DEFAULT_BOOT_SPLASH_MS } from './BootSplash';
 import { PainelRedirect, ProtectedRoute, PublicOnlyRoute } from './routes/ProtectedRoute.jsx';
@@ -104,6 +105,7 @@ function App({
             </Suspense>
           </RouteErrorBoundary>
           <AccessibilityWidget />
+          <VLibrasCloseButton />
           <CookieBanner />
           <BootSplash durationMs={bootSplashMs} />
         </BrowserRouter>
