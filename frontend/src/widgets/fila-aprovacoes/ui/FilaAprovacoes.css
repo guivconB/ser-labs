@@ -378,3 +378,61 @@
   background-color: #fef2f2 !important;
   border-color: var(--color-danger, #dc3545) !important;
 }
+
+/* Alto contraste: os fundos claros fixos do card deixavam o texto branco ilegível. */
+html[data-high-contrast='true'] .fila-card__detalhes,
+html[data-high-contrast='true'] .fila-card__grupos {
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-border);
+}
+
+html[data-high-contrast='true'] .fila-card__observacao {
+  background: var(--color-status-pending-bg);
+  border-left-color: var(--color-status-pending);
+}
+
+html[data-high-contrast='true'] .fila-card__observacao-texto {
+  color: var(--color-status-pending-text);
+}
+
+html[data-high-contrast='true'] .fila-card__btn-pap:hover:not(:disabled) {
+  background-color: var(--color-surface-subtle);
+}
+
+html[data-high-contrast='true'] .fila-card__area-chip--saude {
+  background: var(--color-chip-saude);
+  color: var(--color-chip-saude-text);
+}
+
+html[data-high-contrast='true'] .fila-card__area-chip--ti {
+  background: var(--color-chip-ti);
+  color: var(--color-chip-ti-text);
+}
+
+html[data-high-contrast='true'] .fila-card__status-chip--pendente {
+  background: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
+}
+
+html[data-high-contrast='true'] .fila-card__status-chip--aprovada {
+  background: var(--color-status-free-bg);
+  color: var(--color-status-free-text);
+}
+
+html[data-high-contrast='true'] .fila-card__status-chip--rejeitada {
+  background: var(--color-status-busy-bg);
+  color: var(--color-status-busy-text);
+}
+
+html[data-high-contrast='true'] .fila-card__status-chip--cancelada {
+  background: var(--color-status-muted-bg);
+  color: var(--color-status-muted-text);
+}
+
+html[data-high-contrast='true'] .fila-card__btn-rejeitar {
+  border-color: var(--color-danger) !important;
+}
+
+html[data-high-contrast='true'] .fila-card__btn-rejeitar:hover:not(:disabled) {
+  background-color: var(--color-status-busy-bg) !important;
+}

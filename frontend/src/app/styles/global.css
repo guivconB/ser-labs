@@ -113,8 +113,24 @@ html[data-high-contrast='true'] .painel-docente__agendar-icon,
 html[data-high-contrast='true'] .painel-docente__ver-detalhes-btn:hover,
 html[data-high-contrast='true'] .ui-calendar__day--selected,
 html[data-high-contrast='true'] .ui-calendar__day--selected:hover,
-html[data-high-contrast='true'] .a11y-widget__trigger {
+html[data-high-contrast='true'] .a11y-widget__trigger,
+html[data-high-contrast='true'] .ui-button--primary,
+html[data-high-contrast='true'] .ui-button--danger,
+html[data-high-contrast='true'] .ui-segmented__input:checked + .ui-segmented__label {
   color: #000000;
+}
+
+/* O logo do SERLabs é escuro fixo: no fundo preto passa a usar a cor do texto. */
+html[data-high-contrast='true'] .ui-logo {
+  color: var(--color-text);
+}
+
+/* O logo da instituição tem letras pretas: ganha uma base branca, sem mudar as cores da marca. */
+html[data-high-contrast='true'] .app-shell__instituicao,
+html[data-high-contrast='true'] .ui-footer__logo {
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background-color: #ffffff;
 }
 
 *,
