@@ -166,6 +166,20 @@ export async function createReservation(req, res, next) {
 
     const reservation = await reservationService.createReservation(payload);
 
+    await recordAuditLog({
+      req,
+      unidadeId: unidadeId ?? req.user?.unidade_id ?? null,
+      usuarioId: docenteId,
+      acao: 'CREATE_RESERVATION',
+      entidade: 'reservas',
+      entidadeId: reservation.id,
+      detalhes: {
+        codigo: reservation.codigo,
+        laboratorio_id: laboratorioId,
+        qtd_blocos: horarios.length,
+      },
+    });
+
     return res.status(201).json({
       message: 'Reserva criada com sucesso',
       data: reservation,
@@ -352,8 +366,8 @@ export async function approveReservation(req, res, next) {
     }
 
     await recordAuditLog({
+      req,
       unidadeId: unidadeId ?? req.user?.unidade_id ?? null,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'APPROVE_RESERVATION',
       entidade: 'reservas',
       entidadeId: reservationId,
@@ -391,8 +405,8 @@ export async function rejectReservation(req, res, next) {
     }
 
     await recordAuditLog({
+      req,
       unidadeId: unidadeId ?? req.user?.unidade_id ?? null,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'REJECT_RESERVATION',
       entidade: 'reservas',
       entidadeId: reservationId,
@@ -424,8 +438,8 @@ export async function cancelReservation(req, res, next) {
     }
 
     await recordAuditLog({
+      req,
       unidadeId: unidadeId ?? req.user?.unidade_id ?? null,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'CANCEL_RESERVATION',
       entidade: 'reservas',
       entidadeId: reservationId,

@@ -9,7 +9,7 @@ ocupando o horário. As migrations servem para bancos criados antes da mudança 
 `2026-11-12_corrige_acentos_dados_iniciais.sql` corrige os acentos das linhas iniciais (`areas.nome`
 e a conta da Coordenação) em bancos criados antes de o `schema.sql` ter `SET NAMES utf8mb4`. Pode
 rodar mais de uma vez. No Windows/PowerShell, copie o arquivo para dentro do container e rode lá (veja
-"Dados de teste para o modo real" no `COMO_RODAR.md`).
+"Contas padrão e dados de teste" no `COMO_RODAR.md`).
 
 ## Lista das migrations (em ordem)
 
@@ -35,3 +35,4 @@ Aplique somente as que o seu banco ainda não tem, sempre na ordem do nome e dep
 | `2026-11-29_audit_logs.sql`                     | Cria `audit_logs`, a trilha de auditoria das ações administrativas (tarefa #23).                                                             |
 | `2026-12-03_audit_logs_indexes.sql`             | Adiciona índices de consulta (`acao`, `entidade`, `criado_em`) em `audit_logs` para `GET /api/auditoria` (tarefa #37).                       |
 | `2026-12-03_remove_bancadas_qr_token.sql`       | Remove o índice único e a coluna `bancadas.qr_token` (QR Code fora do escopo — tarefa #34, issue #37).                                       |
+| `2026-12-03_audit_logs_historico_atividades.sql` | Adiciona `perfil`, `resultado` (`SUCESSO`/`FALHA`) e índice `idx_audit_logs_resultado_data` em `audit_logs` (tarefa #40).                    |

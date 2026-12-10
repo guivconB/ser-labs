@@ -22,9 +22,10 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - [x] **Migrations.** A pasta `backend/db/migrations/` é aplicada em ordem sobre um banco já existente (leia o `README.md` dela e faça backup antes). Veja a seção "Migrations" do [`BANCO_DE_DADOS.md`](./BANCO_DE_DADOS.md).
 - [x] **Fuso horário.** O `backend/src/config/env.js` fixa `TZ=America/Maceio` por padrão e o `docker-compose.yml` faz o mesmo no MySQL. O utilitário `backend/src/config/timezone.js` resolve dinamicamente o fuso horário da unidade ativa (`unidade.timezone`), com fallback para `process.env.TZ || 'America/Maceio'`.
 - [x] **Arquitetura Multi-Instituição e Multi-Unidade (Frente 1 — Tarefas #1 a #5):** tabelas `instituicoes`, `unidades` e `usuario_unidades`, escopo `unidade_id` em `usuarios`, `laboratorios`, `turmas` e `reservas` (migration `2026-11-23_multi_unidade_instituicao.sql`), suporte ao header `X-Unidade-Id`, rotas `GET /api/unidades/minhas` e `GET/POST/PUT /api/unidades`, healthcheck `GET /api/health`, `CORS_ORIGIN` e flag `RUN_NOTIFICATIONS_WORKER`.
-- [x] **Seed de homologação** (PR #70): `npm run db:seed` em `backend/`.
-- [x] **Reativar usuário desativado** (PR #93): `PATCH /api/users/:id/reativar` (somente `COORDENACAO`), bloqueando contas anonimizadas pela LGPD (`409`), com ação na gestão de usuários.
-- [x] **Importação de usuários via CSV** (`POST /api/users/import`, somente `COORDENACAO`): upload em memória (`multer` + `csv-parse`), normalização e validação de e-mail institucional, senha temporária com `must_change_password = TRUE`, resposta `{ criados, erros: [{ linha, motivo }] }` e modal de importação na gestão de usuários.
+- [x] **Seed de homologação** (PR #70): `npm run db:seed` em `backend/` aplica `backend/db/seeds/homologacao.sql` (2 Docentes, 2 Técnicos, 9 turmas, 8 laboratórios com equipamentos) e `backend/db/seeds/admin-padrao.sql`, sem duplicar nada e recusando `NODE_ENV=production`. As contas estão no [`COMO_RODAR.md`](./COMO_RODAR.md).
+- [x] **Conta `ADMIN` padrão do ambiente local** (branch `feat/admin-padrao`): `administrador@serlabs.edu.br` / `admin123`, criada no `docker compose up` com volume novo (montada como `02-admin-padrao.sql`) e no `npm run db:seed`. Fica fora do `schema.sql` porque a senha é pública.
+- [x] **Reativar usuário desativado** (PR #93): `PATCH /api/users/:id/reativar` (`COORDENACAO` e `ADMIN`), bloqueando contas anonimizadas pela LGPD (`409`), com ação na gestão de usuários.
+- [x] **Importação de usuários via CSV** (`POST /api/users/import`, `COORDENACAO` e `ADMIN`): upload em memória (`multer` + `csv-parse`), normalização e validação de e-mail institucional, senha temporária com `must_change_password = TRUE`, resposta `{ criados, erros: [{ linha, motivo }] }` e modal de importação na gestão de usuários.
 
 **Reservas**
 
@@ -64,10 +65,13 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 
 - [x] **E-mail em `audit_logs` (tarefa #35).** `CREATE_USER` grava apenas `{ perfil }` em `detalhes` (com sanitização em `auditLogService.js`) e `DELETE /api/lgpd/meus-dados` limpa dados pessoais legados de `audit_logs.detalhes` do titular na mesma transação.
 - [x] **Trilha de auditoria completa e consulta (tarefa #37).** Passaram a ser auditadas: edição de usuário (`UPDATE_USER`), unidades (`CREATE_UNIDADE`, `UPDATE_UNIDADE`, `DEACTIVATE_UNIDADE`), instituições (`CREATE_INSTITUICAO`, `UPDATE_INSTITUICAO`, `DEACTIVATE_INSTITUICAO`), vínculos (`CREATE_VINCULO`, `UPDATE_VINCULO`, `DELETE_VINCULO`), laboratórios (`CREATE_LABORATORIO`, `UPDATE_LABORATORIO`, `DEACTIVATE_LABORATORIO`, `REACTIVATE_LABORATORIO`) e cancelamento de reservas (`CANCEL_RESERVATION`), sempre sem dados pessoais em `detalhes`. Criada `GET /api/auditoria` (`ADMIN` e `COORDENACAO` da unidade, com ocultação de `ADMIN`, paginação, filtros e índices na migration `2026-12-03_audit_logs_indexes.sql`) e aba **Auditoria** no frontend.
+- [x] **Histórico de atividades do sistema (tarefa #40).** Ampliação da trilha `audit_logs` com colunas `perfil` e `resultado` (`SUCESSO`/`FALHA`, migration `2026-12-03_audit_logs_historico_atividades.sql`), registro das ações de acesso (`POST /api/users/logout`, login com sucesso/falha sem e-mail nem senha em `detalhes`), senhas, edição de dados próprios, reservas, trocas, início/fim de aula, feedback, LGPD, exportações (CSV/PDF) e cadastros (equipamentos e turmas). Ampliação de `GET /api/auditoria` (filtro `resultado`, `usuario_perfil`, `criado_em_local` no fuso da unidade, `entidade_codigo` de reserva) e criação de `GET /api/auditoria/export` em CSV (com teto de linhas e proteção contra injeção de fórmulas). Tela **Histórico de atividades** no frontend com `DataTable`, filtros, exportação CSV e visão por usuário agrupada por dia.
 - [x] **Rota de teste `/api/hello` (tarefa #33, issue #38).** Removida (`hello.routes.js` e montagem em `app.js`); o `/api/health` cobre o teste de vida.
 - [x] **`bancadas.qr_token` (tarefa #34, issue #37).** Removida do `schema.sql` com a migration `2026-12-03_remove_bancadas_qr_token.sql`.
 - [x] **Swagger de `POST /api/turmas/import` (tarefa #39).** Documentados o `requestBody` (`multipart/form-data`, campo `arquivo`, colunas obrigatórias/opcionais e exemplo de CSV), a resposta `{ message, criados, erros }` e os erros `400`, `401`, `403`, `413` e `500`.
 - [x] **`npm audit` reprovando o `verify` (tarefa #38).** Vulnerabilidades críticas e altas corrigidas via `npm audit fix` (sem `--force`) em `frontend/` e `backend/`, com `npm run verify` passando integralmente.
+
+- [x] **Edição completa de usuário pela Coordenação (tarefa #41, issue #30).** `PUT /api/users/:id` aceita os mesmos campos do cadastro (`nome`, `email`, `perfil`, `matricula`, `curso_vinculado`, `setor`, `turno`, `area_id`), com a validação reunida em `validateUser` (`userServices.js`, usada também no cadastro). Perfil e área são gravados no vínculo da unidade ativa (`usuario_unidades`) e, se ela for a unidade padrão, em `usuarios`, numa transação. Ao trocar de perfil, os campos do perfil antigo são limpos e Técnico exige área. Respostas `409` com `code`: `PROPRIO_PERFIL` (a Coordenação não muda o próprio perfil), `ULTIMA_COORDENACAO`, `DOCENTE_COM_PENDENCIAS` (turmas ativas ou reservas futuras, com as quantidades em `detalhes`) e `PERFIL_ADMIN`; matrícula duplicada também dá `409`. A listagem `GET /api/users` passou a devolver `curso_vinculado`, `setor` e `turno`. Sem migration.
 
 **Já resolvido nesta seção (histórico)**
 
@@ -92,15 +96,59 @@ O que já foi entregue no backend do SERLabs, o que ainda falta e as decisões d
 - **Feedback:** só depois de a aula estar finalizada, nota de 1 a 5, comentário opcional e um feedback por usuário e por bloco.
 - **Perfil `ADMIN` (decisões da tarefa #25):**
   - `ADMIN` atravessa todas as instituições e unidades (não depende de vínculo em `usuario_unidades`) e tem acesso total aos módulos de gestão (`Usuários`, `Unidades`, `Instituições`, `Laboratórios`, `Equipamentos`, `Turmas`, `Relatórios`, leitura de `Reservas`), **mas não solicita, aprova, rejeita, cancela reservas nem participa de trocas de horário**.
-  - Nenhuma rota HTTP cria ou promove alguém a `ADMIN`; contas `ADMIN` são criadas exclusivamente pelo script `npm run admin:criar` (com entrada de senha mascarada no terminal e `must_change_password = TRUE`).
+  - Nenhuma rota HTTP cria ou promove alguém a `ADMIN`; contas `ADMIN` são criadas pelo script `npm run admin:criar` (com entrada de senha mascarada no terminal e `must_change_password = TRUE`). A única exceção é a conta padrão do ambiente local (`backend/db/seeds/admin-padrao.sql`), que nunca vai para produção.
   - `ADMIN` é oculto para os demais perfis (`GET /api/users` filtra `ADMIN`, e `GET/PUT/DELETE/PATCH /api/users/:id` respondem `404` quando o alvo é `ADMIN`).
   - A última conta `ADMIN` ativa não pode ser desativada nem anonimizada via LGPD (`409`).
 
 ---
 
+## 3.1 Inventário de ações auditadas (`audit_logs` — tarefas #23, #37 e #40)
+
+Todos os registros são **imutáveis** (não há rota de edição nem de exclusão de `audit_logs`) e gravados de forma resiliente (`recordAuditLog` não derruba a operação se a escrita falhar). Nenhum dado pessoal, e-mail digitado ou senha é salvo em `detalhes`.
+
+| Domínio | Ação (`acao`) | Rota | Entidade | Resultado | Registrada | Observações |
+| --- | --- | --- | --- | --- | :---: | --- |
+| Acesso | `LOGIN_SUCCESS` | `POST /api/users/login` | `autenticacao` | `SUCESSO` | ✅ | Grava `usuario_id` e `perfil` do autor |
+| Acesso | `LOGIN_FAILED` | `POST /api/users/login` | `autenticacao` | `FALHA` | ✅ | Grava `usuario_id` quando a conta existe; `detalhes` guarda só `motivo` (`EMAIL_INEXISTENTE`, `SENHA_INCORRETA`, `CONTA_INATIVA`), sem e-mail nem senha |
+| Acesso | `LOGOUT` | `POST /api/users/logout` | `autenticacao` | `SUCESSO` | ✅ | Disparado em modo best-effort no logout manual |
+| Senha | `CHANGE_PASSWORD` | `PUT /api/users/me/password` | `usuarios` | `SUCESSO` / `FALHA` | ✅ | Nunca grava senha; em falha grava apenas `motivo` |
+| Senha | `REQUEST_PASSWORD_RESET` | `POST /api/users/esqueci-senha` | `usuarios` | `SUCESSO` | ✅ | Resposta HTTP neutra mantida; grava `enviado` e `motivo` sem e-mail |
+| Senha | `RESET_PASSWORD` | `POST /api/users/redefinir-senha` | `usuarios` | `SUCESSO` / `FALHA` | ✅ | Nunca grava token nem senha |
+| Dados próprios | `UPDATE_OWN_PROFILE` | `PUT /api/users/me` | `usuarios` | `SUCESSO` | ✅ | Grava apenas nomes dos `campos_alterados` |
+| Usuários | `CREATE_USER` | `POST /api/users` | `usuarios` | `SUCESSO` | ✅ | Grava apenas `{ perfil }` (#35) |
+| Usuários | `UPDATE_USER` | `PUT /api/users/:id` | `usuarios` | `SUCESSO` | ✅ | Grava `campos_alterados` (#37); desde a #41 também `alteracoes` (antes/depois) de `perfil`, `area_id`, `turno`, `setor` e `curso_vinculado`. Nome, e-mail e matrícula entram só como alterados, sem valor |
+| Usuários | `DEACTIVATE_USER` | `DELETE /api/users/:id` | `usuarios` | `SUCESSO` | ✅ | — |
+| Usuários | `REACTIVATE_USER` | `PATCH /api/users/:id/reativar` | `usuarios` | `SUCESSO` | ✅ | — |
+| Usuários | `IMPORT_USERS` | `POST /api/users/import` | `usuarios` | `SUCESSO` | ✅ | Grava `{ criados, erros }` |
+| Reservas | `CREATE_RESERVATION` | `POST /api/reservations` | `reservas` | `SUCESSO` | ✅ | Grava `codigo`, `laboratorio_id` e `qtd_blocos` |
+| Reservas | `APPROVE_RESERVATION` | `PATCH /api/reservations/:id/approve` | `reservas` | `SUCESSO` | ✅ | — |
+| Reservas | `REJECT_RESERVATION` | `PATCH /api/reservations/:id/reject` | `reservas` | `SUCESSO` | ✅ | — |
+| Reservas | `CANCEL_RESERVATION` | `PATCH /api/reservations/:id/cancel` | `reservas` | `SUCESSO` | ✅ | — |
+| Reservas | _(edição de reserva)_ | _(não existe no backend)_ | `reservas` | — | — | Não há rota `PUT/PATCH /api/reservations/:id` no sistema; para alterar, cancela-se e cria-se nova reserva |
+| Trocas | `REQUEST_TROCA` | `POST /api/trocas` | `solicitacoes_troca` | `SUCESSO` | ✅ | Grava `tipo` e `laboratorio_id` |
+| Trocas | `ACCEPT_TROCA` | `PATCH /api/trocas/:id` (`ACEITAR`) | `solicitacoes_troca` | `SUCESSO` | ✅ | — |
+| Trocas | `REJECT_TROCA` | `PATCH /api/trocas/:id` (`RECUSAR`) | `solicitacoes_troca` | `SUCESSO` | ✅ | — |
+| Trocas | `CANCEL_TROCA` | `PATCH /api/trocas/:id` (`CANCELAR`) | `solicitacoes_troca` | `SUCESSO` | ✅ | — |
+| Aulas | `START_CLASS` | `POST /api/reserva-blocos/:id/inicio` | `uso_laboratorio` | `SUCESSO` | ✅ | Grava `reserva_id` e `laboratorio_id` |
+| Aulas | `FINISH_CLASS` | `POST /api/reserva-blocos/:id/fim` | `uso_laboratorio` | `SUCESSO` | ✅ | Grava `reserva_id` e `laboratorio_id` |
+| Feedback | `CREATE_FEEDBACK` | `POST /api/feedbacks` | `feedbacks` | `SUCESSO` | ✅ | Grava `reserva_bloco_id` e `nota` |
+| LGPD | `LGPD_CONSENT` | `POST /api/lgpd/consentimentos` | `lgpd` | `SUCESSO` | ✅ | Grava `tipos` e `versao` |
+| LGPD | `LGPD_EXPORT_DATA` | `GET /api/lgpd/meus-dados` | `lgpd` | `SUCESSO` | ✅ | — |
+| LGPD | `LGPD_ANONYMIZE_ACCOUNT` | `DELETE /api/lgpd/meus-dados` | `usuarios` | `SUCESSO` | ✅ | Na mesma transação, limpa dados pessoais legados em `detalhes` |
+| Exportações | `EXPORT_RELATORIO_CSV` | `GET /api/relatorios/exportar` | `relatorios` | `SUCESSO` | ✅ | Grava `formato`, `mes_ano`, `meses` e `area_codigo` |
+| Exportações | `EXPORT_RELATORIO_PDF` | `GET /api/relatorios/exportar-pdf` | `relatorios` | `SUCESSO` | ✅ | Grava `formato`, `mes_ano`, `meses` e `area_codigo` |
+| Exportações | `EXPORT_AUDITORIA_CSV` | `GET /api/auditoria/export` | `auditoria` | `SUCESSO` | ✅ | Grava `formato`, `total_exportado` e `truncado` |
+| Laboratórios | `CREATE_LABORATORIO` / `UPDATE_LABORATORIO` / `DEACTIVATE_LABORATORIO` / `REACTIVATE_LABORATORIO` | `/api/laboratorios` | `laboratorios` | `SUCESSO` | ✅ | Entregues na #37 |
+| Equipamentos | `CREATE_EQUIPAMENTO` / `UPDATE_EQUIPAMENTO` / `DELETE_EQUIPAMENTO` | `/api/laboratorios/:id/equipamentos` e `/api/equipamentos/:id` | `equipamentos` | `SUCESSO` | ✅ | — |
+| Turmas | `CREATE_TURMA` / `UPDATE_TURMA` / `DELETE_TURMA` / `IMPORT_TURMAS` | `/api/turmas` e `/api/turmas/import` | `turmas` | `SUCESSO` | ✅ | — |
+| Multi-unidade | `CREATE/UPDATE/DEACTIVATE_UNIDADE`, `CREATE/UPDATE/DEACTIVATE_INSTITUICAO`, `CREATE/UPDATE/DELETE_VINCULO` | `/api/unidades`, `/api/instituicoes` | `unidades`, `instituicoes`, `usuario_unidades` | `SUCESSO` | ✅ | Entregues na #37 |
+| Notificações | _(marcar como lida)_ | `PATCH /api/notificacoes/:id` e `/marcar-todas-lidas` | `notificacoes` | — | 🚫 Fora | **Decisão explícita (#40):** marcar notificações como lidas não é auditado por ser ruído operacional de alto volume sem valor de governança |
+
+---
+
 ## 4. Depois do MVP (endpoints)
 
-O único endpoint novo ainda em aberto é o reporte de avarias, que está em stand-by (a consulta da auditoria `GET /api/auditoria` foi entregue na tarefa #37). Fora dele, nenhum endpoint está pendente.
+O único endpoint novo ainda em aberto é o reporte de avarias, que está em stand-by (a consulta `GET /api/auditoria` foi entregue na #37 e ampliada com `GET /api/auditoria/export` e `POST /api/users/logout` na #40). Fora dele, nenhum endpoint está pendente.
 
 ---
 

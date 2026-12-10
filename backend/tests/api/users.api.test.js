@@ -14,6 +14,9 @@ jest.unstable_mockModule('../../src/models/userModel.js', () => ({
   findById: jest.fn(),
   findActiveById: jest.fn(),
   updateById: jest.fn(),
+  findUnitProfile: jest.fn(),
+  countOtherActiveCoordenacoes: jest.fn(),
+  countDocentePendencias: jest.fn(),
   deactivateById: jest.fn(),
   findStatusById: jest.fn(),
   reactivateById: jest.fn(),
@@ -46,6 +49,9 @@ const resumo = (user) => ({
   email: user.email,
   matricula: user.matricula ?? null,
   perfil: user.perfil,
+  curso_vinculado: user.curso_vinculado ?? null,
+  setor: user.setor ?? null,
+  turno: user.turno ?? null,
   area_id: user.area_id ?? null,
   ativo: Boolean(Number(user.ativo)),
   anonimizado: Boolean(user.anonimizado_em),
@@ -365,18 +371,148 @@ describe('API /api/users', () => {
 
       expect(res.body.data).toEqual(perfilCompleto(atualizado));
       expect(res.body.data).not.toHaveProperty('senha_hash');
-      expect(userModel.updateById).toHaveBeenCalledWith(9, dados);
+      expect(userModel.updateById).toHaveBeenCalledWith(9, dados, { unidade_id: 1 });
     });
 
     it('ignora campos que não podem ser editados por esta rota', async () => {
       userModel.findById.mockResolvedValue(buildUser({ id: 9 }));
       userModel.updateById.mockResolvedValue(buildUser({ id: 9 }));
 
-      await editar(9, { ...dados, perfil: 'COORDENACAO', ativo: true, senha_hash: 'x' }).expect(
-        200,
-      );
+      await editar(9, { ...dados, ativo: true, senha_hash: 'x', criado_em: 'x' }).expect(200);
 
-      expect(userModel.updateById).toHaveBeenCalledWith(9, dados);
+      expect(userModel.updateById).toHaveBeenCalledWith(9, dados, { unidade_id: 1 });
+    });
+
+    describe('edição completa (issue #30)', () => {
+      const docente = buildUser({ id: 9, perfil: 'DOCENTE', curso_vinculado: 'Enfermagem' });
+
+      beforeEach(() => {
+        userModel.findById.mockResolvedValue(docente);
+        userModel.findStatusById.mockResolvedValue({ id: 9, ativo: 1, anonimizado_em: null });
+        userModel.findUnitProfile.mockResolvedValue({ id: 9, perfil: 'DOCENTE', area_id: null });
+        userModel.countOtherActiveCoordenacoes.mockResolvedValue(1);
+        userModel.countDocentePendencias.mockResolvedValue({ turmas: 0, reservas: 0 });
+        userModel.updateById.mockImplementation(async (id, campos) =>
+          buildUser({ ...docente, ...campos, id }),
+        );
+        auditLogModel.create.mockResolvedValue({ id: 1 });
+      });
+
+      it('Coordenação muda o perfil de um Docente para Técnico', async () => {
+        const res = await editar(9, {
+          ...dados,
+          perfil: 'TECNICO',
+          turno: 'NOITE',
+          area_id: 2,
+          matricula: 'T-001',
+        }).expect(200);
+
+        expect(res.body.data).toMatchObject({
+          perfil: 'TECNICO',
+          turno: 'NOITE',
+          area_id: 2,
+          curso_vinculado: null,
+          matricula: 'T-001',
+        });
+        expect(userModel.updateById).toHaveBeenCalledWith(
+          9,
+          expect.objectContaining({ perfil: 'TECNICO', area_id: 2, curso_vinculado: null }),
+          { unidade_id: 1 },
+        );
+      });
+
+      it('registra na auditoria os campos alterados, sem valores pessoais', async () => {
+        await editar(9, {
+          ...dados,
+          perfil: 'TECNICO',
+          turno: 'NOITE',
+          area_id: 2,
+          matricula: 'T-001',
+        }).expect(200);
+
+        const registro = auditLogModel.create.mock.calls.at(-1)[0];
+        const detalhes = JSON.stringify(registro.detalhes ?? registro);
+        expect(detalhes).toContain('perfil');
+        expect(detalhes).toContain('matricula');
+        expect(detalhes).not.toContain('T-001');
+        expect(detalhes).not.toContain(dados.email);
+      });
+
+      it.each([
+        ['perfil inválido', { perfil: 'ALUNO' }, /perfil inválido/],
+        ['turno inválido', { turno: 'MADRUGADA' }, /turno inválido/],
+        ['setor longo', { setor: 's'.repeat(81) }, /no máximo 80/],
+        ['Técnico sem área', { perfil: 'TECNICO' }, /área de atuação/],
+      ])('responde 400 com %s', async (_caso, extra, mensagem) => {
+        const res = await editar(9, { ...dados, ...extra }).expect(400);
+
+        expect(res.body.error).toMatch(mensagem);
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 400 quando area_id não existe', async () => {
+        userModel.updateById.mockRejectedValue(mysqlError('ER_NO_REFERENCED_ROW_2'));
+
+        const res = await editar(9, { ...dados, perfil: 'TECNICO', area_id: 99 }).expect(400);
+
+        expect(res.body.error).toMatch(/area_id/);
+      });
+
+      it('responde 403 ao tentar atribuir ADMIN', async () => {
+        await editar(9, { ...dados, perfil: 'ADMIN' }).expect(403);
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 409 quando a Coordenação tenta mudar o próprio perfil', async () => {
+        userModel.findById.mockResolvedValue(buildUser({ id: 1, perfil: 'COORDENACAO' }));
+        userModel.findUnitProfile.mockResolvedValue({
+          id: 1,
+          perfil: 'COORDENACAO',
+          area_id: null,
+        });
+
+        const res = await editar(1, { ...dados, perfil: 'DOCENTE' }).expect(409);
+
+        expect(res.body.code).toBe('PROPRIO_PERFIL');
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 409 ao tirar o perfil da última Coordenação da unidade', async () => {
+        userModel.findUnitProfile.mockResolvedValue({
+          id: 9,
+          perfil: 'COORDENACAO',
+          area_id: null,
+        });
+        userModel.countOtherActiveCoordenacoes.mockResolvedValue(0);
+
+        const res = await editar(9, { ...dados, perfil: 'DOCENTE' }).expect(409);
+
+        expect(res.body.code).toBe('ULTIMA_COORDENACAO');
+      });
+
+      it('responde 409 com as quantidades quando o Docente tem turmas ou reservas futuras', async () => {
+        userModel.countDocentePendencias.mockResolvedValue({ turmas: 1, reservas: 2 });
+
+        const res = await editar(9, { ...dados, perfil: 'COORDENACAO' }).expect(409);
+
+        expect(res.body).toMatchObject({
+          code: 'DOCENTE_COM_PENDENCIAS',
+          detalhes: { turmas_ativas: 1, reservas_futuras: 2 },
+        });
+        expect(userModel.updateById).not.toHaveBeenCalled();
+      });
+
+      it('responde 409 quando a matrícula já pertence a outro usuário', async () => {
+        userModel.updateById.mockRejectedValue(
+          Object.assign(mysqlError('ER_DUP_ENTRY'), {
+            message: "Duplicate entry 'T-001' for key 'usuarios.matricula'",
+          }),
+        );
+
+        const res = await editar(9, { ...dados, matricula: 'T-001' }).expect(409);
+
+        expect(res.body.error).toMatch(/matrícula/);
+      });
     });
 
     it.each([DOCENTE, TECNICO])('responde 403 para o perfil $perfil', async (claims) => {

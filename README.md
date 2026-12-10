@@ -69,9 +69,22 @@ Todos os perfis têm configurações e notificações.
 1. **Docente:** Solicita agendamentos de laboratório e vê o próprio histórico. Não possui permissão de aprovação.
 2. **Técnico de Laboratório:** Acompanha todos os laboratórios no painel ao vivo, avalia e aprova/rejeita reservas baseado no setup e alimenta manualmente os inventários.
 3. **Coordenação:** Tem **todos os privilégios do Técnico** e, além disso, extrai relatórios gerenciais de ocupação, gerencia usuários e turmas (inclusive por importação de CSV) e os vínculos da própria unidade.
-4. **Admin (oculto):** Administrador do sistema. Atravessa todas as instituições e unidades, cria e edita unidades e instituições e tem os módulos de gestão, mas não solicita, aprova nem troca reservas. Não aparece para os outros perfis e só é criado pelo script `npm run admin:criar` no backend.
+4. **Admin (oculto):** Administrador do sistema. Atravessa todas as instituições e unidades, cria e edita unidades e instituições e tem os módulos de gestão (inclusive o histórico de atividades), mas não solicita, aprova nem troca reservas. Não aparece para os outros perfis e nenhuma rota da API cria um: no ambiente local já existe a conta padrão `administrador@serlabs.edu.br`, e as demais são criadas pelo script `npm run admin:criar` no backend.
 
 > O **aluno não participa do sistema**: não tem cadastro nem acesso. Detalhes das decisões de produto e do frontend: [PLANO_IMPLEMENTACAO_FRONTEND.md](./PLANO_IMPLEMENTACAO_FRONTEND.md).
+
+### Contas para testar localmente
+
+Não há cadastro público: as contas novas são criadas pela Coordenação (ou pelo Admin) em **Gestão → Usuários**, uma a uma ou por CSV. Para desenvolver, o banco local já traz uma conta de cada perfil:
+
+| Perfil      | Conta                          | Senha            | Vem de                                           |
+| ----------- | ------------------------------ | ---------------- | ------------------------------------------------ |
+| Coordenação | `coordenacao@serlabs.edu.br`   | `coordenacao123` | `schema.sql` (sempre existe)                     |
+| Admin       | `administrador@serlabs.edu.br` | `admin123`       | `docker compose up` e `npm run db:seed`          |
+| Docente     | `docente@serlabs.edu.br`       | `docente123`     | `npm run db:seed` (também há `docente2@`)        |
+| Técnico     | `tecnico@serlabs.edu.br`       | `tecnico123`     | `npm run db:seed` (Saúde; `tecnico.ti@` é de TI) |
+
+O passo a passo, as turmas e os laboratórios do seed e como criar outros usuários estão na seção "Contas padrão e dados de teste" do [Guia de Execução Local](./COMO_RODAR.md). Essas senhas são públicas e **não vão para produção**.
 
 ## 🚨 Regras de Negócio Críticas
 
@@ -88,7 +101,7 @@ Todos os perfis têm configurações e notificações.
 
 ## 🔄 Workflow, Cultura e Git
 
-- **Branching Model:** Branch `main` é protegida. Desenvolvimento em branches secundárias.
-  - Prefixo semântico baseado no Trello: `feat/T12-tela-login`, `fix/T15-erro-calendario`.
+- **Branching Model:** `main` é protegida e recebe só o que já foi integrado na `develop`. Cada tarefa sai da `develop` numa branch própria e volta para ela por PR.
+  - Prefixo semântico com o número da tarefa do [Plano de Tarefas](./PLANO_DE_TAREFAS.md): `feat/41-editar-dados-usuario`, `fix/22-loading-entrada`, `docs/...`, `chore/...`.
 - **Commits:** Bloqueados pelo Husky se falharem no linter, formatação ou testes.
 - **Integração:** Exige Pull Request (PR) com documentação e aprovação. Nenhuma rota sobe sem Swagger atualizado.

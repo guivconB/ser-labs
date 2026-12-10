@@ -96,8 +96,8 @@ export async function createUnidade(req, res, next) {
     const unidade = await unidadeService.createUnidade(data);
 
     await recordAuditLog({
+      req,
       unidadeId: unidade?.id ?? null,
-      usuarioId: Number(req.user?.id) || null,
       acao: 'CREATE_UNIDADE',
       entidade: 'unidades',
       entidadeId: unidade?.id ?? null,
@@ -140,8 +140,8 @@ export async function updateUnidade(req, res, next) {
 
     const foiDesativada = Boolean(beforeUnidade?.ativo) && unidade.ativo === false;
     await recordAuditLog({
+      req,
       unidadeId: id,
-      usuarioId: Number(req.user?.id) || null,
       acao: foiDesativada ? 'DEACTIVATE_UNIDADE' : 'UPDATE_UNIDADE',
       entidade: 'unidades',
       entidadeId: id,
@@ -223,8 +223,8 @@ export async function upsertVinculo(req, res, next) {
 
     const isUpdate = usuarioIdParam !== undefined;
     await recordAuditLog({
+      req,
       unidadeId: id,
-      usuarioId: Number(req.user?.id) || null,
       acao: isUpdate ? 'UPDATE_VINCULO' : 'CREATE_VINCULO',
       entidade: 'usuario_unidades',
       entidadeId: data.usuario_id,
@@ -275,8 +275,8 @@ export async function deleteVinculo(req, res) {
   }
 
   await recordAuditLog({
+    req,
     unidadeId: id,
-    usuarioId: Number(req.user?.id) || null,
     acao: 'DELETE_VINCULO',
     entidade: 'usuario_unidades',
     entidadeId: usuarioId,

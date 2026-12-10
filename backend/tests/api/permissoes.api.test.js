@@ -29,6 +29,7 @@ const LOGADO_COM_SENHA_PENDENTE = 'logado-com-senha-pendente';
 const MATRIZ = {
   'GET /api/health': PUBLICA,
   'POST /api/users/login': PUBLICA,
+  'POST /api/users/logout': LOGADO_COM_SENHA_PENDENTE,
   'POST /api/users/esqueci-senha': PUBLICA,
   'POST /api/users/redefinir-senha': PUBLICA,
   'POST /api/users': ['COORDENACAO', 'ADMIN'],
@@ -59,6 +60,7 @@ const MATRIZ = {
   'PUT /api/instituicoes/:id': ['ADMIN'],
 
   'GET /api/auditoria': ['COORDENACAO', 'ADMIN'],
+  'GET /api/auditoria/export': ['COORDENACAO', 'ADMIN'],
 
   'POST /api/laboratorios': ['TECNICO', 'COORDENACAO', 'ADMIN'],
   'GET /api/laboratorios': LOGADO,

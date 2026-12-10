@@ -1,4 +1,5 @@
-// Aplica o seed de homologação (db/seeds/homologacao.sql) no banco do backend/.env.
+// Aplica o seed de homologação (db/seeds/homologacao.sql) e a conta ADMIN padrão
+// (db/seeds/admin-padrao.sql) no banco do backend/.env.
 // Uso: `npm run db:seed` dentro de backend/. Pode rodar mais de uma vez sem duplicar dados.
 import '../config/env.js';
 import { readFile } from 'node:fs/promises';
@@ -11,6 +12,11 @@ export const SEED_PATH = resolve(
   '../../db/seeds/homologacao.sql',
 );
 
+export const ADMIN_SEED_PATH = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../db/seeds/admin-padrao.sql',
+);
+
 export async function aplicarSeedHomologacao(env = process.env) {
   if (env.NODE_ENV === 'production') {
     throw new Error('O seed de homologação não pode rodar com NODE_ENV=production.');
@@ -19,7 +25,12 @@ export async function aplicarSeedHomologacao(env = process.env) {
     throw new Error('Defina DB_USER e DB_PASSWORD no backend/.env (veja backend/.env.example).');
   }
 
-  const sql = await readFile(SEED_PATH, 'utf8');
+  const [seedSql, adminSql] = await Promise.all([
+    readFile(SEED_PATH, 'utf8'),
+    readFile(ADMIN_SEED_PATH, 'utf8'),
+  ]);
+  const sql = `${seedSql}
+${adminSql}`;
   const connection = await mysql.createConnection({
     host: env.DB_HOST || 'localhost',
     port: Number(env.DB_PORT) || 3306,
@@ -56,7 +67,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       `Seed de homologação aplicado em ${process.env.DB_NAME || 'serlabs_db'}: ` +
         `${totais.usuarios} usuários, ${totais.laboratorios} laboratórios, ${totais.turmas} turmas.`,
     );
-    console.log('Logins: docente@ / docente123, tecnico@ / tecnico123 (veja COMO_RODAR.md).');
+    console.log(
+      'Logins: docente@ / docente123, tecnico@ / tecnico123, administrador@ / admin123 (veja COMO_RODAR.md).',
+    );
   } catch (error) {
     console.error(`Não foi possível aplicar o seed: ${error.message}`);
     process.exitCode = 1;

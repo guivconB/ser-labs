@@ -155,3 +155,7 @@ export async function importUsersCsv(file) {
   formData.append('arquivo', file);
   return post(`${USERS_ENDPOINT}/import`, formData);
 }
+
+export async function logoutUser() {
+  return post(`${USERS_ENDPOINT}/logout`);
+}
