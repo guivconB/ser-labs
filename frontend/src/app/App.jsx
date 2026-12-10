@@ -6,6 +6,7 @@ import { AccessibilityWidget } from '@/shared/ui/AccessibilityWidget';
 import { DEFAULT_LOADING_DELAY_MS, DelayedLoadingScreen } from '@/shared/ui/LoadingScreen';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { CookieBanner } from '@/widgets/cookie-banner';
+import { BootSplash, DEFAULT_BOOT_SPLASH_MS } from './BootSplash';
 import { PainelRedirect, ProtectedRoute, PublicOnlyRoute } from './routes/ProtectedRoute.jsx';
 import { RouteErrorBoundary } from './routes/RouteErrorBoundary.jsx';
 
@@ -51,11 +52,15 @@ const TrocarSenhaPage = lazy(() =>
   import('@/pages/trocar-senha').then((module) => ({ default: module.TrocarSenhaPage })),
 );
 
-// A sessão é lida de forma síncrona do armazenamento local (SessionProvider), então o
-// Loading só aparece no carregamento das páginas lazy. Se o arquivo de uma página não
-// carregar (por exemplo, logo depois de um deploy), o RouteErrorBoundary mostra a tela
-// de erro com o botão para recarregar, em vez de deixar a tela em branco.
-function App({ loadingDelayMs = DEFAULT_LOADING_DELAY_MS } = {}) {
+// Ao abrir o sistema, o BootSplash mostra a logo animada por um tempo mínimo e some com
+// fade; as rotas carregam por baixo ao mesmo tempo. Depois disso, o Loading só volta como
+// fallback do Suspense se o arquivo de uma página lazy demorar mais de 300 ms. Se esse
+// arquivo não carregar (por exemplo, logo depois de um deploy), o RouteErrorBoundary
+// mostra a tela de erro com o botão para recarregar, em vez de deixar a tela em branco.
+function App({
+  loadingDelayMs = DEFAULT_LOADING_DELAY_MS,
+  bootSplashMs = DEFAULT_BOOT_SPLASH_MS,
+} = {}) {
   return (
     <SessionProvider>
       <ToastProvider>
@@ -100,6 +105,7 @@ function App({ loadingDelayMs = DEFAULT_LOADING_DELAY_MS } = {}) {
           </RouteErrorBoundary>
           <AccessibilityWidget />
           <CookieBanner />
+          <BootSplash durationMs={bootSplashMs} />
         </BrowserRouter>
       </ToastProvider>
     </SessionProvider>

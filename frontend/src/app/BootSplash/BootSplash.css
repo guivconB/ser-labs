@@ -1,0 +1,19 @@
+/* Splash de entrada: cobre tudo, inclusive o widget de acessibilidade (z-index 950). */
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  opacity: 1;
+  transition: opacity 400ms ease;
+}
+
+.boot-splash--leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-splash {
+    transition: none;
+  }
+}
